@@ -827,3 +827,5 @@ Títulos, botões, mensagens e fixtures do laboratório privado seguem o idioma 
 
 ### RC privada · estados do catálogo / avaliação 22
 Busca e Podcasts distinguem falta de conectividade observada, modo offline e falha, sem chamadas extras. Podcasts não apaga feed útil após falha; ausência legítima tem título próprio. Versão de avaliação 22, sem publicação.
+
+O roteiro de atualização prova a passagem privada 21→22, sem desinstalação.

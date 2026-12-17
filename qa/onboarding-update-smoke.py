@@ -31,7 +31,7 @@ def onboarding_nodes():
     return [n for n in hierarchy() if n.get("package") == pkg]
 assert "Success" in cmd("install", a.old)
 old=data()
-assert old["versionCode"] == "20"
+assert old["versionCode"] == "21"
 launch()
 skip = next(n for n in onboarding_nodes() if n.get("text") in {"Skip","Pular"})
 x1,y1,x2,y2=map(int,re.findall(r"\d+",skip.get("bounds")))
@@ -41,9 +41,9 @@ assert not any(n.get("text") in {"Skip","Pular"} for n in onboarding_nodes())
 cmd("shell","am","force-stop",pkg)
 assert "Success" in cmd("install","-r",a.new)
 new=data()
-assert new["versionCode"] == "21"
+assert new["versionCode"] == "22"
 assert old["firstInstallTime"] == new["firstInstallTime"] and old["userId"] == new["userId"]
 launch()
 nodes=onboarding_nodes()
 assert nodes and not any(n.get("text") in {"Skip","Pular","Music, front and center.","Música em primeiro plano."} for n in nodes)
-print("PASS code 20 to 21 in-place, package UID/first install preserved, onboarding completion retained offline.")
+print("PASS code 21 to 22 in-place, package UID/first install preserved, onboarding completion retained offline.")

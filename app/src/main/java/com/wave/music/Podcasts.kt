@@ -604,11 +604,11 @@ internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String
                                 feed.loadFailed -> R.string.catalog_notice_podcast_retry
                                 else -> R.string.podcasts_empty_feed
                             }),
-                            retry = if (offlineMode || disconnected) null else {
+                            retry = if (offlineMode || disconnected) null else ({
                                 scope.launch {
                                     model.loadPodcasts(signedIn, forceRefresh = true)
-                                }
-                            }
+                                }; Unit
+                            })
                         )
                     }
                 } else if (!showFeaturedPlaceholder) {
