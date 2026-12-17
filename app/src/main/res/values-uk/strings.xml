@@ -517,7 +517,7 @@
     <string name="sync_preview_ready_title">Ваша бібліотека готова до синхронізації</string>
     <string name="sync_preview_activate">Увімкнути синхронізацію</string>
     <string name="sync_preview_keep_local">Зберігайте бібліотеку локальною</string>
-    <string name="onboarding_eyebrow_sync">04 · СИНХРОНІЗАЦІЯ БІБЛІОТЕКИ</string>
+    <string name="onboarding_eyebrow_sync">СИНХРОНІЗАЦІЯ БІБЛІОТЕКИ</string>
     <string name="onboarding_sync_title">Синхронізуйте свою бібліотеку</string>
     <string name="onboarding_sync_body">Оновлюйте свої пісні, списки відтворення, альбоми та виконавців між Wave і YouTube Music.</string>
     <string name="onboarding_sync_auto">Автоматична синхронізація</string>

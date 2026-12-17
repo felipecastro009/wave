@@ -499,7 +499,7 @@
     <string name="sync_preview_ready_title">您的圖書館已準備好同步</string>
     <string name="sync_preview_activate">啟用同步</string>
     <string name="sync_preview_keep_local">保持圖書館本地化</string>
-    <string name="onboarding_eyebrow_sync">04 · 庫同步</string>
+    <string name="onboarding_eyebrow_sync">庫同步</string>
     <string name="onboarding_sync_title">同步您的資料庫</string>
     <string name="onboarding_sync_body">在 Wave 和 YouTube Music 之間更新您的歌曲、播放清單、專輯和藝術家。</string>
     <string name="onboarding_sync_auto">自動同步</string>

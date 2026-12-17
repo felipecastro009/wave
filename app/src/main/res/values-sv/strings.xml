@@ -505,7 +505,7 @@
     <string name="sync_preview_ready_title">Ditt bibliotek är redo att synkroniseras</string>
     <string name="sync_preview_activate">Aktivera synkronisering</string>
     <string name="sync_preview_keep_local">Håll biblioteket lokalt</string>
-    <string name="onboarding_eyebrow_sync">04 · BIBLIOTEKSSYNK</string>
+    <string name="onboarding_eyebrow_sync">BIBLIOTEKSSYNK</string>
     <string name="onboarding_sync_title">Synkronisera ditt bibliotek</string>
     <string name="onboarding_sync_body">Håll dina låtar, spellistor, album och artister uppdaterade mellan Wave och YouTube Music.</string>
     <string name="onboarding_sync_auto">Automatisk synkronisering</string>

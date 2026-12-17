@@ -517,7 +517,7 @@
     <string name="sync_preview_ready_title">Vaše knihovna je připravena k synchronizaci</string>
     <string name="sync_preview_activate">Povolit synchronizaci</string>
     <string name="sync_preview_keep_local">Udržujte knihovnu místní</string>
-    <string name="onboarding_eyebrow_sync">04 · SYNCHRONIZACE KNIHOVNY</string>
+    <string name="onboarding_eyebrow_sync">SYNCHRONIZACE KNIHOVNY</string>
     <string name="onboarding_sync_title">Synchronizujte svou knihovnu</string>
     <string name="onboarding_sync_body">Udržujte své skladby, seznamy skladeb, alba a interprety aktualizované mezi Wave a YouTube Music.</string>
     <string name="onboarding_sync_auto">Automatická synchronizace</string>

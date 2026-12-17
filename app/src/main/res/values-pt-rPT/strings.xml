@@ -512,7 +512,7 @@
     <string name="sync_preview_ready_title">A sua biblioteca está pronta para sincronizar</string>
     <string name="sync_preview_activate">Ativar sincronização</string>
     <string name="sync_preview_keep_local">Mantenha a biblioteca local</string>
-    <string name="onboarding_eyebrow_sync">04 · SINCRONIZAÇÃO DE BIBLIOTECA</string>
+    <string name="onboarding_eyebrow_sync">SINCRONIZAÇÃO DE BIBLIOTECA</string>
     <string name="onboarding_sync_title">Sincronize a sua biblioteca</string>
     <string name="onboarding_sync_body">Mantenha as suas músicas, playlists, álbuns e artistas atualizados entre o Wave e o YouTube Music.</string>
     <string name="onboarding_sync_auto">Sincronização automática</string>
@@ -670,4 +670,6 @@
     <string name="audio_reason_provider">Uma fonte falhou ou devolveu um erro de acesso.</string>
     <string name="audio_info_source_only">Formato de entrada. A saída de áudio física não foi verificada.</string>
     <string name="onboarding_save_preferences">Guardar preferências</string>
+    <string name="rc_continue_without_sync">Continuar sem sincronizar</string>
+    <string name="rc_leave_unchanged">Sair sem alterar</string>
 </resources>

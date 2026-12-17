@@ -499,7 +499,7 @@
     <string name="sync_preview_ready_title">Thư viện của bạn đã sẵn sàng để đồng bộ hóa</string>
     <string name="sync_preview_activate">Bật đồng bộ hóa</string>
     <string name="sync_preview_keep_local">Giữ thư viện ở địa phương</string>
-    <string name="onboarding_eyebrow_sync">04 · ĐỒNG BỘ THƯ VIỆN</string>
+    <string name="onboarding_eyebrow_sync">ĐỒNG BỘ THƯ VIỆN</string>
     <string name="onboarding_sync_title">Đồng bộ hóa thư viện của bạn</string>
     <string name="onboarding_sync_body">Luôn cập nhật các bài hát, danh sách phát, album và nghệ sĩ của bạn giữa Wave và YouTube Music.</string>
     <string name="onboarding_sync_auto">Tự động đồng bộ hóa</string>

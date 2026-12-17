@@ -1268,6 +1268,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                     marketChosen = model.marketChosen,
                                     selectMarket = model::setMarket,
                                     onConnectGoogle = { open("ytm-login") },
+                                    revisiting = OnboardingPrefs.isCompleted(activity),
                                     initialAutoSync = initialAutoSync,
                                     initialHistory = initialHistory,
                                     onSaveSyncPreferences = model::setSyncPreferences,

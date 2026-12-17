@@ -499,7 +499,7 @@
     <string name="sync_preview_ready_title">ห้องสมุดของคุณพร้อมที่จะซิงค์แล้ว</string>
     <string name="sync_preview_activate">เปิดใช้งานการซิงค์</string>
     <string name="sync_preview_keep_local">ให้ห้องสมุดอยู่ในท้องถิ่น</string>
-    <string name="onboarding_eyebrow_sync">04 · ไลบรารีซิงค์</string>
+    <string name="onboarding_eyebrow_sync">ไลบรารีซิงค์</string>
     <string name="onboarding_sync_title">ซิงค์ห้องสมุดของคุณ</string>
     <string name="onboarding_sync_body">อัปเดตเพลง เพลย์ลิสต์ อัลบั้ม และศิลปินของคุณระหว่าง Wave และ YouTube Music</string>
     <string name="onboarding_sync_auto">ซิงค์อัตโนมัติ</string>

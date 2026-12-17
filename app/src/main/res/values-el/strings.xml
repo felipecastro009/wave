@@ -505,7 +505,7 @@
     <string name="sync_preview_ready_title">Η βιβλιοθήκη σας είναι έτοιμη για συγχρονισμό</string>
     <string name="sync_preview_activate">Ενεργοποίηση συγχρονισμού</string>
     <string name="sync_preview_keep_local">Διατηρήστε τη βιβλιοθήκη τοπική</string>
-    <string name="onboarding_eyebrow_sync">04 · ΣΥΓΧΡΟΝΙΣΜΟΣ ΒΙΒΛΙΟΘΗΚΩΝ</string>
+    <string name="onboarding_eyebrow_sync">ΣΥΓΧΡΟΝΙΣΜΟΣ ΒΙΒΛΙΟΘΗΚΩΝ</string>
     <string name="onboarding_sync_title">Συγχρονίστε τη βιβλιοθήκη σας</string>
     <string name="onboarding_sync_body">Διατηρήστε τα τραγούδια, τα playlist, τα άλμπουμ και τους καλλιτέχνες σας ενημερωμένα μεταξύ του Wave και του YouTube Music.</string>
     <string name="onboarding_sync_auto">Αυτόματος συγχρονισμός</string>

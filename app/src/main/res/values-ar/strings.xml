@@ -529,7 +529,7 @@
     <string name="sync_preview_ready_title">مكتبتك جاهزة للمزامنة</string>
     <string name="sync_preview_activate">تمكين المزامنة</string>
     <string name="sync_preview_keep_local">حافظ على المكتبة المحلية</string>
-    <string name="onboarding_eyebrow_sync">04 · مزامنة المكتبة</string>
+    <string name="onboarding_eyebrow_sync">مزامنة المكتبة</string>
     <string name="onboarding_sync_title">مزامنة مكتبتك</string>
     <string name="onboarding_sync_body">حافظ على تحديث أغانيك وقوائم التشغيل والألبومات والفنانين بين Wave وYouTube Music.</string>
     <string name="onboarding_sync_auto">المزامنة التلقائية</string>
@@ -699,4 +699,6 @@
     <string name="audio_reason_provider">فشل مصدر أو أرجع خطأ وصول.</string>
     <string name="audio_info_source_only">تنسيق الإدخال. لم يتم التحقق من خرج الصوت الفعلي.</string>
     <string name="onboarding_save_preferences">حفظ التفضيلات</string>
+    <string name="rc_continue_without_sync">المتابعة بدون مزامنة</string>
+    <string name="rc_leave_unchanged">المغادرة دون تغييرات</string>
 </resources>

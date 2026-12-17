@@ -512,7 +512,7 @@
     <string name="sync_preview_ready_title">Your library is ready to sync</string>
     <string name="sync_preview_activate">Enable sync</string>
     <string name="sync_preview_keep_local">Keep library local</string>
-    <string name="onboarding_eyebrow_sync">04 · LIBRARY SYNC</string>
+    <string name="onboarding_eyebrow_sync">LIBRARY SYNC</string>
     <string name="onboarding_sync_title">Sync your library</string>
     <string name="onboarding_sync_body">Keep your songs, playlists, albums and artists updated between Wave and YouTube Music.</string>
     <string name="onboarding_sync_auto">Automatic sync</string>
@@ -670,4 +670,6 @@
     <string name="muzo_state_credits_blocked">blocked</string>
     <string name="audio_info_source_only">Input format. Physical output is not verified.</string>
     <string name="onboarding_save_preferences">Save preferences</string>
+    <string name="rc_continue_without_sync">Continue without syncing</string>
+    <string name="rc_leave_unchanged">Leave without changes</string>
 </resources>

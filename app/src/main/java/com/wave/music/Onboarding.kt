@@ -116,6 +116,7 @@ internal fun OnboardingScreen(
     selectMarket: (String) -> Unit,
     onConnectGoogle: () -> Unit,
     onFinish: () -> Unit,
+    revisiting: Boolean = false,
     initialAutoSync: Boolean = false,
     initialHistory: Boolean = false,
     onSaveSyncPreferences: (Boolean, Boolean) -> Unit = { _, _ -> }
@@ -184,10 +185,11 @@ internal fun OnboardingScreen(
             }
         }
 
-        // Main Step Content
+        val isSyncFooter = signedIn == true && step == totalSteps - 1
+        // Let short final content hug its actions; overflowing content scrolls above a fixed footer.
         AnimatedContent(
             targetState = step,
-            modifier = Modifier.weight(1f).fillMaxWidth(),
+            modifier = Modifier.weight(1f, fill = !isSyncFooter).fillMaxWidth(),
             transitionSpec = {
                 if (MotionSystem.reducedMotion()) fadeIn(snap()) togetherWith fadeOut(snap())
                 else {
@@ -203,7 +205,7 @@ internal fun OnboardingScreen(
             label = "onboarding-step"
         ) { currentStep ->
             Column(
-                Modifier.fillMaxSize()
+                (if (isSyncFooter && currentStep == totalSteps - 1) Modifier.fillMaxWidth() else Modifier.fillMaxSize())
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 24.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp)
@@ -242,7 +244,6 @@ internal fun OnboardingScreen(
 
         // Keep both primary navigation actions in one row. The signed-in opt-out
         // has its own row so large text does not pull the back button off-axis.
-        val isSyncFooter = signedIn == true && step == totalSteps - 1
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -330,12 +331,12 @@ internal fun OnboardingScreen(
             if (isSyncFooter) {
                 TextButton(
                     onClick = {
-                        onSaveSyncPreferences(false, false)
+                        if (!revisiting) onSaveSyncPreferences(false, false)
                         onFinish()
                     },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                 ) {
-                    Text(stringResource(R.string.onboarding_configure_later), color = NeutralMuted)
+                    Text(stringResource(if (revisiting) R.string.rc_leave_unchanged else R.string.rc_continue_without_sync), color = NeutralMuted)
                 }
             }
         }

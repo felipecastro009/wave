@@ -505,7 +505,7 @@
     <string name="sync_preview_ready_title">Uw bibliotheek is klaar om te synchroniseren</string>
     <string name="sync_preview_activate">Schakel synchronisatie in</string>
     <string name="sync_preview_keep_local">Houd de bibliotheek lokaal</string>
-    <string name="onboarding_eyebrow_sync">04 · BIBLIOTHEEKSYNC</string>
+    <string name="onboarding_eyebrow_sync">BIBLIOTHEEKSYNC</string>
     <string name="onboarding_sync_title">Synchroniseer uw bibliotheek</string>
     <string name="onboarding_sync_body">Houd je nummers, afspeellijsten, albums en artiesten up-to-date tussen Wave en YouTube Music.</string>
     <string name="onboarding_sync_auto">Automatische synchronisatie</string>

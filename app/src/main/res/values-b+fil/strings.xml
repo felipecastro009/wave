@@ -505,7 +505,7 @@
     <string name="sync_preview_ready_title">Handa nang mag-sync ang iyong library</string>
     <string name="sync_preview_activate">Paganahin ang pag-sync</string>
     <string name="sync_preview_keep_local">Panatilihing lokal ang library</string>
-    <string name="onboarding_eyebrow_sync">04 · LIBRARY SYNC</string>
+    <string name="onboarding_eyebrow_sync">LIBRARY SYNC</string>
     <string name="onboarding_sync_title">I-sync ang iyong library</string>
     <string name="onboarding_sync_body">Panatilihing updated ang iyong mga kanta, playlist, album at artist sa pagitan ng Wave at YouTube Music.</string>
     <string name="onboarding_sync_auto">Awtomatikong pag-sync</string>

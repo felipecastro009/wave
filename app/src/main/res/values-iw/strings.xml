@@ -511,7 +511,7 @@
     <string name="sync_preview_ready_title">הספרייה שלך מוכנה לסנכרון</string>
     <string name="sync_preview_activate">אפשר סנכרון</string>
     <string name="sync_preview_keep_local">שמור על ספרייה מקומית</string>
-    <string name="onboarding_eyebrow_sync">04 · סינכרון הספרייה</string>
+    <string name="onboarding_eyebrow_sync">סינכרון הספרייה</string>
     <string name="onboarding_sync_title">סנכרן את הספרייה שלך</string>
     <string name="onboarding_sync_body">עדכן את השירים, הפלייליסטים, האלבומים והאמנים שלך בין Wave ל-YouTube Music.</string>
     <string name="onboarding_sync_auto">סנכרון אוטומטי</string>

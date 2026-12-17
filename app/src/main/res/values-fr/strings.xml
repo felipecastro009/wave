@@ -511,7 +511,7 @@
     <string name="sync_preview_ready_title">Votre bibliothèque est prête à être synchronisée</string>
     <string name="sync_preview_activate">Activer la synchronisation</string>
     <string name="sync_preview_keep_local">Gardez la bibliothèque locale</string>
-    <string name="onboarding_eyebrow_sync">04 · SYNCHRONISATION DE LA BIBLIOTHÈQUE</string>
+    <string name="onboarding_eyebrow_sync">SYNCHRONISATION DE LA BIBLIOTHÈQUE</string>
     <string name="onboarding_sync_title">Synchronisez votre bibliothèque</string>
     <string name="onboarding_sync_body">Gardez vos chansons, playlists, albums et artistes à jour entre Wave et YouTube Music.</string>
     <string name="onboarding_sync_auto">Synchronisation automatique</string>

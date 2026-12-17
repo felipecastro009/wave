@@ -505,7 +505,7 @@
     <string name="sync_preview_ready_title">আপনার লাইব্রেরি সিঙ্ক করার জন্য প্রস্তুত</string>
     <string name="sync_preview_activate">সিঙ্ক সক্ষম করুন</string>
     <string name="sync_preview_keep_local">লাইব্রেরি স্থানীয় রাখুন</string>
-    <string name="onboarding_eyebrow_sync">04 · লাইব্রেরি সিঙ্ক</string>
+    <string name="onboarding_eyebrow_sync">লাইব্রেরি সিঙ্ক</string>
     <string name="onboarding_sync_title">আপনার লাইব্রেরি সিঙ্ক করুন</string>
     <string name="onboarding_sync_body">Wave এবং YouTube Music-এর মধ্যে আপনার গান, প্লেলিস্ট, অ্যালবাম এবং শিল্পীদের আপডেট রাখুন।</string>
     <string name="onboarding_sync_auto">স্বয়ংক্রিয় সিঙ্ক</string>

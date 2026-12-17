@@ -499,7 +499,7 @@
     <string name="sync_preview_ready_title">Pustaka anda sedia untuk disegerakkan</string>
     <string name="sync_preview_activate">Dayakan penyegerakan</string>
     <string name="sync_preview_keep_local">Kekalkan perpustakaan setempat</string>
-    <string name="onboarding_eyebrow_sync">04 · SEGERAKAN PERPUSTAKAAN</string>
+    <string name="onboarding_eyebrow_sync">SEGERAKAN PERPUSTAKAAN</string>
     <string name="onboarding_sync_title">Segerakkan pustaka anda</string>
     <string name="onboarding_sync_body">Pastikan lagu, senarai main, album dan artis anda dikemas kini antara Wave dan YouTube Music.</string>
     <string name="onboarding_sync_auto">Penyegerakan automatik</string>

@@ -499,7 +499,7 @@
     <string name="sync_preview_ready_title">라이브러리를 동기화할 준비가 되었습니다.</string>
     <string name="sync_preview_activate">동기화 활성화</string>
     <string name="sync_preview_keep_local">도서관을 로컬로 유지</string>
-    <string name="onboarding_eyebrow_sync">04 · 라이브러리 동기화</string>
+    <string name="onboarding_eyebrow_sync">라이브러리 동기화</string>
     <string name="onboarding_sync_title">라이브러리 동기화</string>
     <string name="onboarding_sync_body">Wave와 YouTube Music 간에 노래, 재생목록, 앨범, 아티스트를 최신 상태로 유지하세요.</string>
     <string name="onboarding_sync_auto">자동 동기화</string>

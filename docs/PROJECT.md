@@ -815,3 +815,6 @@ O toque no progresso chama `MusicModel.seek(fraction)` → `TransportPlaybackEng
 
 ### RC privada · cartão de conta e sessão
 O botão de autenticação desce quando a largura tipográfica é insuficiente. A linha de sessão privada é um único interruptor nomeado. Nenhuma alteração no armazenamento ou autenticação.
+
+### RC privada · intenção no onboarding
+Sair sem alterar não grava preferências ao reabrir; continuar sem sincronizar é a recusa explícita inicial. No passo final curto, o rodapé acompanha o conteúdo; em alturas limitadas, o conteúdo rola e os controles mantêm espaço.

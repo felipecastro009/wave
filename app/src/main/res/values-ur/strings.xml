@@ -505,7 +505,7 @@
     <string name="sync_preview_ready_title">آپ کی لائبریری مطابقت پذیری کے لیے تیار ہے۔</string>
     <string name="sync_preview_activate">مطابقت پذیری کو فعال کریں۔</string>
     <string name="sync_preview_keep_local">لائبریری کو مقامی رکھیں</string>
-    <string name="onboarding_eyebrow_sync">04 · لائبریری سنک</string>
+    <string name="onboarding_eyebrow_sync">لائبریری سنک</string>
     <string name="onboarding_sync_title">اپنی لائبریری کو ہم آہنگ کریں۔</string>
     <string name="onboarding_sync_body">Wave اور YouTube Music کے درمیان اپنے گانوں، پلے لسٹس، البمز اور فنکاروں کو اپ ڈیٹ رکھیں۔</string>
     <string name="onboarding_sync_auto">خودکار مطابقت پذیری</string>

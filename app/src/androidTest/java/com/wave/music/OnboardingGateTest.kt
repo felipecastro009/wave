@@ -76,7 +76,7 @@ class OnboardingGateTest {
             history.performScrollTo().assertIsNotEnabled().assertIsOff()
             auto.performScrollTo().performClick()
             history.performScrollTo().assertIsEnabled().assertIsOff().performClick().assertIsOn()
-            label(c, R.string.onboarding_configure_later).performClick()
+            label(c, R.string.rc_continue_without_sync).performClick()
             assertSaved(false, false)
         }
 
@@ -89,6 +89,18 @@ class OnboardingGateTest {
         assertNull(SyncPreferences.autoDecision(preferences, "qa-onboarding-other-account"))
     }
 
+    @Test fun leaveReopenedBothOnUnchanged() = verifyLeave(true, true)
+    @Test fun leaveReopenedAutoOnlyUnchanged() = verifyLeave(true, false)
+    @Test fun leaveReopenedBothOffUnchanged() = verifyLeave(false, false)
+    private fun verifyLeave(auto: Boolean, history: Boolean) {
+        val c = start(true, 1f, 384, ThemeMode.Light, "pt-BR", auto, history, true)
+        advance(c, true, "reopened")
+        compose.onNodeWithContentDescription(c.getString(R.string.onboarding_sync_auto)).performScrollTo().performClick()
+        label(c, R.string.rc_leave_unchanged).performClick()
+        assertTrue(sync.isEmpty()); assertEquals(1, finish.size)
+        assertEquals(auto, SyncPreferences.autoDecision(preferences, scope))
+        assertEquals(history, SyncPreferences.historyEnabled(preferences, scope))
+    }
     private fun assertSaved(auto: Boolean, history: Boolean) {
         assertEquals(listOf(auto to history), sync)
         assertEquals(1, finish.size)
@@ -106,7 +118,7 @@ class OnboardingGateTest {
     private fun assertFooter(c: Context, rtl: Boolean = false) {
         val back = compose.onNodeWithContentDescription(c.getString(R.string.back)).assertIsDisplayed().assertHasClickAction()
         val primary = primary(c).assertIsDisplayed().assertHasClickAction()
-        val later = label(c, R.string.onboarding_configure_later).assertIsDisplayed().assertHasClickAction()
+        val later = label(c, R.string.rc_continue_without_sync).assertIsDisplayed().assertHasClickAction()
         val a = back.fetchSemanticsNode().boundsInRoot
         val b = primary.fetchSemanticsNode().boundsInRoot
         val d = later.fetchSemanticsNode().boundsInRoot
@@ -153,9 +165,10 @@ class OnboardingGateTest {
         }
     }
     private fun start(signed: Boolean, font: Float, width: Int, theme: ThemeMode, language: String,
-                      initialAuto: Boolean = false, initialHistory: Boolean = false): Context {
+                      initialAuto: Boolean = false, initialHistory: Boolean = false, revisiting: Boolean = false): Context {
         require(compose.activity.packageName == "com.wave.music.synctest")
         preferences.edit().clear().commit()
+        if (revisiting) { SyncPreferences.setAuto(preferences, scope, initialAuto); SyncPreferences.setHistory(preferences, scope, initialHistory) }
         val loc = Locale.forLanguageTag(language)
         val config = Configuration(compose.activity.resources.configuration).apply {
             setLocale(loc); setLayoutDirection(loc)
@@ -171,7 +184,7 @@ class OnboardingGateTest {
                         OnboardingScreen(compose.activity, themeChoice.value, { themeChoice.value = it },
                             signed, if (signed) AccountProfile("Conta fictícia") else null,
                             "BR", true, {}, { connectionRequests++ }, { finish += Unit },
-                            initialAutoSync = initialAuto, initialHistory = initialHistory,
+                            revisiting = revisiting, initialAutoSync = initialAuto, initialHistory = initialHistory,
                             onSaveSyncPreferences = { auto, history ->
                                 SyncPreferences.setAuto(preferences, scope, auto)
                                 SyncPreferences.setHistory(preferences, scope, history)

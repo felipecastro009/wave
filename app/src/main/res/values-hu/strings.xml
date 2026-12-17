@@ -505,7 +505,7 @@
     <string name="sync_preview_ready_title">Könyvtára készen áll a szinkronizálásra</string>
     <string name="sync_preview_activate">Szinkronizálás engedélyezése</string>
     <string name="sync_preview_keep_local">Tartsa helyben a könyvtárat</string>
-    <string name="onboarding_eyebrow_sync">04 · KÖNYVTÁR SZINK</string>
+    <string name="onboarding_eyebrow_sync">KÖNYVTÁR SZINK</string>
     <string name="onboarding_sync_title">Szinkronizálja könyvtárát</string>
     <string name="onboarding_sync_body">Tartsa naprakészen dalait, lejátszási listáit, albumait és előadóit a Wave és a YouTube Music között.</string>
     <string name="onboarding_sync_auto">Automatikus szinkronizálás</string>

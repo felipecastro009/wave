@@ -499,7 +499,7 @@
     <string name="sync_preview_ready_title">Perpustakaan Anda siap disinkronkan</string>
     <string name="sync_preview_activate">Aktifkan sinkronisasi</string>
     <string name="sync_preview_keep_local">Jaga agar perpustakaan tetap lokal</string>
-    <string name="onboarding_eyebrow_sync">04 · SINKRONISASI PERPUSTAKAAN</string>
+    <string name="onboarding_eyebrow_sync">SINKRONISASI PERPUSTAKAAN</string>
     <string name="onboarding_sync_title">Sinkronkan perpustakaan Anda</string>
     <string name="onboarding_sync_body">Selalu perbarui lagu, playlist, album, dan artis Anda antara Wave dan YouTube Music.</string>
     <string name="onboarding_sync_auto">Sinkronisasi otomatis</string>

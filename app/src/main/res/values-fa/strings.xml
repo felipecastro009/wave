@@ -505,7 +505,7 @@
     <string name="sync_preview_ready_title">کتابخانه شما آماده همگام سازی است</string>
     <string name="sync_preview_activate">همگام سازی را فعال کنید</string>
     <string name="sync_preview_keep_local">کتابخانه را محلی نگه دارید</string>
-    <string name="onboarding_eyebrow_sync">04 · همگام سازی کتابخانه</string>
+    <string name="onboarding_eyebrow_sync">همگام سازی کتابخانه</string>
     <string name="onboarding_sync_title">کتابخانه خود را همگام کنید</string>
     <string name="onboarding_sync_body">آهنگ‌ها، فهرست‌های پخش، آلبوم‌ها و هنرمندان خود را بین Wave و YouTube Music به‌روز نگه دارید.</string>
     <string name="onboarding_sync_auto">همگام سازی خودکار</string>

@@ -505,7 +505,7 @@
     <string name="sync_preview_ready_title">Kitaplığınız senkronize edilmeye hazır</string>
     <string name="sync_preview_activate">Senkronizasyonu etkinleştir</string>
     <string name="sync_preview_keep_local">Kütüphaneyi yerel tutun</string>
-    <string name="onboarding_eyebrow_sync">04 · KÜTÜPHANE SENKRONİZASYONU</string>
+    <string name="onboarding_eyebrow_sync">KÜTÜPHANE SENKRONİZASYONU</string>
     <string name="onboarding_sync_title">Kitaplığınızı senkronize edin</string>
     <string name="onboarding_sync_body">Wave ve YouTube Music arasında şarkılarınızı, çalma listelerinizi, albümlerinizi ve sanatçılarınızı güncel tutun.</string>
     <string name="onboarding_sync_auto">Otomatik senkronizasyon</string>

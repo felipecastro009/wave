@@ -505,7 +505,7 @@
     <string name="sync_preview_ready_title">आपकी लाइब्रेरी सिंक करने के लिए तैयार है</string>
     <string name="sync_preview_activate">समन्वयन सक्षम करें</string>
     <string name="sync_preview_keep_local">लाइब्रेरी को स्थानीय रखें</string>
-    <string name="onboarding_eyebrow_sync">04 · लाइब्रेरी सिंक</string>
+    <string name="onboarding_eyebrow_sync">लाइब्रेरी सिंक</string>
     <string name="onboarding_sync_title">अपनी लाइब्रेरी सिंक करें</string>
     <string name="onboarding_sync_body">वेव और यूट्यूब म्यूजिक के बीच अपने गाने, प्लेलिस्ट, एल्बम और कलाकारों को अपडेट रखें।</string>
     <string name="onboarding_sync_auto">स्वचालित समन्वयन</string>
