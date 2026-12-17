@@ -26,7 +26,8 @@ internal object RadioGenerator {
         existingQueue: List<Track> = emptyList(),
         dislikedIds: Set<String> = emptySet(),
         earlySkippedIds: Set<String> = emptySet(),
-        limit: Int = 25
+        limit: Int = 25,
+        recordingNoveltyOptIn: Boolean = false
     ): List<Track> = coroutineScope {
         val validSeeds = seeds.filter { it.available && !it.isPodcast && it.id.startsWith(YTM_PREFIX) }
             .distinctBy(Track::id).take(5)
@@ -63,7 +64,9 @@ internal object RadioGenerator {
             dislikedIds = dislikedIds,
             earlySkippedIds = earlySkippedIds,
             discoveryRatio = discoveryRatio,
-            limit = limit
+            limit = limit,
+            confirmedRecordingNovelty = recordingNoveltyOptIn && BuildConfig.DEBUG && BuildConfig.QA_AUDIT &&
+                mode == RadioMode.Discovery
         )
     }
 }

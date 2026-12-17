@@ -225,18 +225,33 @@ internal object UserTasteProfile {
         dislikedIds: Set<String>,
         earlySkippedIds: Set<String> = emptySet(),
         discoveryRatio: Float = 0.45f,
-        limit: Int = 20
+        limit: Int = 20,
+        confirmedRecordingNovelty: Boolean = false
     ): List<Track> {
         if (candidates.isEmpty()) return emptyList()
         val artistScore = insights.topArtists.associate { it.artistKey to it.combined }
         val maxArtist = artistScore.values.maxOrNull()?.coerceAtLeast(1f) ?: 1f
         val playedTrackIds = insights.topTracks.mapTo(HashSet()) { it.trackId }
         val clampedDiscovery = discoveryRatio.coerceIn(0f, 1f)
+        val recordedDurations = if (confirmedRecordingNovelty) {
+            val positiveTrackIds = insights.topTracks.asSequence()
+                .filter { it.combined > 0f && it.playCount > 0 }
+                .map(TrackAffinity::trackId).toHashSet()
+            observedRecordingDurations(candidates, positiveTrackIds)
+        } else emptyMap()
+
+        // Variant parsing is linear in the opted-in pool, not repeated by the sort comparator.
+        val knownAlternates = if (recordedDurations.isEmpty()) emptySet() else candidates.asSequence()
+            .filter { track ->
+                track.seconds > 0 && recordedDurations[recordingKeys(track)]?.any {
+                    kotlin.math.abs(track.seconds - it) <= RECORDING_DURATION_TOLERANCE_SECONDS
+                } == true
+            }.toHashSet()
 
         val scored = candidates.sortedByDescending { track ->
             val key = DiversityEngine.primaryArtistKey(track)
             val familiarity = ((artistScore[key] ?: 0f) / maxArtist).coerceIn(0f, 1f)
-            val novelty = if (track.id in playedTrackIds) 0.15f else 1.0f
+            val novelty = if (track.id in playedTrackIds || track in knownAlternates) 0.15f else 1.0f
             (familiarity * (1f - clampedDiscovery)) + (novelty * clampedDiscovery)
         }
 
@@ -247,5 +262,27 @@ internal object UserTasteProfile {
             earlySkippedIds = earlySkippedIds,
             limit = limit
         )
+    }
+
+    /**
+     * Only existing candidate data can identify a different upload of a played recording.
+     * No guesses when the known upload is missing, duration is unknown, or provider metadata
+     * disagrees for the same ID. Version qualifiers remain part of the recording key.
+     */
+    private fun observedRecordingDurations(
+        candidates: List<Track>,
+        playedTrackIds: Set<String>
+    ): Map<RecordingKeys, List<Int>> {
+        if (playedTrackIds.isEmpty()) return emptyMap()
+        return candidates.asSequence().filter { it.id in playedTrackIds && it.available && !it.isPodcast }
+            .groupBy(Track::id).values.mapNotNull { entries ->
+                val reference = entries.first()
+                val keys = recordingKeys(reference)
+                if (keys.title.isBlank() || keys.artist.isBlank() || reference.seconds <= 0 ||
+                    entries.any { it.seconds <= 0 || recordingKeys(it) != keys ||
+                        kotlin.math.abs(it.seconds - reference.seconds) > RECORDING_DURATION_TOLERANCE_SECONDS }) {
+                    null
+                } else keys to reference.seconds
+            }.groupBy({ it.first }, { it.second })
     }
 }
