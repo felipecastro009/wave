@@ -812,3 +812,6 @@ O toque no progresso chama `MusicModel.seek(fraction)` → `TransportPlaybackEng
 - Nunca rodar `connectedDebugAndroidTest` no celular principal sem consentimento explícito e ciência de que o Gradle desinstala o app e apaga os dados locais; o Wave tem `allowBackup=false`. Preferir cópia, perfil descartável ou backup verificado antes.
 - Cada mudança entra em um commit, com este documento atualizado no mesmo commit.
 - Reproduzir o defeito antes de corrigir; confirmar com evidência (log do aparelho, captura) em vez de supor.
+
+### RC privada · cartão de conta e sessão
+O botão de autenticação desce quando a largura tipográfica é insuficiente. A linha de sessão privada é um único interruptor nomeado. Nenhuma alteração no armazenamento ou autenticação.

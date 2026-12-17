@@ -33,6 +33,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -246,11 +249,11 @@ internal object AppLanguages {
                     val privateSession by model.privateSession.collectAsStateWithLifecycle()
                     SettingsSection(stringResource(R.string.settings_account_sync), index = accountIdx) {
                         Column {
-                            Row(
-                                Modifier.fillMaxWidth().padding(16.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(14.dp)
-                            ) {
+                            BoxWithConstraints(Modifier.fillMaxWidth().padding(16.dp)) {
+                                val stack = maxWidth < 440.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+                                val identity: @Composable () -> Unit = {
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Box(
                                     Modifier.size(44.dp).clip(CircleShape)
                                         .background(if (isSignedIn) Neutral.selected else Neutral.surface),
@@ -273,17 +276,20 @@ internal object AppLanguages {
                                         color = Neutral.ink,
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
+                                        maxLines = 2,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
                                         profileHandle ?: stringResource(if (isSignedIn) R.string.ytm_signed_in else R.string.ytm_signed_out),
                                         color = NeutralMuted,
                                         style = MaterialTheme.typography.bodySmall,
-                                        maxLines = 1,
+                                        maxLines = 2,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
+                                    }
+                                }
+                                val action: @Composable () -> Unit = {
                                 FilledTonalButton(
                                     onClick = {
                                         haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
@@ -296,10 +302,18 @@ internal object AppLanguages {
                                 ) {
                                     Text(stringResource(if (isSignedIn) R.string.ytm_sign_out else R.string.ytm_sign_in))
                                 }
+                                }
+                                if (stack) Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    identity(); action()
+                                } else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                    Box(Modifier.weight(1f)) { identity() }; action()
+                                }
                             }
                             SettingsDivider()
                             Row(
-                                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                                Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                    .toggleable(value = privateSession, role = Role.Switch, onValueChange = model::setPrivateSession)
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(14.dp)
                             ) {
@@ -319,7 +333,7 @@ internal object AppLanguages {
                                 }
                                 Switch(
                                     checked = privateSession,
-                                    onCheckedChange = { model.setPrivateSession(it) },
+                                    onCheckedChange = null,
                                     colors = settingsSwitchColors()
                                 )
                             }
