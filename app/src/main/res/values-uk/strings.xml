@@ -680,4 +680,5 @@
     <string name="audio_reason_no_lossless">У перевірених джерелах не знайдено версії без втрат.</string>
     <string name="audio_reason_provider">Джерело не відповіло або повернуло помилку доступу.</string>
     <string name="audio_info_source_only">Вхідний формат. Фізичний аудіовихід не перевірено.</string>
+    <item type="string" name="onboarding_save_preferences">@string/scrobbling_save</item>
 </resources>

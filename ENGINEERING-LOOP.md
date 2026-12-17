@@ -89,3 +89,23 @@ Ao concluir uma rodada, informe o que mudou, testes executados e pendentes, evid
 - Combine o fluxo de engenharia com estados ENGINEERING-PENDING/PASS/FAIL e o fluxo físico com DEVICE-PENDING/PASS/FAIL; acompanhe RELEASE-BLOCKED/READY separadamente. Um ENGINEERING-PASS permite usar a candidata como base provisória. Não libera publicação, validação física ou mudanças condicionadas ao hardware.
 - L3 separa PCM processado, resultado observado no sink e som de saída. Para visual, congele configuração/fixture, selecione matriz reduzida ou ampla conforme o checkpoint e só atualize referências com aprovação. Para duração, use mídia e rede locais, seeds determinísticas e volume conforme capacidade medida; nenhuma chamada de IA por repetição.
 - Sempre faça prévia de limpeza, contabilize por arquivo físico sem seguir links para fora da raiz e preserve controles, estudos ativos, evidências finais e qualquer recurso externo. Temporários só removíveis depois de confirmar origem; logs/capturas intermediários têm retenção inicial de sete dias; builds intermediários, três por variante.
+
+## Gate obrigatório de onboarding para APK privado
+
+Antes de empacotar nova candidata privada, execute as duas rodadas do gate de onboarding
+com os mesmos hashes do app de QA e de instrumentação. Execute só em AVD Wave explicitamente
+nomeado e offline; não use OPPO, login, conta real ou transportes externos. A tela real é
+montada com conta fictícia no processo de instrumentação. Nenhum bypass ou fixture de login
+é incluído no APK de avaliação.
+
+```bash
+WAVE_REAL_PLAYBACK=0 WAVE_YTM_PILOT=0 ./gradlew --offline -PwaveSyncTest=true :app:assembleDebug :app:assembleDebugAndroidTest
+python3 qa/onboarding-gate.py --serial emulator-NNNN --rounds 2 --out /caminho/privado/rodada-nova
+```
+
+Exija sete casos por rodada: fluxo de quatro etapas em claro, compacto/escuro e árabe RTL;
+fluxo anônimo de três etapas; salvar opt-out; histórico subordinado a auto-sync, com opção
+configurar depois; opt-in isolado. Conserve capturas, estado, área de toque, ordem geométrica e
+hashes. Isso não substitui TalkBack físico, reautenticação ou verificação de rede de sincronização.
+Confira a identidade do APK privado, assinatura e upgrade incremental preservando a marca de
+conclusão do onboarding antes de entregá-lo. Sem validação física GO, ele permanece só para avaliação.

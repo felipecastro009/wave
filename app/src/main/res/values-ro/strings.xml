@@ -671,4 +671,5 @@
     <string name="audio_reason_no_lossless">Nu a fost găsită nicio versiune fără pierderi în sursele consultate.</string>
     <string name="audio_reason_provider">O sursă a eșuat sau a returnat o eroare de acces.</string>
     <string name="audio_info_source_only">Format de intrare. Ieșirea audio fizică nu a fost verificată.</string>
+    <item type="string" name="onboarding_save_preferences">@string/scrobbling_save</item>
 </resources>

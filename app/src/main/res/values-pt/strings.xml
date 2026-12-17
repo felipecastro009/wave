@@ -668,4 +668,5 @@
     <string name="audio_reason_no_lossless">Nenhuma versão sem perdas foi encontrada nas fontes consultadas.</string>
     <string name="audio_reason_provider">Uma fonte falhou ou retornou um erro de acesso.</string>
     <string name="audio_info_source_only">Formato de entrada. A saída de áudio física não foi verificada.</string>
+    <string name="onboarding_save_preferences">Salvar preferências</string>
 </resources>

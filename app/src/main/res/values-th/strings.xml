@@ -656,4 +656,5 @@
     <string name="audio_reason_no_lossless">ไม่พบเวอร์ชันแบบไม่สูญเสียในแหล่งที่ตรวจสอบ</string>
     <string name="audio_reason_provider">แหล่งเสียงล้มเหลวหรือส่งข้อผิดพลาดการเข้าถึง</string>
     <string name="audio_info_source_only">รูปแบบอินพุต ยังไม่ได้ตรวจสอบเอาต์พุตเสียงจริง</string>
+    <item type="string" name="onboarding_save_preferences">@string/scrobbling_save</item>
 </resources>

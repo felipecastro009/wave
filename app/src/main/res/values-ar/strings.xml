@@ -698,4 +698,5 @@
     <string name="audio_reason_no_lossless">لم يتم العثور على نسخة بدون فقدان للجودة في المصادر التي تمت الرجوع إليها.</string>
     <string name="audio_reason_provider">فشل مصدر أو أرجع خطأ وصول.</string>
     <string name="audio_info_source_only">تنسيق الإدخال. لم يتم التحقق من خرج الصوت الفعلي.</string>
+    <string name="onboarding_save_preferences">حفظ التفضيلات</string>
 </resources>

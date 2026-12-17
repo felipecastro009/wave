@@ -656,4 +656,5 @@
     <string name="audio_reason_no_lossless">Không tìm thấy phiên bản không mất dữ liệu trong các nguồn đã kiểm tra.</string>
     <string name="audio_reason_provider">Một nguồn đã thất bại hoặc trả về lỗi truy cập.</string>
     <string name="audio_info_source_only">Định dạng đầu vào. Chưa xác minh đầu ra âm thanh thực tế.</string>
+    <item type="string" name="onboarding_save_preferences">@string/scrobbling_save</item>
 </resources>

@@ -668,4 +668,5 @@
     <string name="audio_reason_no_lossless">Aucune version sans perte n’a été trouvée dans les sources consultées.</string>
     <string name="audio_reason_provider">Une source a échoué ou a renvoyé une erreur d\'accès.</string>
     <string name="audio_info_source_only">Format d’entrée. La sortie audio physique n’a pas été vérifiée.</string>
+    <item type="string" name="onboarding_save_preferences">@string/scrobbling_save</item>
 </resources>

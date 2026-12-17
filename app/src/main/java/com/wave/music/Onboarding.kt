@@ -79,6 +79,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -238,99 +240,102 @@ internal fun OnboardingScreen(
             }
         }
 
-        // Bottom Navigation Bar
-        Row(
-            Modifier.fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        // Keep both primary navigation actions in one row. The signed-in opt-out
+        // has its own row so large text does not pull the back button off-axis.
+        val isSyncFooter = signedIn == true && step == totalSteps - 1
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            if (step > 0) {
-                OutlinedButton(
-                    onClick = {
-                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        step -= 1
-                    },
-                    modifier = Modifier.size(54.dp),
-                    shape = CircleShape,
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Neutral.ink.copy(alpha = .14f))
-                ) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), Modifier.size(20.dp), Neutral.ink)
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                if (step > 0) {
+                    OutlinedButton(
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            step -= 1
+                        },
+                        modifier = Modifier.size(54.dp),
+                        shape = CircleShape,
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Neutral.ink.copy(alpha = .14f))
+                    ) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), Modifier.size(20.dp), Neutral.ink)
+                    }
                 }
-            }
-            if (step < totalSteps - 1) {
-                Button(
-                    onClick = {
-                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                        if (step == 1) selectMarket(pendingMarket)
-                        step += 1
-                    },
-                    modifier = Modifier.weight(1f).heightIn(min = 54.dp),
-                    shape = RoundedCornerShape(RadiusTokens.pill),
-                    colors = ButtonDefaults.buttonColors(containerColor = Neutral.accent, contentColor = Neutral.onAccent)
-                ) {
-                    Text(
-                        stringResource(if (step == 0) R.string.onboarding_start else R.string.onboarding_next),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Icon(Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.size(18.dp))
-                }
-            } else if (signedIn == true) {
-                Column(
-                    Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
+                if (step < totalSteps - 1) {
                     Button(
                         onClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                            onSaveSyncPreferences(autoSyncChoice, autoSyncChoice && historyChoice)
-                            onFinish()
+                            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                            if (step == 1) selectMarket(pendingMarket)
+                            step += 1
                         },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = 54.dp),
                         shape = RoundedCornerShape(RadiusTokens.pill),
                         colors = ButtonDefaults.buttonColors(containerColor = Neutral.accent, contentColor = Neutral.onAccent)
                     ) {
                         Text(
-                            stringResource(R.string.onboarding_next),
+                            stringResource(if (step == 0) R.string.onboarding_start else R.string.onboarding_next),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold
                         )
                         Spacer(Modifier.width(8.dp))
                         Icon(Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.size(18.dp))
                     }
-                    TextButton(
+                } else if (signedIn == true) {
+                    Button(
                         onClick = {
-                            onSaveSyncPreferences(false, false)
+                            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                            onSaveSyncPreferences(autoSyncChoice, autoSyncChoice && historyChoice)
                             onFinish()
                         },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        modifier = Modifier.weight(1f).heightIn(min = 54.dp),
+                        shape = RoundedCornerShape(RadiusTokens.pill),
+                        colors = ButtonDefaults.buttonColors(containerColor = Neutral.accent, contentColor = Neutral.onAccent)
                     ) {
-                        Text(stringResource(R.string.onboarding_configure_later), color = NeutralMuted)
+                        Text(
+                            stringResource(R.string.onboarding_save_preferences),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Icon(Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.size(18.dp))
+                    }
+                } else {
+                    Button(
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                            onFinish()
+                        },
+                        modifier = Modifier.weight(1f).heightIn(min = 54.dp),
+                        shape = RoundedCornerShape(RadiusTokens.pill),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Neutral.container,
+                            contentColor = Neutral.ink
+                        )
+                    ) {
+                        Text(
+                            stringResource(R.string.onboarding_continue_without_account),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Icon(Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.size(18.dp))
                     }
                 }
-            } else {
-                Button(
+            }
+            if (isSyncFooter) {
+                TextButton(
                     onClick = {
-                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                        onSaveSyncPreferences(false, false)
                         onFinish()
                     },
-                    modifier = Modifier.weight(1f).heightIn(min = 54.dp),
-                    shape = RoundedCornerShape(RadiusTokens.pill),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Neutral.container,
-                        contentColor = Neutral.ink
-                    )
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                 ) {
-                    Text(
-                        stringResource(R.string.onboarding_continue_without_account),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Icon(Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.size(18.dp))
+                    Text(stringResource(R.string.onboarding_configure_later), color = NeutralMuted)
                 }
             }
         }
@@ -663,7 +668,9 @@ private fun SyncStep(
                         lineHeight = 20.sp
                     )
                 }
+                val label = stringResource(R.string.onboarding_sync_auto)
                 Switch(
+                    modifier = Modifier.semantics { contentDescription = label },
                     checked = autoSync,
                     onCheckedChange = onAutoSyncChange,
                     colors = switchColors
@@ -688,7 +695,9 @@ private fun SyncStep(
                         lineHeight = 20.sp
                     )
                 }
+                val label = stringResource(R.string.sync_history_title)
                 Switch(
+                    modifier = Modifier.semantics { contentDescription = label },
                     checked = autoSync && historyEnabled,
                     enabled = autoSync,
                     onCheckedChange = onHistoryChange,

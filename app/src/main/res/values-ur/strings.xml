@@ -662,4 +662,5 @@
     <string name="audio_reason_no_lossless">جانچے گئے ذرائع میں بغیر نقصان والا ورژن نہیں ملا۔</string>
     <string name="audio_reason_provider">کوئی ذریعہ ناکام ہوا یا رسائی کی خرابی دی۔</string>
     <string name="audio_info_source_only">ان پٹ فارمیٹ۔ اصل آڈیو آؤٹ پٹ کی تصدیق نہیں ہوئی۔</string>
+    <item type="string" name="onboarding_save_preferences">@string/scrobbling_save</item>
 </resources>

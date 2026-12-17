@@ -656,4 +656,5 @@
     <string name="audio_reason_no_lossless">조회한 소스에서 무손실 버전을 찾지 못했습니다.</string>
     <string name="audio_reason_provider">소스가 실패했거나 액세스 오류를 반환했습니다.</string>
     <string name="audio_info_source_only">입력 형식입니다. 실제 오디오 출력은 확인되지 않았습니다.</string>
+    <item type="string" name="onboarding_save_preferences">@string/scrobbling_save</item>
 </resources>

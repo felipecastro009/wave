@@ -662,4 +662,5 @@
     <string name="audio_reason_no_lossless">Ingen förlustfri version hittades i de undersökta källorna.</string>
     <string name="audio_reason_provider">En källa misslyckades eller returnerade ett åtkomstfel.</string>
     <string name="audio_info_source_only">Ingångsformat. Den fysiska ljudutgången har inte verifierats.</string>
+    <item type="string" name="onboarding_save_preferences">@string/scrobbling_save</item>
 </resources>

@@ -656,4 +656,5 @@
     <string name="audio_reason_no_lossless">Tiada versi tanpa kehilangan ditemui dalam sumber yang dirujuk.</string>
     <string name="audio_reason_provider">Sumber gagal atau mengembalikan ralat akses.</string>
     <string name="audio_info_source_only">Format input. Output audio fizikal belum disahkan.</string>
+    <item type="string" name="onboarding_save_preferences">@string/scrobbling_save</item>
 </resources>

@@ -662,4 +662,5 @@
     <string name="audio_reason_no_lossless">A megtekintett forrásokban nem található veszteségmentes verzió.</string>
     <string name="audio_reason_provider">Egy forrás meghibásodott, vagy hozzáférési hibát jelzett.</string>
     <string name="audio_info_source_only">Bemeneti formátum. A fizikai hangkimenet nincs ellenőrizve.</string>
+    <item type="string" name="onboarding_save_preferences">@string/scrobbling_save</item>
 </resources>

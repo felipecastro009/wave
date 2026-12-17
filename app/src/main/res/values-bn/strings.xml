@@ -662,4 +662,5 @@
     <string name="audio_reason_no_lossless">পরামর্শ নেওয়া উৎসগুলিতে কোনও লসলেস ভার্সন পাওয়া যায়নি।</string>
     <string name="audio_reason_provider">একটি সোর্স ব্যর্থ হয়েছে বা একটি অ্যাক্সেস ত্রুটি ফিরিয়ে দিয়েছে।</string>
     <string name="audio_info_source_only">ইনপুট ফরম্যাট। বাস্তব অডিও আউটপুট যাচাই করা হয়নি।</string>
+    <item type="string" name="onboarding_save_preferences">@string/scrobbling_save</item>
 </resources>

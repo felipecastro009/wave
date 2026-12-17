@@ -662,4 +662,5 @@
     <string name="audio_reason_no_lossless">Walang lossless na bersyon na natagpuan sa mga pinagkunan na kinonsulta.</string>
     <string name="audio_reason_provider">Nagkaproblema sa isang source o nagbalik ito ng error sa pag-access.</string>
     <string name="audio_info_source_only">Input na format. Hindi nasuri ang aktuwal na audio output.</string>
+    <item type="string" name="onboarding_save_preferences">@string/scrobbling_save</item>
 </resources>

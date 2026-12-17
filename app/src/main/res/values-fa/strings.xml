@@ -662,4 +662,5 @@
     <string name="audio_reason_no_lossless">هیچ نسخه بدون افت کیفیتی در منابع مورد بررسی یافت نشد.</string>
     <string name="audio_reason_provider">یک منبع دچار نقص شد یا خطای دسترسی را نشان داد.</string>
     <string name="audio_info_source_only">قالب ورودی. خروجی فیزیکی صدا تأیید نشده است.</string>
+    <item type="string" name="onboarding_save_preferences">@string/scrobbling_save</item>
 </resources>

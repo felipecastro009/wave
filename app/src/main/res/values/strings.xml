@@ -669,4 +669,5 @@
     <string name="muzo_state_credits_allowed">authorized</string>
     <string name="muzo_state_credits_blocked">blocked</string>
     <string name="audio_info_source_only">Input format. Physical output is not verified.</string>
+    <string name="onboarding_save_preferences">Save preferences</string>
 </resources>

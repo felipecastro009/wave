@@ -656,4 +656,5 @@
     <string name="audio_reason_no_lossless">確認したソースにロスレス版が見つかりませんでした。</string>
     <string name="audio_reason_provider">ソースが失敗したか、アクセスエラーを返しました。</string>
     <string name="audio_info_source_only">入力形式です。実際の音声出力は未確認です。</string>
+    <item type="string" name="onboarding_save_preferences">@string/scrobbling_save</item>
 </resources>

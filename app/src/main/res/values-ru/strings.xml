@@ -680,4 +680,5 @@
     <string name="audio_reason_no_lossless">В опрошенных источниках не найдена версия без потерь.</string>
     <string name="audio_reason_provider">Источник не ответил или вернул ошибку доступа.</string>
     <string name="audio_info_source_only">Входной формат. Физический аудиовыход не проверен.</string>
+    <item type="string" name="onboarding_save_preferences">@string/scrobbling_save</item>
 </resources>

@@ -680,4 +680,5 @@
     <string name="audio_reason_no_lossless">V prostudovaných zdrojích nebyla nalezena žádná verze bez ztráty kvality.</string>
     <string name="audio_reason_provider">Zdroj selhal nebo vrátil chybu přístupu.</string>
     <string name="audio_info_source_only">Vstupní formát. Skutečný zvukový výstup nebyl ověřen.</string>
+    <item type="string" name="onboarding_save_preferences">@string/scrobbling_save</item>
 </resources>

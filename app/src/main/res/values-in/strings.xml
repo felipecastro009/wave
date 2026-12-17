@@ -656,4 +656,5 @@
     <string name="audio_reason_no_lossless">Tidak ditemukan versi tanpa kehilangan kualitas di sumber-sumber yang dirujuk.</string>
     <string name="audio_reason_provider">Sumber gagal atau menampilkan kesalahan akses.</string>
     <string name="audio_info_source_only">Format masukan. Keluaran audio fisik belum diverifikasi.</string>
+    <item type="string" name="onboarding_save_preferences">@string/scrobbling_save</item>
 </resources>

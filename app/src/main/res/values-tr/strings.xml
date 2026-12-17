@@ -662,4 +662,5 @@
     <string name="audio_reason_no_lossless">Sorgulanan kaynaklarda kayıpsız sürüm bulunamadı.</string>
     <string name="audio_reason_provider">Bir kaynak başarısız oldu veya erişim hatası döndürdü.</string>
     <string name="audio_info_source_only">Giriş biçimi. Fiziksel ses çıkışı doğrulanmadı.</string>
+    <item type="string" name="onboarding_save_preferences">@string/scrobbling_save</item>
 </resources>

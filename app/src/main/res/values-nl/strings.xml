@@ -662,4 +662,5 @@
     <string name="audio_reason_no_lossless">Geen verliesloze versie gevonden in de geraadpleegde bronnen.</string>
     <string name="audio_reason_provider">Een bron is mislukt of gaf een toegangsfout terug.</string>
     <string name="audio_info_source_only">Invoerformaat. De fysieke audio-uitvoer is niet geverifieerd.</string>
+    <item type="string" name="onboarding_save_preferences">@string/scrobbling_save</item>
 </resources>

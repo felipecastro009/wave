@@ -656,4 +656,5 @@
     <string name="audio_reason_no_lossless">在已查詢的音源中找不到無損版本。</string>
     <string name="audio_reason_provider">某個音源失敗或回傳了存取錯誤。</string>
     <string name="audio_info_source_only">輸入格式。尚未驗證實際音訊輸出。</string>
+    <item type="string" name="onboarding_save_preferences">@string/scrobbling_save</item>
 </resources>

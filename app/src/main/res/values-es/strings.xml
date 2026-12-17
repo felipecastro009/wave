@@ -668,4 +668,5 @@
     <string name="audio_reason_no_lossless">No se ha encontrado ninguna versión sin pérdidas en las fuentes consultadas.</string>
     <string name="audio_reason_provider">Una fuente ha fallado o ha devuelto un error de acceso.</string>
     <string name="audio_info_source_only">Formato de entrada. La salida de audio física no está verificada.</string>
+    <item type="string" name="onboarding_save_preferences">@string/scrobbling_save</item>
 </resources>

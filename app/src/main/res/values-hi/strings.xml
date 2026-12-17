@@ -662,4 +662,5 @@
     <string name="audio_reason_no_lossless">जिन स्रोतों को देखा गया, उनमें बिना किसी नुकसान वाला कोई वर्ज़न नहीं मिला।</string>
     <string name="audio_reason_provider">कोई सोर्स विफल हो गया या उसने ऐक्सेस संबंधी गड़बड़ी बताई।</string>
     <string name="audio_info_source_only">इनपुट फ़ॉर्मैट। वास्तविक ऑडियो आउटपुट की पुष्टि नहीं हुई है।</string>
+    <item type="string" name="onboarding_save_preferences">@string/scrobbling_save</item>
 </resources>
