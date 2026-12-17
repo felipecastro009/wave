@@ -65,7 +65,7 @@ internal object RadioGenerator {
             earlySkippedIds = earlySkippedIds,
             discoveryRatio = discoveryRatio,
             limit = limit,
-            confirmedRecordingNovelty = recordingNoveltyOptIn && BuildConfig.DEBUG && BuildConfig.QA_AUDIT &&
+            confirmedRecordingNovelty = recordingNoveltyOptIn && (BuildConfig.RC_PRIVATE || (BuildConfig.DEBUG && BuildConfig.QA_AUDIT)) &&
                 mode == RadioMode.Discovery
         )
     }

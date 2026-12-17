@@ -24,7 +24,8 @@ internal object QaLocalTimeline {
     }
 
     fun install(context: Context, spec: QaLocalPairSpec?) {
-        check(BuildConfig.DEBUG && BuildConfig.QA_AUDIT && context.packageName == "com.wave.music.synctest")
+        check((BuildConfig.DEBUG && BuildConfig.QA_AUDIT && context.packageName == "com.wave.music.synctest") ||
+            (BuildConfig.RC_PRIVATE && context.packageName == "com.wave.music.rcintegrated"))
         if (spec != null) require(spec.firstId != spec.secondId && spec.firstUri != spec.secondUri)
         current = spec
         decision = null
@@ -32,7 +33,7 @@ internal object QaLocalTimeline {
     }
 
     fun forFirst(trackId: String, upcomingId: String): QaLocalPairSpec? {
-        if (!BuildConfig.DEBUG || !BuildConfig.QA_AUDIT) return null
+        if (!BuildConfig.RC_PRIVATE && !(BuildConfig.DEBUG && BuildConfig.QA_AUDIT)) return null
         val pair = current ?: return null
         if (pair.firstId != trackId || pair.secondId != upcomingId) {
             if (pair.secondId != trackId) mark("fixture_track_order_mismatch")

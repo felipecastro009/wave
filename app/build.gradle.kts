@@ -14,8 +14,8 @@ android {
         manifestPlaceholders["waveLabel"] = "Wave"
         minSdk = 26
         targetSdk = 36
-        versionCode = 19
-        versionName = "1.0.0-beta.10"
+        versionCode = 20
+        versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("boolean", "MB_PILOT", "false")
         buildConfigField("String", "MB_USER_AGENT", "\"\"")
@@ -24,6 +24,7 @@ android {
         buildConfigField("boolean", "QA_BLOCK_MUZO", "false")
         buildConfigField("boolean", "QA_BLOCK_GEMINI", "false")
         buildConfigField("boolean", "QA_AUDIT", "false")
+        buildConfigField("boolean", "RC_PRIVATE", "false")
         buildConfigField("boolean", "QA_FAULTS", "false")
     }
     buildFeatures { buildConfig = true }
@@ -82,6 +83,17 @@ android {
             buildConfigField("boolean", "QA_FAULTS", "true")
             val motionAudit = providers.environmentVariable("WAVE_QA_AUDIT").orElse("").get() == "1"
             buildConfigField("boolean", "QA_AUDIT", motionAudit.toString())
+        }
+        create("rcIntegrated") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".rcintegrated"
+            versionNameSuffix = "-rc.1"
+            manifestPlaceholders["waveLabel"] = "Wave RC1 Privado"
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+            buildConfigField("boolean", "RC_PRIVATE", "true")
+            buildConfigField("boolean", "QA_BLOCK_MUZO", "true")
+            buildConfigField("boolean", "QA_BLOCK_GEMINI", "true")
         }
         // MusicBrainz pilot (DEC-RAES-007) only in debug; the value is embedded in the debug APK and never printed.
         debug {

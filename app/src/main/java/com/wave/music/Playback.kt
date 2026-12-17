@@ -344,7 +344,7 @@ internal class TransportPlaybackEngine(
     private val _progress = MutableStateFlow(0f)
     override val progress = _progress.asStateFlow()
     private var loaded: String? = null
-    private val qaTimeline = if (BuildConfig.DEBUG && BuildConfig.QA_AUDIT) transport as? QaLocalTimelineTransport else null
+    private val qaTimeline = if (BuildConfig.RC_PRIVATE || (BuildConfig.DEBUG && BuildConfig.QA_AUDIT)) transport as? QaLocalTimelineTransport else null
     private var clock: Job? = null
     private var resolving: Job? = null
     private var prefetchJob: Job? = null

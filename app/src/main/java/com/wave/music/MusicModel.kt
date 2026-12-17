@@ -2111,8 +2111,60 @@ class MusicModel @JvmOverloads constructor(
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UserTasteProfile.compute(emptyList()))
 
-    internal fun startSmartRadio(seeds: List<Track>, mode: RadioGenerator.RadioMode, sourceLabel: String) {
-        val yt = youtube ?: return
+    private val _rcLabStatus = MutableStateFlow("")
+    internal val rcLabStatus = _rcLabStatus.asStateFlow()
+    private var rcLabJob: Job? = null
+
+    internal fun startRcAudioSample() {
+        if (!BuildConfig.RC_PRIVATE) return
+        fun eligible(): Boolean = crossfadeSeconds.value == 0 && !normalizeLoudness.value &&
+            !skipSilence.value && equalizerPreset.value == EqualizerPreset.Off &&
+            !playback.value.shuffled && playback.value.repeat == RepeatMode.Off
+        if (!eligible()) {
+            _rcLabStatus.value = "Desative crossfade, equalizador, normalização, pular silêncio, aleatório e repetição."
+            return
+        }
+        rcLabJob?.cancel()
+        val selection = playback.value.entryIds to playback.value.index
+        rcLabJob = viewModelScope.launch {
+            val app = getApplication<Application>()
+            val fixtures = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { rcLocalAudioFixtures(app) }.getOrNull()
+            }
+            when {
+                fixtures == null -> _rcLabStatus.value = "Não foi possível preparar as amostras locais."
+                selection != (playback.value.entryIds to playback.value.index) || !eligible() ->
+                    _rcLabStatus.value = "A seleção ou configuração mudou. Toque para iniciar novamente."
+                else -> {
+                    QaLocalTimeline.install(app, fixtures.first)
+                    playFrom(PlayingFrom("Laboratório RC1"), fixtures.second, fixtures.second.first())
+                    _rcLabStatus.value = "Amostras locais A → B: deixe a primeira acabar sem tocar nos controles."
+                }
+            }
+        }
+    }
+
+    internal fun startRcDiscoverySample() {
+        if (!BuildConfig.RC_PRIVATE) return
+        val seed = playback.value.track
+        if (!seed.id.startsWith(YTM_PREFIX) || seed.isPodcast || !seed.available || offlineOnlyMode.value) {
+            _rcLabStatus.value = "Toque uma faixa do catálogo YouTube Music e fique online antes de gerar o rádio."
+            return
+        }
+        startSmartRadio(listOf(seed), RadioGenerator.RadioMode.Discovery, "Descoberta RC1",
+            recordingNovelty = true, onComplete = { count ->
+                _rcLabStatus.value = if (count > 0) "Rádio Descoberta RC1: $count faixas."
+                    else "Nenhuma faixa retornada; tente outro artista."
+            })
+        _rcLabStatus.value = "Gerando Descoberta RC1 sem Gemini…"
+    }
+
+    internal fun startSmartRadio(
+        seeds: List<Track>, mode: RadioGenerator.RadioMode, sourceLabel: String,
+        recordingNovelty: Boolean = false, onComplete: ((Int) -> Unit)? = null
+    ) {
+        val yt = youtube ?: run { onComplete?.invoke(0); return }
+        val selected = playback.value.entryIds to playback.value.index
         viewModelScope.launch {
             val generated = RadioGenerator.generate(
                 seeds = seeds,
@@ -2120,12 +2172,18 @@ class MusicModel @JvmOverloads constructor(
                 youtube = yt,
                 insights = listeningInsights.value,
                 existingQueue = playback.value.queue,
-                dislikedIds = dislikedTrackIds.value
+                dislikedIds = dislikedTrackIds.value,
+                recordingNoveltyOptIn = recordingNovelty
             )
+            if (recordingNovelty && selected != (playback.value.entryIds to playback.value.index)) {
+                onComplete?.invoke(0)
+                return@launch
+            }
             if (generated.isNotEmpty()) {
                 _playingFrom.value = PlayingFrom(sourceLabel)
                 play(generated, generated.first())
             }
+            onComplete?.invoke(generated.size)
         }
     }
 
