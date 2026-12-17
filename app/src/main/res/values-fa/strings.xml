@@ -663,4 +663,30 @@
     <string name="audio_reason_provider">یک منبع دچار نقص شد یا خطای دسترسی را نشان داد.</string>
     <string name="audio_info_source_only">قالب ورودی. خروجی فیزیکی صدا تأیید نشده است.</string>
     <item type="string" name="onboarding_save_preferences">@string/scrobbling_save</item>
+    <string name="catalog_notice_offline">به اینترنت وصل نیستید</string>
+    <string name="catalog_notice_offline_mode">حالت آفلاین روشن است</string>
+    <string name="catalog_notice_podcast_empty">هنوز برنامه‌ای برای نمایش وجود ندارد</string>
+    <string name="catalog_notice_podcast_error">بارگیری برنامه‌ها ممکن نشد</string>
+    <string name="catalog_notice_podcast_offline">برای بارگیری برنامه‌های جدید به اینترنت وصل شوید. قسمت‌هایی که قبلاً ذخیره کرده‌اید همچنان ممکن است اینجا نمایش داده شوند.</string>
+    <string name="catalog_notice_podcast_retry">کمی بعد دوباره فهرست پادکست‌ها را بارگیری کنید.</string>
+    <string name="catalog_notice_search_error">جست‌وجو موقتاً در دسترس نیست</string>
+    <string name="catalog_notice_search_offline">برای جست‌وجو در فهرست آنلاین به اینترنت وصل شوید. موسیقی ذخیره‌شده همچنان در کتابخانهٔ شماست.</string>
+    <string name="catalog_notice_search_retry">بارگیری نتایج آنلاین ممکن نشد. کمی بعد دوباره تلاش کنید.</string>
+    <string name="rc_continue_without_sync">ادامه بدون همگام‌سازی</string>
+    <string name="rc_lab_a">نمونهٔ محلی A</string>
+    <string name="rc_lab_album">نمونه‌های محلی RC1</string>
+    <string name="rc_lab_b">نمونهٔ محلی B</string>
+    <string name="rc_lab_changed">انتخاب یا تنظیمات تغییر کرد. برای شروع دوباره ضربه بزنید.</string>
+    <string name="rc_lab_count">رادیوی کشف RC1. تعداد قطعه‌ها: %1$d.</string>
+    <string name="rc_lab_discovery">کشف RC1</string>
+    <string name="rc_lab_dsp">محو تدریجی بین قطعه‌ها، اکولایزر، یکسان‌سازی بلندی صدا، رد کردن سکوت، پخش تصادفی و تکرار را خاموش کنید.</string>
+    <string name="rc_lab_empty">قطعه‌ای پیدا نشد. هنرمند دیگری را امتحان کنید.</string>
+    <string name="rc_lab_error">آماده‌سازی نمونه‌های محلی ممکن نشد.</string>
+    <string name="rc_lab_generating">در حال ساخت رادیوی کشف RC1 بدون Gemini…</string>
+    <string name="rc_lab_local">پخش دو نمونهٔ محلی</string>
+    <string name="rc_lab_radio">ساخت رادیوی کشف RC1</string>
+    <string name="rc_lab_seed">پیش از ساخت رادیو، یک قطعه از YouTube Music را آنلاین پخش کنید.</string>
+    <string name="rc_lab_title">آزمایشگاه RC1</string>
+    <string name="rc_lab_wait">نمونه‌های محلی A و سپس B: بدون لمس کنترل‌ها اجازه دهید نمونهٔ اول تا پایان پخش شود.</string>
+    <string name="rc_leave_unchanged">خروج بدون تغییر</string>
 </resources>

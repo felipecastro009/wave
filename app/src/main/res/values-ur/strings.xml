@@ -663,4 +663,30 @@
     <string name="audio_reason_provider">کوئی ذریعہ ناکام ہوا یا رسائی کی خرابی دی۔</string>
     <string name="audio_info_source_only">ان پٹ فارمیٹ۔ اصل آڈیو آؤٹ پٹ کی تصدیق نہیں ہوئی۔</string>
     <item type="string" name="onboarding_save_preferences">@string/scrobbling_save</item>
+    <string name="catalog_notice_offline">آپ آف لائن ہیں</string>
+    <string name="catalog_notice_offline_mode">آف لائن موڈ فعال ہے</string>
+    <string name="catalog_notice_podcast_empty">ابھی دکھانے کے لیے کوئی پروگرام نہیں</string>
+    <string name="catalog_notice_podcast_error">پروگرام لوڈ نہیں ہو سکے</string>
+    <string name="catalog_notice_podcast_offline">نئے پروگرام لوڈ کرنے کے لیے انٹرنیٹ سے جڑیں۔ پہلے سے محفوظ اقساط اب بھی یہاں دکھائی دے سکتی ہیں۔</string>
+    <string name="catalog_notice_podcast_retry">کچھ دیر بعد پوڈکاسٹ فیڈ دوبارہ لوڈ کرنے کی کوشش کریں۔</string>
+    <string name="catalog_notice_search_error">تلاش عارضی طور پر دستیاب نہیں</string>
+    <string name="catalog_notice_search_offline">آن لائن فہرست میں تلاش کرنے کے لیے انٹرنیٹ سے جڑیں۔ محفوظ کردہ موسیقی اب بھی آپ کی لائبریری میں ہے۔</string>
+    <string name="catalog_notice_search_retry">آن لائن نتائج لوڈ نہیں ہو سکے۔ کچھ دیر بعد دوبارہ کوشش کریں۔</string>
+    <string name="rc_continue_without_sync">مطابقت پذیری کے بغیر جاری رکھیں</string>
+    <string name="rc_lab_a">مقامی نمونہ A</string>
+    <string name="rc_lab_album">RC1 کے مقامی نمونے</string>
+    <string name="rc_lab_b">مقامی نمونہ B</string>
+    <string name="rc_lab_changed">انتخاب یا ترتیبات بدل گئی ہیں۔ دوبارہ شروع کرنے کے لیے تھپتھپائیں۔</string>
+    <string name="rc_lab_count">RC1 دریافت ریڈیو۔ ٹریکس کی تعداد: %1$d۔</string>
+    <string name="rc_lab_discovery">RC1 دریافت</string>
+    <string name="rc_lab_dsp">کراس فیڈ، ایکولائزر، آواز کی سطح برابر کرنا، خاموشی چھوڑنا، شفل اور دہرانا بند کریں۔</string>
+    <string name="rc_lab_empty">کوئی ٹریک نہیں ملا۔ کوئی اور فنکار آزمائیں۔</string>
+    <string name="rc_lab_error">مقامی نمونے تیار نہیں ہو سکے۔</string>
+    <string name="rc_lab_generating">Gemini کے بغیر RC1 دریافت ریڈیو بنایا جا رہا ہے…</string>
+    <string name="rc_lab_local">دو مقامی نمونے چلائیں</string>
+    <string name="rc_lab_radio">RC1 دریافت ریڈیو بنائیں</string>
+    <string name="rc_lab_seed">ریڈیو بنانے سے پہلے YouTube Music کا کوئی ٹریک آن لائن چلائیں۔</string>
+    <string name="rc_lab_title">RC1 لیب</string>
+    <string name="rc_lab_wait">مقامی نمونے A اور پھر B: کنٹرولز کو چھوئے بغیر پہلا نمونہ مکمل ہونے دیں۔</string>
+    <string name="rc_leave_unchanged">بغیر تبدیلی کے باہر نکلیں</string>
 </resources>

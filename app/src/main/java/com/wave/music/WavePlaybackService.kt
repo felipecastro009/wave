@@ -51,7 +51,7 @@ internal object PlaybackServiceBridge {
     @Volatile private var sharedPlayer: ExoPlayer? = null
 
     // In-process instrumentation seam; not an intent, preference, or selectable runtime feature.
-    @OptIn(UnstableApi::class)
+    @field:OptIn(UnstableApi::class)
     @Volatile private var qaPcmSink: TeeAudioProcessor.AudioBufferSink? = null
 
     @OptIn(UnstableApi::class)

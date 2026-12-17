@@ -663,4 +663,30 @@
     <string name="audio_reason_provider">Bir kaynak başarısız oldu veya erişim hatası döndürdü.</string>
     <string name="audio_info_source_only">Giriş biçimi. Fiziksel ses çıkışı doğrulanmadı.</string>
     <item type="string" name="onboarding_save_preferences">@string/scrobbling_save</item>
+    <string name="catalog_notice_offline">Çevrimdışısınız</string>
+    <string name="catalog_notice_offline_mode">Çevrimdışı mod açık</string>
+    <string name="catalog_notice_podcast_empty">Henüz gösterilecek program yok</string>
+    <string name="catalog_notice_podcast_error">Programlar yüklenemedi</string>
+    <string name="catalog_notice_podcast_offline">Yeni programları yüklemek için internete bağlanın. Daha önce kaydedilen bölümler burada görünmeye devam edebilir.</string>
+    <string name="catalog_notice_podcast_retry">Podcast akışını biraz sonra yeniden yüklemeyi deneyin.</string>
+    <string name="catalog_notice_search_error">Arama geçici olarak kullanılamıyor</string>
+    <string name="catalog_notice_search_offline">Çevrimiçi katalogda arama yapmak için internete bağlanın. Kayıtlı müzikleriniz hâlâ kitaplığınızda.</string>
+    <string name="catalog_notice_search_retry">Çevrimiçi sonuçlar yüklenemedi. Biraz sonra tekrar deneyin.</string>
+    <string name="rc_continue_without_sync">Senkronize etmeden devam et</string>
+    <string name="rc_lab_a">Yerel ses örneği A</string>
+    <string name="rc_lab_album">RC1 yerel ses örnekleri</string>
+    <string name="rc_lab_b">Yerel ses örneği B</string>
+    <string name="rc_lab_changed">Seçim veya ayarlar değişti. Baştan başlamak için dokunun.</string>
+    <string name="rc_lab_count">RC1 Keşif radyosu. Parça sayısı: %1$d.</string>
+    <string name="rc_lab_discovery">RC1 Keşif</string>
+    <string name="rc_lab_dsp">Çapraz geçişi, ekolayzırı, ses normalleştirmeyi, sessizliği atlamayı, karışık çalmayı ve tekrarı kapatın.</string>
+    <string name="rc_lab_empty">Parça bulunamadı. Başka bir sanatçı deneyin.</string>
+    <string name="rc_lab_error">Yerel ses örnekleri hazırlanamadı.</string>
+    <string name="rc_lab_generating">Gemini kullanılmadan RC1 Keşif oluşturuluyor…</string>
+    <string name="rc_lab_local">İki yerel ses örneğini çal</string>
+    <string name="rc_lab_radio">RC1 Keşif radyosu oluştur</string>
+    <string name="rc_lab_seed">Bu radyoyu oluşturmadan önce YouTube Music kataloğundan çevrimiçi bir parça çalın.</string>
+    <string name="rc_lab_title">RC1 Laboratuvarı</string>
+    <string name="rc_lab_wait">Yerel örnekler A → B: denetimlere dokunmadan ilk örneğin bitmesini bekleyin.</string>
+    <string name="rc_leave_unchanged">Değişiklik yapmadan çık</string>
 </resources>

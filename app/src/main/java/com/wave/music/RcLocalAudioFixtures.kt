@@ -8,11 +8,12 @@ import java.nio.ByteOrder
 /** Self-generated quiet WAV fixtures. No media permission, external file or network. */
 internal fun rcLocalAudioFixtures(context: Context): Pair<QaLocalPairSpec, List<Track>> {
     check(BuildConfig.RC_PRIVATE && context.packageName == "com.wave.music.rcintegrated")
+    val localized = AppLanguages.wrap(context)
     val dir = File(context.filesDir, "audio").apply { check(isDirectory || mkdirs()) }
     val rate = 48_000
     val frames = rate * 3
     val contentBytes = frames * 2
-    val record = Record("rc1-local-fixtures", context.getString(R.string.rc_lab_album), "Wave Lab", "", ArtKey.Night)
+    val record = Record("rc1-local-fixtures", localized.getString(R.string.rc_lab_album), "Wave Lab", "", ArtKey.Night)
     val tracks = (0..1).map { n ->
         val file = File(dir, "wave-rc1-sample-$n.wav")
         val data = ByteBuffer.allocate(44 + contentBytes).order(ByteOrder.LITTLE_ENDIAN)
@@ -27,7 +28,7 @@ internal fun rcLocalAudioFixtures(context: Context): Pair<QaLocalPairSpec, List<
         val tmp = File.createTempFile(".rc1-sample-", ".tmp", dir)
         try { tmp.writeBytes(data.array()); check(tmp.renameTo(file)); check(qaWaveShape(file) != null) }
         finally { tmp.delete() }
-        Track(file.name, if (n == 0) context.getString(R.string.rc_lab_a) else context.getString(R.string.rc_lab_b), record, 3)
+        Track(file.name, if (n == 0) localized.getString(R.string.rc_lab_a) else localized.getString(R.string.rc_lab_b), record, 3)
     }
     fun uri(track: Track) = checkNotNull(resolveLocalAudioUri(context.filesDir, track.id))
     return QaLocalPairSpec(tracks[0].id, uri(tracks[0]), tracks[1].id, uri(tracks[1])) to tracks

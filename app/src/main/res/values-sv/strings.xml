@@ -663,4 +663,30 @@
     <string name="audio_reason_provider">En källa misslyckades eller returnerade ett åtkomstfel.</string>
     <string name="audio_info_source_only">Ingångsformat. Den fysiska ljudutgången har inte verifierats.</string>
     <item type="string" name="onboarding_save_preferences">@string/scrobbling_save</item>
+    <string name="catalog_notice_offline">Du är offline</string>
+    <string name="catalog_notice_offline_mode">Offlineläget är aktiverat</string>
+    <string name="catalog_notice_podcast_empty">Det finns inga program att visa ännu</string>
+    <string name="catalog_notice_podcast_error">Det gick inte att läsa in programmen</string>
+    <string name="catalog_notice_podcast_offline">Anslut till internet för att läsa in nya program. Sparade avsnitt kan fortfarande visas här.</string>
+    <string name="catalog_notice_podcast_retry">Försök att läsa in poddflödet igen om en stund.</string>
+    <string name="catalog_notice_search_error">Sökningen är tillfälligt otillgänglig</string>
+    <string name="catalog_notice_search_offline">Anslut till internet för att söka i onlinekatalogen. Din sparade musik finns kvar i biblioteket.</string>
+    <string name="catalog_notice_search_retry">Det gick inte att läsa in sökresultaten. Försök igen om en stund.</string>
+    <string name="rc_continue_without_sync">Fortsätt utan att synkronisera</string>
+    <string name="rc_lab_a">Lokalt ljudklipp A</string>
+    <string name="rc_lab_album">Lokala RC1-ljudklipp</string>
+    <string name="rc_lab_b">Lokalt ljudklipp B</string>
+    <string name="rc_lab_changed">Valet eller inställningarna har ändrats. Tryck för att börja om.</string>
+    <string name="rc_lab_count">RC1-upptäcktsradio. Antal spår: %1$d.</string>
+    <string name="rc_lab_discovery">RC1 Upptäck</string>
+    <string name="rc_lab_dsp">Stäng av övertoning, equalizer, normalisering, överhoppning av tystnad, blandad uppspelning och upprepning.</string>
+    <string name="rc_lab_empty">Inga spår hittades. Prova en annan artist.</string>
+    <string name="rc_lab_error">Det gick inte att förbereda de lokala ljudklippen.</string>
+    <string name="rc_lab_generating">Skapar RC1-upptäcktsradio utan Gemini…</string>
+    <string name="rc_lab_local">Spela två lokala ljudklipp</string>
+    <string name="rc_lab_radio">Skapa RC1-upptäcktsradio</string>
+    <string name="rc_lab_seed">Spela först en låt från YouTube Music online för att skapa radion.</string>
+    <string name="rc_lab_title">RC1-labb</string>
+    <string name="rc_lab_wait">Lokala ljudklipp A → B: låt det första spela klart utan att röra reglagen.</string>
+    <string name="rc_leave_unchanged">Avsluta utan ändringar</string>
 </resources>

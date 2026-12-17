@@ -663,4 +663,30 @@
     <string name="audio_reason_provider">Een bron is mislukt of gaf een toegangsfout terug.</string>
     <string name="audio_info_source_only">Invoerformaat. De fysieke audio-uitvoer is niet geverifieerd.</string>
     <item type="string" name="onboarding_save_preferences">@string/scrobbling_save</item>
+    <string name="catalog_notice_offline">Je bent offline</string>
+    <string name="catalog_notice_offline_mode">De offlinemodus staat aan</string>
+    <string name="catalog_notice_podcast_empty">Er zijn nog geen programma’s om te tonen</string>
+    <string name="catalog_notice_podcast_error">Programma’s laden is mislukt</string>
+    <string name="catalog_notice_podcast_offline">Maak verbinding om nieuwe programma’s te laden. Eerder opgeslagen afleveringen kunnen hier nog verschijnen.</string>
+    <string name="catalog_notice_podcast_retry">Probeer de podcastfeed zo nog eens te laden.</string>
+    <string name="catalog_notice_search_error">Zoeken is tijdelijk niet beschikbaar</string>
+    <string name="catalog_notice_search_offline">Maak verbinding om in de online catalogus te zoeken. Je opgeslagen muziek staat nog in je bibliotheek.</string>
+    <string name="catalog_notice_search_retry">De online resultaten konden niet worden geladen. Probeer het zo nog eens.</string>
+    <string name="rc_continue_without_sync">Doorgaan zonder te synchroniseren</string>
+    <string name="rc_lab_a">Lokaal fragment A</string>
+    <string name="rc_lab_album">Lokale RC1-fragmenten</string>
+    <string name="rc_lab_b">Lokaal fragment B</string>
+    <string name="rc_lab_changed">De selectie of instellingen zijn gewijzigd. Tik om opnieuw te starten.</string>
+    <string name="rc_lab_count">RC1-ontdekradio. Aantal nummers: %1$d.</string>
+    <string name="rc_lab_discovery">RC1 Ontdekken</string>
+    <string name="rc_lab_dsp">Schakel crossfade, equalizer, normalisatie, stiltes overslaan, shuffle en herhalen uit.</string>
+    <string name="rc_lab_empty">Geen nummers gevonden. Probeer een andere artiest.</string>
+    <string name="rc_lab_error">De lokale fragmenten konden niet worden voorbereid.</string>
+    <string name="rc_lab_generating">RC1-ontdekradio samenstellen zonder Gemini…</string>
+    <string name="rc_lab_local">Twee lokale fragmenten afspelen</string>
+    <string name="rc_lab_radio">RC1-ontdekradio samenstellen</string>
+    <string name="rc_lab_seed">Speel eerst online een nummer uit YouTube Music af om deze radio samen te stellen.</string>
+    <string name="rc_lab_title">RC1-lab</string>
+    <string name="rc_lab_wait">Lokale fragmenten A → B: laat het eerste fragment helemaal afspelen zonder de bediening aan te raken.</string>
+    <string name="rc_leave_unchanged">Afsluiten zonder wijzigingen</string>
 </resources>

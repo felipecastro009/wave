@@ -657,4 +657,30 @@
     <string name="audio_reason_provider">ソースが失敗したか、アクセスエラーを返しました。</string>
     <string name="audio_info_source_only">入力形式です。実際の音声出力は未確認です。</string>
     <item type="string" name="onboarding_save_preferences">@string/scrobbling_save</item>
+    <string name="catalog_notice_offline">オフラインです</string>
+    <string name="catalog_notice_offline_mode">オフラインモードがオンです</string>
+    <string name="catalog_notice_podcast_empty">表示する番組はまだありません</string>
+    <string name="catalog_notice_podcast_error">番組を読み込めませんでした</string>
+    <string name="catalog_notice_podcast_offline">新しい番組を読み込むには、インターネットに接続してください。保存済みのエピソードは引き続きここに表示される場合があります。</string>
+    <string name="catalog_notice_podcast_retry">しばらくしてから、ポッドキャストのフィードをもう一度読み込んでください。</string>
+    <string name="catalog_notice_search_error">現在、検索を利用できません</string>
+    <string name="catalog_notice_search_offline">オンラインカタログを検索するには、インターネットに接続してください。保存した音楽は引き続きライブラリにあります。</string>
+    <string name="catalog_notice_search_retry">オンラインの検索結果を読み込めませんでした。しばらくしてからもう一度お試しください。</string>
+    <string name="rc_continue_without_sync">同期せずに続ける</string>
+    <string name="rc_lab_a">ローカルサンプル A</string>
+    <string name="rc_lab_album">RC1 のローカルサンプル</string>
+    <string name="rc_lab_b">ローカルサンプル B</string>
+    <string name="rc_lab_changed">選択内容または設定が変わりました。タップして最初からやり直してください。</string>
+    <string name="rc_lab_count">RC1 ディスカバリーラジオ：%1$d 曲</string>
+    <string name="rc_lab_discovery">RC1 ディスカバリー</string>
+    <string name="rc_lab_dsp">クロスフェード、イコライザー、音量の正規化、無音部分のスキップ、シャッフル、リピートをオフにしてください。</string>
+    <string name="rc_lab_empty">曲が見つかりませんでした。別のアーティストをお試しください。</string>
+    <string name="rc_lab_error">端末内のサンプルを準備できませんでした。</string>
+    <string name="rc_lab_generating">Gemini を使わずに RC1 ディスカバリーを作成中…</string>
+    <string name="rc_lab_local">端末内のサンプルを2つ再生</string>
+    <string name="rc_lab_radio">RC1 ディスカバリーラジオを作成</string>
+    <string name="rc_lab_seed">ラジオを作成する前に、オンラインで YouTube Music の曲を再生してください。</string>
+    <string name="rc_lab_title">RC1 ラボ</string>
+    <string name="rc_lab_wait">端末内のサンプル A → B：操作せずに最初のサンプルが終わるまでお待ちください。</string>
+    <string name="rc_leave_unchanged">変更せずに終了</string>
 </resources>

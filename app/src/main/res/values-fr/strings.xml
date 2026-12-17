@@ -669,4 +669,30 @@
     <string name="audio_reason_provider">Une source a échoué ou a renvoyé une erreur d\'accès.</string>
     <string name="audio_info_source_only">Format d’entrée. La sortie audio physique n’a pas été vérifiée.</string>
     <item type="string" name="onboarding_save_preferences">@string/scrobbling_save</item>
+    <string name="catalog_notice_offline">Vous êtes hors ligne</string>
+    <string name="catalog_notice_offline_mode">Le mode hors ligne est activé</string>
+    <string name="catalog_notice_podcast_empty">Aucune émission à afficher pour le moment</string>
+    <string name="catalog_notice_podcast_error">Impossible de charger les émissions</string>
+    <string name="catalog_notice_podcast_offline">Connectez-vous pour charger de nouvelles émissions. Les épisodes enregistrés peuvent toujours apparaître ici.</string>
+    <string name="catalog_notice_podcast_retry">Réessayez de charger le flux de podcasts dans un instant.</string>
+    <string name="catalog_notice_search_error">Recherche temporairement indisponible</string>
+    <string name="catalog_notice_search_offline">Connectez-vous pour rechercher dans le catalogue en ligne. Votre musique enregistrée reste dans votre bibliothèque.</string>
+    <string name="catalog_notice_search_retry">Impossible de charger les résultats en ligne. Réessayez dans un instant.</string>
+    <string name="rc_continue_without_sync">Continuer sans synchroniser</string>
+    <string name="rc_lab_a">Extrait local A</string>
+    <string name="rc_lab_album">Extraits locaux RC1</string>
+    <string name="rc_lab_b">Extrait local B</string>
+    <string name="rc_lab_changed">La sélection ou les réglages ont changé. Touchez pour recommencer.</string>
+    <string name="rc_lab_count">Radio Découverte RC1. Nombre de titres : %1$d.</string>
+    <string name="rc_lab_discovery">Découverte RC1</string>
+    <string name="rc_lab_dsp">Désactivez le fondu enchaîné, l’égaliseur, la normalisation, le saut des silences, la lecture aléatoire et la répétition.</string>
+    <string name="rc_lab_empty">Aucun titre trouvé. Essayez un autre artiste.</string>
+    <string name="rc_lab_error">Impossible de préparer les extraits locaux.</string>
+    <string name="rc_lab_generating">Génération de Découverte RC1 sans Gemini…</string>
+    <string name="rc_lab_local">Lire deux extraits locaux</string>
+    <string name="rc_lab_radio">Générer la radio Découverte RC1</string>
+    <string name="rc_lab_seed">Lancez un titre YouTube Music en ligne avant de générer cette radio.</string>
+    <string name="rc_lab_title">Labo RC1</string>
+    <string name="rc_lab_wait">Extraits locaux A → B : laissez le premier se terminer sans toucher aux commandes.</string>
+    <string name="rc_leave_unchanged">Quitter sans rien modifier</string>
 </resources>

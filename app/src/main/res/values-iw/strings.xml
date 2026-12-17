@@ -672,4 +672,30 @@
     <string name="audio_reason_provider">מקור נכשל או החזיר שגיאת גישה.</string>
     <string name="audio_info_source_only">פורמט הקלט. פלט השמע הפיזי לא אומת.</string>
     <item type="string" name="onboarding_save_preferences">@string/scrobbling_save</item>
+    <string name="catalog_notice_offline">אין חיבור לאינטרנט</string>
+    <string name="catalog_notice_offline_mode">מצב אופליין מופעל</string>
+    <string name="catalog_notice_podcast_empty">עדיין אין תוכניות להצגה</string>
+    <string name="catalog_notice_podcast_error">לא ניתן היה לטעון את התוכניות</string>
+    <string name="catalog_notice_podcast_offline">כדי לטעון תוכניות חדשות יש להתחבר לאינטרנט. פרקים שנשמרו בעבר עדיין עשויים להופיע כאן.</string>
+    <string name="catalog_notice_podcast_retry">כדאי לנסות לטעון שוב את עדכון הפודקאסטים בעוד רגע.</string>
+    <string name="catalog_notice_search_error">החיפוש אינו זמין כרגע</string>
+    <string name="catalog_notice_search_offline">כדי לחפש בקטלוג המקוון יש להתחבר לאינטרנט. המוזיקה ששמרת עדיין נמצאת בספרייה.</string>
+    <string name="catalog_notice_search_retry">לא ניתן היה לטעון תוצאות מהאינטרנט. כדאי לנסות שוב בעוד רגע.</string>
+    <string name="rc_continue_without_sync">המשך ללא סנכרון</string>
+    <string name="rc_lab_a">דגימה מקומית A</string>
+    <string name="rc_lab_album">דגימות מקומיות של RC1</string>
+    <string name="rc_lab_b">דגימה מקומית B</string>
+    <string name="rc_lab_changed">הבחירה או ההגדרות השתנו. יש להקיש כדי להתחיל מחדש.</string>
+    <string name="rc_lab_count">רדיו תגליות RC1. מספר השירים: %1$d.</string>
+    <string name="rc_lab_discovery">תגליות RC1</string>
+    <string name="rc_lab_dsp">יש לכבות מעבר חלק בין שירים, אקולייזר, איזון עוצמה, דילוג על שקט, ניגון אקראי וחזרה.</string>
+    <string name="rc_lab_empty">לא נמצאו שירים. כדאי לנסות אמן אחר.</string>
+    <string name="rc_lab_error">לא ניתן היה להכין את הדגימות המקומיות.</string>
+    <string name="rc_lab_generating">רדיו תגליות RC1 נוצר ללא Gemini…</string>
+    <string name="rc_lab_local">השמעת שתי דגימות מקומיות</string>
+    <string name="rc_lab_radio">יצירת רדיו תגליות RC1</string>
+    <string name="rc_lab_seed">לפני יצירת הרדיו יש להשמיע שיר מ-YouTube Music בחיבור לאינטרנט.</string>
+    <string name="rc_lab_title">מעבדת RC1</string>
+    <string name="rc_lab_wait">דגימות מקומיות A ואז B: יש להמתין לסיום הדגימה הראשונה בלי לגעת בפקדי הנגינה.</string>
+    <string name="rc_leave_unchanged">יציאה ללא שינויים</string>
 </resources>

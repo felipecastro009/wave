@@ -681,4 +681,30 @@
     <string name="audio_reason_provider">Źródło nie odpowiedziało lub zwróciło błąd dostępu.</string>
     <string name="audio_info_source_only">Format wejściowy. Fizyczne wyjście audio nie zostało zweryfikowane.</string>
     <item type="string" name="onboarding_save_preferences">@string/scrobbling_save</item>
+    <string name="catalog_notice_offline">Brak połączenia z internetem</string>
+    <string name="catalog_notice_offline_mode">Tryb offline jest włączony</string>
+    <string name="catalog_notice_podcast_empty">Brak audycji do wyświetlenia</string>
+    <string name="catalog_notice_podcast_error">Nie udało się wczytać audycji</string>
+    <string name="catalog_notice_podcast_offline">Połącz się z internetem, aby wczytać nowe audycje. Zapisane odcinki mogą nadal być tutaj widoczne.</string>
+    <string name="catalog_notice_podcast_retry">Spróbuj ponownie wczytać kanał podcastów za chwilę.</string>
+    <string name="catalog_notice_search_error">Wyszukiwanie tymczasowo niedostępne</string>
+    <string name="catalog_notice_search_offline">Połącz się z internetem, aby przeszukać katalog online. Zapisana muzyka nadal jest w bibliotece.</string>
+    <string name="catalog_notice_search_retry">Nie udało się wczytać wyników online. Spróbuj ponownie za chwilę.</string>
+    <string name="rc_continue_without_sync">Kontynuuj bez synchronizacji</string>
+    <string name="rc_lab_a">Lokalna próbka A</string>
+    <string name="rc_lab_album">Lokalne próbki RC1</string>
+    <string name="rc_lab_b">Lokalna próbka B</string>
+    <string name="rc_lab_changed">Wybór lub ustawienia uległy zmianie. Dotknij, aby zacząć od nowa.</string>
+    <string name="rc_lab_count">Radio Odkrycia RC1. Liczba utworów: %1$d.</string>
+    <string name="rc_lab_discovery">Odkrycia RC1</string>
+    <string name="rc_lab_dsp">Wyłącz przenikanie utworów, korektor, normalizację, pomijanie ciszy, odtwarzanie losowe i powtarzanie.</string>
+    <string name="rc_lab_empty">Nie znaleziono utworów. Spróbuj wybrać innego wykonawcę.</string>
+    <string name="rc_lab_error">Nie udało się przygotować lokalnych próbek.</string>
+    <string name="rc_lab_generating">Tworzenie Odkryć RC1 bez Gemini…</string>
+    <string name="rc_lab_local">Odtwórz dwie lokalne próbki</string>
+    <string name="rc_lab_radio">Utwórz radio Odkrycia RC1</string>
+    <string name="rc_lab_seed">Przed utworzeniem radia odtwórz online utwór z YouTube Music.</string>
+    <string name="rc_lab_title">Laboratorium RC1</string>
+    <string name="rc_lab_wait">Próbki lokalne A → B: poczekaj na zakończenie pierwszej, nie dotykając elementów sterujących.</string>
+    <string name="rc_leave_unchanged">Wyjdź bez zmian</string>
 </resources>

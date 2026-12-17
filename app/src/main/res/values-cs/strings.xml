@@ -681,4 +681,30 @@
     <string name="audio_reason_provider">Zdroj selhal nebo vrátil chybu přístupu.</string>
     <string name="audio_info_source_only">Vstupní formát. Skutečný zvukový výstup nebyl ověřen.</string>
     <item type="string" name="onboarding_save_preferences">@string/scrobbling_save</item>
+    <string name="catalog_notice_offline">Jste offline</string>
+    <string name="catalog_notice_offline_mode">Režim offline je zapnutý</string>
+    <string name="catalog_notice_podcast_empty">Zatím tu nejsou žádné pořady</string>
+    <string name="catalog_notice_podcast_error">Pořady se nepodařilo načíst</string>
+    <string name="catalog_notice_podcast_offline">Připojte se k internetu a načtěte nové pořady. Dříve uložené epizody se zde mohou zobrazovat i nadále.</string>
+    <string name="catalog_notice_podcast_retry">Zkuste za chvíli znovu načíst kanál podcastů.</string>
+    <string name="catalog_notice_search_error">Vyhledávání je dočasně nedostupné</string>
+    <string name="catalog_notice_search_offline">Chcete-li hledat v online katalogu, připojte se k internetu. Uložená hudba je stále v knihovně.</string>
+    <string name="catalog_notice_search_retry">Výsledky z internetu se nepodařilo načíst. Zkuste to za chvíli znovu.</string>
+    <string name="rc_continue_without_sync">Pokračovat bez synchronizace</string>
+    <string name="rc_lab_a">Místní ukázka A</string>
+    <string name="rc_lab_album">Místní ukázky RC1</string>
+    <string name="rc_lab_b">Místní ukázka B</string>
+    <string name="rc_lab_changed">Výběr nebo nastavení se změnily. Klepnutím začněte znovu.</string>
+    <string name="rc_lab_count">Rádio Objevy RC1. Počet skladeb: %1$d.</string>
+    <string name="rc_lab_discovery">Objevy RC1</string>
+    <string name="rc_lab_dsp">Vypněte prolínání skladeb, ekvalizér, normalizaci, přeskakování ticha, náhodné přehrávání a opakování.</string>
+    <string name="rc_lab_empty">Žádné skladby nenalezeny. Zkuste jiného interpreta.</string>
+    <string name="rc_lab_error">Místní ukázky se nepodařilo připravit.</string>
+    <string name="rc_lab_generating">Vytváření Objevů RC1 bez Gemini…</string>
+    <string name="rc_lab_local">Přehrát dvě místní ukázky</string>
+    <string name="rc_lab_radio">Vytvořit rádio Objevy RC1</string>
+    <string name="rc_lab_seed">Před vytvořením rádia přehrajte online skladbu z YouTube Music.</string>
+    <string name="rc_lab_title">Laboratoř RC1</string>
+    <string name="rc_lab_wait">Místní ukázky A → B: nechte první ukázku dohrát a nedotýkejte se ovládacích prvků.</string>
+    <string name="rc_leave_unchanged">Odejít beze změn</string>
 </resources>

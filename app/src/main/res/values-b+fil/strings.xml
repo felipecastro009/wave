@@ -663,4 +663,30 @@
     <string name="audio_reason_provider">Nagkaproblema sa isang source o nagbalik ito ng error sa pag-access.</string>
     <string name="audio_info_source_only">Input na format. Hindi nasuri ang aktuwal na audio output.</string>
     <item type="string" name="onboarding_save_preferences">@string/scrobbling_save</item>
+    <string name="catalog_notice_offline">Offline ka</string>
+    <string name="catalog_notice_offline_mode">Naka-on ang offline mode</string>
+    <string name="catalog_notice_podcast_empty">Wala pang palabas na maipapakita</string>
+    <string name="catalog_notice_podcast_error">Hindi ma-load ang mga palabas</string>
+    <string name="catalog_notice_podcast_offline">Kumonekta para mag-load ng mga bagong palabas. Maaari pa ring lumitaw rito ang mga naka-save na episode.</string>
+    <string name="catalog_notice_podcast_retry">Subukang i-load ulit ang podcast feed pagkaraan ng ilang sandali.</string>
+    <string name="catalog_notice_search_error">Pansamantalang hindi magagamit ang paghahanap</string>
+    <string name="catalog_notice_search_offline">Kumonekta para makapaghanap sa online na katalogo. Nasa aklatan pa rin ang naka-save mong musika.</string>
+    <string name="catalog_notice_search_retry">Hindi ma-load ang mga resulta mula sa internet. Subukan ulit pagkaraan ng ilang sandali.</string>
+    <string name="rc_continue_without_sync">Magpatuloy nang hindi nagsi-sync</string>
+    <string name="rc_lab_a">Lokal na sample A</string>
+    <string name="rc_lab_album">Mga lokal na sample ng RC1</string>
+    <string name="rc_lab_b">Lokal na sample B</string>
+    <string name="rc_lab_changed">Nagbago ang napili o ang mga setting. I-tap para magsimula ulit.</string>
+    <string name="rc_lab_count">RC1 Discovery radio. Bilang ng mga track: %1$d.</string>
+    <string name="rc_lab_discovery">RC1 Discovery</string>
+    <string name="rc_lab_dsp">I-off ang crossfade, equalizer, normalization, paglaktaw sa katahimikan, shuffle at repeat.</string>
+    <string name="rc_lab_empty">Walang nakitang track. Subukan ang ibang artist.</string>
+    <string name="rc_lab_error">Hindi maihanda ang mga lokal na sample.</string>
+    <string name="rc_lab_generating">Ginagawa ang RC1 Discovery nang walang Gemini…</string>
+    <string name="rc_lab_local">Magpatugtog ng dalawang lokal na sample</string>
+    <string name="rc_lab_radio">Gumawa ng RC1 Discovery radio</string>
+    <string name="rc_lab_seed">Magpatugtog muna ng track mula sa YouTube Music habang online bago gawin ang radyo.</string>
+    <string name="rc_lab_title">RC1 Lab</string>
+    <string name="rc_lab_wait">Mga lokal na sample A → B: hayaang matapos ang una nang hindi ginagalaw ang mga kontrol.</string>
+    <string name="rc_leave_unchanged">Lumabas nang walang binabago</string>
 </resources>

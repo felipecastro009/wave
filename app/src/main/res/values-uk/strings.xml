@@ -681,4 +681,30 @@
     <string name="audio_reason_provider">Джерело не відповіло або повернуло помилку доступу.</string>
     <string name="audio_info_source_only">Вхідний формат. Фізичний аудіовихід не перевірено.</string>
     <item type="string" name="onboarding_save_preferences">@string/scrobbling_save</item>
+    <string name="catalog_notice_offline">Немає з’єднання з інтернетом</string>
+    <string name="catalog_notice_offline_mode">Офлайн-режим увімкнено</string>
+    <string name="catalog_notice_podcast_empty">Ще немає подкастів для показу</string>
+    <string name="catalog_notice_podcast_error">Не вдалося завантажити подкасти</string>
+    <string name="catalog_notice_podcast_offline">Підключіться до інтернету, щоб завантажити нові подкасти. Збережені випуски й далі можуть з’являтися тут.</string>
+    <string name="catalog_notice_podcast_retry">Спробуйте завантажити стрічку подкастів трохи пізніше.</string>
+    <string name="catalog_notice_search_error">Пошук тимчасово недоступний</string>
+    <string name="catalog_notice_search_offline">Підключіться до інтернету, щоб шукати в онлайн-каталозі. Збережена музика залишається у вашій бібліотеці.</string>
+    <string name="catalog_notice_search_retry">Не вдалося завантажити результати з інтернету. Спробуйте трохи пізніше.</string>
+    <string name="rc_continue_without_sync">Продовжити без синхронізації</string>
+    <string name="rc_lab_a">Локальний фрагмент A</string>
+    <string name="rc_lab_album">Локальні фрагменти RC1</string>
+    <string name="rc_lab_b">Локальний фрагмент B</string>
+    <string name="rc_lab_changed">Вибір або налаштування змінилися. Торкніться, щоб почати знову.</string>
+    <string name="rc_lab_count">Радіо «Відкриття RC1». Кількість треків: %1$d.</string>
+    <string name="rc_lab_discovery">Відкриття RC1</string>
+    <string name="rc_lab_dsp">Вимкніть плавний перехід, еквалайзер, нормалізацію, пропуск тиші, перемішування та повтор.</string>
+    <string name="rc_lab_empty">Треків не знайдено. Спробуйте іншого виконавця.</string>
+    <string name="rc_lab_error">Не вдалося підготувати локальні фрагменти.</string>
+    <string name="rc_lab_generating">Створюємо «Відкриття RC1» без Gemini…</string>
+    <string name="rc_lab_local">Відтворити два локальні фрагменти</string>
+    <string name="rc_lab_radio">Створити радіо «Відкриття RC1»</string>
+    <string name="rc_lab_seed">Перш ніж створювати радіо, увімкніть онлайн трек із YouTube Music.</string>
+    <string name="rc_lab_title">Лабораторія RC1</string>
+    <string name="rc_lab_wait">Локальні фрагменти A → B: дочекайтеся кінця першого, не торкаючись елементів керування.</string>
+    <string name="rc_leave_unchanged">Вийти без змін</string>
 </resources>

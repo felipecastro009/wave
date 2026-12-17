@@ -672,4 +672,30 @@
     <string name="audio_reason_provider">O sursă a eșuat sau a returnat o eroare de acces.</string>
     <string name="audio_info_source_only">Format de intrare. Ieșirea audio fizică nu a fost verificată.</string>
     <item type="string" name="onboarding_save_preferences">@string/scrobbling_save</item>
+    <string name="catalog_notice_offline">Nu ai conexiune</string>
+    <string name="catalog_notice_offline_mode">Modul offline este activat</string>
+    <string name="catalog_notice_podcast_empty">Nu există încă emisiuni de afișat</string>
+    <string name="catalog_notice_podcast_error">Emisiunile nu s-au putut încărca</string>
+    <string name="catalog_notice_podcast_offline">Conectează-te pentru a încărca emisiuni noi. Episoadele salvate pot apărea în continuare aici.</string>
+    <string name="catalog_notice_podcast_retry">Încearcă să reîncarci fluxul de podcasturi în câteva momente.</string>
+    <string name="catalog_notice_search_error">Căutarea este indisponibilă temporar</string>
+    <string name="catalog_notice_search_offline">Conectează-te pentru a căuta în catalogul online. Muzica salvată rămâne în bibliotecă.</string>
+    <string name="catalog_notice_search_retry">Rezultatele online nu s-au putut încărca. Încearcă din nou în câteva momente.</string>
+    <string name="rc_continue_without_sync">Continuă fără sincronizare</string>
+    <string name="rc_lab_a">Mostra locală A</string>
+    <string name="rc_lab_album">Mostre locale RC1</string>
+    <string name="rc_lab_b">Mostra locală B</string>
+    <string name="rc_lab_changed">Selecția sau setările s-au schimbat. Atinge pentru a reîncepe.</string>
+    <string name="rc_lab_count">Radio Descoperiri RC1. Număr de piese: %1$d.</string>
+    <string name="rc_lab_discovery">Descoperiri RC1</string>
+    <string name="rc_lab_dsp">Dezactivează tranziția cu suprapunere, egalizatorul, normalizarea, omiterea pauzelor de tăcere, redarea aleatorie și repetarea.</string>
+    <string name="rc_lab_empty">Nu s-au găsit piese. Încearcă alt artist.</string>
+    <string name="rc_lab_error">Nu s-au putut pregăti mostrele locale.</string>
+    <string name="rc_lab_generating">Se generează Descoperiri RC1 fără Gemini…</string>
+    <string name="rc_lab_local">Redă două mostre locale</string>
+    <string name="rc_lab_radio">Generează radioul Descoperiri RC1</string>
+    <string name="rc_lab_seed">Redă online o piesă din YouTube Music înainte de a genera radioul.</string>
+    <string name="rc_lab_title">Laborator RC1</string>
+    <string name="rc_lab_wait">Mostre locale A → B: lasă prima mostră să se termine fără să atingi comenzile.</string>
+    <string name="rc_leave_unchanged">Ieși fără modificări</string>
 </resources>

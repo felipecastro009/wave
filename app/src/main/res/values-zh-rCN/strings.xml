@@ -657,4 +657,30 @@
     <string name="audio_reason_provider">某个音源失败或返回了访问错误。</string>
     <string name="audio_info_source_only">输入格式。尚未验证实际音频输出。</string>
     <item type="string" name="onboarding_save_preferences">@string/scrobbling_save</item>
+    <string name="catalog_notice_offline">当前处于离线状态</string>
+    <string name="catalog_notice_offline_mode">离线模式已开启</string>
+    <string name="catalog_notice_podcast_empty">暂无可显示的节目</string>
+    <string name="catalog_notice_podcast_error">无法加载节目</string>
+    <string name="catalog_notice_podcast_offline">连接网络即可加载新节目。之前保存的单集仍可能出现在这里。</string>
+    <string name="catalog_notice_podcast_retry">请稍后重新加载播客订阅源。</string>
+    <string name="catalog_notice_search_error">搜索暂时不可用</string>
+    <string name="catalog_notice_search_offline">连接网络即可搜索在线曲库。已保存的音乐仍在音乐库中。</string>
+    <string name="catalog_notice_search_retry">无法加载在线搜索结果。请稍后重试。</string>
+    <string name="rc_continue_without_sync">不同步，继续</string>
+    <string name="rc_lab_a">本地样本 A</string>
+    <string name="rc_lab_album">RC1 本地音频样本</string>
+    <string name="rc_lab_b">本地样本 B</string>
+    <string name="rc_lab_changed">所选内容或设置已更改。点按即可重新开始。</string>
+    <string name="rc_lab_count">RC1 发现电台：共 %1$d 首曲目。</string>
+    <string name="rc_lab_discovery">RC1 发现</string>
+    <string name="rc_lab_dsp">请关闭交叉淡化、均衡器、音量标准化、跳过静音、随机播放和循环播放。</string>
+    <string name="rc_lab_empty">未找到曲目。请尝试其他艺人。</string>
+    <string name="rc_lab_error">无法准备本地音频样本。</string>
+    <string name="rc_lab_generating">正在生成 RC1 发现电台，不使用 Gemini…</string>
+    <string name="rc_lab_local">播放两个本地音频样本</string>
+    <string name="rc_lab_radio">生成 RC1 发现电台</string>
+    <string name="rc_lab_seed">生成电台前，请先在线播放一首 YouTube Music 曲目。</string>
+    <string name="rc_lab_title">RC1 实验室</string>
+    <string name="rc_lab_wait">本地样本 A → B：让第一个样本播放完毕，期间不要操作播放控件。</string>
+    <string name="rc_leave_unchanged">不做更改并退出</string>
 </resources>

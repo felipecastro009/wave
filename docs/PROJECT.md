@@ -829,3 +829,5 @@ Títulos, botões, mensagens e fixtures do laboratório privado seguem o idioma 
 Busca e Podcasts distinguem falta de conectividade observada, modo offline e falha, sem chamadas extras. Podcasts não apaga feed útil após falha; ausência legítima tem título próprio. Versão de avaliação 22, sem publicação.
 
 O roteiro de atualização prova a passagem privada 21→22, sem desinstalação.
+
+RC privada 22, checkpoint de idioma e lint: 752 recursos novos nas 29 pastas com lacunas, sem reescrever textos existentes. Status e faixas do lab usam o idioma do app inclusive no API 30. Opt-in Media3 limitado ao campo já utilizado pelo coletor PCM de teste; sem alteração em áudio. Cobertura de tradução automatizada não substitui validação nativa.

@@ -2115,13 +2115,16 @@ class MusicModel @JvmOverloads constructor(
     internal val rcLabStatus = _rcLabStatus.asStateFlow()
     private var rcLabJob: Job? = null
 
+    private fun rcLabText(id: Int, vararg args: Any): String =
+        AppLanguages.wrap(getApplication<Application>()).getString(id, *args)
+
     internal fun startRcAudioSample() {
         if (!BuildConfig.RC_PRIVATE) return
         fun eligible(): Boolean = crossfadeSeconds.value == 0 && !normalizeLoudness.value &&
             !skipSilence.value && equalizerPreset.value == EqualizerPreset.Off &&
             !playback.value.shuffled && playback.value.repeat == RepeatMode.Off
         if (!eligible()) {
-            _rcLabStatus.value = getApplication<Application>().getString(R.string.rc_lab_dsp)
+            _rcLabStatus.value = rcLabText(R.string.rc_lab_dsp)
             return
         }
         rcLabJob?.cancel()
@@ -2132,13 +2135,13 @@ class MusicModel @JvmOverloads constructor(
                 runCatching { rcLocalAudioFixtures(app) }.getOrNull()
             }
             when {
-                fixtures == null -> _rcLabStatus.value = getApplication<Application>().getString(R.string.rc_lab_error)
+                fixtures == null -> _rcLabStatus.value = rcLabText(R.string.rc_lab_error)
                 selection != rcSelectionIdentity() || !eligible() ->
-                    _rcLabStatus.value = getApplication<Application>().getString(R.string.rc_lab_changed)
+                    _rcLabStatus.value = rcLabText(R.string.rc_lab_changed)
                 else -> {
                     QaLocalTimeline.install(app, fixtures.first)
-                    playFrom(PlayingFrom(getApplication<Application>().getString(R.string.rc_lab_title)), fixtures.second, fixtures.second.first())
-                    _rcLabStatus.value = getApplication<Application>().getString(R.string.rc_lab_wait)
+                    playFrom(PlayingFrom(rcLabText(R.string.rc_lab_title)), fixtures.second, fixtures.second.first())
+                    _rcLabStatus.value = rcLabText(R.string.rc_lab_wait)
                 }
             }
         }
@@ -2149,14 +2152,14 @@ class MusicModel @JvmOverloads constructor(
         val current = playback.value
         val seed = current.queue.getOrNull(current.index)
         if (seed == null || !seed.id.startsWith(YTM_PREFIX) || seed.isPodcast || !seed.available || offlineOnlyMode.value) {
-            _rcLabStatus.value = getApplication<Application>().getString(R.string.rc_lab_seed)
+            _rcLabStatus.value = rcLabText(R.string.rc_lab_seed)
             return
         }
-        _rcLabStatus.value = getApplication<Application>().getString(R.string.rc_lab_generating)
-        startSmartRadio(listOf(seed), RadioGenerator.RadioMode.Discovery, getApplication<Application>().getString(R.string.rc_lab_discovery),
+        _rcLabStatus.value = rcLabText(R.string.rc_lab_generating)
+        startSmartRadio(listOf(seed), RadioGenerator.RadioMode.Discovery, rcLabText(R.string.rc_lab_discovery),
             recordingNovelty = true, onComplete = { count ->
-                _rcLabStatus.value = if (count > 0) getApplication<Application>().getString(R.string.rc_lab_count, count)
-                    else getApplication<Application>().getString(R.string.rc_lab_empty)
+                _rcLabStatus.value = if (count > 0) rcLabText(R.string.rc_lab_count, count)
+                    else rcLabText(R.string.rc_lab_empty)
             })
     }
 

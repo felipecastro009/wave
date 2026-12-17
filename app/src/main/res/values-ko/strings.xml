@@ -657,4 +657,30 @@
     <string name="audio_reason_provider">소스가 실패했거나 액세스 오류를 반환했습니다.</string>
     <string name="audio_info_source_only">입력 형식입니다. 실제 오디오 출력은 확인되지 않았습니다.</string>
     <item type="string" name="onboarding_save_preferences">@string/scrobbling_save</item>
+    <string name="catalog_notice_offline">오프라인 상태입니다</string>
+    <string name="catalog_notice_offline_mode">오프라인 모드가 켜져 있습니다</string>
+    <string name="catalog_notice_podcast_empty">아직 표시할 프로그램이 없습니다</string>
+    <string name="catalog_notice_podcast_error">프로그램을 불러올 수 없습니다</string>
+    <string name="catalog_notice_podcast_offline">새 프로그램을 불러오려면 인터넷에 연결하세요. 이전에 저장한 에피소드는 여기에 계속 표시될 수 있습니다.</string>
+    <string name="catalog_notice_podcast_retry">잠시 후 팟캐스트 피드를 다시 불러오세요.</string>
+    <string name="catalog_notice_search_error">현재 검색을 사용할 수 없습니다</string>
+    <string name="catalog_notice_search_offline">온라인 카탈로그를 검색하려면 인터넷에 연결하세요. 저장한 음악은 보관함에 그대로 있습니다.</string>
+    <string name="catalog_notice_search_retry">온라인 검색 결과를 불러올 수 없습니다. 잠시 후 다시 시도하세요.</string>
+    <string name="rc_continue_without_sync">동기화하지 않고 계속</string>
+    <string name="rc_lab_a">로컬 샘플 A</string>
+    <string name="rc_lab_album">RC1 로컬 샘플</string>
+    <string name="rc_lab_b">로컬 샘플 B</string>
+    <string name="rc_lab_changed">선택 항목이나 설정이 변경되었습니다. 탭하여 다시 시작하세요.</string>
+    <string name="rc_lab_count">RC1 디스커버리 라디오: %1$d곡</string>
+    <string name="rc_lab_discovery">RC1 디스커버리</string>
+    <string name="rc_lab_dsp">크로스페이드, 이퀄라이저, 음량 평준화, 무음 건너뛰기, 셔플, 반복을 꺼 주세요.</string>
+    <string name="rc_lab_empty">곡을 찾을 수 없습니다. 다른 아티스트를 선택해 보세요.</string>
+    <string name="rc_lab_error">기기의 샘플을 준비할 수 없습니다.</string>
+    <string name="rc_lab_generating">Gemini를 사용하지 않고 RC1 디스커버리를 만드는 중…</string>
+    <string name="rc_lab_local">기기에 저장된 샘플 두 개 재생</string>
+    <string name="rc_lab_radio">RC1 디스커버리 라디오 만들기</string>
+    <string name="rc_lab_seed">라디오를 만들기 전에 온라인 상태에서 YouTube Music의 곡을 재생하세요.</string>
+    <string name="rc_lab_title">RC1 실험실</string>
+    <string name="rc_lab_wait">기기의 샘플 A → B: 첫 번째 샘플이 끝날 때까지 재생 컨트롤을 누르지 마세요.</string>
+    <string name="rc_leave_unchanged">변경하지 않고 나가기</string>
 </resources>
