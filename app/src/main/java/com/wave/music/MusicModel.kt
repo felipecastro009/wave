@@ -2125,7 +2125,7 @@ class MusicModel @JvmOverloads constructor(
             return
         }
         rcLabJob?.cancel()
-        val selection = playback.value.entryIds to playback.value.index
+        val selection = rcSelectionIdentity()
         rcLabJob = viewModelScope.launch {
             val app = getApplication<Application>()
             val fixtures = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -2133,7 +2133,7 @@ class MusicModel @JvmOverloads constructor(
             }
             when {
                 fixtures == null -> _rcLabStatus.value = "Não foi possível preparar as amostras locais."
-                selection != (playback.value.entryIds to playback.value.index) || !eligible() ->
+                selection != rcSelectionIdentity() || !eligible() ->
                     _rcLabStatus.value = "A seleção ou configuração mudou. Toque para iniciar novamente."
                 else -> {
                     QaLocalTimeline.install(app, fixtures.first)
@@ -2146,17 +2146,22 @@ class MusicModel @JvmOverloads constructor(
 
     internal fun startRcDiscoverySample() {
         if (!BuildConfig.RC_PRIVATE) return
-        val seed = playback.value.track
-        if (!seed.id.startsWith(YTM_PREFIX) || seed.isPodcast || !seed.available || offlineOnlyMode.value) {
+        val current = playback.value
+        val seed = current.queue.getOrNull(current.index)
+        if (seed == null || !seed.id.startsWith(YTM_PREFIX) || seed.isPodcast || !seed.available || offlineOnlyMode.value) {
             _rcLabStatus.value = "Toque uma faixa do catálogo YouTube Music e fique online antes de gerar o rádio."
             return
         }
+        _rcLabStatus.value = "Gerando Descoberta RC1 sem Gemini…"
         startSmartRadio(listOf(seed), RadioGenerator.RadioMode.Discovery, "Descoberta RC1",
             recordingNovelty = true, onComplete = { count ->
                 _rcLabStatus.value = if (count > 0) "Rádio Descoberta RC1: $count faixas."
                     else "Nenhuma faixa retornada; tente outro artista."
             })
-        _rcLabStatus.value = "Gerando Descoberta RC1 sem Gemini…"
+    }
+
+    private fun rcSelectionIdentity(): Triple<Long, List<String>, Int> = playback.value.let {
+        Triple(it.queueGeneration, it.entryIds, it.index)
     }
 
     internal fun startSmartRadio(
@@ -2164,24 +2169,28 @@ class MusicModel @JvmOverloads constructor(
         recordingNovelty: Boolean = false, onComplete: ((Int) -> Unit)? = null
     ) {
         val yt = youtube ?: run { onComplete?.invoke(0); return }
-        val selected = playback.value.entryIds to playback.value.index
+        val selected = rcSelectionIdentity()
         viewModelScope.launch {
+            val seen = if (recordingNovelty) {
+                UserTasteProfile.compute(library.observePlayEvents(10_000).first(),
+                    dislikedTrackIds = dislikedTrackIds.value,
+                    currentHourBucket = hourBucketAt(System.currentTimeMillis()))
+            } else listeningInsights.value
             val generated = RadioGenerator.generate(
                 seeds = seeds,
                 mode = mode,
                 youtube = yt,
-                insights = listeningInsights.value,
+                insights = seen,
                 existingQueue = playback.value.queue,
                 dislikedIds = dislikedTrackIds.value,
                 recordingNoveltyOptIn = recordingNovelty
             )
-            if (recordingNovelty && selected != (playback.value.entryIds to playback.value.index)) {
+            if (recordingNovelty && selected != rcSelectionIdentity()) {
                 onComplete?.invoke(0)
                 return@launch
             }
             if (generated.isNotEmpty()) {
-                _playingFrom.value = PlayingFrom(sourceLabel)
-                play(generated, generated.first())
+                playFrom(PlayingFrom(sourceLabel), generated, generated.first())
             }
             onComplete?.invoke(generated.size)
         }
