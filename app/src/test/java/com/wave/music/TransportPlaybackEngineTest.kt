@@ -72,6 +72,26 @@ class TransportPlaybackEngineTest {
         assertEquals(PlaybackPhase.Playing, engine.playback.value.phase)
     }
 
+    @Test fun routeInterruptionCallbackKeepsLocalSelectionAndPositionUntilExplicitResume() {
+        engine.playEntries(tracks.mapIndexed { index, track -> TrackEntry("e$index", track) })
+        engine.seek(.35f)
+        transport.playing = false
+        // This is the player's notification boundary, not an Android route or device change.
+        transport.onPlayingChanged(false)
+        assertEquals(PlaybackPhase.Paused, engine.playback.value.phase)
+        assertEquals("e0", engine.playback.value.entryId)
+        assertEquals(3_500L, transport.positionMs)
+        assertEquals(1, transport.loads.size)
+        engine.seek(.60f)
+        assertEquals(false, transport.playing)
+        assertEquals(6_000L, transport.positionMs)
+        engine.toggle()
+        assertTrue(transport.playing)
+        assertEquals("e0", engine.playback.value.entryId)
+        assertEquals(6_000L, transport.positionMs)
+        assertEquals(1, transport.loads.size)
+    }
+
     @Test fun endOfLastTrackEndsAndToggleRestarts() {
         engine.playEntries(listOf(TrackEntry("only", tracks[0])))
         transport.finish()
