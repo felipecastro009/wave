@@ -195,6 +195,8 @@ internal class PodcastStore(private val prefs: SharedPreferences) {
 @Composable
 internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String) -> Unit) {
     val edge = LocalSurfaceContinuity.current
+    val disconnected = catalogDisconnected()
+    val offlineMode by model.offlineOnlyMode.collectAsStateWithLifecycle()
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
@@ -591,9 +593,18 @@ internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String
                 if (!showFeaturedPlaceholder && feed.shelves.isEmpty() && myShows.isEmpty()) {
                     item("podcasts-feed-empty") {
                         ContentNotice(
-                            stringResource(R.string.nav_podcasts),
-                            stringResource(R.string.podcasts_empty_feed),
-                            retry = {
+                            stringResource(when {
+                                offlineMode -> R.string.catalog_notice_offline_mode
+                                disconnected -> R.string.catalog_notice_offline
+                                feed.loadFailed -> R.string.catalog_notice_podcast_error
+                                else -> R.string.catalog_notice_podcast_empty
+                            }),
+                            stringResource(when {
+                                offlineMode || disconnected -> R.string.catalog_notice_podcast_offline
+                                feed.loadFailed -> R.string.catalog_notice_podcast_retry
+                                else -> R.string.podcasts_empty_feed
+                            }),
+                            retry = if (offlineMode || disconnected) null else {
                                 scope.launch {
                                     model.loadPodcasts(signedIn, forceRefresh = true)
                                 }

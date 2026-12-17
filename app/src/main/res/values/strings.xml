@@ -687,4 +687,13 @@
     <string name="rc_lab_album">RC1 local samples</string>
     <string name="rc_lab_a">Local sample A</string>
     <string name="rc_lab_b">Local sample B</string>
+    <string name="catalog_notice_offline">You are offline</string>
+    <string name="catalog_notice_search_offline">Connect to search the online catalog. Saved music is still in your library.</string>
+    <string name="catalog_notice_podcast_offline">Connect to load new shows. Previously saved episodes can still appear here.</string>
+    <string name="catalog_notice_search_error">Search temporarily unavailable</string>
+    <string name="catalog_notice_search_retry">Could not load online results. Try again in a moment.</string>
+    <string name="catalog_notice_podcast_error">Could not load shows</string>
+    <string name="catalog_notice_podcast_retry">Try loading the podcast feed again in a moment.</string>
+    <string name="catalog_notice_podcast_empty">No shows to display yet</string>
+    <string name="catalog_notice_offline_mode">Offline mode is on</string>
 </resources>

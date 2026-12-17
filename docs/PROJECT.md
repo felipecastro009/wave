@@ -824,3 +824,6 @@ O cartão de lançamentos local usa a mesma arte do próprio disco, sem override
 
 ### RC privada · cópia do laboratório
 Títulos, botões, mensagens e fixtures do laboratório privado seguem o idioma do aplicativo, com fallback em inglês. Marcador de tradução visível em inglês removido.
+
+### RC privada · estados do catálogo / avaliação 22
+Busca e Podcasts distinguem falta de conectividade observada, modo offline e falha, sem chamadas extras. Podcasts não apaga feed útil após falha; ausência legítima tem título próprio. Versão de avaliação 22, sem publicação.

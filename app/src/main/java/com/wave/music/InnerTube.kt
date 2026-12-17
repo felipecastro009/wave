@@ -82,7 +82,8 @@ data class RemoteHomeFeed(
     val mixes: List<Record> = emptyList(),
     val artists: List<Record> = emptyList(),
     val quickPicks: List<Track> = emptyList(),
-    val continuation: String? = null
+    val continuation: String? = null,
+    val loadFailed: Boolean = false
 ) {
     fun mergeWith(next: RemoteHomeFeed): RemoteHomeFeed {
         val mergedShelves = (shelves + next.shelves).distinctBy(RemoteHomeShelf::title)

@@ -1941,6 +1941,10 @@ internal fun TrackMenu(
 
 @Composable
 internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, open: (String) -> Unit) {
+    val disconnected = catalogDisconnected()
+    val offlineMode by model.offlineOnlyMode.collectAsStateWithLifecycle()
+    val offlineTitle = if (offlineMode) R.string.catalog_notice_offline_mode else R.string.catalog_notice_offline
+    val offline = offlineMode || disconnected
     val accent = LocalScreenAccent.current
     val historyArrow = if (androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl)
         Icons.Default.NorthEast else Icons.Default.NorthWest
@@ -2316,9 +2320,9 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                         (artistFilter || !sectionTracks) && ytmTracks.isEmpty() && ytmArtists.isEmpty()
                     ) item("falha na busca") {
                         val reason = (remote as RemoteSearch.Fallback).reason
-                        ContentNotice(stringResource(R.string.state_unavailable),
-                            stringResource(if (reason == CatalogResult.Offline) R.string.home_releases_offline else R.string.home_releases_error),
-                            retry = { retryRemote++ })
+                        ContentNotice(stringResource(if (offline || reason == CatalogResult.Offline) offlineTitle else R.string.catalog_notice_search_error),
+                            stringResource(if (offline || reason == CatalogResult.Offline) R.string.catalog_notice_search_offline else R.string.catalog_notice_search_retry),
+                            retry = if (offline) null else ({ retryRemote++ }))
                     }
                     if (suggestions.isNotEmpty()) {
                         item { SectionTitle(stringResource(R.string.suggestions)) }
@@ -2494,7 +2498,16 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                             }
                             remotePlaylists == null && searching -> Unit
                             remotePlaylists == CatalogResult.Empty -> Unit
-                            else -> item { SourceNote(stringResource(R.string.state_unavailable)) }
+                            remotePlaylists == null -> Unit
+                            // A single notice already explains artist/track provider failure above.
+                            !searching && remote is RemoteSearch.Fallback && (artistFilter || !sectionTracks) &&
+                                ytmTracks.isEmpty() && ytmArtists.isEmpty() -> Unit
+                            else -> item {
+                                val lost = offline || remotePlaylists == CatalogResult.Offline
+                                ContentNotice(stringResource(if (lost) offlineTitle else R.string.catalog_notice_search_error),
+                                    stringResource(if (lost) R.string.catalog_notice_search_offline else R.string.catalog_notice_search_retry),
+                                    retry = if (offline) null else ({ retryRemote++ }))
+                            }
                         }
                     }
                     if (playlistsShown.isNotEmpty()) item { SectionTitle(stringResource(R.string.playlists)) }

@@ -687,4 +687,13 @@
     <string name="rc_lab_album">Amostras locais RC1</string>
     <string name="rc_lab_a">Amostra local A</string>
     <string name="rc_lab_b">Amostra local B</string>
+    <string name="catalog_notice_offline">Você está offline</string>
+    <string name="catalog_notice_search_offline">Conecte-se para buscar no catálogo online. Suas músicas salvas continuam na biblioteca.</string>
+    <string name="catalog_notice_podcast_offline">Conecte-se para carregar programas. Episódios já salvos ainda podem aparecer aqui.</string>
+    <string name="catalog_notice_search_error">Busca temporariamente indisponível</string>
+    <string name="catalog_notice_search_retry">Não foi possível carregar os resultados online. Tente novamente em instantes.</string>
+    <string name="catalog_notice_podcast_error">Não foi possível carregar os programas</string>
+    <string name="catalog_notice_podcast_retry">Tente carregar a lista de podcasts novamente em instantes.</string>
+    <string name="catalog_notice_podcast_empty">Ainda não há programas para mostrar</string>
+    <string name="catalog_notice_offline_mode">Modo offline ativado</string>
 </resources>

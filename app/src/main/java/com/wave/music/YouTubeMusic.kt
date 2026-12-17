@@ -288,7 +288,7 @@ class YouTubeMusicProvider(
             } else {
                 val country = java.util.Locale.getDefault().country.takeIf { it.length == 2 }
                 val shows = searchPodcasts(if (country != null) "podcast $country" else "podcast").take(12)
-                if (shows.isEmpty()) RemoteHomeFeed()
+                if (shows.isEmpty()) RemoteHomeFeed(loadFailed = raw.loadFailed)
                 else RemoteHomeFeed(
                     shelves = listOf(RemoteHomeShelf("", null, shows.map { RemoteHomeItem.Playlist(it) })),
                     mixes = shows
@@ -302,7 +302,7 @@ class YouTubeMusicProvider(
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            RemoteHomeFeed()
+            RemoteHomeFeed(loadFailed = true)
         }
     }
 
@@ -841,7 +841,7 @@ internal object NativeInnerTubeBackend : YouTubeMusicBackend {
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            return RemoteHomeFeed()
+            return RemoteHomeFeed(loadFailed = true)
         }
         pages += first
         val nextToken = InnerTubeParser.continuationToken(first)

@@ -167,7 +167,7 @@ class MusicModel @JvmOverloads constructor(
             val freshFeed = f.await()
             val account = a.await()
             if (generation != remoteGeneration) return@coroutineScope
-            if (freshFeed.shelves.isNotEmpty() || forceRefresh) _podcastsFeed.value = freshFeed
+            if (freshFeed.shelves.isNotEmpty() || _podcastsFeed.value.shelves.isEmpty() || (forceRefresh && !freshFeed.loadFailed)) _podcastsFeed.value = freshFeed
             _accountPodcasts.value = account
         }
     }
