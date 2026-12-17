@@ -466,10 +466,10 @@ internal fun SoundTransitionsScreen(model: MusicModel, back: () -> Unit) {
         ) {
             if (BuildConfig.RC_PRIVATE) item("rc-private-lab") {
                 val labStatus by model.rcLabStatus.collectAsStateWithLifecycle()
-                SettingsSection("Laboratório RC1", index = "QA") {
+                SettingsSection(stringResource(R.string.rc_lab_title), index = "QA") {
                     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                        TextButton(onClick = model::startRcAudioSample) { Text("Tocar duas amostras locais") }
-                        TextButton(onClick = model::startRcDiscoverySample) { Text("Gerar rádio Descoberta RC1") }
+                        TextButton(onClick = model::startRcAudioSample) { Text(stringResource(R.string.rc_lab_local)) }
+                        TextButton(onClick = model::startRcDiscoverySample) { Text(stringResource(R.string.rc_lab_radio)) }
                         if (labStatus.isNotEmpty()) Text(labStatus, color = Neutral.ink)
                     }
                 }

@@ -672,4 +672,19 @@
     <string name="onboarding_save_preferences">Guardar preferências</string>
     <string name="rc_continue_without_sync">Continuar sem sincronizar</string>
     <string name="rc_leave_unchanged">Sair sem alterar</string>
+    <string name="rc_lab_title">Laboratório RC1</string>
+    <string name="rc_lab_local">Tocar duas amostras locais</string>
+    <string name="rc_lab_radio">Gerar rádio Descoberta RC1</string>
+    <string name="rc_lab_dsp">Desative crossfade, equalizador, normalização, pular silêncio, aleatório e repetição.</string>
+    <string name="rc_lab_error">Não foi possível preparar as amostras locais.</string>
+    <string name="rc_lab_changed">A seleção ou configuração mudou. Toque para iniciar novamente.</string>
+    <string name="rc_lab_wait">Amostras locais A → B: deixe a primeira acabar sem tocar nos controles.</string>
+    <string name="rc_lab_seed">Toque uma faixa do catálogo YouTube Music e fique online antes de gerar o rádio.</string>
+    <string name="rc_lab_generating">Gerando Descoberta RC1 sem Gemini…</string>
+    <string name="rc_lab_discovery">Descoberta RC1</string>
+    <string name="rc_lab_count">Rádio Descoberta RC1: %1$d faixas.</string>
+    <string name="rc_lab_empty">Nenhuma faixa retornada; tente outro artista.</string>
+    <string name="rc_lab_album">Amostras locais RC1</string>
+    <string name="rc_lab_a">Amostra local A</string>
+    <string name="rc_lab_b">Amostra local B</string>
 </resources>

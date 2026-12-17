@@ -623,7 +623,7 @@
     <string name="settings_ytm_quality_help_high">Finds the highest bitrate available to the current account.</string>
     <string name="settings_ytm_quality_help_normal">Prefers streams up to about 135 kbps.</string>
     <string name="settings_ytm_quality_help_saver">Prefers the lowest bitrate available, from about 40 kbps.</string>
-    <string name="settings_ytm_quality_scope">Applies only to [[YTM]]. The general preferred quality is configured in Quality &amp; sources.</string>
+    <string name="settings_ytm_quality_scope">Applies only to YouTube Music. The general preferred quality is configured in Quality &amp; sources.</string>
     <plurals name="audio_sources_local_count">
         <item quantity="one">%1$d file found</item>
         <item quantity="other">%1$d files found</item>
@@ -672,4 +672,19 @@
     <string name="onboarding_save_preferences">Save preferences</string>
     <string name="rc_continue_without_sync">Continue without syncing</string>
     <string name="rc_leave_unchanged">Leave without changes</string>
+    <string name="rc_lab_title">RC1 Lab</string>
+    <string name="rc_lab_local">Play two local samples</string>
+    <string name="rc_lab_radio">Generate RC1 Discovery radio</string>
+    <string name="rc_lab_dsp">Turn off crossfade, equalizer, normalization, skip silence, shuffle and repeat.</string>
+    <string name="rc_lab_error">Could not prepare the local samples.</string>
+    <string name="rc_lab_changed">Selection or settings changed. Tap to start again.</string>
+    <string name="rc_lab_wait">Local samples A → B: let the first one finish without touching the controls.</string>
+    <string name="rc_lab_seed">Play an online YouTube Music track before generating this radio.</string>
+    <string name="rc_lab_generating">Generating RC1 Discovery without Gemini…</string>
+    <string name="rc_lab_discovery">RC1 Discovery</string>
+    <string name="rc_lab_count">RC1 Discovery radio: %1$d tracks.</string>
+    <string name="rc_lab_empty">No tracks returned. Try another artist.</string>
+    <string name="rc_lab_album">RC1 local samples</string>
+    <string name="rc_lab_a">Local sample A</string>
+    <string name="rc_lab_b">Local sample B</string>
 </resources>

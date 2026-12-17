@@ -821,3 +821,6 @@ Sair sem alterar não grava preferências ao reabrir; continuar sem sincronizar 
 
 ### RC privada · identidade de capa
 O cartão de lançamentos local usa a mesma arte do próprio disco, sem override específico de demonstração. Catálogo online inalterado.
+
+### RC privada · cópia do laboratório
+Títulos, botões, mensagens e fixtures do laboratório privado seguem o idioma do aplicativo, com fallback em inglês. Marcador de tradução visível em inglês removido.

@@ -2121,7 +2121,7 @@ class MusicModel @JvmOverloads constructor(
             !skipSilence.value && equalizerPreset.value == EqualizerPreset.Off &&
             !playback.value.shuffled && playback.value.repeat == RepeatMode.Off
         if (!eligible()) {
-            _rcLabStatus.value = "Desative crossfade, equalizador, normalização, pular silêncio, aleatório e repetição."
+            _rcLabStatus.value = getApplication<Application>().getString(R.string.rc_lab_dsp)
             return
         }
         rcLabJob?.cancel()
@@ -2132,13 +2132,13 @@ class MusicModel @JvmOverloads constructor(
                 runCatching { rcLocalAudioFixtures(app) }.getOrNull()
             }
             when {
-                fixtures == null -> _rcLabStatus.value = "Não foi possível preparar as amostras locais."
+                fixtures == null -> _rcLabStatus.value = getApplication<Application>().getString(R.string.rc_lab_error)
                 selection != rcSelectionIdentity() || !eligible() ->
-                    _rcLabStatus.value = "A seleção ou configuração mudou. Toque para iniciar novamente."
+                    _rcLabStatus.value = getApplication<Application>().getString(R.string.rc_lab_changed)
                 else -> {
                     QaLocalTimeline.install(app, fixtures.first)
-                    playFrom(PlayingFrom("Laboratório RC1"), fixtures.second, fixtures.second.first())
-                    _rcLabStatus.value = "Amostras locais A → B: deixe a primeira acabar sem tocar nos controles."
+                    playFrom(PlayingFrom(getApplication<Application>().getString(R.string.rc_lab_title)), fixtures.second, fixtures.second.first())
+                    _rcLabStatus.value = getApplication<Application>().getString(R.string.rc_lab_wait)
                 }
             }
         }
@@ -2149,14 +2149,14 @@ class MusicModel @JvmOverloads constructor(
         val current = playback.value
         val seed = current.queue.getOrNull(current.index)
         if (seed == null || !seed.id.startsWith(YTM_PREFIX) || seed.isPodcast || !seed.available || offlineOnlyMode.value) {
-            _rcLabStatus.value = "Toque uma faixa do catálogo YouTube Music e fique online antes de gerar o rádio."
+            _rcLabStatus.value = getApplication<Application>().getString(R.string.rc_lab_seed)
             return
         }
-        _rcLabStatus.value = "Gerando Descoberta RC1 sem Gemini…"
-        startSmartRadio(listOf(seed), RadioGenerator.RadioMode.Discovery, "Descoberta RC1",
+        _rcLabStatus.value = getApplication<Application>().getString(R.string.rc_lab_generating)
+        startSmartRadio(listOf(seed), RadioGenerator.RadioMode.Discovery, getApplication<Application>().getString(R.string.rc_lab_discovery),
             recordingNovelty = true, onComplete = { count ->
-                _rcLabStatus.value = if (count > 0) "Rádio Descoberta RC1: $count faixas."
-                    else "Nenhuma faixa retornada; tente outro artista."
+                _rcLabStatus.value = if (count > 0) getApplication<Application>().getString(R.string.rc_lab_count, count)
+                    else getApplication<Application>().getString(R.string.rc_lab_empty)
             })
     }
 
