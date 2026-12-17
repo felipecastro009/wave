@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="onboarding_region_hint">Menentukan negara yang digunakan untuk rilis baru dan permintaan katalog. Kamu bisa mengubahnya kapan saja di Pengaturan.</string>
+</resources>

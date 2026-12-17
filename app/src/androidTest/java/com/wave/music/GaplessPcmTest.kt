@@ -1,0 +1,189 @@
+package com.wave.music
+
+import android.content.Context
+import android.os.SystemClock
+import androidx.annotation.OptIn
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.exoplayer.audio.TeeAudioProcessor
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.math.PI
+import kotlin.math.roundToInt
+import kotlin.math.sin
+
+/** Synthetic source only. The probe sees PCM at a Media3 processor, never the microphone or physical route. */
+@OptIn(UnstableApi::class)
+class GaplessPcmTest {
+    private data class Segment(val pcm: ShortArray, val hz: Int = 16_000)
+    private data class Capture(val pcm: ByteArray, val rates: Set<Int>, val mediaTransitions: List<Int>, val firstPcmMs: Long, val joinPcmMs: Long)
+
+    private fun reference(): ShortArray = ShortArray(8_000) { i ->
+        (64 * sin(2 * PI * 197 * i / 16_000)).roundToInt().toShort()
+    }
+
+    private fun bytes(samples: ShortArray): ByteArray = ByteBuffer.allocate(samples.size * 2)
+        .order(ByteOrder.LITTLE_ENDIAN).apply { samples.forEach { putShort(it) } }.array()
+
+    private fun wav(file: File, segment: Segment) {
+        val samples = bytes(segment.pcm)
+        val header = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN).apply {
+            put("RIFF".toByteArray()); putInt(36 + samples.size); put("WAVEfmt ".toByteArray())
+            putInt(16); putShort(1); putShort(1); putInt(segment.hz); putInt(segment.hz * 2)
+            putShort(2); putShort(16); put("data".toByteArray()); putInt(samples.size)
+        }.array()
+        file.outputStream().use { it.write(header); it.write(samples) }
+    }
+
+    private fun capture(segments: List<Segment>, playlist: Boolean = true): Capture {
+        val inst = InstrumentationRegistry.getInstrumentation()
+        val context = inst.targetContext
+        val files = segments.map { segment ->
+            File.createTempFile("wave-pcm-", ".wav", context.cacheDir).also { wav(it, segment) }
+        }
+        val stream = ByteArrayOutputStream()
+        val rates = linkedSetOf<Int>()
+        val transitions = mutableListOf<Int>()
+        val ended = CountDownLatch(1)
+        var failure: Throwable? = null
+        var player: ExoPlayer? = null
+        var firstPcmMs = -1L
+        var joinPcmMs = -1L
+        val joinAtBytes = segments.first().pcm.size * 2
+        var startedAt = 0L
+        val tee = TeeAudioProcessor(object : TeeAudioProcessor.AudioBufferSink {
+            override fun flush(sampleRateHz: Int, channelCount: Int, encoding: Int) {
+                if (channelCount == 1 && encoding == C.ENCODING_PCM_16BIT) synchronized(stream) { rates += sampleRateHz }
+            }
+
+            override fun handleBuffer(buffer: ByteBuffer) {
+                synchronized(stream) {
+                    if (firstPcmMs < 0) firstPcmMs = SystemClock.elapsedRealtime() - startedAt
+                    val bytes = ByteArray(buffer.remaining())
+                    buffer.duplicate().get(bytes)
+                    stream.write(bytes)
+                    if (joinPcmMs < 0L && stream.size() > joinAtBytes) {
+                        joinPcmMs = SystemClock.elapsedRealtime() - startedAt
+                    }
+                }
+            }
+        })
+        try {
+            inst.runOnMainSync {
+                val factory = object : DefaultRenderersFactory(context) {
+                    override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): AudioSink =
+                        DefaultAudioSink.Builder(context).setAudioProcessors(arrayOf(tee)).build()
+                }
+                val current = ExoPlayer.Builder(context, factory).build()
+                player = current
+                current.volume = 0f
+                current.skipSilenceEnabled = false
+                val mediaItems = files.mapIndexed { index, file ->
+                    MediaItem.Builder().setUri(file.toURI().toString()).setMediaId(index.toString()).build()
+                }
+                var sequentialIndex = 0
+                current.addListener(object : Player.Listener {
+                    override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                        failure = error
+                        ended.countDown()
+                    }
+
+                    override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                        mediaItem?.mediaId?.toIntOrNull()?.let(transitions::add)
+                    }
+
+                    override fun onPlaybackStateChanged(state: Int) {
+                        if (state != Player.STATE_ENDED) return
+                        if (!playlist && sequentialIndex + 1 < mediaItems.size) {
+                            current.setMediaItem(mediaItems[++sequentialIndex])
+                            current.prepare()
+                            current.play()
+                        } else ended.countDown()
+                    }
+                })
+                startedAt = SystemClock.elapsedRealtime()
+                if (playlist) current.setMediaItems(mediaItems) else current.setMediaItem(mediaItems.first())
+                current.prepare()
+                current.play()
+            }
+            assertTrue("Synthetic playback did not end", ended.await(10L, TimeUnit.SECONDS))
+            failure?.let { throw AssertionError("Synthetic playback failed", it) }
+            return synchronized(stream) { Capture(stream.toByteArray(), rates.toSet(), transitions.toList(), firstPcmMs, joinPcmMs) }
+        } finally {
+            inst.runOnMainSync { player?.release() }
+            files.forEach { it.delete() }
+        }
+    }
+
+    @Test fun contiguousFixturePreservesEverySampleAndOneTransition() {
+        val signal = reference()
+        val split = 3_997
+        val segments = listOf(Segment(signal.copyOfRange(0, split)), Segment(signal.copyOfRange(split, signal.size)))
+        val result = capture(segments)
+        assertArrayEquals(bytes(signal), result.pcm)
+        assertEquals(listOf(0, 1), result.mediaTransitions)
+        assertEquals(setOf(16_000), result.rates)
+    }
+
+    @Test fun negativeControlDetectsInsertedSamplesAndDoesNotRemoveSourceSilence() {
+        val signal = reference()
+        val cut = 4_000
+        val artificialSilence = ShortArray(640)
+        val first = signal.copyOfRange(0, cut)
+        val last = signal.copyOfRange(cut, signal.size)
+        val result = capture(listOf(Segment(first + artificialSilence), Segment(last)))
+        assertEquals(640, result.pcm.size / 2 - signal.size)
+        assertArrayEquals(bytes(first + artificialSilence + last), result.pcm)
+    }
+
+    @Test fun mixedSampleRatesRemainOutsideContiguousEligibility() {
+        val result = capture(listOf(Segment(reference().copyOf(4_000), 16_000), Segment(reference().copyOf(4_000), 8_000)))
+        assertEquals(listOf(0, 1), result.mediaTransitions)
+        assertTrue("Probe must detect different native formats", result.rates.containsAll(setOf(16_000, 8_000)))
+    }
+
+    /**
+     * A/B only: two PCM WAVs, one player, one 8 KiB next-payload cap, no network.
+     * Arrival at the processor is not audio output; compare only this probe barrier.
+     */
+    @Test fun compareSequentialAndPreparedLocalPcmArrival() {
+        val signal = reference()
+        val segments = listOf(Segment(signal.copyOf(4_000)), Segment(signal.copyOfRange(4_000, signal.size)))
+        assertTrue(segments.last().pcm.size * 2 + 44 <= 8_192)
+        capture(segments, playlist = false)
+        capture(segments, playlist = true)
+        val inst = InstrumentationRegistry.getInstrumentation()
+        repeat(5) { pass ->
+            for (playlist in if (pass % 2 == 0) listOf(false, true) else listOf(true, false)) {
+                val result = capture(segments, playlist = playlist)
+                assertTrue(result.firstPcmMs >= 0L && result.joinPcmMs >= result.firstPcmMs)
+                val mode = if (playlist) "timeline" else "sequential"
+                inst.sendStatus(0, android.os.Bundle().apply {
+                    putString("start-probe", "$mode,${pass + 1},${result.firstPcmMs},${result.joinPcmMs}")
+                })
+            }
+        }
+    }
+
+    @Test fun conventionalQueueCanPlayBothFixturesWithoutAddingASecondPlayer() {
+        val signal = reference()
+        val result = capture(listOf(Segment(signal.copyOf(4_000)), Segment(signal.copyOfRange(4_000, signal.size))), playlist = false)
+        assertEquals(listOf(0, 1), result.mediaTransitions)
+        assertTrue(result.firstPcmMs >= 0L && result.pcm.isNotEmpty())
+    }
+}

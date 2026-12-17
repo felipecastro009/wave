@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ytm_login_title">ลงชื่อเข้าใช้ YouTube Music</string>
+    <string name="ytm_login_finishing">กำลังดำเนินการลงชื่อเข้าใช้ให้เสร็จสิ้น…</string>
+    <string name="ytm_account">บัญชี YouTube Music</string>
+    <string name="ytm_sign_in">ลงชื่อเข้าใช้ด้วย Google</string>
+    <string name="ytm_sign_out">ออกจากระบบ</string>
+    <string name="ytm_signed_in">เซสชันทำงานอยู่บนอุปกรณ์นี้</string>
+    <string name="ytm_signed_out">โหมดไม่ระบุตัวตน</string>
+</resources>

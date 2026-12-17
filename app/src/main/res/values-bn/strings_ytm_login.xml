@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ytm_login_title">YouTube Music-এ সাইন ইন করুন</string>
+    <string name="ytm_login_finishing">সাইন-ইন সম্পন্ন হচ্ছে…</string>
+    <string name="ytm_account">YouTube Music অ্যাকাউন্ট</string>
+    <string name="ytm_sign_in">Google দিয়ে সাইন ইন করুন</string>
+    <string name="ytm_sign_out">সাইন আউট</string>
+    <string name="ytm_signed_in">এই ডিভাইসে সেশন সক্রিয়</string>
+    <string name="ytm_signed_out">অ্যানোনিমাস মোড</string>
+</resources>

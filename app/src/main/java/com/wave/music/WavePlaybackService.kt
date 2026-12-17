@@ -1,0 +1,357 @@
+package com.wave.music
+
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import androidx.annotation.OptIn
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.ForwardingPlayer
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.session.CommandButton
+import androidx.media3.session.DefaultMediaNotificationProvider
+import androidx.media3.session.LibraryResult
+import androidx.media3.session.MediaLibraryService
+import androidx.media3.session.MediaSession
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionError
+import androidx.media3.session.SessionResult
+import com.google.common.collect.ImmutableList
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+
+/**
+ * Shared bridge between [Media3Transport] / [MusicModel] and [WavePlaybackService].
+ * Keeps a single ExoPlayer instance so notification, lock screen, Bluetooth, Widget, Android Auto, and UI stay in lockstep.
+ */
+internal object PlaybackServiceBridge {
+    @Volatile var onSkipNext: (() -> Unit)? = null
+    @Volatile var onSkipPrevious: (() -> Unit)? = null
+    @Volatile var onSetPlaying: ((Boolean) -> Unit)? = null
+    @Volatile var onPlayTrackById: ((String) -> Unit)? = null
+    @Volatile var onToggleLike: (() -> Unit)? = null
+    @Volatile var onSeekBySeconds: ((Int) -> Unit)? = null
+    /** Whether the current track is in favourites; drives the heart custom action. */
+    val currentLiked = kotlinx.coroutines.flow.MutableStateFlow(false)
+    @Volatile private var sharedPlayer: ExoPlayer? = null
+
+    @OptIn(UnstableApi::class)
+    fun player(context: Context): ExoPlayer {
+        sharedPlayer?.let { return it }
+        return synchronized(this) {
+            val appCtx = context.applicationContext
+            val renderersFactory = object : androidx.media3.exoplayer.DefaultRenderersFactory(appCtx) {
+                override fun buildAudioSink(
+                    context: Context,
+                    enableFloatOutput: Boolean,
+                    enableAudioTrackPlaybackParams: Boolean
+                ): androidx.media3.exoplayer.audio.AudioSink =
+                    androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context)
+                        .setAudioProcessors(arrayOf(ParametricEqProcessor.shared))
+                        .setEnableFloatOutput(enableFloatOutput)
+                        .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+                        .build()
+            }
+            sharedPlayer ?: ExoPlayer.Builder(appCtx, renderersFactory)
+                .setMediaSourceFactory(DefaultMediaSourceFactory(ProviderAudioDataSource.Factory(appCtx)))
+                .setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(C.USAGE_MEDIA)
+                        .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+                        .build(),
+                    true
+                )
+                .setHandleAudioBecomingNoisy(true)
+                .build()
+                .also { sharedPlayer = it }
+        }
+    }
+
+    fun releasePlayer() {
+        synchronized(this) {
+            sharedPlayer?.release()
+            sharedPlayer = null
+        }
+    }
+}
+
+@OptIn(UnstableApi::class)
+class WavePlaybackService : MediaLibraryService() {
+    private var mediaLibrarySession: MediaLibrarySession? = null
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val uiScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val likeCommand = SessionCommand(ACTION_LIKE, Bundle.EMPTY)
+    private val backCommand = SessionCommand(ACTION_BACK_15, Bundle.EMPTY)
+    private val forwardCommand = SessionCommand(ACTION_FORWARD_30, Bundle.EMPTY)
+
+    private val metadataListener = object : Player.Listener {
+        override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) = refreshButtons()
+    }
+
+    private fun refreshButtons() {
+        val session = mediaLibrarySession ?: return
+        val liked = PlaybackServiceBridge.currentLiked.value
+        val buttons = mutableListOf<CommandButton>()
+        if (session.player.mediaMetadata.mediaType == MediaMetadata.MEDIA_TYPE_PODCAST_EPISODE) {
+            buttons += CommandButton.Builder(CommandButton.ICON_SKIP_BACK_15)
+                .setSessionCommand(backCommand).setDisplayName(getString(R.string.skip_back_15)).build()
+            buttons += CommandButton.Builder(CommandButton.ICON_SKIP_FORWARD_30)
+                .setSessionCommand(forwardCommand).setDisplayName(getString(R.string.skip_forward_30)).build()
+        }
+        buttons += CommandButton.Builder(if (liked) CommandButton.ICON_HEART_FILLED else CommandButton.ICON_HEART_UNFILLED)
+            .setSessionCommand(likeCommand)
+            .setDisplayName(getString(if (liked) R.string.remove_favorite else R.string.add_favorite)).build()
+        session.setMediaButtonPreferences(buttons)
+    }
+
+    companion object {
+        private const val ACTION_LIKE = "com.wave.music.action.LIKE"
+        private const val ACTION_BACK_15 = "com.wave.music.action.BACK_15"
+        private const val ACTION_FORWARD_30 = "com.wave.music.action.FORWARD_30"
+        private const val ROOT_ID = "wave_root"
+        private const val FAVORITES_ID = "wave_favorites"
+        private const val RECENT_ID = "wave_recent"
+        private const val DOWNLOADS_ID = "wave_downloads"
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        val provider = DefaultMediaNotificationProvider.Builder(this).build().apply {
+            setSmallIcon(R.drawable.ic_wave_notification)
+        }
+        setMediaNotificationProvider(provider)
+
+        val basePlayer = PlaybackServiceBridge.player(this)
+        val forwarding = object : ForwardingPlayer(basePlayer) {
+            override fun getAvailableCommands(): Player.Commands = super.getAvailableCommands()
+                .buildUpon()
+                .add(COMMAND_SEEK_TO_NEXT)
+                .add(COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
+                .add(COMMAND_SEEK_TO_PREVIOUS)
+                .add(COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)
+                .build()
+
+            override fun isCommandAvailable(command: Int): Boolean = when (command) {
+                COMMAND_SEEK_TO_NEXT,
+                COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
+                COMMAND_SEEK_TO_PREVIOUS,
+                COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM -> true
+                else -> super.isCommandAvailable(command)
+            }
+
+            override fun hasNextMediaItem(): Boolean = true
+            override fun hasPreviousMediaItem(): Boolean = true
+
+            override fun play() {
+                val cb = PlaybackServiceBridge.onSetPlaying
+                if (cb != null) cb(true) else super.play()
+            }
+
+            override fun pause() {
+                val cb = PlaybackServiceBridge.onSetPlaying
+                if (cb != null) cb(false) else super.pause()
+            }
+
+            override fun seekToNext() {
+                PlaybackServiceBridge.onSkipNext?.invoke()
+            }
+
+            override fun seekToNextMediaItem() {
+                PlaybackServiceBridge.onSkipNext?.invoke()
+            }
+
+            override fun seekToPrevious() {
+                PlaybackServiceBridge.onSkipPrevious?.invoke()
+            }
+
+            override fun seekToPreviousMediaItem() {
+                PlaybackServiceBridge.onSkipPrevious?.invoke()
+            }
+        }
+
+        val launchIntent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val contentIntent = PendingIntent.getActivity(
+            this,
+            0,
+            launchIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val callback = object : MediaLibrarySession.Callback {
+            override fun onConnect(
+                session: MediaSession,
+                controller: MediaSession.ControllerInfo
+            ): MediaSession.ConnectionResult {
+                val isSelf = controller.packageName == packageName
+                val isSystem = session.isMediaNotificationController(controller) ||
+                    session.isAutoCompanionController(controller) ||
+                    session.isAutomotiveController(controller)
+                if (!isSelf && !isSystem) {
+                    return MediaSession.ConnectionResult.reject()
+                }
+                val baseCommands = MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS
+                val restricted = if (isSelf) baseCommands else baseCommands.buildUpon()
+                    .remove(Player.COMMAND_CHANGE_MEDIA_ITEMS)
+                    .remove(Player.COMMAND_SET_PLAYLIST_METADATA)
+                    .build()
+                val sessionCommands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
+                    .add(likeCommand).add(backCommand).add(forwardCommand).build()
+                return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+                    .setAvailableSessionCommands(sessionCommands)
+                    .setAvailablePlayerCommands(restricted)
+                    .build()
+            }
+
+            override fun onCustomCommand(
+                session: MediaSession,
+                controller: MediaSession.ControllerInfo,
+                customCommand: SessionCommand,
+                args: Bundle
+            ): ListenableFuture<SessionResult> {
+                when (customCommand.customAction) {
+                    ACTION_LIKE -> PlaybackServiceBridge.onToggleLike?.invoke()
+                    ACTION_BACK_15 -> PlaybackServiceBridge.onSeekBySeconds?.invoke(-15)
+                    ACTION_FORWARD_30 -> PlaybackServiceBridge.onSeekBySeconds?.invoke(30)
+                    else -> return Futures.immediateFuture(SessionResult(SessionError.ERROR_NOT_SUPPORTED))
+                }
+                return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+            }
+
+            override fun onGetLibraryRoot(
+                session: MediaLibrarySession,
+                browser: MediaSession.ControllerInfo,
+                params: LibraryParams?
+            ): ListenableFuture<LibraryResult<MediaItem>> {
+                val root = MediaItem.Builder()
+                    .setMediaId(ROOT_ID)
+                    .setMediaMetadata(
+                        MediaMetadata.Builder()
+                            .setTitle("Wave")
+                            .setIsBrowsable(true)
+                            .setIsPlayable(false)
+                            .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
+                            .build()
+                    )
+                    .build()
+                return Futures.immediateFuture(LibraryResult.ofItem(root, params))
+            }
+
+            override fun onGetChildren(
+                session: MediaLibrarySession,
+                browser: MediaSession.ControllerInfo,
+                parentId: String,
+                page: Int,
+                pageSize: Int,
+                params: LibraryParams?
+            ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
+                if (parentId == ROOT_ID) {
+                    val folders = ImmutableList.of(
+                        browsableFolder(FAVORITES_ID, getString(R.string.favorites), MediaMetadata.MEDIA_TYPE_FOLDER_PLAYLISTS),
+                        browsableFolder(RECENT_ID, getString(R.string.home_quick_grid), MediaMetadata.MEDIA_TYPE_FOLDER_ALBUMS),
+                        browsableFolder(DOWNLOADS_ID, getString(R.string.downloads), MediaMetadata.MEDIA_TYPE_FOLDER_PLAYLISTS)
+                    )
+                    return Futures.immediateFuture(LibraryResult.ofItemList(folders, params))
+                }
+                val future = com.google.common.util.concurrent.SettableFuture.create<LibraryResult<ImmutableList<MediaItem>>>()
+                serviceScope.launch {
+                    val items = runCatching {
+                        val dao = LocalLibrary.get(applicationContext, emptySet()).dao()
+                        val tracks: List<Track> = when (parentId) {
+                            FAVORITES_ID -> dao.favorites().first().mapNotNull { it.snapshot?.let(::libraryTrack) }
+                            RECENT_ID -> dao.history().first().map { libraryTrack(it.snapshot) }
+                            DOWNLOADS_ID -> OfflineDownloadManager.readOnlyTracks(applicationContext.filesDir)
+                            else -> emptyList()
+                        }
+                        tracks.take(40).map { toAutoMediaItem(it) }
+                    }.getOrDefault(emptyList())
+                    future.set(LibraryResult.ofItemList(ImmutableList.copyOf(items), params))
+                }
+                return future
+            }
+
+            override fun onAddMediaItems(
+                mediaSession: MediaSession,
+                controller: MediaSession.ControllerInfo,
+                mediaItems: MutableList<MediaItem>
+            ): ListenableFuture<MutableList<MediaItem>> {
+                val firstId = mediaItems.firstOrNull()?.mediaId
+                if (!firstId.isNullOrBlank()) {
+                    PlaybackServiceBridge.onPlayTrackById?.invoke(firstId)
+                }
+                return Futures.immediateFuture(mutableListOf())
+            }
+        }
+
+        mediaLibrarySession = MediaLibrarySession.Builder(this, forwarding, callback)
+            .setSessionActivity(contentIntent)
+            .build()
+        basePlayer.addListener(metadataListener)
+        uiScope.launch { PlaybackServiceBridge.currentLiked.collect { refreshButtons() } }
+    }
+
+    private fun browsableFolder(id: String, title: String, type: Int): MediaItem =
+        MediaItem.Builder()
+            .setMediaId(id)
+            .setMediaMetadata(
+                MediaMetadata.Builder()
+                    .setTitle(title)
+                    .setIsBrowsable(true)
+                    .setIsPlayable(false)
+                    .setMediaType(type)
+                    .build()
+            )
+            .build()
+
+    private fun toAutoMediaItem(track: Track): MediaItem =
+        MediaItem.Builder()
+            .setMediaId(track.id)
+            .setMediaMetadata(
+                MediaMetadata.Builder()
+                    .setTitle(track.title)
+                    .setArtist(track.artistLabel)
+                    .setAlbumTitle(track.record.name)
+                    .setIsBrowsable(false)
+                    .setIsPlayable(true)
+                    .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
+                    .apply {
+                        track.record.artworkUrl?.takeIf { it.startsWith("https://") }?.let {
+                            setArtworkUri(Uri.parse(preferredArtworkUrl(it, 544)))
+                        }
+                    }
+                    .build()
+            )
+            .build()
+
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = mediaLibrarySession
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        val player = mediaLibrarySession?.player
+        if (player == null || !player.playWhenReady || player.mediaItemCount == 0) {
+            stopSelf()
+        }
+    }
+
+    override fun onDestroy() {
+        serviceScope.cancel()
+        uiScope.cancel()
+        mediaLibrarySession?.player?.removeListener(metadataListener)
+        mediaLibrarySession?.release()
+        mediaLibrarySession = null
+        super.onDestroy()
+    }
+}

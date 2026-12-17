@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 8-11 launch bridge: the same static symbol and paper that Android 12+ shows in its
+     splash window. MainActivity replaces this drawable with plain paper after the first draw. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/wave_start_paper" />
+    <item
+        android:width="288dp"
+        android:height="288dp"
+        android:drawable="@drawable/ic_wave_start_symbol"
+        android:gravity="center" />
+</layer-list>

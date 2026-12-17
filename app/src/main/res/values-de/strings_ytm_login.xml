@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ytm_login_title">Bei YouTube Music anmelden</string>
+    <string name="ytm_login_finishing">Anmeldung wird abgeschlossen…</string>
+    <string name="ytm_account">YouTube Music-Konto</string>
+    <string name="ytm_sign_in">Mit Google anmelden</string>
+    <string name="ytm_sign_out">Abmelden</string>
+    <string name="ytm_signed_in">Sitzung auf diesem Gerät aktiv</string>
+    <string name="ytm_signed_out">Anonymer Modus</string>
+</resources>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ytm_login_title">Masuk ke YouTube Music</string>
+    <string name="ytm_login_finishing">Menyelesaikan proses masuk…</string>
+    <string name="ytm_account">Akun YouTube Music</string>
+    <string name="ytm_sign_in">Masuk dengan Google</string>
+    <string name="ytm_sign_out">Keluar</string>
+    <string name="ytm_signed_in">Sesi aktif di perangkat ini</string>
+    <string name="ytm_signed_out">Mode anonim</string>
+</resources>

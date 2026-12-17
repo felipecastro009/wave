@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="offline_download_progress">다운로드 중, %1$s</string>
+    <string name="offline_cancel_download">다운로드 취소</string>
+    <string name="offline_cancel_download_progress">다운로드 취소, %1$s</string>
+    <string name="offline_cancel_downloads">다운로드 모두 취소</string>
+    <string name="offline_pause_downloads">다운로드 일시중지</string>
+    <string name="offline_resume_downloads">다운로드 재개</string>
+</resources>

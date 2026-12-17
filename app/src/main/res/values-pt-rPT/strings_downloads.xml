@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="offline_download_progress">A transferir, %1$s</string>
+    <string name="offline_cancel_download">Cancelar transferência</string>
+    <string name="offline_cancel_download_progress">Cancelar transferência, %1$s</string>
+    <string name="offline_cancel_downloads">Cancelar transferências</string>
+    <string name="offline_pause_downloads">Pausar transferências</string>
+    <string name="offline_resume_downloads">Retomar transferências</string>
+</resources>

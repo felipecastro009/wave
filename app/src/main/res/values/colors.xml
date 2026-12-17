@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The only startup palette. The splash window, windowBackground and Compose read these. -->
+    <color name="wave_start_paper_light">#FDF1E6</color>
+    <color name="wave_start_paper_dark">#0F0E0D</color>
+    <color name="wave_start_paper">@color/wave_start_paper_light</color>
+    <!-- Launcher stays cream in both themes; it is the warm paper of the master icon. -->
+    <color name="wave_launcher_background">#FDF1E6</color>
+    <!-- Three-ribbon artwork sampled from the master PNG, not the app's global surface tokens. -->
+    <color name="wave_ribbon_cyan">#03CFFD</color>
+    <color name="wave_ribbon_blue">#0071F4</color>
+    <color name="wave_ribbon_navy">#0337AF</color>
+    <color name="wave_start_cyan">@color/wave_ribbon_cyan</color>
+    <color name="wave_start_blue">@color/wave_ribbon_blue</color>
+</resources>

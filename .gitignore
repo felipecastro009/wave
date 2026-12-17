@@ -1,0 +1,20 @@
+.DS_Store
+.gradle/
+.kotlin/
+**/build/
+local.properties
+.idea/
+
+# RAES: estado de runtime e binários pesados (evidências completas ficam locais)
+.raes/
+.raes-worktrees/
+__pycache__/
+*.pyc
+*.apk
+*.mp4
+*.pftrace
+*.zip
+*.jks
+*.keystore
+*.p12
+*.idsig

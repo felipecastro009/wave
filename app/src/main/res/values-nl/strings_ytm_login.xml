@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ytm_login_title">Inloggen bij YouTube Music</string>
+    <string name="ytm_login_finishing">Inloggen voltooien…</string>
+    <string name="ytm_account">YouTube Music-account</string>
+    <string name="ytm_sign_in">Inloggen met Google</string>
+    <string name="ytm_sign_out">Uitloggen</string>
+    <string name="ytm_signed_in">Sessie actief op dit apparaat</string>
+    <string name="ytm_signed_out">Anonieme modus</string>
+</resources>

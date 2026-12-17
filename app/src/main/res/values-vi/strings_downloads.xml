@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="offline_download_progress">Đang tải xuống, %1$s</string>
+    <string name="offline_cancel_download">Hủy tải xuống</string>
+    <string name="offline_cancel_download_progress">Hủy tải xuống, %1$s</string>
+    <string name="offline_cancel_downloads">Hủy các lượt tải xuống</string>
+    <string name="offline_pause_downloads">Tạm dừng tải xuống</string>
+    <string name="offline_resume_downloads">Tiếp tục tải xuống</string>
+</resources>

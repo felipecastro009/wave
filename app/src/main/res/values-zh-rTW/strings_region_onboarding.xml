@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="onboarding_region_hint">設定用於新發行內容和曲庫請求的國家或地區。你可以隨時在「設定」中變更。</string>
+</resources>

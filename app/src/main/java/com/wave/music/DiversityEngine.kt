@@ -1,0 +1,127 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package com.wave.music
+
+import java.text.Normalizer
+import java.util.Locale
+
+/**
+ * Shared automatic-selection policy: one recording identity, artist cooldown, disliked/session
+ * filtering, and a frozen horizon so adaptive queue updates never mutate the next two tracks.
+ */
+internal object DiversityEngine {
+    const val DEFAULT_ARTIST_COOLDOWN = 4
+    const val FROZEN_HORIZON_COUNT = 2
+
+    private val combiningMarks = Regex("\\p{InCombiningDiacriticalMarks}+")
+    private val nonWord = Regex("[^\\p{L}\\p{N}]+")
+    private val creditWords = Regex(
+        """\s*[,;&、]\s*|\s+(?:feat\.?|ft\.?|part\.?|participa[cç][aã]o|e|and|y)\s+""",
+        RegexOption.IGNORE_CASE
+    )
+    private val lowValueVariant = Regex(
+        """\b(?:karaoke|slowed|sped\s+up|8d\s+audio|reverb|nightcore|chipmunk|backing\s+track)\b""",
+        RegexOption.IGNORE_CASE
+    )
+
+    internal fun foldAscii(raw: String): String =
+        Normalizer.normalize(raw, Normalizer.Form.NFD)
+            .replace(combiningMarks, "")
+            .lowercase(Locale.ROOT)
+
+    /** Accent/case/punctuation normalization that keeps letters and digits from every script. */
+    internal fun normalizeText(raw: String): String =
+        nonWord.replace(foldAscii(raw), " ").trim()
+
+    internal fun primaryArtistKey(track: Track): String {
+        val raw = track.artists.firstOrNull { it.isNotBlank() } ?: track.artistLabel
+        val first = raw.split(creditWords, limit = 2).firstOrNull().orEmpty()
+        return normalizeText(first)
+    }
+
+    internal fun canonicalTitle(rawTitle: String): String = recordingTitleForText(rawTitle)
+
+    internal fun canonicalTrackKey(track: Track): String {
+        val keys = recordingKeys(track)
+        return if (keys.title.isBlank() || keys.artist.isBlank()) track.id
+        else "${keys.title}|${keys.artist}|${keys.version}"
+    }
+
+    internal fun isLowValueVariant(title: String): Boolean = lowValueVariant.containsMatchIn(foldAscii(title))
+
+    /**
+     * Index in [queue] where adaptive queue rewrites are allowed to begin.
+     * Tracks in `(currentIndex + 1)..<(frozenHorizonTailStart)` stay locked so Up Next never jumps unexpectedly.
+     */
+    internal fun frozenHorizonTailStart(
+        currentIndex: Int,
+        queueSize: Int,
+        frozenCount: Int = FROZEN_HORIZON_COUNT
+    ): Int = (currentIndex + 1 + frozenCount.coerceAtLeast(0)).coerceIn(0, queueSize.coerceAtLeast(0))
+
+    internal fun selectBatch(
+        candidates: List<Track>,
+        existingQueue: List<Track>,
+        seedTrack: Track? = existingQueue.lastOrNull(),
+        dislikedIds: Set<String> = emptySet(),
+        earlySkippedIds: Set<String> = emptySet(),
+        recentHistory: List<Track> = emptyList(),
+        minArtistGap: Int = DEFAULT_ARTIST_COOLDOWN,
+        limit: Int = SIMILAR_BATCH
+    ): List<Track> {
+        if (candidates.isEmpty() || limit <= 0) return emptyList()
+        val seedAllowsLowValue = seedTrack != null && isLowValueVariant(seedTrack.title)
+        val identity = RecordingIdentitySet()
+        existingQueue.forEach(identity::add)
+        recentHistory.forEach(identity::add)
+        seedTrack?.let(identity::add)
+
+        val recentArtists = ArrayDeque<String>(minArtistGap + 1).apply {
+            val chronological = recentHistory + existingQueue
+            chronological.takeLast(minArtistGap.coerceAtLeast(0)).forEach { track ->
+                val artist = primaryArtistKey(track)
+                if (artist.isNotBlank()) addLast(artist)
+            }
+        }
+
+        val eligible = ArrayList<EligibleTrack>(candidates.size)
+        for (track in candidates) {
+            if (track.isPodcast || !track.available) continue
+            if (track.id in dislikedIds || track.id in earlySkippedIds) continue
+            if (!seedAllowsLowValue && isLowValueVariant(track.title)) continue
+            if (!identity.add(track)) continue
+            eligible += EligibleTrack(track, primaryArtistKey(track))
+        }
+        if (eligible.isEmpty()) return emptyList()
+
+        val remaining = eligible.toMutableList()
+        val selected = ArrayList<Track>(limit)
+        while (selected.size < limit && remaining.isNotEmpty()) {
+            var chosen = -1
+            var fallback = -1
+            var fallbackAge = Int.MAX_VALUE
+            for (index in remaining.indices) {
+                val artist = remaining[index].artist
+                if (artist.isBlank() || artist !in recentArtists) {
+                    chosen = index
+                    break
+                }
+                val age = recentArtists.lastIndexOf(artist)
+                if (age < fallbackAge) {
+                    fallbackAge = age
+                    fallback = index
+                }
+            }
+            val index = if (chosen >= 0) chosen else fallback
+            if (index < 0) break
+            val picked = remaining.removeAt(index)
+            selected += picked.track
+            if (picked.artist.isNotBlank() && minArtistGap > 0) {
+                if (recentArtists.size >= minArtistGap) recentArtists.removeFirst()
+                recentArtists.addLast(picked.artist)
+            }
+        }
+        return selected
+    }
+
+    private data class EligibleTrack(val track: Track, val artist: String)
+}

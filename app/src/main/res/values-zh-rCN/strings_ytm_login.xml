@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ytm_login_title">登录 YouTube Music</string>
+    <string name="ytm_login_finishing">正在完成登录…</string>
+    <string name="ytm_account">YouTube Music 账号</string>
+    <string name="ytm_sign_in">使用 Google 登录</string>
+    <string name="ytm_sign_out">退出登录</string>
+    <string name="ytm_signed_in">会话已在此设备上激活</string>
+    <string name="ytm_signed_out">匿名模式</string>
+</resources>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ytm_login_title">YouTube Music에 로그인</string>
+    <string name="ytm_login_finishing">로그인 마무리 중…</string>
+    <string name="ytm_account">YouTube Music 계정</string>
+    <string name="ytm_sign_in">Google로 로그인</string>
+    <string name="ytm_sign_out">로그아웃</string>
+    <string name="ytm_signed_in">이 기기에서 세션 활성화됨</string>
+    <string name="ytm_signed_out">익명 모드</string>
+</resources>

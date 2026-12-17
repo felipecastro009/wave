@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Login YouTube Music, só no build de debug (DEC-RAES-015/017). Traduzido nos 7 diretórios values*. -->
+<resources>
+    <string name="ytm_login_title">Sign in to YouTube Music</string>
+    <string name="ytm_login_finishing">Finishing sign-in…</string>
+    <string name="ytm_premium_badge" translatable="false">YouTube Premium</string>
+    <string name="ytm_account">YouTube Music account</string>
+    <string name="ytm_sign_in">Sign in with Google</string>
+    <string name="ytm_sign_out">Sign out</string>
+    <string name="ytm_signed_in">Session active on this device</string>
+    <string name="ytm_signed_out">Anonymous mode</string>
+</resources>

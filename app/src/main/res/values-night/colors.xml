@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="wave_start_paper">@color/wave_start_paper_dark</color>
+</resources>

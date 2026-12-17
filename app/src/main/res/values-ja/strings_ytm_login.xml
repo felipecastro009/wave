@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ytm_login_title">YouTube Music にログイン</string>
+    <string name="ytm_login_finishing">ログインを完了しています…</string>
+    <string name="ytm_account">YouTube Music アカウント</string>
+    <string name="ytm_sign_in">Google でログイン</string>
+    <string name="ytm_sign_out">ログアウト</string>
+    <string name="ytm_signed_in">このデバイスでセッションが有効です</string>
+    <string name="ytm_signed_out">匿名モード</string>
+</resources>

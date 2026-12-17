@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ytm_login_title">Conectează-te la YouTube Music</string>
+    <string name="ytm_login_finishing">Se finalizează conectarea…</string>
+    <string name="ytm_account">Cont YouTube Music</string>
+    <string name="ytm_sign_in">Conectare cu Google</string>
+    <string name="ytm_sign_out">Deconectare</string>
+    <string name="ytm_signed_in">Sesiune activă pe acest dispozitiv</string>
+    <string name="ytm_signed_out">Mod anonim</string>
+</resources>

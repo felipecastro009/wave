@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="onboarding_region_hint">Define el país que se usa para los lanzamientos y las consultas al catálogo. Puedes cambiarlo cuando quieras en Ajustes.</string>
+</resources>

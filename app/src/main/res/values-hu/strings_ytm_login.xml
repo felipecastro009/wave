@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ytm_login_title">Bejelentkezés a YouTube Musicba</string>
+    <string name="ytm_login_finishing">Bejelentkezés befejezése…</string>
+    <string name="ytm_account">YouTube Music-fiók</string>
+    <string name="ytm_sign_in">Bejelentkezés Google-lal</string>
+    <string name="ytm_sign_out">Kijelentkezés</string>
+    <string name="ytm_signed_in">Aktív munkamenet ezen az eszközön</string>
+    <string name="ytm_signed_out">Névtelen mód</string>
+</resources>

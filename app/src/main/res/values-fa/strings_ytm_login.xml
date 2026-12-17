@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ytm_login_title">ورود به YouTube Music</string>
+    <string name="ytm_login_finishing">در حال تکمیل ورود…</string>
+    <string name="ytm_account">حساب YouTube Music</string>
+    <string name="ytm_sign_in">ورود با Google</string>
+    <string name="ytm_sign_out">خروج</string>
+    <string name="ytm_signed_in">نشست در این دستگاه فعال است</string>
+    <string name="ytm_signed_out">حالت ناشناس</string>
+</resources>

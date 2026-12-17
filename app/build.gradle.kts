@@ -1,0 +1,137 @@
+plugins {
+    alias(libs.plugins.android)
+    alias(libs.plugins.compose)
+    alias(libs.plugins.serialization)
+    alias(libs.plugins.ksp)
+}
+
+android {
+    namespace = "com.wave.music"
+    compileSdk = 37
+    buildToolsVersion = "37.0.0"
+    defaultConfig {
+        applicationId = "com.wave.music"
+        manifestPlaceholders["waveLabel"] = "Wave"
+        minSdk = 26
+        targetSdk = 36
+        versionCode = 19
+        versionName = "1.0.0-beta.10"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("boolean", "MB_PILOT", "false")
+        buildConfigField("String", "MB_USER_AGENT", "\"\"")
+        buildConfigField("boolean", "REAL_PLAYBACK", "true")
+        buildConfigField("boolean", "YTM_PILOT", "true")
+        buildConfigField("boolean", "QA_BLOCK_MUZO", "false")
+        buildConfigField("boolean", "QA_BLOCK_GEMINI", "false")
+        buildConfigField("boolean", "QA_AUDIT", "false")
+        buildConfigField("boolean", "QA_FAULTS", "false")
+    }
+    buildFeatures { buildConfig = true }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+        // NewPipeExtractor uses Java APIs that need desugaring on Wave's minSdk 26.
+        isCoreLibraryDesugaringEnabled = true
+    }
+    // Publication credentials stay outside Git. Without all four variables the public release is
+    // intentionally unsigned; the debug-signed internal variant remains available for local QA.
+    val releaseStoreFile = providers.environmentVariable("WAVE_RELEASE_STORE_FILE").orNull
+    val releaseStorePassword = providers.environmentVariable("WAVE_RELEASE_STORE_PASSWORD").orNull
+    val releaseKeyAlias = providers.environmentVariable("WAVE_RELEASE_KEY_ALIAS").orNull
+    val releaseKeyPassword = providers.environmentVariable("WAVE_RELEASE_KEY_PASSWORD").orNull
+    signingConfigs {
+        if (!releaseStoreFile.isNullOrBlank() && !releaseStorePassword.isNullOrBlank() &&
+            !releaseKeyAlias.isNullOrBlank() && !releaseKeyPassword.isNullOrBlank()
+        ) {
+            create("publishing") {
+                storeFile = file(releaseStoreFile)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+            // Public releases use the external publication key when configured. They never fall
+            // back to the debug key; a local/alpha build uses the separate `internal` variant.
+            signingConfig = signingConfigs.findByName("publishing")
+        }
+        create("internal") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+        }
+        // Isolated non-debug evaluation build for motion measurements. Uses the debug key so it
+        // can be installed alongside the isolated debug QA app without touching com.wave.music.
+        create("motion") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".motiontest"
+            manifestPlaceholders["waveLabel"] = "Wave Motion"
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+            isProfileable = true
+            buildConfigField("boolean", "QA_BLOCK_MUZO", "true")
+            buildConfigField("boolean", "QA_BLOCK_GEMINI", "true")
+            buildConfigField("boolean", "QA_FAULTS", "true")
+            val motionAudit = providers.environmentVariable("WAVE_QA_AUDIT").orElse("").get() == "1"
+            buildConfigField("boolean", "QA_AUDIT", motionAudit.toString())
+        }
+        // MusicBrainz pilot (DEC-RAES-007) only in debug; the value is embedded in the debug APK and never printed.
+        debug {
+            buildConfigField("boolean", "QA_BLOCK_MUZO", "true")
+            buildConfigField("boolean", "QA_BLOCK_GEMINI", "true")
+            buildConfigField("boolean", "QA_AUDIT", "true")
+            buildConfigField("boolean", "QA_FAULTS", "true")
+            if (providers.gradleProperty("waveSyncTest").orNull == "true") {
+                applicationIdSuffix = ".synctest"
+                manifestPlaceholders["waveLabel"] = "Wave Sync"
+            }
+            val agent = providers.environmentVariable("WAVE_MB_USER_AGENT").orElse("").get()
+            buildConfigField("boolean", "MB_PILOT", "true")
+            buildConfigField("String", "MB_USER_AGENT", "\"" + agent.replace("\\", "\\\\").replace("\"", "\\\"") + "\"")
+            // Real Media3 engine (DEC-RAES-015), debug only and opt-in; the simulated engine stays the default.
+            val realPlayback = providers.environmentVariable("WAVE_REAL_PLAYBACK").orElse("").get() == "1"
+            buildConfigField("boolean", "REAL_PLAYBACK", realPlayback.toString())
+            // YouTube Music provider, anonymous path only (DEC-RAES-016/017): debug only and opt-in, false in release.
+            val ytmPilot = providers.environmentVariable("WAVE_YTM_PILOT").orElse("").get() == "1"
+            buildConfigField("boolean", "YTM_PILOT", ytmPilot.toString())
+        }
+    }
+}
+
+dependencies {
+    implementation(platform(libs.bom))
+    implementation(libs.activity)
+    implementation(libs.material)
+    implementation(libs.icons)
+    implementation(libs.navigation)
+    implementation(libs.lifecycle)
+    implementation(libs.media3.exoplayer)
+    implementation(libs.media3.session)
+    implementation(libs.media3.okhttp)
+    implementation("com.github.teamnewpipe:NewPipeExtractor:v0.27.1")
+    implementation(libs.okhttp)
+    implementation(libs.coil.compose)
+    implementation(libs.coil.network.okhttp)
+    implementation(libs.serialization.json)
+    implementation(libs.room.runtime)
+    implementation(libs.work.runtime)
+    ksp(libs.room.compiler)
+    implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.10.0")
+    implementation("androidx.compose.ui:ui-tooling-preview")
+    debugImplementation("androidx.compose.ui:ui-tooling")
+    testImplementation(libs.junit)
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
+    androidTestImplementation(platform(libs.bom))
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+    androidTestImplementation("androidx.test.espresso:espresso-core:3.7.0")
+    androidTestImplementation("androidx.test:runner:1.7.0")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
+}

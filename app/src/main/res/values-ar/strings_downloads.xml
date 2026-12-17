@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="offline_download_progress">جارٍ التنزيل، %1$s</string>
+    <string name="offline_cancel_download">إلغاء التنزيل</string>
+    <string name="offline_cancel_download_progress">إلغاء التنزيل، %1$s</string>
+    <string name="offline_cancel_downloads">إلغاء التنزيلات</string>
+    <string name="offline_pause_downloads">إيقاف التنزيلات مؤقتًا</string>
+    <string name="offline_resume_downloads">استئناف التنزيلات</string>
+</resources>

@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="onboarding_region_hint">Bepaalt welk land wordt gebruikt voor nieuwe releases en catalogusverzoeken. Je kunt dit altijd wijzigen in Instellingen.</string>
+</resources>

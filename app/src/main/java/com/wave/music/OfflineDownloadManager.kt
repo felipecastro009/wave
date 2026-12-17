@@ -1,0 +1,401 @@
+package com.wave.music
+
+import android.content.Context
+import android.net.Uri
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.io.File
+import java.io.FileOutputStream
+import java.security.MessageDigest
+import java.util.concurrent.TimeUnit
+
+@Serializable
+internal data class OfflineTrackRecord(
+    val trackId: String,
+    val fileName: String,
+    val sizeBytes: Long,
+    val snapshotJson: String,
+    val downloadedAt: Long,
+    val mimeType: String? = null,
+    val formatName: String? = null,
+    val qualityName: String? = null,
+    val providerId: String? = null,
+    val recordingId: String? = null,
+    val bitrateKbps: Int = 0,
+    val downloadAllowed: Boolean = true,
+    val status: String = "complete"
+)
+
+/**
+ * Manages real offline audio downloads stored under `filesDir/audio/` (which is whitelisted by [Media3Transport]).
+ * Downloads write atomically to a `.part` file before renaming so corrupt/partial files are never played.
+ */
+internal class OfflineDownloadManager(context: Context) {
+    private val appContext = context.applicationContext
+    private val storage = OfflineManifestStore(appContext.filesDir)
+    private val audioDir = storage.audioDir.apply { mkdirs() }
+    private val commitLock = Any()
+    private val http = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
+        .followRedirects(true)
+        .followSslRedirects(false)
+        .qaAudit()
+        .build()
+
+    private val MAX_DOWNLOAD_BYTES = 250L * 1024L * 1024L
+
+    private fun safeAudioFile(fileName: String): File? = storage.safeAudioFile(fileName)
+
+    private fun isAllowedDownloadUrl(raw: String): Boolean {
+        val parsed = raw.toHttpUrlOrNull() ?: return false
+        if (parsed.scheme != "https") return false
+        val host = parsed.host.lowercase(java.util.Locale.ROOT)
+        return host == "googlevideo.com" || host.endsWith(".googlevideo.com")
+    }
+
+    @Volatile private var loaded = false
+    private val _records = MutableStateFlow<Map<String, OfflineTrackRecord>>(emptyMap())
+    private val _downloadedIds = MutableStateFlow<Set<String>>(emptySet())
+    val downloadedIds = _downloadedIds.asStateFlow()
+
+    /**
+     * Loads the manifest and cleans orphaned parts off the construction path. The media browser
+     * never constructs this owner; playback paths call ensureLoaded before resolving a local file.
+     */
+    suspend fun ensureLoaded() {
+        if (loaded) return
+        withContext(Dispatchers.IO) {
+            synchronized(commitLock) {
+                if (loaded) return@synchronized
+                val records = storage.load().associateBy(OfflineTrackRecord::trackId)
+                // The owner runs only at Activity/ViewModel startup; the media browser never constructs it.
+                storage.cleanupParts()
+                storage.reconcileOrphans(records.values.toList())
+                applyRecords(records)
+                loaded = true
+            }
+        }
+    }
+
+    fun isLoaded(): Boolean = loaded
+
+    private val _downloading = MutableStateFlow<Map<String, Float>>(emptyMap())
+    val downloading = _downloading.asStateFlow()
+
+    private val _progress = MutableStateFlow<Map<String, DownloadProgress>>(emptyMap())
+    /** Bytes written and expected total per track being downloaded. */
+    val progress = _progress.asStateFlow()
+
+    private val control = DownloadControl()
+    private val activeCalls = java.util.concurrent.ConcurrentHashMap<String, okhttp3.Call>()
+    @Volatile private var running = 0
+
+    private val _paused = MutableStateFlow(false)
+    /** True while downloads wait between range chunks; they resume with the next Range request, not from zero. */
+    val paused = _paused.asStateFlow()
+
+    fun isDownloading(trackId: String) = trackId in _downloading.value
+
+    /** Cancels the downloads of [trackIds], running or queued; a running one drops its `.part` file. */
+    fun cancel(trackIds: Collection<String>) {
+        if (running == 0) return
+        control.cancel(trackIds)
+        trackIds.forEach { activeCalls[it]?.cancel() }
+    }
+
+    fun setPaused(paused: Boolean) {
+        control.paused = paused
+        _paused.value = paused
+    }
+
+    /** Ends one download run; a pause never outlives the last run, so the next download starts unpaused. */
+    private fun endRun() {
+        if (--running == 0) setPaused(false)
+    }
+
+    private fun report(trackId: String, bytes: Long, total: Long) {
+        val state = DownloadProgress(bytes, total)
+        _progress.update { it + (trackId to state) }
+        _downloading.update { it + (trackId to (state.fraction ?: 0f).coerceIn(0.02f, 0.99f)) }
+    }
+
+    private val _totalBytes = MutableStateFlow(0L)
+    val totalBytes = _totalBytes.asStateFlow()
+
+    private val _tracks = MutableStateFlow(emptyList<Track>())
+    val tracks = _tracks.asStateFlow()
+
+    private fun safeFileName(trackId: String, source: ResolvedAudioSource? = null): String {
+        val digest = MessageDigest.getInstance("SHA-256").digest(trackId.toByteArray())
+        val hex = digest.joinToString("") { "%02x".format(it) }.take(24)
+        val mime = source?.mimeType.orEmpty().lowercase()
+        val extension = when {
+            "flac" in mime || source?.format == AudioFileFormat.FLAC -> "flac"
+            "webm" in mime || "opus" in mime || source?.format == AudioFileFormat.OPUS -> "webm"
+            "wav" in mime || source?.format == AudioFileFormat.WAV -> "wav"
+            "mpeg" in mime || "mp3" in mime || source?.format == AudioFileFormat.MP3 -> "mp3"
+            "ogg" in mime || source?.format == AudioFileFormat.VORBIS -> "ogg"
+            else -> "m4a"
+        }
+        return "dl_$hex.$extension"
+    }
+
+    private fun parseTracks(map: Map<String, OfflineTrackRecord>): List<Track> =
+        map.values.sortedByDescending(OfflineTrackRecord::downloadedAt).mapNotNull { rec ->
+            runCatching { libraryTrack(rec.snapshotJson) }.getOrNull()
+        }
+
+    private fun applyRecords(map: Map<String, OfflineTrackRecord>) {
+        _records.value = map
+        _downloadedIds.value = map.keys
+        _totalBytes.value = map.values.sumOf(OfflineTrackRecord::sizeBytes)
+        _tracks.value = parseTracks(map)
+    }
+
+    private fun publish(map: Map<String, OfflineTrackRecord>): Boolean {
+        if (!storage.persist(map.values.toList())) return false
+        applyRecords(map)
+        return true
+    }
+
+    fun record(trackId: String): OfflineTrackRecord? = _records.value[trackId]
+
+    fun localUri(trackId: String): String? {
+        val rec = _records.value[trackId] ?: return null
+        val file = safeAudioFile(rec.fileName) ?: return null
+        return if (file.isFile && file.length() > 0L) Uri.fromFile(file).toString() else null
+    }
+
+    fun isDownloaded(trackId: String): Boolean = localUri(trackId) != null
+
+    suspend fun download(track: Track, resolveStreamUrl: suspend (Track) -> String?): Boolean =
+        downloadInternal(track) { candidate ->
+            resolveStreamUrl(candidate)?.takeIf(String::isNotBlank)?.let { url ->
+                ResolvedAudioSource(
+                    trackId = candidate.id,
+                    uri = url,
+                    provider = AudioSourceId.YouTubeMusic,
+                    isLocal = false,
+                    downloadAllowed = true
+                )
+            }
+        }
+
+    suspend fun downloadResolved(track: Track, resolveSource: suspend (Track) -> ResolvedAudioSource?): Boolean =
+        downloadInternal(track, resolveSource)
+
+    private suspend fun downloadInternal(track: Track, resolveSource: suspend (Track) -> ResolvedAudioSource?): Boolean {
+        ensureLoaded()
+        if (isDownloaded(track.id)) return true
+        if (track.id in _downloading.value) return false
+        _downloading.update { it + (track.id to 0f) }
+        _progress.update { it + (track.id to DownloadProgress(0L, 0L)) }
+        running++
+        return try {
+            withContext(Dispatchers.IO) {
+                val source = resolveSource(track)
+                val url = source?.uri
+                if (source == null || url.isNullOrBlank() || !source.downloadAllowed ||
+                    source.provider != AudioSourceId.YouTubeMusic || !isAllowedDownloadUrl(url)
+                ) {
+                    if (BuildConfig.DEBUG) android.util.Log.w("WaveOffline", "Rejected stream URL for ${track.id}")
+                    return@withContext false
+                }
+                val targetName = safeFileName(track.id, source)
+                val partFile = File(audioDir, "$targetName.part")
+                val finalFile = safeAudioFile(targetName) ?: return@withContext false
+                if (partFile.exists()) partFile.delete()
+                var promoted = false
+                try {
+                    val chunkBytes = 512L * 1024L
+                    var offset = 0L
+                    var totalBytesExpected = -1L
+                    var success = false
+
+                    FileOutputStream(partFile).use { output ->
+                        val buf = ByteArray(16 * 1024)
+                        while (offset < MAX_DOWNLOAD_BYTES) {
+                            // Pause waits here, between chunks: the next chunk continues with a Range from [offset].
+                            while (control.paused && !control.isCancelled(track.id)) delay(200L)
+                            if (control.isCancelled(track.id)) break
+                            val rangeEnd = if (totalBytesExpected > 0L) {
+                                minOf(offset + chunkBytes - 1L, totalBytesExpected - 1L)
+                            } else {
+                                offset + chunkBytes - 1L
+                            }
+                            val req = Request.Builder()
+                                .url(url)
+                                .header("Range", "bytes=$offset-$rangeEnd")
+                                .build()
+                            val call = http.newCall(req).also { activeCalls[track.id] = it }
+                            val status = call.execute().use { resp ->
+                                if (!isAllowedDownloadUrl(resp.request.url.toString())) return@use -1
+                                if (!resp.isSuccessful && resp.code != 206) {
+                                    if (BuildConfig.DEBUG) android.util.Log.w("WaveOffline", "HTTP ${resp.code} downloading ${track.id}")
+                                    return@use -1
+                                }
+                                if (resp.code == 206 && totalBytesExpected <= 0L) {
+                                    val cr = resp.header("Content-Range").orEmpty()
+                                    totalBytesExpected = cr.substringAfter('/', "").toLongOrNull() ?: -1L
+                                    if (totalBytesExpected > MAX_DOWNLOAD_BYTES) return@use -1
+                                } else if (resp.code == 200) {
+                                    totalBytesExpected = resp.body.contentLength()
+                                    if (totalBytesExpected > MAX_DOWNLOAD_BYTES) return@use -1
+                                }
+                                var chunkWritten = 0L
+                                var lastProgressEmitMs = 0L
+                                resp.body.byteStream().use { input ->
+                                    var read = input.read(buf)
+                                    while (read >= 0) {
+                                        if (offset + read > MAX_DOWNLOAD_BYTES) return@use -1
+                                        output.write(buf, 0, read)
+                                        chunkWritten += read
+                                        offset += read
+                                        val nowMs = System.currentTimeMillis()
+                                        if (nowMs - lastProgressEmitMs >= 120L || (totalBytesExpected > 0L && offset >= totalBytesExpected)) {
+                                            lastProgressEmitMs = nowMs
+                                            report(track.id, offset, totalBytesExpected)
+                                        }
+                                        read = input.read(buf)
+                                    }
+                                }
+                                if (resp.code == 200 || chunkWritten == 0L) 1 else 0
+                            }
+                            if (status < 0) break
+                            if (status == 1 || (totalBytesExpected > 0L && offset >= totalBytesExpected)) {
+                                success = offset > 0L
+                                break
+                            }
+                        }
+                        output.flush()
+                    }
+
+                    if (!success || offset <= 0L || control.isCancelled(track.id)) return@withContext false
+                    if (finalFile.exists()) finalFile.delete()
+                    if (!partFile.renameTo(finalFile)) return@withContext false
+                    promoted = true
+                    val record = OfflineTrackRecord(
+                        trackId = track.id,
+                        fileName = targetName,
+                        sizeBytes = finalFile.length(),
+                        snapshotJson = track.librarySnapshot(),
+                        downloadedAt = System.currentTimeMillis(),
+                        mimeType = source.mimeType,
+                        formatName = source.format?.name,
+                        qualityName = AudioQualityVerifier.classify(source).name,
+                        providerId = source.provider.key,
+                        recordingId = source.recordingId ?: runCatching {
+                            "${recordingTitleKey(track)}|${recordingArtistKey(track)}|${recordingVersionKey(track)}"
+                        }.getOrNull(),
+                        bitrateKbps = source.bitrateKbps,
+                        downloadAllowed = source.downloadAllowed,
+                        status = "complete"
+                    )
+                    val committed = synchronized(commitLock) {
+                        publish(_records.value + (track.id to record))
+                    }
+                    if (!committed) {
+                        finalFile.delete()
+                        return@withContext false
+                    }
+                    true
+                } finally {
+                    if (!promoted) partFile.delete()
+                }
+            }
+        } catch (e: Exception) {
+            if (BuildConfig.DEBUG) android.util.Log.w("WaveOffline", "Download failed (${e.javaClass.simpleName})")
+            false
+        } finally {
+            activeCalls.remove(track.id)
+            control.clear(listOf(track.id))
+            endRun()
+            _downloading.update { it - track.id }
+            _progress.update { it - track.id }
+        }
+    }
+
+    /**
+     * Downloads all missing tracks in [tracks] sequentially, returning the number of newly downloaded tracks.
+     */
+    suspend fun downloadAll(tracks: List<Track>, resolveStreamUrl: suspend (Track) -> String?): Int =
+        downloadAllInternal(tracks) { candidate ->
+            download(candidate, resolveStreamUrl)
+        }
+
+    suspend fun downloadAllResolved(tracks: List<Track>, resolveSource: suspend (Track) -> ResolvedAudioSource?): Int =
+        downloadAllInternal(tracks) { candidate ->
+            downloadResolved(candidate, resolveSource)
+        }
+
+    private suspend fun downloadAllInternal(tracks: List<Track>, downloadOne: suspend (Track) -> Boolean): Int {
+        ensureLoaded()
+        var count = 0
+        running++
+        try {
+            for (track in tracks.distinctBy(Track::id)) {
+                if (!track.available || isDownloaded(track.id)) continue
+                if (control.consumeCancel(track.id)) continue
+                if (downloadOne(track)) count++
+            }
+        } finally {
+            control.clear(tracks.map(Track::id))
+            endRun()
+        }
+        return count
+    }
+
+    fun remove(trackId: String) {
+        synchronized(commitLock) {
+            val rec = _records.value[trackId] ?: return
+            if (publish(_records.value - trackId)) {
+                safeAudioFile(rec.fileName)?.delete()
+            }
+        }
+    }
+
+    fun clearAll() {
+        synchronized(commitLock) {
+            if (publish(emptyMap())) {
+                audioDir.listFiles()?.filter { it.name.startsWith("dl_") }?.forEach { it.delete() }
+            }
+        }
+    }
+
+    internal companion object {
+        // Same safe name contract as the owner; read-only callers never clean .part files.
+        private val SAFE_FILE_NAME = Regex("^dl_[0-9a-f]{24}\\.(m4a|webm|flac|mp3|ogg|wav|mp4)$")
+        private val manifestJson = Json { ignoreUnknownKeys = true }
+
+        /**
+         * Read-only catalog used by the media browser. It never constructs the download owner,
+         * so opening Android Auto / the system media picker cannot delete an active .part file.
+         */
+        fun readOnlyRecords(filesDir: File): List<OfflineTrackRecord> {
+            val audioDir = File(filesDir, "audio")
+            val manifest = File(filesDir, "offline_tracks.json")
+            if (!manifest.isFile) return emptyList()
+            val records = runCatching {
+                manifestJson.decodeFromString<List<OfflineTrackRecord>>(manifest.readText())
+            }.getOrDefault(emptyList())
+            return records
+                .filter { SAFE_FILE_NAME.matches(it.fileName) && File(audioDir, it.fileName).isFile }
+                .sortedByDescending(OfflineTrackRecord::downloadedAt)
+        }
+
+        fun readOnlyTracks(filesDir: File): List<Track> =
+            readOnlyRecords(filesDir).mapNotNull { rec ->
+                runCatching { libraryTrack(rec.snapshotJson) }.getOrNull()
+            }
+    }
+}

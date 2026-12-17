@@ -1,0 +1,169 @@
+package com.wave.music
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
+import java.io.IOException
+
+internal data class ManagedPlaylistEntry(
+    val videoId: String,
+    val setVideoId: String,
+    val song: YtmSong
+)
+
+internal data class ManagedPlaylist(
+    val title: String?,
+    val entries: List<ManagedPlaylistEntry>
+)
+
+/**
+ * Authenticated remote mutations used by the persistent sync outbox. Unlike the read-oriented
+ * catalog helpers, every method here throws on a failed or ambiguous response so the outbox can
+ * retry or report a real failure instead of treating HTTP 200 as confirmation.
+ */
+internal class SyncRemote(
+    private val client: InnerTubeClient,
+    private val grant: SyncSessionGrant,
+    private val lease: SyncRequestLease
+) {
+    private val cookie get() = grant.cookie
+    internal fun requireActive() = lease.check()
+
+
+    private suspend fun browse(id: String, params: String? = null): JsonObject {
+        val body = buildJsonObject {
+            put("browseId", id)
+            if (params != null) put("params", params)
+        }
+        val res = client.post("browse", body, anonymous = false, cookieOverride = cookie, syncLease = lease)
+        checkSyncResponse(res)
+        return res
+    }
+
+    private suspend fun editPlaylist(playlistId: String, actions: List<JsonObject>): JsonObject {
+        val body = buildJsonObject {
+            put("playlistId", playlistId)
+            putJsonArray("actions") { actions.forEach { add(it) } }
+        }
+        val actionNames = actions.joinToString(",") { it.str("action") ?: "?" }
+        val res = try {
+            client.post("browse/edit_playlist", body, anonymous = false, cookieOverride = cookie, validate = false, syncLease = lease.mutation())
+        } catch (e: SyncExpired) {
+            throw e
+        } catch (e: IOException) {
+            throw IOException("Playlist edit $actionNames: ${e.message}", e)
+        }
+        checkSyncResponse(res)
+        return res
+    }
+
+    suspend fun rate(videoId: String, liked: Boolean): Unit = withContext(Dispatchers.IO) {
+        val body = buildJsonObject { putJsonObject("target") { put("videoId", videoId) } }
+        val res = client.post(if (liked) "like/like" else "like/removelike", body, anonymous = false, cookieOverride = cookie, syncLease = lease.mutation())
+        checkSyncResponse(res)
+    }
+
+    suspend fun artist(channelId: String, follow: Boolean): Unit = withContext(Dispatchers.IO) {
+        val body = buildJsonObject {
+            putJsonArray("channelIds") { add(kotlinx.serialization.json.JsonPrimitive(channelId)) }
+        }
+        val res = client.post(if (follow) "subscription/subscribe" else "subscription/unsubscribe", body,
+            anonymous = false, cookieOverride = cookie, syncLease = lease.mutation())
+        checkSyncResponse(res)
+    }
+
+    suspend fun album(id: String, like: Boolean): Unit = withContext(Dispatchers.IO) {
+        val playlistId = if (id.startsWith("OLAK5uy_")) id else {
+            val res = browse(id)
+            val header = res.findFirst("musicResponsiveHeaderRenderer") ?: res.findFirst("musicDetailHeaderRenderer")
+            (header?.findAll("watchPlaylistEndpoint").orEmpty() +
+                res.findFirst("musicShelfRenderer").findAll("watchEndpoint"))
+                .mapNotNull { it.str("playlistId") }.firstOrNull { it.startsWith("OLAK5uy_") }
+                ?: throw IOException("Album playlist missing")
+        }
+        val body = buildJsonObject { putJsonObject("target") { put("playlistId", playlistId) } }
+        val r = client.post(if (like) "like/like" else "like/removelike", body, anonymous = false, cookieOverride = cookie, syncLease = lease.mutation())
+        checkSyncResponse(r)
+    }
+
+    suspend fun edit(id: String, action: String, video: String = "", setId: String = "", before: String = ""): String = withContext(Dispatchers.IO) {
+        val act = buildJsonObject {
+            when (action) {
+                "add" -> {
+                    put("action", "ACTION_ADD_VIDEO")
+                    put("addedVideoId", video)
+                    // Existing occurrences must not turn a deliberate duplicate into STATUS_FAILED.
+                    put("dedupeOption", "DEDUPE_OPTION_SKIP")
+                }
+                "remove" -> {
+                    put("action", "ACTION_REMOVE_VIDEO")
+                    put("removedVideoId", video)
+                    put("setVideoId", setId)
+                }
+                "move" -> {
+                    put("action", "ACTION_MOVE_VIDEO_BEFORE")
+                    put("setVideoId", setId)
+                    if (before.isBlank()) put("movedSetVideoIdSuccessor", JsonNull)
+                    else put("movedSetVideoIdSuccessor", before)
+                }
+                "rename" -> {
+                    put("action", "ACTION_SET_PLAYLIST_NAME")
+                    put("playlistName", video)
+                }
+                else -> throw IOException("unknown action $action")
+            }
+        }
+        val res = editPlaylist(id, listOf(act))
+        if (res.str("status") != "STATUS_SUCCEEDED") {
+            throw IOException("Edit $action: ${res.str("status") ?: "unconfirmed"}")
+        }
+        if (action == "add") {
+            res.findAll("playlistEditVideoAddedResultData").firstOrNull { it.str("videoId") == video }?.str("setVideoId")
+                ?: res.findAll("playlistEditVideoAddedResultData").firstOrNull()?.str("setVideoId")
+                ?: ""
+        } else ""
+    }
+
+    suspend fun create(title: String): String = withContext(Dispatchers.IO) {
+        val body = buildJsonObject {
+            put("title", title)
+            put("privacyStatus", "PRIVATE")
+        }
+        val res = client.post("playlist/create", body, anonymous = false, cookieOverride = cookie, syncLease = lease.mutation())
+        checkSyncResponse(res)
+        res.str("playlistId")?.removePrefix("VL")?.takeIf(String::isNotBlank)
+            ?: throw IOException("playlistId missing")
+    }
+
+    suspend fun delete(id: String): Unit = withContext(Dispatchers.IO) {
+        val body = buildJsonObject { put("playlistId", id) }
+        val res = client.post("playlist/delete", body, anonymous = false, cookieOverride = cookie, syncLease = lease.mutation())
+        checkSyncResponse(res)
+    }
+
+    suspend fun read(id: String): ManagedPlaylist = withContext(Dispatchers.IO) {
+        val pages = client.accountPages(if (id.startsWith("VL")) id else "VL$id", cookie, lease)
+        val title = pages.firstNotNullOfOrNull { page ->
+            InnerTubeParser.parseCollectionPage(id, page).record.name.takeIf(String::isNotBlank)
+        }
+        val entries = pages.flatMap { page ->
+            page.findAll("musicResponsiveListItemRenderer").mapNotNull { row ->
+                val song = InnerTubeParser.parseSong(row) ?: return@mapNotNull null
+                val sid = row.str("playlistItemData", "playlistSetVideoId")
+                    ?: row.findFirst("setVideoId")?.str()?.takeIf { it.isNotBlank() }
+                    ?: throw IOException("Missing playlist entry id")
+                ManagedPlaylistEntry(song.videoId, sid, song)
+            }
+        }
+        ManagedPlaylist(title, entries)
+    }
+
+    suspend fun history(videoId: String): Unit = withContext(Dispatchers.IO) {
+        client.registerPlayback(videoId, cookie, lease)
+    }
+}

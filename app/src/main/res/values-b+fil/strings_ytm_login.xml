@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ytm_login_title">Mag-sign in sa YouTube Music</string>
+    <string name="ytm_login_finishing">Tinatapos ang pag-sign in…</string>
+    <string name="ytm_account">Account sa YouTube Music</string>
+    <string name="ytm_sign_in">Mag-sign in gamit ang Google</string>
+    <string name="ytm_sign_out">Mag-sign out</string>
+    <string name="ytm_signed_in">Aktibo ang session sa device na ito</string>
+    <string name="ytm_signed_out">Mode na hindi nagpapakilala</string>
+</resources>

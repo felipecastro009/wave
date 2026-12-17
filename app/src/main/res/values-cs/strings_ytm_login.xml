@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ytm_login_title">Přihlásit se k YouTube Music</string>
+    <string name="ytm_login_finishing">Dokončování přihlášení…</string>
+    <string name="ytm_account">Účet YouTube Music</string>
+    <string name="ytm_sign_in">Přihlásit se přes Google</string>
+    <string name="ytm_sign_out">Odhlásit se</string>
+    <string name="ytm_signed_in">Relace je na tomto zařízení aktivní</string>
+    <string name="ytm_signed_out">Anonymní režim</string>
+</resources>

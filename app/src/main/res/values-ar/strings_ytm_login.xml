@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ytm_login_title">تسجيل الدخول إلى YouTube Music</string>
+    <string name="ytm_login_finishing">جارٍ إكمال تسجيل الدخول…</string>
+    <string name="ytm_account">حساب YouTube Music</string>
+    <string name="ytm_sign_in">تسجيل الدخول بحساب Google</string>
+    <string name="ytm_sign_out">تسجيل الخروج</string>
+    <string name="ytm_signed_in">الجلسة نشطة على هذا الجهاز</string>
+    <string name="ytm_signed_out">الوضع المجهول</string>
+</resources>

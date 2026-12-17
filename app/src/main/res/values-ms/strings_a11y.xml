@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_progress_state">%1$s daripada %2$s</string>
+    <string name="skip_back_30">Undur 30 saat</string>
+</resources>

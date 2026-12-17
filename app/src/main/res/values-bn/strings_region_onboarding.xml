@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- review -->
+    <string name="onboarding_region_hint">নতুন রিলিজ ও ক্যাটালগ অনুরোধের জন্য ব্যবহৃত দেশ ঠিক করে। যেকোনো সময় সেটিংসে এটি বদলানো যায়।</string>
+</resources>

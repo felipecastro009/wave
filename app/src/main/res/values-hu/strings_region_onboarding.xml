@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- review -->
+    <string name="onboarding_region_hint">Megadja az újdonságokhoz és a katalóguskérésekhez használt országot. Bármikor módosíthatod a Beállításokban.</string>
+</resources>

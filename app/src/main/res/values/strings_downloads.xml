@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="offline_download_progress">Downloading, %1$s</string>
+    <string name="offline_cancel_download">Cancel download</string>
+    <string name="offline_cancel_download_progress">Cancel download, %1$s</string>
+    <string name="offline_cancel_downloads">Cancel downloads</string>
+    <string name="offline_pause_downloads">Pause downloads</string>
+    <string name="offline_resume_downloads">Resume downloads</string>
+</resources>

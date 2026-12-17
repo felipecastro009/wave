@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ytm_login_title">YouTube Music’te oturum aç</string>
+    <string name="ytm_login_finishing">Oturum açma tamamlanıyor…</string>
+    <string name="ytm_account">YouTube Music hesabı</string>
+    <string name="ytm_sign_in">Google ile oturum aç</string>
+    <string name="ytm_sign_out">Oturumu kapat</string>
+    <string name="ytm_signed_in">Bu cihazda oturum etkin</string>
+    <string name="ytm_signed_out">Anonim mod</string>
+</resources>

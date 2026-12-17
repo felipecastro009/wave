@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="onboarding_region_hint">新曲や新作、カタログの取得に使う国を設定します。設定からいつでも変更できます。</string>
+</resources>

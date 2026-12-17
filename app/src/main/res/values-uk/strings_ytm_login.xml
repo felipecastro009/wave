@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ytm_login_title">Увійти в YouTube Music</string>
+    <string name="ytm_login_finishing">Завершення входу…</string>
+    <string name="ytm_account">Обліковий запис YouTube Music</string>
+    <string name="ytm_sign_in">Увійти через Google</string>
+    <string name="ytm_sign_out">Вийти</string>
+    <string name="ytm_signed_in">Сесія активна на цьому пристрої</string>
+    <string name="ytm_signed_out">Анонімний режим</string>
+</resources>

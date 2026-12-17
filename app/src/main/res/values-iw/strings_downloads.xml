@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="offline_download_progress">מוריד, %1$s</string>
+    <string name="offline_cancel_download">ביטול ההורדה</string>
+    <string name="offline_cancel_download_progress">ביטול ההורדה, %1$s</string>
+    <string name="offline_cancel_downloads">ביטול ההורדות</string>
+    <string name="offline_pause_downloads">השהיית ההורדות</string>
+    <string name="offline_resume_downloads">המשך ההורדות</string>
+</resources>

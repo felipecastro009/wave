@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="onboarding_region_hint">Определяет страну для новинок и запросов к каталогу. Это можно изменить в любой момент в Настройках.</string>
+</resources>

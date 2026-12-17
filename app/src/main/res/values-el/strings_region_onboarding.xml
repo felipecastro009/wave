@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- review -->
+    <string name="onboarding_region_hint">Ορίζει τη χώρα που χρησιμοποιείται για τις νέες κυκλοφορίες και τα αιτήματα καταλόγου. Μπορείς να την αλλάξεις όποτε θέλεις στις Ρυθμίσεις.</string>
+</resources>

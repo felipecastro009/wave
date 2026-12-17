@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ytm_login_title">Đăng nhập YouTube Music</string>
+    <string name="ytm_login_finishing">Đang hoàn tất đăng nhập…</string>
+    <string name="ytm_account">Tài khoản YouTube Music</string>
+    <string name="ytm_sign_in">Đăng nhập bằng Google</string>
+    <string name="ytm_sign_out">Đăng xuất</string>
+    <string name="ytm_signed_in">Phiên đang hoạt động trên thiết bị này</string>
+    <string name="ytm_signed_out">Chế độ ẩn danh</string>
+</resources>

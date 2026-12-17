@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ytm_login_title">YouTube Music میں سائن ان کریں</string>
+    <string name="ytm_login_finishing">سائن ان مکمل ہو رہا ہے…</string>
+    <string name="ytm_account">YouTube Music اکاؤنٹ</string>
+    <string name="ytm_sign_in">Google کے ساتھ سائن ان کریں</string>
+    <string name="ytm_sign_out">سائن آؤٹ کریں</string>
+    <string name="ytm_signed_in">اس آلے پر سیشن فعال ہے</string>
+    <string name="ytm_signed_out">گمنام موڈ</string>
+</resources>

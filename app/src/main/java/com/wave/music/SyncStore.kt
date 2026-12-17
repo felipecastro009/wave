@@ -1,0 +1,295 @@
+package com.wave.music
+
+import androidx.room.Dao
+import androidx.room.Entity
+import androidx.room.Index
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.PrimaryKey
+import androidx.room.Query
+import androidx.room.Transaction
+import androidx.room.Update
+import kotlinx.coroutines.flow.Flow
+
+internal object SyncKind {
+    const val LIKE = "like"
+    const val ALBUM = "album"
+    const val ARTIST = "artist"
+    const val PLAYLIST_SYNC = "playlist_sync"
+    const val PLAYLIST_DELETE = "playlist_delete"
+    const val HISTORY = "history"
+}
+
+internal object SyncState {
+    const val PENDING = "PENDING"
+    const val INFLIGHT = "INFLIGHT"
+    const val RETRY = "RETRY"
+    const val CONFLICT = "CONFLICT"
+    const val FAILED = "FAILED"
+    const val DONE = "DONE"
+    const val CANCELLED = "CANCELLED"
+    const val WAITING_CONNECTION = "WAITING_CONNECTION"
+}
+
+internal object PlaylistOwnership {
+    const val LOCAL = "LOCAL"
+    const val OWNED = "OWNED"
+    const val SAVED = "SAVED"
+    const val READ_ONLY = "READ_ONLY"
+}
+
+/** One durable remote mutation. A row is removed only after the remote result is confirmed. */
+@Entity(
+    tableName = "sync_outbox",
+    indices = [
+        Index(value = ["accountScope", "state", "nextAttemptAtMs"]),
+        Index("localPlaylistId"),
+        Index(value = ["accountScope", "kind", "targetId"])
+    ]
+)
+internal data class SyncOutboxRow(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val accountScope: String,
+    val kind: String,
+    val targetId: String = "",
+    val localPlaylistId: Long = 0,
+    val remotePlaylistId: String? = null,
+    val value: String? = null,
+    val createdAtMs: Long,
+    val attempt: Int = 0,
+    val nextAttemptAtMs: Long = 0,
+    val state: String = SyncState.PENDING,
+    val lastError: String? = null
+)
+
+/** The durable link between a local playlist and its YouTube Music counterpart. */
+@Entity(tableName = "playlist_sync", indices = [Index("accountScope")])
+internal data class PlaylistSyncRow(
+    @PrimaryKey val localPlaylistId: Long,
+    val remotePlaylistId: String? = null,
+    val accountScope: String,
+    val ownership: String = PlaylistOwnership.LOCAL,
+    val baseName: String? = null,
+    val baseLocal: String = "[]",
+    val baseRemote: String = "[]",
+    val lastSyncedAtMs: Long = 0,
+    val syncEnabled: Boolean = true,
+    val lastError: String? = null
+)
+
+/** Stable local entry identity and the remote setVideoId for intentional duplicates. */
+@Entity(
+    tableName = "playlist_entry_sync",
+    primaryKeys = ["entryId"],
+    indices = [Index("playlistId"), Index("remoteSetVideoId")]
+)
+internal data class PlaylistEntrySyncRow(
+    val entryId: Long,
+    val playlistId: Long,
+    val remoteSetVideoId: String? = null,
+    val videoId: String? = null,
+    val position: Int = 0,
+    val syncState: String = SyncState.PENDING
+)
+
+/** Source metadata for an imported Spotify playlist; it never stores Spotify credentials. */
+@Entity(tableName = "spotify_sync", indices = [Index("spotifyId")])
+internal data class SpotifySyncRow(
+    @PrimaryKey val localPlaylistId: Long,
+    val spotifyId: String,
+    val accountScope: String,
+    val baseEntries: String = "[]",
+    val lastSyncedAtMs: Long = 0,
+    val syncEnabled: Boolean = true,
+    val autoUpdate: Boolean = false
+)
+
+/** Per-account last successful sync and last recoverable error. */
+@Entity(tableName = "sync_meta")
+internal data class SyncMetaRow(
+    @PrimaryKey val accountScope: String,
+    val lastSuccessAtMs: Long = 0,
+    val lastError: String? = null
+)
+
+internal const val SYNC_RESULT_UNKNOWN = "SYNC_RESULT_UNKNOWN"
+internal const val SYNC_AUTHORIZATION_INTERRUPTED = "AUTHORIZATION_INTERRUPTED"
+
+internal fun needsHoldAfterUncertainMutation(kind: String): Boolean =
+    kind == SyncKind.PLAYLIST_SYNC || kind == SyncKind.PLAYLIST_DELETE || kind == SyncKind.HISTORY
+
+internal suspend fun selectOwnedSyncRow(
+    auth: SyncSessionGrant,
+    stillAuthorized: () -> Boolean,
+    select: suspend (String) -> SyncOutboxRow?
+): SyncOutboxRow? {
+    if (!stillAuthorized()) return null
+    return select(auth.accountScope)?.takeIf { it.accountScope == auth.accountScope && stillAuthorized() }
+}
+
+internal fun ownsSyncPlaylist(row: SyncOutboxRow, link: PlaylistSyncRow): Boolean =
+    row.accountScope == link.accountScope && row.localPlaylistId == link.localPlaylistId &&
+        link.ownership in setOf(PlaylistOwnership.LOCAL, PlaylistOwnership.OWNED) &&
+        (row.remotePlaylistId == null || row.remotePlaylistId == link.remotePlaylistId)
+
+internal fun canDeleteSyncPlaylist(row: SyncOutboxRow, link: PlaylistSyncRow): Boolean =
+    ownsSyncPlaylist(row, link) && link.ownership == PlaylistOwnership.OWNED &&
+        !row.remotePlaylistId.isNullOrBlank()
+
+@Dao
+internal abstract class SyncDao {
+    @Insert
+    abstract suspend fun insertOutbox(row: SyncOutboxRow): Long
+
+    @Update
+    abstract suspend fun updateOutbox(row: SyncOutboxRow)
+
+    @Query("SELECT EXISTS(SELECT 1 FROM sync_outbox WHERE accountScope = :scope AND lastError IN ('SYNC_RESULT_UNKNOWN','AUTHORIZATION_INTERRUPTED') AND ((:localId > 0 AND localPlaylistId = :localId AND kind IN ('playlist_sync','playlist_delete')) OR (:localId = 0 AND kind = 'history' AND targetId = :target)))")
+    abstract suspend fun hasSafetyHold(scope: String, localId: Long, target: String): Boolean
+
+    @Query("SELECT * FROM sync_outbox WHERE id = :id")
+    abstract suspend fun outboxById(id: Long): SyncOutboxRow?
+
+    @Query("DELETE FROM sync_outbox WHERE id = :id")
+    abstract suspend fun deleteOutbox(id: Long)
+
+    @Query("DELETE FROM sync_outbox WHERE accountScope = :scope AND kind = :kind AND targetId = :target AND state IN ('PENDING','RETRY','WAITING_CONNECTION')")
+    abstract suspend fun cancelPending(scope: String, kind: String, target: String)
+
+    @Query("SELECT * FROM sync_outbox WHERE accountScope = :scope AND state IN ('PENDING','RETRY') AND nextAttemptAtMs <= :now ORDER BY id LIMIT 1")
+    abstract suspend fun nextDue(scope: String, now: Long): SyncOutboxRow?
+
+    @Query("SELECT * FROM sync_outbox WHERE accountScope = :scope AND state = 'INFLIGHT' ORDER BY id")
+    abstract suspend fun abandonedClaims(scope: String): List<SyncOutboxRow>
+
+    @Query("SELECT * FROM sync_outbox WHERE accountScope = :scope AND state NOT IN ('DONE','CANCELLED') ORDER BY id")
+    abstract fun observePending(scope: String): Flow<List<SyncOutboxRow>>
+
+    @Query("SELECT COUNT(*) FROM sync_outbox WHERE accountScope = :scope AND state NOT IN ('DONE','CANCELLED')")
+    abstract fun pendingCount(scope: String): Flow<Int>
+
+    @Query("DELETE FROM sync_outbox WHERE accountScope = :scope AND kind = :kind AND state IN ('PENDING','RETRY','WAITING_CONNECTION')")
+    abstract suspend fun cancelPendingKind(scope: String, kind: String)
+
+    @Query("DELETE FROM sync_outbox WHERE accountScope = :scope AND kind = :kind AND state != 'INFLIGHT' AND (lastError IS NULL OR lastError NOT IN ('SYNC_RESULT_UNKNOWN','AUTHORIZATION_INTERRUPTED'))")
+    abstract suspend fun cancelKind(scope: String, kind: String)
+
+    @Query("SELECT * FROM sync_outbox WHERE accountScope = :scope AND kind = :kind AND targetId = :target AND state IN ('PENDING','RETRY','WAITING_CONNECTION') LIMIT 1")
+    abstract suspend fun pendingFor(scope: String, kind: String, target: String): SyncOutboxRow?
+
+    @Query("DELETE FROM sync_outbox WHERE accountScope = :scope AND localPlaylistId = :localId AND kind = 'playlist_sync' AND (lastError IS NULL OR lastError NOT IN ('SYNC_RESULT_UNKNOWN','AUTHORIZATION_INTERRUPTED'))")
+    abstract suspend fun clearPlaylistSync(scope: String, localId: Long)
+
+    @Query("DELETE FROM sync_outbox WHERE accountScope = :scope AND localPlaylistId = :localId AND kind = 'playlist_sync' AND state != 'INFLIGHT' AND (lastError IS NULL OR lastError NOT IN ('SYNC_RESULT_UNKNOWN','AUTHORIZATION_INTERRUPTED'))")
+    abstract suspend fun cancelPlaylistSync(scope: String, localId: Long)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun putLink(row: PlaylistSyncRow)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    abstract suspend fun putNewLink(row: PlaylistSyncRow): Long
+
+    @Query("DELETE FROM playlist_sync WHERE localPlaylistId = :id AND accountScope = :scope")
+    abstract suspend fun deleteOwnedLink(id: Long, scope: String)
+
+    @Query("SELECT * FROM playlist_sync WHERE localPlaylistId = :id")
+    abstract suspend fun link(id: Long): PlaylistSyncRow?
+
+    @Query("SELECT * FROM playlist_sync WHERE localPlaylistId = :id")
+    abstract fun observeLink(id: Long): Flow<PlaylistSyncRow?>
+
+    @Query("SELECT * FROM playlist_sync WHERE accountScope = :scope")
+    abstract fun observeLinks(scope: String): Flow<List<PlaylistSyncRow>>
+
+    @Query("SELECT * FROM playlist_sync WHERE accountScope = :scope")
+    abstract suspend fun links(scope: String): List<PlaylistSyncRow>
+
+    @Query("DELETE FROM playlist_sync WHERE localPlaylistId = :id")
+    abstract suspend fun deleteLink(id: Long)
+
+    @Query("SELECT * FROM playlists")
+    abstract suspend fun allPlaylists(): List<LocalPlaylist>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun putEntryLink(row: PlaylistEntrySyncRow)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun putEntryLinks(rows: List<PlaylistEntrySyncRow>)
+
+    @Query("SELECT * FROM playlist_entry_sync WHERE playlistId = :playlistId")
+    abstract suspend fun entryLinks(playlistId: Long): List<PlaylistEntrySyncRow>
+
+    @Query("SELECT * FROM playlist_entry_sync WHERE playlistId = :playlistId")
+    abstract fun observeEntryLinks(playlistId: Long): Flow<List<PlaylistEntrySyncRow>>
+
+    @Query("DELETE FROM playlist_entry_sync WHERE playlistId = :playlistId")
+    abstract suspend fun clearEntryLinks(playlistId: Long)
+
+    @Query("DELETE FROM playlist_entry_sync WHERE entryId = :entryId")
+    abstract suspend fun deleteEntryLink(entryId: Long)
+
+    @Query("SELECT COUNT(*) FROM sync_outbox WHERE accountScope = :scope AND state NOT IN ('DONE','CANCELLED')")
+    abstract suspend fun countPending(scope: String): Int
+
+    @Query("UPDATE sync_outbox SET state = 'PENDING', nextAttemptAtMs = :now, lastError = NULL WHERE accountScope = :scope AND state IN ('FAILED','WAITING_CONNECTION','RETRY') AND (lastError IS NULL OR lastError != 'PLAYLIST_OWNERSHIP_UNVERIFIED')")
+    abstract suspend fun retryAll(scope: String, now: Long)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun putMeta(row: SyncMetaRow)
+
+    @Query("SELECT * FROM sync_meta WHERE accountScope = :scope")
+    abstract fun observeMeta(scope: String): Flow<SyncMetaRow?>
+
+    @Query("SELECT * FROM sync_meta WHERE accountScope = :scope")
+    abstract suspend fun meta(scope: String): SyncMetaRow?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun putSpotify(row: SpotifySyncRow)
+
+    @Query("SELECT * FROM spotify_sync WHERE localPlaylistId = :id")
+    abstract suspend fun spotify(id: Long): SpotifySyncRow?
+
+    @Query("SELECT * FROM spotify_sync")
+    abstract suspend fun allSpotify(): List<SpotifySyncRow>
+
+    @Query("SELECT * FROM spotify_sync WHERE localPlaylistId = :id")
+    abstract fun observeSpotify(id: Long): Flow<SpotifySyncRow?>
+
+    @Query("DELETE FROM spotify_sync WHERE localPlaylistId = :id")
+    abstract suspend fun deleteSpotify(id: Long)
+
+    @Query("SELECT * FROM playlists WHERE id = :id")
+    abstract suspend fun playlist(id: Long): LocalPlaylist?
+
+    @Query("SELECT * FROM playlist_entries WHERE playlistId = :id ORDER BY position, id")
+    abstract suspend fun readEntries(id: Long): List<LocalPlaylistEntry>
+
+    @Insert
+    abstract suspend fun insertEntry(entry: LocalPlaylistEntry): Long
+
+    @Insert
+    abstract suspend fun insertPlaylist(playlist: LocalPlaylist): Long
+
+    @Query("UPDATE playlist_entries SET snapshot = :snapshot, position = :position WHERE id = :entryId AND playlistId = :playlistId")
+    abstract suspend fun updateEntry(entryId: Long, playlistId: Long, snapshot: String, position: Int)
+
+    @Query("DELETE FROM playlist_entries WHERE id = :entryId AND playlistId = :playlistId")
+    abstract suspend fun deleteEntry(entryId: Long, playlistId: Long)
+
+    @Query("DELETE FROM playlist_entries WHERE playlistId = :playlistId")
+    abstract suspend fun clearEntries(playlistId: Long)
+
+    @Query("UPDATE playlists SET name = :name WHERE id = :id")
+    abstract suspend fun renamePlaylist(id: Long, name: String)
+
+    @Query("DELETE FROM playlists WHERE id = :id")
+    abstract suspend fun deletePlaylist(id: Long)
+
+    @Transaction
+    open suspend fun replaceEntries(playlistId: Long, rows: List<LocalPlaylistEntry>) {
+        clearEntries(playlistId)
+        rows.forEachIndexed { index, entry ->
+            insertEntry(entry.copy(id = 0, playlistId = playlistId, position = index))
+        }
+    }
+}

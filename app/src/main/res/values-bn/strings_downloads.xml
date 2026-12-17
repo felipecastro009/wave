@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="offline_download_progress">ডাউনলোড হচ্ছে, %1$s</string>
+    <string name="offline_cancel_download">ডাউনলোড বাতিল করুন</string>
+    <string name="offline_cancel_download_progress">ডাউনলোড বাতিল করুন, %1$s</string>
+    <string name="offline_cancel_downloads">ডাউনলোডগুলি বাতিল করুন</string>
+    <string name="offline_pause_downloads">ডাউনলোড বিরতি দিন</string>
+    <string name="offline_resume_downloads">ডাউনলোড আবার শুরু করুন</string>
+</resources>

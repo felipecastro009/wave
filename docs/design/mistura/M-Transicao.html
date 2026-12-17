@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Mistura · Início para o player</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<style>body{margin:0}button{font-family:Outfit,sans-serif;cursor:pointer}</style>
+</helmet>
+<div style="width:390px;height:844px;box-sizing:border-box;background:#F4EFE7;font-family:Outfit,sans-serif;color:#1D1916;position:relative;overflow:hidden">
+<div style="padding:40px 24px 0">
+<p style="margin:0;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:#6B6159">Sábado à noite</p>
+<h1 style="margin:6px 0 0;font-size:34px;font-weight:600;letter-spacing:-.02em">Boa noite</h1>
+</div>
+<div style="padding:28px 24px 0;display:flex;align-items:baseline;gap:10px"><span style="font-size:14px;font-weight:600;color:#A4502F">01</span><h2 style="margin:0;font-size:22px;font-weight:600">Voltar a ouvir</h2></div>
+<div style="padding:10px 24px 0">
+<div style="display:flex;align-items:center;gap:14px;padding:6px 0"><div aria-hidden="true" style="width:56px;height:56px;border-radius:12px;background:linear-gradient(200deg,#1F3A4D,#4F86A6)"></div><div><p style="margin:0;font-size:17px;font-weight:500">Era Eu</p><p style="margin:2px 0 0;font-size:14px;color:#6B6159">Casa Worship</p></div></div>
+<div style="display:flex;align-items:center;gap:14px;padding:6px 0"><div aria-hidden="true" style="width:56px;height:56px;border-radius:12px;background:linear-gradient(140deg,#2E2A26,#8C7B6B)"></div><div><p style="margin:0;font-size:17px;font-weight:500">Sou Casa</p><p style="margin:2px 0 0;font-size:14px;color:#6B6159">Elizeu Alves</p></div></div>
+<div style="display:flex;align-items:center;gap:14px;padding:6px 0"><div aria-hidden="true" style="width:56px;height:56px;border-radius:12px;background:linear-gradient(160deg,#4D3B1F,#B89650)"></div><div><p style="margin:0;font-size:17px;font-weight:500">Santo Pra Sempre</p><p style="margin:2px 0 0;font-size:14px;color:#6B6159">Gabriel Guedes</p></div></div>
+</div>
+<div style="padding:24px 24px 0;display:flex;align-items:baseline;gap:10px"><span style="font-size:14px;font-weight:600;color:#A4502F">02</span><h2 style="margin:0;font-size:22px;font-weight:600">Estações para você</h2></div>
+<div style="display:flex;gap:12px;padding:14px 24px 0">
+<div aria-hidden="true" style="width:128px;height:128px;flex-shrink:0;border-radius:20px;background:radial-gradient(circle at 30% 30%,#7FB89A,#1F5A44)"></div>
+<div aria-hidden="true" style="width:128px;height:128px;flex-shrink:0;border-radius:20px;background:radial-gradient(circle at 70% 30%,#E59A8A,#7D2A24)"></div>
+<div aria-hidden="true" style="width:128px;height:128px;flex-shrink:0;border-radius:20px;background:#3F5C9A"></div>
+</div>
+<nav style="{{navStyle}}">
+<span style="display:flex;flex-direction:column;align-items:center;font-size:11px;font-weight:600"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z" fill="#1D1916"/></svg>Início</span>
+<span style="display:flex;flex-direction:column;align-items:center;font-size:11px;color:#6B6159">Podcasts</span>
+<span style="display:flex;flex-direction:column;align-items:center;font-size:11px;color:#6B6159">Buscar</span>
+<span style="display:flex;flex-direction:column;align-items:center;font-size:11px;color:#6B6159">Biblioteca</span>
+</nav>
+<div style="{{sheetStyle}}">
+<button aria-label="Abrir player" onClick="{{open}}" style="{{miniStyle}}">
+<span style="flex:1;min-width:0;text-align:left;padding-left:64px"><span style="display:block;font-size:15px;font-weight:600;color:#1D1916">Filho Do Homem</span><span style="display:block;font-size:13px;color:#6B6159">Alessandro Vilas Boas</span></span>
+<span aria-hidden="true" style="width:48px;height:48px;border-radius:16px;background:#A4502F;display:flex;align-items:center;justify-content:center"><svg width="18" height="18" viewBox="0 0 18 18"><rect x="3" y="2" width="4" height="14" rx="1.5" fill="#fff"/><rect x="11" y="2" width="4" height="14" rx="1.5" fill="#fff"/></svg></span>
+</button>
+<div aria-hidden="true" style="pointer-events:none;{{coverStyle}}"></div>
+<div style="{{playerStyle}}">
+<div style="position:absolute;left:20px;right:20px;top:28px;display:flex;justify-content:space-between">
+<button aria-label="Fechar player" onClick="{{close}}" style="width:44px;height:44px;border-radius:22px;border:0;background:rgba(255,246,238,.12);display:flex;align-items:center;justify-content:center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFF6EE" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></button>
+<p style="margin:0;font-size:13px;color:rgba(255,246,238,.6);text-align:center;align-self:center">Tocando de <span style="color:#FFF6EE;font-weight:600">Rádio da faixa</span></p>
+<span style="width:44px"></span>
+</div>
+<div style="position:absolute;left:24px;right:24px;top:470px">
+<h1 style="margin:0;font-size:28px;font-weight:700;letter-spacing:-.02em">Filho Do Homem</h1>
+<p style="margin:4px 0 0;font-size:17px;color:rgba(255,246,238,.72)">Alessandro Vilas Boas</p>
+<div aria-hidden="true" style="margin-top:20px;height:6px;border-radius:3px;background:rgba(255,246,238,.2)"><div style="width:35%;height:6px;border-radius:3px;background:#FFF6EE"></div></div>
+<div style="display:flex;justify-content:space-between;font-size:13px;color:rgba(255,246,238,.6);margin-top:8px"><span>1:42</span><span>−3:11</span></div>
+<div style="margin-top:12px;display:flex;align-items:center;justify-content:space-between;padding:0 18px">
+<span aria-hidden="true"><svg width="34" height="34" viewBox="0 0 24 24" fill="#FFF6EE"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></span>
+<span aria-hidden="true" style="width:80px;height:80px;border-radius:40px;background:#FFF6EE;display:flex;align-items:center;justify-content:center"><svg width="32" height="32" viewBox="0 0 24 24" fill="#3A170B"><rect x="6" y="4" width="4" height="16" rx="1.5"/><rect x="14" y="4" width="4" height="16" rx="1.5"/></svg></span>
+<span aria-hidden="true"><svg width="34" height="34" viewBox="0 0 24 24" fill="#FFF6EE"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></span>
+</div>
+</div>
+<div style="position:absolute;left:24px;right:24px;bottom:28px;display:flex;gap:10px">
+<button onClick="{{showLyrics}}" style="flex:1;height:48px;border-radius:24px;border:0;background:rgba(255,246,238,.12);color:#FFF6EE;font-size:15px;font-weight:600">Letra</button>
+<button onClick="{{showQueue}}" style="flex:1;height:48px;border-radius:24px;border:0;background:rgba(255,246,238,.12);color:#FFF6EE;font-size:15px;font-weight:600">Fila</button>
+</div>
+</div>
+<div style="{{lyricsStyle}}">
+<div style="display:flex;align-items:center;gap:12px">
+<div style="flex:1"><p style="margin:0;font-size:15px;font-weight:600">Filho Do Homem</p><p style="margin:0;font-size:13px;color:rgba(255,246,238,.7)">Alessandro Vilas Boas</p></div>
+<button aria-label="Fechar letra" onClick="{{back}}" style="width:44px;height:44px;border-radius:22px;border:0;background:rgba(0,0,0,.2);display:flex;align-items:center;justify-content:center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFF6EE" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+</div>
+<div style="margin-top:44px;display:flex;flex-direction:column;gap:18px;font-size:34px;line-height:1.12;font-weight:800;letter-spacing:-.02em">
+<p style="margin:0;color:rgba(255,246,238,.3)">e a casa ainda em silêncio</p>
+<p style="margin:0;color:#FFF6EE">eu volto pro mesmo lugar</p>
+<p style="margin:0;color:rgba(255,246,238,.45)">onde a luz começa</p>
+<p style="margin:0;color:rgba(255,246,238,.2)">e o caminho fica claro</p>
+</div>
+<p style="position:absolute;left:24px;bottom:28px;margin:0;font-size:12px;color:rgba(255,246,238,.55)">Letra fictícia, só para o mockup.</p>
+</div>
+<div style="{{queueStyle}}">
+<div style="display:flex;align-items:center;justify-content:space-between">
+<h2 style="margin:0;font-size:24px;font-weight:700">A seguir</h2>
+<button aria-label="Fechar fila" onClick="{{back}}" style="width:44px;height:44px;border-radius:22px;border:0;background:rgba(0,0,0,.2);display:flex;align-items:center;justify-content:center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFF6EE" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+</div>
+<div style="margin-top:18px;display:flex;flex-direction:column">
+<sc-for list="{{queue}}" as="q" hint-placeholder-count="6">
+<div style="display:flex;align-items:center;gap:14px;padding:8px 0"><div aria-hidden="true" style="width:48px;height:48px;border-radius:10px;background:{{q.bg}}"></div><div style="flex:1"><p style="margin:0;font-size:16px;font-weight:600">{{q.t}}</p><p style="margin:2px 0 0;font-size:13px;color:rgba(255,246,238,.65)">{{q.a}}</p></div><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="rgba(255,246,238,.5)" stroke-width="2"><path d="M5 9h14M5 15h14"/></svg></div>
+</sc-for>
+</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { view: 'home' }; }
+  renderVals() {
+    const v = (this.state && this.state.view) || 'home';
+    const open = v !== 'home';
+    const ease = 'cubic-bezier(.2,0,0,1)';
+    const T = (ms, d) => `all ${ms}ms ${ease} ${d || 0}ms`;
+    const sheetStyle = open
+      ? `position:absolute;left:0;right:0;bottom:0;height:844px;border-radius:0;background:#1E0F09;color:#FFF6EE;overflow:hidden;transition:${T(520)}`
+      : `position:absolute;left:16px;right:16px;bottom:96px;height:64px;border-radius:20px;background:#EADFD2;color:#1D1916;overflow:hidden;transition:${T(420)}`;
+    const miniStyle = `position:absolute;left:0;top:0;right:0;height:64px;border:0;background:none;display:flex;align-items:center;padding:0 8px;box-sizing:border-box;opacity:${open ? 0 : 1};pointer-events:${open ? 'none' : 'auto'};transition:opacity ${open ? 120 : 260}ms ${open ? 0 : 200}ms`;
+    const big = v === 'player';
+    const coverStyle = open && big
+      ? `position:absolute;left:0;top:0;width:390px;height:440px;border-radius:0;background:linear-gradient(160deg,#3B2A20,#C0653D 60%,#F0C49C);-webkit-mask-image:linear-gradient(180deg,#000 70%,transparent);mask-image:linear-gradient(180deg,#000 70%,transparent);transition:${T(520)}`
+      : open
+      ? `position:absolute;left:0;top:0;width:390px;height:844px;border-radius:0;opacity:.55;background:linear-gradient(180deg,#7A3519,#3A170B 70%);transition:${T(420)}`
+      : `position:absolute;left:8px;top:8px;width:48px;height:48px;border-radius:12px;background:linear-gradient(160deg,#3B2A20,#A4502F 70%,#E2B48C);transition:${T(420)}`;
+    const fade = (on, delay) => `opacity:${on ? 1 : 0};transform:translateY(${on ? 0 : 24}px);pointer-events:${on ? 'auto' : 'none'};transition:opacity 280ms ${on ? delay : 0}ms,transform 420ms ${ease} ${on ? delay : 0}ms`;
+    const playerStyle = `position:absolute;inset:0;${fade(big, 180)}`;
+    const lyricsStyle = `position:absolute;inset:0;padding:28px 24px;box-sizing:border-box;${fade(v === 'lyrics', 120)}`;
+    const queueStyle = `position:absolute;inset:0;padding:28px 24px;box-sizing:border-box;${fade(v === 'queue', 120)}`;
+    const navStyle = `position:absolute;left:51px;bottom:24px;width:288px;height:60px;border-radius:30px;background:#FBF8F3;box-shadow:0 6px 24px rgba(60,40,20,.12);display:flex;align-items:center;justify-content:space-around;opacity:${open ? 0 : 1};transform:translateY(${open ? 40 : 0}px);transition:${T(360)}`;
+    const go = (view) => () => this.setState({ view });
+    return {
+      sheetStyle, miniStyle, coverStyle, playerStyle, lyricsStyle, queueStyle, navStyle,
+      open: go('player'), close: go('home'), showLyrics: go('lyrics'), showQueue: go('queue'), back: go('player'),
+      queue: [
+        { t: 'Era Eu', a: 'Casa Worship', bg: 'linear-gradient(200deg,#1F3A4D,#4F86A6)' },
+        { t: 'Sou Casa', a: 'Elizeu Alves', bg: 'linear-gradient(140deg,#2E2A26,#8C7B6B)' },
+        { t: 'Santo Pra Sempre', a: 'Gabriel Guedes', bg: 'linear-gradient(160deg,#4D3B1F,#B89650)' },
+        { t: 'Eu Te Vejo Em Tudo', a: 'Casa Worship', bg: 'linear-gradient(160deg,#2B3F5C,#7FA3C9)' },
+        { t: 'Até Que o Senhor Venha', a: 'Fhop Music', bg: 'linear-gradient(140deg,#5C2B3E,#D98BA6)' },
+        { t: 'É Tudo Sobre Você', a: 'Morada', bg: 'linear-gradient(160deg,#3D5A3A,#A9C98E)' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

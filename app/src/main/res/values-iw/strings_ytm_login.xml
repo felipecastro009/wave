@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ytm_login_title">כניסה אל YouTube Music</string>
+    <string name="ytm_login_finishing">משלים את הכניסה…</string>
+    <string name="ytm_account">חשבון YouTube Music</string>
+    <string name="ytm_sign_in">כניסה עם Google</string>
+    <string name="ytm_sign_out">יציאה</string>
+    <string name="ytm_signed_in">ההפעלה פעילה במכשיר זה</string>
+    <string name="ytm_signed_out">מצב אנונימי</string>
+</resources>

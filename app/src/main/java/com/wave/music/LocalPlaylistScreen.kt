@@ -1,0 +1,775 @@
+package com.wave.music
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material.icons.filled.DragIndicator
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.zIndex
+import androidx.compose.animation.core.animateFloatAsState
+import kotlin.math.roundToInt
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun AddToPlaylistDialog(track: Track, model: MusicModel, close: () -> Unit) {
+    val playlists by model.playlists.collectAsStateWithLifecycle()
+    var name by remember { mutableStateOf("") }
+    ModalBottomSheet(
+        onDismissRequest = close,
+        containerColor = Neutral.container,
+        contentColor = Neutral.ink,
+        shape = RoundedCornerShape(topStart = RadiusTokens.sheet, topEnd = RadiusTokens.sheet),
+        contentWindowInsets = { WindowInsets(0, 0, 0, 0) }
+    ) {
+        Column(
+            Modifier.fillMaxWidth()
+                .navigationBarsPadding()
+                .imePadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                stringResource(R.string.add_to_playlist),
+                color = Neutral.ink,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+            if (playlists.isNotEmpty()) {
+                LazyColumn(
+                    Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(max = 260.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    itemsIndexed(playlists, key = { _, playlist -> playlist.id }) { _, playlist ->
+                        val shape = RoundedCornerShape(14.dp)
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .heightIn(min = 52.dp)
+                                .clip(shape)
+                                .background(Neutral.surface)
+                                .border(1.dp, Neutral.ink.copy(alpha = .06f), shape)
+                                .clickable { model.addToPlaylist(playlist.id, track); close() }
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Icon(Icons.AutoMirrored.Filled.QueueMusic, null, Modifier.size(20.dp), LocalScreenAccent.current)
+                            Text(
+                                playlist.name,
+                                color = Neutral.ink,
+                                style = MaterialTheme.typography.titleSmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                label = { Text(stringResource(R.string.new_playlist_name)) },
+                shape = RoundedCornerShape(14.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = Neutral.surface,
+                    unfocusedContainerColor = Neutral.surface,
+                    focusedBorderColor = LocalScreenAccent.current,
+                    unfocusedBorderColor = Neutral.ink.copy(alpha = .12f),
+                    focusedTextColor = Neutral.ink,
+                    unfocusedTextColor = Neutral.ink
+                )
+            )
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)
+            ) {
+                TextButton(onClick = close) {
+                    Text(stringResource(R.string.cancel), color = NeutralMuted)
+                }
+                Button(
+                    enabled = name.isNotBlank(),
+                    onClick = { model.createPlaylist(name, track); close() },
+                    shape = RoundedCornerShape(RadiusTokens.pill),
+                    colors = ButtonDefaults.buttonColors(containerColor = LocalScreenAccent.current, contentColor = readableOn(LocalScreenAccent.current))
+                ) {
+                    Text(stringResource(R.string.create_playlist))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun LocalPlaylistScreen(
+    id: Long, model: MusicModel, playback: Playback, saved: Set<String>, back: () -> Unit,
+    open: ((String) -> Unit)? = null
+) {
+    val playlists by model.playlists.collectAsStateWithLifecycle()
+    val downloaded by model.downloaded.collectAsStateWithLifecycle()
+    val downloading by model.downloadingProgress.collectAsStateWithLifecycle()
+    val stored by remember(id) { model.playlistEntries(id) }.collectAsStateWithLifecycle(initialValue = emptyList())
+    val syncLink by remember(id) { model.playlistLink(id) }.collectAsStateWithLifecycle(initialValue = null)
+    val readOnly = syncLink?.ownership == PlaylistOwnership.SAVED || syncLink?.ownership == PlaylistOwnership.READ_ONLY
+    val linked = syncLink?.syncEnabled == true
+    var menu by remember { mutableStateOf(false) }
+    var showRename by remember { mutableStateOf(false) }
+    var showUnlink by remember { mutableStateOf(false) }
+    var showDelete by remember { mutableStateOf(false) }
+    var showConflict by remember { mutableStateOf(false) }
+    // Order shown while dragging or right after a move; resets to the stored order once the store re-emits.
+    var pendingOrder by remember(stored) { mutableStateOf<List<LocalPlaylistEntry>?>(null) }
+    val shown = pendingOrder ?: stored
+    val latestStored by rememberUpdatedState(stored)
+    val entries = remember(shown) {
+        shown.map { TrackEntry("playlist:${it.id}", libraryTrack(it.snapshot)) }
+    }
+    val hapticView = LocalView.current
+    val title = playlists.firstOrNull { it.id == id }?.name ?: stringResource(R.string.playlists)
+    var renameValue by remember(title) { mutableStateOf(title) }
+    val source = PlayingFrom.of(title, "local-playlist/$id")
+    val artwork = entries.firstOrNull { it.track.record.artworkUrl != null }?.track
+    val currentId = activeEntryId(entries, playback)
+    val colors = tones(artwork?.record, FloatingTokens.missingArtwork)
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val undoLabel = stringResource(R.string.undo)
+    val removedMsg = stringResource(R.string.remove_from_playlist)
+    Box(Modifier.fillMaxSize()) {
+        EditorialDetail(title, DetailKind.Playlist, colors, back, hero = { anchor ->
+            val count = androidx.compose.ui.res.pluralStringResource(R.plurals.track_count, if (entries.size == 0) 2 else entries.size, entries.size)
+            EditorialHero(DetailKind.Playlist, title, colors, anchor, metadata = count) { mod, radius ->
+                PlaybackArtwork(artwork?.artwork, mod, radius.dp, colors, artwork?.record?.artworkUrl, sharedKey = "local-playlist-$id")
+            }
+        }) {
+            if (syncLink?.lastError == "CONFLICT") item("playlist-conflict") {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        stringResource(R.string.sync_conflict_desc),
+                        color = NeutralMuted,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(
+                        onClick = { showConflict = true },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) { Text(stringResource(R.string.sync_conflict_resolve)) }
+                }
+            }
+            if (entries.isNotEmpty()) item { CollectionActions(model, entries, colors, playback, source = source) }
+            else item { ContentNotice(stringResource(R.string.playlist_empty_title), stringResource(R.string.playlist_empty_hint), colors = colors) }
+            itemsIndexed(entries, key = { _, entry -> entry.id }) { index, entry ->
+                val active = entry.id == currentId
+                val currentIndex by rememberUpdatedState(index)
+                val lastIndex by rememberUpdatedState(shown.lastIndex)
+                var distance by remember { mutableFloatStateOf(0f) }
+                var rowHeight by remember { mutableIntStateOf(0) }
+                var raised by remember { mutableStateOf(false) }
+                val reorderLabel = stringResource(R.string.reorder_item, entry.track.title)
+                val moveUpLabel = stringResource(R.string.move_up)
+                val moveDownLabel = stringResource(R.string.move_down)
+                val settle by animateFloatAsState(distance, MotionSystem.spatialSpec(), label = "ordem da playlist")
+                fun reorder(from: Int, to: Int, persist: Boolean) {
+                    val moved = (pendingOrder ?: latestStored).moved(from, to)
+                    pendingOrder = moved
+                    if (persist) model.reorderPlaylist(id, moved)
+                    hapticView.playerSegmentTick()
+                }
+                Box(Modifier.animateItem(placementSpec = if (raised) null else MotionSystem.spatialSpec())
+                    .zIndex(if (raised) 1f else 0f)
+                    .offset { IntOffset(0, (if (raised) distance else settle).roundToInt()) }
+                    .fillMaxWidth().onSizeChanged { rowHeight = it.height }
+                    .background(if (raised) colors.selected else Color.Transparent)) {
+                PlaylistTrackItem(entry.track, index + 1, active, playback.playing, entry.track.id in downloaded, null, colors,
+                    { if (active) model.toggle() else model.playEntriesFrom(source, entries, entry.id) },
+                    downloadProgress = downloading[entry.track.id],
+                    handle = if (readOnly || entries.size < 2) null else {
+                        {
+                            Box(
+                                Modifier.size(width = 40.dp, height = 48.dp).pointerInput(entry.id) {
+                                    var dragIndex = 0
+                                    detectVerticalDragGestures(
+                                        onDragStart = { dragIndex = currentIndex; distance = 0f; raised = true },
+                                        onDragCancel = { raised = false; distance = 0f; pendingOrder?.let { model.reorderPlaylist(id, it) } },
+                                        onDragEnd = { raised = false; distance = 0f; pendingOrder?.let { model.reorderPlaylist(id, it) } }
+                                    ) { change, amount ->
+                                        change.consume()
+                                        val step = dragReorderStep(distance + amount, rowHeight, dragIndex, 0, lastIndex)
+                                        if (step.index != dragIndex) {
+                                            reorder(dragIndex, step.index, persist = false)
+                                            dragIndex = step.index
+                                        }
+                                        distance = step.distance
+                                    }
+                                }.semantics {
+                                    contentDescription = reorderLabel
+                                    customActions = listOfNotNull(
+                                        if (index > 0) CustomAccessibilityAction(moveUpLabel) { reorder(index, index - 1, persist = true); true } else null,
+                                        if (index < shown.lastIndex) CustomAccessibilityAction(moveDownLabel) { reorder(index, index + 1, persist = true); true } else null
+                                    )
+                                }, contentAlignment = Alignment.Center
+                            ) { Icon(Icons.Default.DragIndicator, null, Modifier.size(20.dp), tint = colors.ink.copy(alpha = .6f)) }
+                        }
+                    }) {
+                    TrackMenu(entry.track, model, saved, colors, open, onRemoveFromPlaylist = if (readOnly) null else ({
+                        val removedEntry = shown.getOrNull(index) ?: return@TrackMenu
+                        val removedTrack = entry.track
+                        model.removePlaylistEntry(id, removedEntry.id)
+                        scope.launch {
+                            snackbarHostState.currentSnackbarData?.dismiss()
+                            val res = snackbarHostState.showSnackbar(
+                                message = "$removedMsg · ${removedTrack.title}",
+                                actionLabel = undoLabel,
+                                duration = SnackbarDuration.Short
+                            )
+                            if (res == SnackbarResult.ActionPerformed) {
+                                model.restorePlaylistEntry(removedEntry)
+                            }
+                        }
+                    }))
+                }
+                }
+            }
+        }
+        Box(
+            Modifier.align(Alignment.TopEnd)
+                .statusBarsPadding()
+                .padding(top = 4.dp, end = 4.dp)
+        ) {
+            IconButton(onClick = { menu = true }) {
+                Icon(Icons.Default.MoreVert, stringResource(R.string.more_options), tint = colors.ink)
+            }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                if (!readOnly) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.sync_playlist_rename)) },
+                        onClick = { showRename = true; menu = false }
+                    )
+                }
+                if (linked) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.sync_playlist_unlink)) },
+                        onClick = { showUnlink = true; menu = false }
+                    )
+                }
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.sync_playlist_delete)) },
+                    onClick = { showDelete = true; menu = false }
+                )
+            }
+        }
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier.align(Alignment.BottomCenter)
+                .padding(bottom = LocalSurfaceContinuity.current.bottom + 8.dp, start = 16.dp, end = 16.dp)
+        )
+        if (showRename) {
+            AlertDialog(
+                onDismissRequest = { showRename = false },
+                title = { Text(stringResource(R.string.sync_playlist_rename)) },
+                text = {
+                    OutlinedTextField(
+                        value = renameValue,
+                        onValueChange = { renameValue = it },
+                        singleLine = true,
+                        label = { Text(stringResource(R.string.new_playlist_name)) },
+                        shape = RoundedCornerShape(14.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = Neutral.surface,
+                            unfocusedContainerColor = Neutral.surface,
+                            focusedBorderColor = Neutral.accent,
+                            unfocusedBorderColor = Neutral.ink.copy(alpha = .12f),
+                            focusedTextColor = Neutral.ink,
+                            unfocusedTextColor = Neutral.ink
+                        )
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        val name = renameValue.trim()
+                        if (name.isNotBlank()) model.renameLocalPlaylist(id, name)
+                        showRename = false
+                    }) { Text(stringResource(R.string.done)) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showRename = false }) { Text(stringResource(R.string.cancel)) }
+                }
+            )
+        }
+        if (showUnlink) {
+            AlertDialog(
+                onDismissRequest = { showUnlink = false },
+                title = { Text(stringResource(R.string.sync_playlist_unlink)) },
+                text = { Text(stringResource(R.string.sync_playlist_unlink_confirm)) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        showUnlink = false
+                        model.unlinkLocalPlaylist(id)
+                    }) { Text(stringResource(R.string.sync_playlist_unlink)) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showUnlink = false }) { Text(stringResource(R.string.cancel)) }
+                }
+            )
+        }
+        if (showDelete) {
+            AlertDialog(
+                onDismissRequest = { showDelete = false },
+                title = { Text(stringResource(R.string.sync_playlist_delete)) },
+                text = { Text(stringResource(R.string.sync_playlist_delete_confirm)) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        showDelete = false
+                        model.deleteLocalPlaylist(id, deleteRemote = syncLink?.ownership == PlaylistOwnership.OWNED)
+                        back()
+                    }) { Text(stringResource(R.string.sync_playlist_delete)) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showDelete = false }) { Text(stringResource(R.string.cancel)) }
+                }
+            )
+        }
+        if (showConflict) {
+            SyncConflictDialog(id, model) { showConflict = false }
+        }
+    }
+}
+
+internal data class CollectionLoadResult(
+    val entries: List<TrackEntry>,
+    val complete: Boolean
+)
+
+internal data class CollectionPageLoad(
+    val entries: List<TrackEntry>,
+    val cursor: CatalogCursor?,
+    val complete: Boolean,
+    val failed: Boolean
+)
+
+/** Resolves remaining pages for one collection; a failed page stops without inventing completion. */
+internal suspend fun loadRemainingCollectionPages(
+    id: String,
+    initialEntries: List<TrackEntry>,
+    initialCursor: CatalogCursor?,
+    fetch: suspend (CatalogCursor) -> CatalogResult<RemotePlaylist>
+): CollectionPageLoad {
+    var all = initialEntries
+    var current = initialCursor
+    val seenTokens = mutableSetOf<String>()
+    var pages = 0
+    var failedPage = false
+    while (current != null && pages < 200 && seenTokens.add(current.token)) {
+        when (val result = fetch(current)) {
+            is CatalogResult.Success -> {
+                val details = result.items.single()
+                all = (all + details.entries).distinctBy(TrackEntry::id)
+                current = result.next
+            }
+            CatalogResult.Empty -> current = null
+            else -> {
+                failedPage = true
+                break
+            }
+        }
+        pages++
+    }
+    return CollectionPageLoad(
+        entries = all,
+        cursor = current,
+        complete = current == null && !failedPage,
+        failed = failedPage
+    )
+}
+
+/** Real download batches contain each eligible track once; loaded pages are already deduplicated. */
+internal fun eligibleDownloadTracks(entries: List<TrackEntry>): List<Track> =
+    entries.map(TrackEntry::track).filter(Track::available).distinctBy(Track::id)
+
+internal fun collectionFailureBodyRes(entriesLoaded: Boolean): Int =
+    if (entriesLoaded) R.string.track_detail_unavailable else R.string.ai_error_generic
+
+@Composable
+internal fun CollectionActions(
+    model: MusicModel,
+    entries: List<TrackEntry>,
+    colors: Tones,
+    playback: Playback? = null,
+    isSaved: Boolean = false,
+    onSave: (() -> Unit)? = null,
+    source: PlayingFrom? = null,
+    loadAll: (suspend () -> CollectionLoadResult)? = null
+) {
+    val actionScope = rememberCoroutineScope()
+    var loadingAll by remember { mutableStateOf(false) }
+    fun withAll(requireComplete: Boolean = false, action: (List<TrackEntry>) -> Unit) {
+        val loader = loadAll
+        if (loader == null) {
+            action(entries)
+            return
+        }
+        if (loadingAll) return
+        loadingAll = true
+        actionScope.launch {
+            try {
+                val result = loader()
+                if (!requireComplete || result.complete) action(result.entries)
+            } finally {
+                loadingAll = false
+            }
+        }
+    }
+    var menu by remember { mutableStateOf(false) }
+    val downloaded by model.downloaded.collectAsStateWithLifecycle()
+    val downloading by model.downloadingProgress.collectAsStateWithLifecycle()
+    val tracks = remember(entries) { entries.map(TrackEntry::track).filter(Track::available) }
+    val entryIds = remember(entries) { entries.map(TrackEntry::id).toSet() }
+    val isThisCollectionActive = playback != null && playback.hasStarted && playback.entryId in entryIds
+    val isPlayingHere = isThisCollectionActive && playback.playing
+    val doneCount = tracks.count { it.id in downloaded }
+    val collectionComplete = loadAll == null
+    val allDownloaded = collectionComplete && tracks.isNotEmpty() && doneCount == tracks.size
+    val activeTrackProgress = tracks.mapNotNull { downloading[it.id] }.firstOrNull()
+    val batchProgress: Float? = if (activeTrackProgress != null && tracks.isNotEmpty()) {
+        ((doneCount.toFloat() + activeTrackProgress) / tracks.size.toFloat()).coerceIn(0.03f, 0.99f)
+    } else null
+    val shuffle = { withAll { all -> model.playEntriesFrom(source, all.shuffled()) } }
+    val paused by model.downloadsPaused.collectAsStateWithLifecycle()
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+    val cancelBatch = { model.cancelDownloads(tracks.map(Track::id)) }
+    Box(Modifier.padding(vertical = 4.dp)) {
+        MusicActionGroup(
+            colors = colors,
+            saved = isSaved,
+            play = { if (isThisCollectionActive) model.toggle() else withAll { all -> model.playEntriesFrom(source, all) } },
+            save = onSave,
+            shuffle = shuffle,
+            primaryIcon = if (isPlayingHere) StrokeIcons.Pause else StrokeIcons.Play,
+            download = if (tracks.isNotEmpty()) {
+                {
+                    DownloadProgressGlyph(
+                        downloaded = allDownloaded,
+                        progress = batchProgress,
+                        colors = colors,
+                        label = if (batchProgress != null) stringResource(R.string.offline_cancel_download_progress, percentLabel(batchProgress, locale))
+                            else stringResource(if (allDownloaded) R.string.offline_all_downloaded else R.string.offline_download_all),
+                        modifier = Modifier.size(48.dp),
+                        ringSize = 24.dp,
+                        idleTint = colors.strokeInk,
+                        paused = paused
+                    ) {
+                        if (batchProgress != null) cancelBatch() else if (!allDownloaded) {
+                            withAll(requireComplete = true) { all -> model.downloadTracks(eligibleDownloadTracks(all)) }
+                        }
+                    }
+                }
+            } else null
+        ) { compact ->
+            Box {
+                Glyph(StrokeIcons.MoreVertical, stringResource(R.string.more_options), colors.strokeInk) { menu = true }
+                DropdownMenu(
+                    menu,
+                    onDismissRequest = { menu = false },
+                    shape = RoundedCornerShape(18.dp),
+                    containerColor = colors.elevated
+                ) {
+                    if (compact) DropdownMenuItem(
+                        text = { Text(stringResource(R.string.play_shuffled), color = colors.ink) },
+                        onClick = { menu = false; shuffle() }
+                    )
+                    if (tracks.isNotEmpty() && !allDownloaded && batchProgress == null) DropdownMenuItem(
+                        text = { Text(stringResource(R.string.offline_download_all), color = colors.ink) },
+                        onClick = {
+                            menu = false
+                            withAll(requireComplete = true) { all -> model.downloadTracks(eligibleDownloadTracks(all)) }
+                        }
+                    )
+                    if (batchProgress != null) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(if (paused) R.string.offline_resume_downloads else R.string.offline_pause_downloads), color = colors.ink) },
+                            onClick = { menu = false; model.setDownloadsPaused(!paused) }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.offline_cancel_downloads), color = colors.ink) },
+                            onClick = { menu = false; cancelBatch() }
+                        )
+                    }
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.add_to_queue), color = colors.ink) },
+                        onClick = {
+                            menu = false
+                            withAll { all -> all.forEach { model.enqueue(it.track) } }
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun RemotePlaylistScreen(
+    id: String, model: MusicModel, playback: Playback, saved: Set<String>, back: () -> Unit, album: Boolean = false,
+    initial: CatalogResult.Success<RemotePlaylist>? = null,
+    fallback: Tones = FloatingTokens.missingArtwork,
+    open: ((String) -> Unit)? = null
+) {
+    val provider = model.youtube
+    if (provider == null) {
+        UnavailableTrackDetail(back)
+        return
+    }
+    var releaseYear by remember(id) { mutableStateOf(initial?.items?.singleOrNull()?.releaseYear) }
+    var description by remember(id) { mutableStateOf(initial?.items?.singleOrNull()?.description) }
+    var record by remember(id) { mutableStateOf(initial?.items?.singleOrNull()?.record) }
+    var entries by remember(id) { mutableStateOf(initial?.items?.singleOrNull()?.entries.orEmpty()) }
+    var cursor by remember(id) { mutableStateOf(initial?.next) }
+    var requesting by remember(id) { mutableStateOf(initial == null) }
+    var failed by remember(id) { mutableStateOf(false) }
+    var request by remember(id) { mutableIntStateOf(0) }
+    // Loading all remaining pages is only performed for an explicit play-all/shuffle/enqueue.
+    // The first page renders immediately; the footer remains the ordinary pagination path.
+    val loadAllEntries: suspend () -> CollectionLoadResult = {
+        val loaded = loadRemainingCollectionPages(id, entries, cursor) { token -> provider.playlist(id, token) }
+        entries = loaded.entries
+        cursor = loaded.cursor
+        failed = loaded.failed
+        CollectionLoadResult(loaded.entries, loaded.complete)
+    }
+    val saveScope = rememberCoroutineScope()
+    var savingCopy by remember { mutableStateOf(false) }
+    LaunchedEffect(id, request) {
+        if (!requesting) return@LaunchedEffect
+        try {
+            when (val result = provider.playlist(id, cursor)) {
+                is CatalogResult.Success -> {
+                    val details = result.items.single()
+                    releaseYear = details.releaseYear ?: releaseYear
+                    description = details.description ?: description
+                    val incoming = details.record
+                    record = when {
+                        record == null -> incoming
+                        incoming.name.isNotBlank() || incoming.artworkUrl != null -> record!!.copy(
+                            name = incoming.name.ifBlank { record!!.name },
+                            artist = incoming.artist.ifBlank { record!!.artist },
+                            artworkUrl = incoming.artworkUrl ?: record!!.artworkUrl
+                        )
+                        else -> record
+                    }
+                    entries = (entries + details.entries).distinctBy(TrackEntry::id)
+                    cursor = result.next
+                    failed = false
+                }
+                CatalogResult.Empty -> cursor = null
+                else -> failed = true
+            }
+        } finally {
+            requesting = false
+        }
+    }
+    val kind = if (album) DetailKind.Album else DetailKind.Playlist
+    val downloaded by model.downloaded.collectAsStateWithLifecycle()
+    val downloading by model.downloadingProgress.collectAsStateWithLifecycle()
+    val current = record
+    val cached = model.remoteRecords[id]
+    val currentId = activeEntryId(entries, playback)
+    val title = current?.name?.ifBlank { null }
+        ?: cached?.name?.ifBlank { null }
+        ?: stringResource(if (album) R.string.albums else R.string.playlists)
+    val source = PlayingFrom.of(current?.name ?: cached?.name, "${if (album) "ytm-album" else "ytm-playlist"}/$id")
+    val paletteRecord = current?.takeIf { it.artworkUrl != null } ?: cached?.takeIf { it.artworkUrl != null }
+    val colors = tones(paletteRecord, fallback)
+    EditorialDetail(title, kind, colors, back, hero = { anchor ->
+        val count = if (entries.isEmpty()) "" else
+            androidx.compose.ui.res.pluralStringResource(R.plurals.track_count, entries.size, entries.size)
+        val metadata = if (album) {
+            val totalMinutes = if (cursor == null && entries.all { it.track.seconds > 0 }) {
+                entries.sumOf { it.track.seconds } / 60
+            } else 0
+            val details = listOfNotNull(
+                releaseYear,
+                count.takeIf { it.isNotBlank() && cursor == null },
+                if (totalMinutes > 0) stringResource(R.string.minutes, totalMinutes) else null
+            ).joinToString(" · ")
+            if (details.isNotEmpty()) stringResource(R.string.album_with, details) else ""
+        } else count
+        EditorialHero(
+            kind, title, colors, anchor,
+            subtitle = current?.artist.orEmpty().ifBlank { cached?.artist.orEmpty() },
+            metadata = metadata
+        ) { mod, radius ->
+            PlaybackArtwork(
+                paletteRecord?.art?.takeIf { paletteRecord.artworkUrl != null },
+                mod, radius.dp, colors, paletteRecord?.artworkUrl,
+                sharedKey = if (album) "ytm-album-$id" else "ytm-playlist-$id"
+            )
+        }
+    }) {
+            if (entries.isNotEmpty() && model.realPlayback) item {
+                val saveKey = libraryKey(LibraryKind.Album, id)
+                CollectionActions(
+                    model = model,
+                    entries = entries,
+                    colors = colors,
+                    playback = playback,
+                    isSaved = saveKey in saved,
+                    onSave = { model.save(saveKey, remoteId = id.takeIf { it.startsWith("MPRE") || it.startsWith("OLAK5uy_") }) },
+                    source = source,
+                    loadAll = if (cursor != null) loadAllEntries else null
+                )
+            }
+            if (!album) item {
+                TextButton(
+                    enabled = !savingCopy && entries.isNotEmpty(),
+                    onClick = {
+                        if (!savingCopy) {
+                            savingCopy = true
+                            saveScope.launch {
+                                try {
+                                    val loaded = loadAllEntries()
+                                    if (loaded.complete) {
+                                        val localId = model.saveRemotePlaylistCopy(id, title, loaded.entries)
+                                        if (localId != null) open?.invoke("local-playlist/$localId")
+                                    }
+                                } finally {
+                                    savingCopy = false
+                                }
+                            }
+                        }
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) { Text(stringResource(R.string.sync_playlist_save_copy)) }
+            }
+            itemsIndexed(entries, key = { _, entry -> entry.id }) { index, entry ->
+                val active = entry.id == currentId
+                val trackKey = libraryKey(LibraryKind.Track, entry.track.id)
+                val onTap: () -> Unit = {
+                    if (model.realPlayback) {
+                        if (active) model.toggle() else model.playEntriesFrom(source, entries, entry.id)
+                    }
+                }
+                if (album) AlbumTrackItem(
+                    entry.track, index + 1, active, playback.playing, trackKey in saved,
+                    entry.track.id in downloaded, null, colors, onTap,
+                    { model.save(trackKey, entry.track) }, { model.toggleDownload(entry.track) },
+                    downloadProgress = downloading[entry.track.id]
+                ) {
+                    if (model.realPlayback) TrackMenu(entry.track, model, saved, colors, open)
+                } else PlaylistTrackItem(
+                    entry.track, index + 1, active, playback.playing, entry.track.id in downloaded,
+                    null, colors, onTap, downloadProgress = downloading[entry.track.id]
+                ) {
+                    if (model.realPlayback) TrackMenu(entry.track, model, saved, colors, open)
+                }
+            }
+            if (requesting || failed || cursor != null || entries.isEmpty()) item("playlist-footer") {
+                when {
+                    requesting && entries.isEmpty() -> Column(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        repeat(4) {
+                            ShimmerBox(Modifier.fillMaxWidth().height(56.dp), colors, RoundedCornerShape(14.dp))
+                        }
+                    }
+                    failed -> ContentNotice(
+                        stringResource(R.string.state_unavailable),
+                        stringResource(collectionFailureBodyRes(entries.isNotEmpty())),
+                        retry = { requesting = true; request++ },
+                        colors = colors
+                    )
+                    cursor != null -> {
+                        LaunchedEffect(cursor, requesting) {
+                            if (!requesting) {
+                                requesting = true
+                                request++
+                            }
+                        }
+                        Box(
+                            Modifier.fillMaxWidth().padding(vertical = 20.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(22.dp),
+                                color = colors.accent,
+                                strokeWidth = 2.2.dp
+                            )
+                        }
+                    }
+                    requesting -> Box(
+                        Modifier.fillMaxWidth().padding(vertical = 20.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(22.dp),
+                            color = colors.accent,
+                            strokeWidth = 2.2.dp
+                        )
+                    }
+                    else -> ContentNotice(
+                        stringResource(if (album) R.string.albums else R.string.playlists),
+                        stringResource(R.string.no_results),
+                        colors = colors
+                    )
+                }
+            }
+            if (album && cursor == null && !requesting) {
+                description?.takeIf(String::isNotBlank)?.let { about ->
+                    item("album-about") {
+                        Column(
+                            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                stringResource(R.string.about_album),
+                                Modifier.semantics { heading() },
+                                color = colors.ink,
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                about,
+                                Modifier.fillMaxWidth(),
+                                color = colors.ink,
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
+                    }
+                }
+            }
+    }
+}

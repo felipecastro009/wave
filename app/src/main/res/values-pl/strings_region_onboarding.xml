@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="onboarding_region_hint">Określa kraj używany dla nowości i zapytań do katalogu. Możesz to zmienić w dowolnym momencie w Ustawieniach.</string>
+</resources>

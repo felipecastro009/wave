@@ -1,0 +1,286 @@
+# Changelog
+
+All notable changes to **Wave** are documented here.
+This project adheres to [Semantic Versioning](https://semver.org/lang/pt-BR/).
+
+## [Unreleased]
+
+## [v1.0.0-beta.10] - 2026-12-17
+
+- Keep the latest seek target during playback recovery and distinguish media transport failures from decoder and output failures.
+- Clarify the volume transition setting and separate detected audio input from unverified physical output.
+- Normalize known audio without amplifying tracks with missing loudness data.
+- Restore scoped playback checkpoints in a paused state, and block app network requests in offline mode.
+
+## [v1.0.0-beta.9] - 2026-12-17
+
+### What's New
+- **A new Wave identity:** the adaptive/monochrome icons, notification mark, in-app WaveMark and cold-start opening now use the three-ribbon symbol and its cream, bright blue, cyan and navy palette.
+- **More reliable playback:** seek recovery keeps the last target and pause state, uses at most two app-coordinated attempts per incident, preserves Lossless and never creates an extra paid lookup.
+- **NewPipe as the final recovery attempt:** when a native YouTube seek fails with a media/range transport error, the last bounded app-level attempt uses NewPipe directly instead of rotating to another native client. HTTP status failures still rotate native clients first; everything remains inside the same two-attempt recovery budget.
+- **Settings without a Google account:** the Home header no longer turns into a login prompt for signed-out users. It opens Settings (theme, audio sources, downloads, privacy, EQ and more), while Google sign-in stays optional inside Settings.
+
+### Design
+- **Three-ribbon identity:** the app icon, monochrome/adaptive icon, notification mark, and in-app WaveMark now use the folded three-ribbon master artwork with the sampled cream, bright blue, cyan, and navy palette.
+- **Synchronized cold start:** Android 12+ system splash and the Compose opening share one normalized vector geometry, so the first frame matches the native splash without a wordmark or a second splash. The ribbons expand into one wave and reveal the already-composed Home. Android 8–11 gets a matching static launch bridge that is removed after the first draw, and reduced motion skips the opening.
+
+### Playback reliability
+- **Seek recovery:** playback now keeps the last seek target, preserves pause/queue state, handles transient HTTP/range/network failures with a bounded two-attempt app budget, and only renews that budget after stable playback or a deliberate retry. Rejected media URLs are evicted from recovery, normal cache and prefetch paths.
+- **No extra paid lookups:** recovery, retries, seeks and prefetch never request paid Muzo network calls; existing free/cached URLs and the two-pass Lossless policy are preserved.
+- **NewPipe fallback:** YouTube audio resolution can use the pinned NewPipeExtractor v0.27.1 as a last resort, with a dedicated isolated transport, timeout, single-flight deduplication and offline tests. After a non-HTTP native failure, the final recovery attempt prefers NewPipe directly. NewPipe is not a new source and never claims lossless quality.
+
+### Lossless and sources
+- **Two ordered Lossless passes:** with Lossless selected, Wave first searches eligible lossless sources in the user's order; compressed audio is considered only in a second pass when alternate sources are allowed. YouTube Music does not end the lossless search, prefetched compressed audio cannot bypass an earlier lossless candidate, and recovery/prefetch never create new paid requests.
+
+## [v1.0.0-beta.8] - 2026-12-16
+
+### What's New
+- **Automatic YouTube Music sync:** optionally keep your liked songs, playlists, and eligible listening history in sync with your YouTube Music account. Sync is opt-in, and existing accounts remain in control of their preference.
+- **More ways to listen:** Wave now supports a configurable audio-source system with local files, downloads, YouTube Music, and optional Muzo Data, with fallback and clear quality reporting.
+- **A clearer Settings experience:** playback, sound, podcast speed, sleep timer, downloads, storage, privacy, activity, integrations, and account sync are organized into focused sections with real availability and authentication states.
+
+### Playback and Audio
+- **Configurable audio sources:** choose your source order and use Automatic, High, or Lossless quality preferences where the source supports them. Network and Wi-Fi restrictions are respected, and playback falls back when a source is unavailable.
+- **Real quality and safer resolution:** Wave identifies the quality actually being used, caches resolutions, and avoids duplicate provider requests while a lookup is already running.
+- **Local music and downloads:** indexed local tracks are matched against your library and remain playable offline. Downloads continue to use the existing storage and recovery flow.
+- **Muzo Data is optional:** a personal Muzo key enables the integration only when you configure it. Muzo can consume credits, so Wave requires explicit consent before making a paid request and never enables credit use during an update.
+- **Palv remains unavailable:** Wave does not ship a Palv client until an official independent-client integration is authorized.
+
+### YouTube Music Sync
+- **Opt-in setup:** the global sync preference is available during onboarding and in Settings; it stays off until you explicitly enable it.
+- **Library sync:** likes and unlikes, playlists, and eligible listening history use an operation outbox, survive offline periods, and retry after reconnection.
+- **Account safety:** operations are isolated per account, conflicts are handled before applying changes, and private sessions are respected. Redundant manual publish actions were removed in favor of the sync status and retry controls.
+- **Cache-aware**: account library reads use the existing cache and invalidation rules instead of repeating unnecessary requests.
+
+### Motion and Performance
+- **Player motion refinements:** opening and closing the player no longer forces the Home navigation to do the same composition work on every animation frame, making the transition smoother and keeping the Home responsive.
+- **Cover continuity:** adjacent covers are prepared before track changes, and the player uses a tonal transition instead of a generic note icon while a real cover is loading.
+- **Stable gestures and navigation:** the mini player, floating navigation, play/pause controls, haptics, reduced-motion handling, and right-to-left layouts were refined together for more predictable interruptions and reversals.
+
+### Design and Usability
+- **Settings organization:** Playback compact, Quality and sources, Sound and transitions, Podcast speed, Sleep timer, Downloads and storage, Privacy, Activity and integrations, and account sync now live in clearly separated sections.
+- **Contextual states:** source availability, authentication, download state, and Muzo consent are shown as real states instead of generic switches or duplicate actions.
+- **32 languages and RTL:** the new interface text is localized across the supported languages, including right-to-left layouts.
+
+### Fixes
+- **Muzo credit safety:** explicit consent is required before a credit-consuming request; disabled sources are never queried, and fallback order preserves paid-source isolation.
+- **Library consistency:** liked state now stays consistent across the player, Home, and Library, and local history remains first when filling Listen again.
+- **Cache and request correctness:** global matching, source resolution, and account library reads share in-flight work and respect invalidation instead of launching duplicate calls.
+- **Playback recovery:** stream recovery and download state handling were tightened for interrupted or unavailable sources.
+
+### Known Limitations
+- Wave uses an unofficial YouTube Music integration. Changes to the service can affect sign-in, catalog access, or playback. Wave is independent of Google and YouTube.
+- Some catalog, playback, and sync features depend on your account, region, or the availability of the source. Lossless playback depends on the source providing it; Wave does not promise Hi-Res or bit-perfect output.
+- Muzo Data is optional and requires your own key. A request can consume credits only after your explicit authorization in the app.
+- Palv is not available in this release.
+- Optional episode summaries and lyric translation require your own Gemini API key; transcript search works without a key.
+
+### Installation
+Wave requires Android 8.0 or later. Download the APK from the Assets section of this release and install it on your phone. If you are updating over an existing build, Android requires the same signing certificate. Back up local data before switching builds; Wave does not migrate data from other apps or from a build signed with a different certificate.
+
+## [v1.0.0-beta.7] - 2026-12-16
+
+### Home and library
+- **Listen again:** finds up to five recent tracks, keeping local history first and filling the remaining slots from the connected account. Studio, live, acoustic, remastered, and remixed versions stay distinct, with the last played version first.
+- **Liked songs:** loads the complete liked-songs collection page by page and keeps the liked state consistent across the player, menus, and Library.
+- **Local music and insights:** play music stored on your phone and review listening time, favorite artists, and busiest hours on the device.
+- **Home polishing:** the Listen again module now uses a tonal card for the latest track, aligns its artwork and menus with the rest of Home, and hides itself when there are no recent tracks.
+
+### Playback and queue
+- **Recording-aware radio and queue:** recommendations preserve distinct versions of the same song and avoid unavailable tracks, podcasts, blocked artists, seeds, and repeats of the current batch. Autoplay checks the live queue and recent session history before adding tracks.
+- **Stream and audio reliability:** improved stream recovery and prefetching, with real loudness normalization for more consistent playback.
+- **Optional audio tools:** SponsorBlock, Listening Insights, and Last.fm / ListenBrainz remain available from Settings, with credentials stored using Android Keystore encryption.
+
+### Experience and languages
+- **Refreshed Wave presentation:** a new ascending-wave icon, adaptive and notification assets, and a cold-start launch animation that hands off to Home. The player, mini player, and navigation keep their existing artwork-driven look.
+- **Design and accessibility polish:** improved lyrics contrast and weight, clearer search and Library pending states, correct podcast episode routing, reduced-motion handling, and a more consistent floating navigation dock.
+- **Settings and setup:** the welcome guide now asks for theme, catalog region, and language in that order. The unused player cover-style selector was removed; App theme and Playback remain in their existing sections.
+- **32 interface languages:** all Wave strings and the new interface text are available across the supported locales, including right-to-left layouts.
+
+### Installation
+Wave requires Android 8.0 or later. Download the APK from the Assets section of this release and install it on your phone. If you are updating over an existing build, Android requires the same signing certificate. Back up local data before switching builds; Wave does not migrate data from other apps or from a build signed with a different certificate.
+
+### Limitations
+Wave uses an unofficial YouTube Music integration. Changes to the service can affect sign-in, catalog access, or playback. Wave is independent of Google and YouTube. Optional AI episode summaries and lyric translation require your own Gemini API key; transcript search works without a key. Some catalog and playback features depend on account availability and region.
+
+## [v1.0.0-beta.6] — 2026-12-14
+
+### Redesign ("Mistura"), Dark Mode & Floating Dock
+- **Warm Obsidian Dark Mode (`#0F0E0D`):** replaced cold slate-navy dark surfaces (`#111318`/`#252932`) with warm obsidian graphite (`#0F0E0D` / `#1C1A18` / `#2B2825` / `#F2EFE9`) across app surfaces, floating dock, and window background so dynamic album artwork shines without clashing.
+- **Compact Icon-Only Floating Navigation & Centered Mini Bubble:** sleek `240 dp` floating pill with `24 dp` icons, `52 dp` concentric circular active indicator, spring-settled 1:1 horizontal drag scrubbing + threshold haptics, and symmetric centering with the Cider-style `56 dp` cookie bubble (`12 dp` gap).
+- **Theme-Adaptive Artwork-Driven Player & Mini Player:** edge-to-edge top artwork with smooth gradient fade, 30sp bold title + Like action, unified wavy `ExpressiveProgress` across the collapsed bubble, mini player, expanded player, and lyrics, and adaptive palettes derived from the current cover art (light palette in Light mode, dark palette in Dark mode). Video mode was removed for a 100% audio-focused top bar.
+- **Choreographed Mini → Player Transition:** shared-cover expansion (`cubic-bezier(0.23, 1, 0.32, 1)`), interruptible drag-to-dismiss (40% settle threshold), animated collapsed footer padding, and full `reducedMotion()` support.
+- **Fullscreen Editorial Lyrics & Queue:** redesigned fullscreen lyrics (34–36sp bold active line) and fullscreen *"Up Next"* queue with 48dp covers and drag handles.
+- **Line A Navigation Surfaces (Home, Podcasts, Search, Library) & Detail Consistency:** borderless *"01 Listen again"* rows, `128 dp` *"02 Stations for you"* carousel, real YouTube Music Explore categories in Search, inline Library search + `+` menu, and unified detail typography.
+
+### Podcasts Experience Upgrade
+- **Inbox-Style Podcasts Home:** *"01 Continue listening"* tonal card with **`Resume · X min`** remaining pill and **`AI Summary`** shortcut, *"02 Your shows"* horizontal row, and *"03 New episodes"* promoted above discovery with interactive counter filter chips (*All*, *In progress*, *Downloads*).
+- **Editorial Episode Detail Screen (`PodcastEpisodeDetailScreen`):** artwork-tinted header, clickable show link, full show notes (`episodeContext`), chapters, Gemini AI Summary, and timed transcript excerpt search in one screen.
+- **Fixed-Size Podcast Player Footer & Transcript Search Fix:** consolidated podcast player controls (`✦`, `1x`, `🌙`/`15m`, `☰`) into fixed-size buttons that never resize when tapped, and migrated transcript excerpt search to a fullscreen `Dialog` with `imePadding()` so opening the keyboard never dismisses the sheet.
+
+### Music Intelligence (Phase 0) & Playback Continuity
+- **Persist & Restore Last Playback State:** Wave now remembers your last played track, queue window, and progress across app restarts, restoring the Mini Player paused and ready to resume immediately.
+- **YouTube Music Related Tab (`MPTRt*`):** activated `relatedBrowseId` parsing and LRU caching to enrich recommendations and radio pools beyond standard `RDAMVM` watch lists.
+- **Room `v1 → v2` Behavioral Telemetry & Feedback:** non-destructive migration adding `play_events` (completion ratio, early skips `< 30 s`, repeats, time-of-day buckets) and `track_feedback`, plus **"Don’t recommend"** in the track menu and **"Private session"** toggle in Settings (all 32 locales).
+- **`DiversityEngine` v1:** canonical clone deduplication (`Ao Vivo`, `Acústico`, `Remaster`, `part.`, `Karaoke`, `Slowed`), 4-track artist cooldown, disliked/early-skipped filtering, and 2-track *Frozen Horizon* in `Autoplay`.
+- **External Play/Pause Sync & Regional Catalog (`gl`):** `Media3Transport` syncs notification/headset/Android Auto play/pause via `onPlayWhenReadyChanged`, and catalog region applies directly to YouTube Music requests.
+
+### Quality, Performance & Cleanup
+- **Zero Lint Errors (`lintDebug` = 0):** resolved all 9 pre-existing lint errors (Android Auto `MEDIA_PLAY_FROM_SEARCH`, `BuildConfig.DEBUG` log guards, and 100% translation coverage across all 32 locales).
+- **Performance & Dead Code Removal:** removed 1,250+ lines of dead video-mode & pre-Mistura code, fixed `AudioEffectsController` and `PlaybackServiceBridge` release leaks, throttled download progress updates to 120 ms, and hoisted `StateFlow` collectors out of `LazyColumn` items.
+
+## [v1.0.0-beta.4] — 2026-12-10
+
+- Retry automatic queue suggestions when the first response yields no playable additions.
+- Filter repeat recommendations in radio and autoplay while keeping distinct live and acoustic editions and manually queued entries.
+- Show a YouTube Premium label beneath the Home greeting when the subscription is confirmed.
+- Put full album descriptions below the track list and refine artist and collection controls.
+- Update the APK download, Google sign-in instructions, and screenshots in the README.
+
+## [v1.0.0-beta.2] — 2026-12-10
+
+### Performance
+- **Instant InnerTube Cold Start (~995 ms faster):** removed the blocking `GET https://music.youtube.com` HTML bootstrap (`ensureBootstrap()`) on startup. `InnerTubeClient` now fires its first HTTP/2 `POST` immediately using dynamic UTC `clientVersion` and captures `visitorData` from `responseContext.visitorData`, falling back to HTML bootstrap lazily only on HTTP 400.
+
+### Versioning
+- Adopted strict **Semantic Versioning (`MAJOR.MINOR.PATCH-prerelease`)** starting with `1.0.0-beta.2`.
+
+## [v1.0-beta] — 2026-12-09
+
+### Design & Visual Craft
+- **Zero Colored Focus-Ring Borders:** stripped all `1.5dp` colored active borders and tinted accent outlines across Home shelves, AI Discovery, Editorial Feature, Station cards, Wave strip, Search top results, and Podcasts — replaced with calm neutral hairlines so dynamic artwork colors never clash.
+- **Cleaner Surfaces & Zero Redundancy:**
+  - Moved *"Remove from playlist"* inside `TrackMenu` (removing the exposed destructive `X` button next to `⋮` in local playlists).
+  - Removed duplicate artist label overlay on `SpotifyStationCard` so full-bleed artwork breathes cleanly.
+  - Replaced the bordered `"OFFLINE"` text pill in Playlists/Search/Podcasts with a quiet `16dp` `DownloadDone` glyph matching Album rows.
+  - Excluded featured `topSong` from repeating as item #1 in Search results, removed decorative non-state dots in `StudioScreenHeader`, and made Community cards elastic (`heightIn(min = 74.dp)`).
+
+### Motion & Gesture Engineering
+- **Interruptible, Velocity-Aware Horizontal Swipes:** upgraded MiniPlayer and Player artwork track-skip swipes with `VelocityTracker` (fast flicks skip immediately) and cancellable settle `Job`s on `onDragStart`.
+- **Silky `AdaptiveCollapsingHeader`:** eliminated per-pixel text relayout and the 85% alignment snap jump with a smooth Apple Music–style `graphicsLayer` crossfade between hero title and docked toolbar title.
+- **Unified `MotionSystem.easeOut` & `tweenSpec()`:** strong ease-out curve (`CubicBezierEasing(0.23f, 1f, 0.32f, 1f)`) with automatic `reducedMotion()` compliance across `MiniPlayer`, `Player`, and `TrackSurface`.
+
+## [v0.9-alpha] — 2026-12-09
+
+### Security Hardening
+- **Explicit `INTERNET` Permission in Main Manifest:** moved `android.permission.INTERNET` to `app/src/main/AndroidManifest.xml` so release builds never rely on transitive library manifests.
+- **Strict `UpdateChecker` URL & Body Validation:** disabled redirects, capped response reads to 256 KB, and strictly validated `html_url` against `https://github.com/felipecastro009/wave/releases*`.
+- **Internal Widget Action Receiver:** moved `ACTION_TOGGLE` / `ACTION_NEXT` / `ACTION_PREV` out of exported `WaveAppWidgetProvider` into a non-exported `WaveWidgetActionReceiver` (`android:exported="false"`).
+- **Hardened `OfflineDownloadManager` & `SpotifyPlaylistImporter`:** enforced `googlevideo.com` host allowlist, `followSslRedirects(false)`, 250 MB download cap, manifest filename validation + canonical-path checks, `.part` temp cleanup in `finally` and `init`, debug-gated logs, and 2 MB cap + `open.spotify.com` host verification on Spotify imports.
+- **Synchronized AndroidKeyStore & Safer Android Auto:** `@Synchronized` read/write/clear + `.tmp` cleanup in `KeystoreSessionStore` and `GeminiKeyStore`, and stopped `WavePlaybackService.onAddMediaItems` from passing raw caller-supplied `MediaItem` URIs directly to ExoPlayer.
+
+### Design, Typography, Accessibility & i18n
+- **Redesigned "Voltar a ouvir" (Direction DJ):** clean `Neutral.container` surface with hairline border, crisp `64dp` square artwork (no murky gradient over cover art), elastic `heightIn(min = 84.dp)` for 1.3× font scale, and ≥ 4.5:1 contrast across Light and Dark themes.
+- **Better Autoplay ∞ Placement:** moved out of the crowded Queue TopBar into a dedicated contextual card with toggle switch right below *"Up Next"*.
+- **Accessibility & Typography:** raised touch targets to `48dp` (Home avatar, Hero play, Fullscreen exit pill + removed duplicate TalkBack label), darkened Light Station green top (`#1B6B56`) for WCAG AA, replaced 33 straight apostrophes (`\'`) in FR/IT strings with typographic `’`, added `tnum` to live Spotify progress, removed hardcoded Portuguese words from Home recap subtitles, and added friendly empty-playlist copy across all 7 locales.
+
+### Motion, Performance & Bug Fixes
+- **Fixed Search Backspace Bug:** switched parallel YTM search to `supervisorScope`, bumped debounce to `280ms`, initialized `ytmLoading` accurately, and prevented empty/cancelled searches from poisoning `searchCache`.
+- **Zero-Jank Podcasts & Battery Savings:** hoisted `downloaded` / `downloadingProgress` `StateFlow` collectors out of `itemsIndexed` (with O(1) `associateBy` progress lookup), paused occluded `ExpressiveProgress` wave when Queue or Fullscreen Video covers the Player, added stable track-scoped keys to `LyricsScreen`, added `reducedMotion()` guards on `Cover`/`PlaybackArtwork`/`save-morph`, and added `imePadding()` + `verticalScroll()` to `SpotifyImportSheet` and `AddToPlaylistDialog`.
+
+## [v0.8-alpha] — 2026-12-09
+
+### Added
+- **Two-Way YouTube Music Account Sync:**
+  - Liking/unliking songs syncs directly to YouTube Music (`like/like`, `like/removelike`), and your real YouTube Music Liked Songs (`FEmusic_liked_videos`) now load automatically in **Library → Favorites**.
+  - Following/unfollowing artists syncs subscriptions (`subscription/subscribe`, `subscription/unsubscribe`).
+  - **Spotify Importer → YouTube Music:** optional toggle *"Also save to my YouTube Music account"* (`playlist/create`) when signed in.
+- **Infinite Autoplay ∞ + Official YTM Lyrics Fallback:**
+  - New **Autoplay ∞** toggle in the Queue header: when the last track in the queue starts playing (with Repeat Off), Wave automatically enqueues YouTube Music's official *Up Next* radio recommendations so music never stops.
+  - `LyricsScreen` now falls back to official YouTube Music lyrics (`MPLYt_*` via `next` + `browse`) whenever LRCLIB has no match.
+- **Live Search Autocomplete:** real-time suggestions via `music/get_search_suggestions` as you type in **Search**.
+
+### Changed & Fixed (InnerTube / VisionOS Protocol Audit)
+- **Dynamic Mixes/Radios (`RD*`):** routed non-`RDCLAK` `RD*` playlists to `next(playlistId)` instead of `browse("VLRD...")`.
+- **Liked Songs (`LM`) & Episodes for Later (`SE`):** supported via `VLLM`/`VLSE` in InnerTube instead of falling back to anonymous NewPipe.
+- **Faster Parallelism & Cancellation Hygiene:** parallelized `themeFeed()` and `curatedRecommendations()`, stopped `runCatching` from swallowing `CancellationException` into wasted NewPipe fallbacks, and enabled authenticated personalized `search()`.
+- **Bootstrap & Context Hardening:** added `Cookie: SOCS=CAI` to `ensureBootstrap()`, dynamic UTC fallback `clientVersion`, request-scoped HTTP 400 visitor retry (fixing sticky `plainContext`), and thread-safe locale-aware `VisionOsClient` with anonymous fallback.
+
+## [v0.7-alpha] — 2026-12-09
+
+### Added
+- **Infinite Scroll & Auto-Batching Pagination:** playlists, albums, podcast shows, search results, and artist discographies now load automatically as you scroll (zero manual *"Load more"* buttons), with YouTube Music playlists chaining continuations to deliver **25–30+ tracks per batch**.
+- **Search Playlists in "All" Tab:** searching under the default *All* filter now fetches matching YouTube Music playlists in parallel with songs, albums, and artists.
+
+### Changed
+- **Zero-Flash Back Navigation:** cached Search results (LRU per query), Home feed, account history, and moods/genres in `MusicModel` so returning from any item is instantaneous, plus a 5-minute TTL on `RESUMED` Home refreshes.
+- **Complete Track Overflow Menu Everywhere:** *Open Album*, *View Artist*, and *Download / Remove Download* are now consistently available across local playlists, remote playlists, albums, mixes, stations, genres, and podcasts.
+- **Unified Play/Pause & Live `OFFLINE` Badges:** synced active Play/Pause state and row tap-to-pause across Mixes, Stations, Genres, Podcasts, and Track Details, wired real `OFFLINE` pills and determinate download progress rings across all screens, and raised Artist popular songs display from 10 → 25.
+
+### Fixed
+- **Hero Artwork Flash:** `RemotePlaylistScreen` now renders cached cover art (`paletteRecord?.artworkUrl`) immediately while the track list loads, preserving smooth shared-element transitions.
+- **Synced Lyrics Drift:** `LyricsScreen` now uses `model.realDurationSeconds` instead of a hardcoded 180s fallback when track metadata omits duration.
+- **Active Track Highlight:** switched Search and Library active-track checks from full `Track` equality to `track.id` matching.
+
+## [v0.6-alpha] — 2026-12-09
+
+### Added
+- **Spotify Public Playlist Importer (`SpotifyPlaylistImporter`):** paste any public Spotify playlist link in **Library → Import from Spotify** to match tracks on YouTube Music and save them directly as a local playlist — zero Spotify API keys or OAuth required.
+- **Batch Offline Downloads & Offline-Only Mode:** download entire albums and playlists with a single tap from the editorial action bar (with live progress ring and `OFFLINE` track pills), plus a new **Settings → Offline mode** switch that restricts playback strictly to local files.
+- **Audio Crossfade (`TransportPlaybackEngine`):** configurable smooth volume crossfade (`Off` / `3 s` / `5 s` / `8 s`) between consecutive tracks in **Settings → Playback & Audio**.
+- **Browsable Android Auto Library (`WavePlaybackService`):** upgraded to `MediaLibraryService` exposing browsable *Favorites*, *Recent*, and *Downloads* folders on Android Auto head units.
+
+### Changed
+- **Premium Visual Finish (Design Engineering Pass):**
+  - Unified `WaveChip` (`38dp` pill with high-contrast active state and tactile press) across Home, Podcasts, Library, and Settings.
+  - Redesigned `SpotifyStationCard` to `152×152dp` full-bleed artwork with frosted `R1 · RÁDIO` badge.
+  - Upgraded Album, Playlist, and Artist screens with deeper tonal backdrop washes, `-0.025em` editorial display tracking, frosted back button, hairline track cards, and `OFFLINE` monospace badges.
+  - Replaced oversized empty card in Podcasts *Popular Shows*, removed duplicate Settings subtitles, themed Material 3 `Switch` controls, upgraded Bottom Nav to `Icons.Outlined`/`Icons.Rounded`, raised floating nav veil to `0.94f`, and fixed Portuguese `"0 faixas"` plural.
+- **Motion Discipline (`emilkowalski/skills`):** instant sibling tab switches (`EnterTransition.None`), asymmetric `--ease-out` screen transitions (`240ms` enter / `180–190ms` exit), and removed the 14s infinite breathing halo loop in the Player.
+- **100% Localization Parity (7 languages):** all new strings translated across EN, PT-BR, PT-PT, ES, FR, DE, and IT.
+
+### Fixed
+- **R8 Release Update Checker:** replaced `kotlinx.serialization` private DTO in `UpdateChecker` with R8-safe `org.json.JSONArray` and added ProGuard `@Serializable` keep rule.
+- **Google Account Label:** removed `(debug)` suffix from `ytm_account` across all 7 languages.
+
+## [v0.5-alpha] — 2026-12-09
+
+### Added
+- **Live Audio Quality Badge in Player:** sleek Direction DJ monospace pill (`OPUS` / `AAC` / `OFFLINE · M4A`) centered between the timestamps below the wavy progress bar.
+- **Advanced Audio Controls (`AudioEffectsController`):**
+  - **Audio quality selector** (*High* / *Normal* / *Data saver*) applied directly to stream extraction.
+  - **Native Equalizer presets** (*Off*, *Studio*, *Bass*, *Vocal*, *Acoustic*) via Android `Equalizer`.
+  - **Skip Silence** (native ExoPlayer) and **Volume Normalization** (`LoudnessEnhancer`).
+- **Direction DJ Home Screen Widget (`WaveAppWidgetProvider`):** adaptive light/dark 4×1 player widget with Previous / Play-Pause / Next controls.
+- **Android Auto Support:** registered `automotive_app_desc.xml`, `MediaBrowserService`, and `MEDIA_PLAY_FROM_SEARCH` over `WavePlaybackService`.
+- **Real Hardware Screenshots in `README.md`** (Home, Player, Search).
+
+## [v0.4-alpha] — 2026-12-09
+
+### Added
+- **Real Offline Downloads (`OfflineDownloadManager`):** tracks now download atomically to local on-device storage (`filesDir/audio/`), play offline-first with zero network usage, appear in **Library → Downloads**, and show total disk usage with one-tap clear in **Settings → Playback & Audio**.
+- **R8-Optimized Release Build (`proguard-rules.pro`):** enabled R8 code minification, resource shrinking, and ART profile optimization — shrinking the APK from **30 MB → 5.9 MB** and boosting Jetpack Compose scroll/animation smoothness.
+- **GitHub Releases Update Checker (`UpdateChecker`):** new **Settings → About → Check for updates** row that checks GitHub Releases for newer versions and links directly to the release page.
+
+### Changed
+- **Fluid Navigation Grammar (`MainActivity.kt`):** eliminated the `AppScaffold` inset jump when opening Settings, added smooth `AnimatedVisibility` slide on the floating bottom bar/mini-player, and refined sibling tab transitions.
+- **100% Localization Parity (7 languages):** `334/334` strings + `2/2` plurals + `7/7` login strings across EN, PT-BR, PT-PT, ES, FR, DE, and IT.
+
+## [v0.3-alpha] — 2026-12-09
+
+### Added
+- **Player Cover Style (`Studio` | `Immersive`):** new selector in **Settings → Appearance** letting you pick between the centered framed Studio cover (default) and an edge-to-edge full-bleed Immersive cover melting into the dominant surface color, with top contrast scrim and clean handoff to `16:9` video mode.
+- **Gemini API Info Tooltip:** added an interactive `(i)` button in **Settings → Advanced & AI** explaining what the optional Gemini API key currently unlocks (live lyric translation, Home discovery, podcast summaries, and AI-assisted search).
+
+### Changed
+- **Cleaner Screen Eyebrows:** removed repetitive `· STUDIO` suffixes from Podcasts, Search, Library, and Welcome headers across all 7 languages (`325/325` strings at 100% parity).
+
+## [v0.2-alpha] — 2026-12-09
+
+### Added
+- **First-run Welcome & Setup (`OnboardingScreen`):** 3-step Direction DJ onboarding introducing Wave, live-preview theme switching, instant language selection, and optional Google / YouTube Music sign-in (also replayable from **Settings → About → Welcome guide**).
+- **Animated Launch Entrance:** native Android 12+ splash matched to the Direction DJ palette (`#ECEADF` light / `#111013` dark) handing off into a tactile Wave mark pulse animation with concentric acoustic rings.
+- **Smart Home Shelf Fallbacks:** *Fora do óbvio*, *Vídeos de Música*, *Descobertas diárias*, and *Lançamentos* now gracefully fall back to curated InnerTube data so enabled modules stay populated even without a Gemini key or when YouTube Music’s first home page omits a shelf.
+
+### Changed
+- **100% Localization Parity across all 7 languages:** completed 151 missing strings and 1 plural in European Portuguese (`pt-PT`) and localized all studio headers and onboarding screens (`320/320` strings + `2/2` plurals + `7/7` login strings in EN, PT-BR, PT-PT, ES, FR, DE, IT).
+- **Stable Radio Station Order (`R1`–`R6`):** playing any station no longer reshuffles it to position `R1`.
+- **Aligned Releases Row:** equalized *Lançamentos* album cards to `142dp` so baselines align cleanly across the row.
+
+## [v0.1-alpha] — 2026-12-09
+
+### Added
+- First public alpha release of **Wave** for Android (`minSdk 26`).
+- **Direction DJ Visual System** and **Wave mark** adaptive/monochrome app icon.
+- YouTube Music playback via Media3 `ExoPlayer` + `MediaSessionService`, synchronized `16:9` music video mode (with fullscreen), and optional YouTube Music account sync.
+- Modular Home with drag/toggle shelf customization, dynamic artwork-tinted Now Playing with depth push-back Queue, synchronized Lyrics (plus optional bring-your-own-key Gemini translation), Podcasts tab, and Room-backed local playlists.
