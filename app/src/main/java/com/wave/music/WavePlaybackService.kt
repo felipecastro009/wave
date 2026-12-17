@@ -12,8 +12,10 @@ import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
+import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.TeeAudioProcessor
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.CommandButton
 import androidx.media3.session.DefaultMediaNotificationProvider
@@ -48,6 +50,17 @@ internal object PlaybackServiceBridge {
     val currentLiked = kotlinx.coroutines.flow.MutableStateFlow(false)
     @Volatile private var sharedPlayer: ExoPlayer? = null
 
+    // In-process instrumentation seam; not an intent, preference, or selectable runtime feature.
+    @OptIn(UnstableApi::class)
+    @Volatile private var qaPcmSink: TeeAudioProcessor.AudioBufferSink? = null
+
+    @OptIn(UnstableApi::class)
+    fun setQaPcmSink(context: Context, sink: TeeAudioProcessor.AudioBufferSink?) = synchronized(this) {
+        check(BuildConfig.DEBUG && BuildConfig.QA_AUDIT && context.packageName == "com.wave.music.synctest")
+        check(sharedPlayer == null)
+        qaPcmSink = sink
+    }
+
     @OptIn(UnstableApi::class)
     fun player(context: Context): ExoPlayer {
         sharedPlayer?.let { return it }
@@ -58,12 +71,19 @@ internal object PlaybackServiceBridge {
                     context: Context,
                     enableFloatOutput: Boolean,
                     enableAudioTrackPlaybackParams: Boolean
-                ): androidx.media3.exoplayer.audio.AudioSink =
-                    androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context)
-                        .setAudioProcessors(arrayOf(ParametricEqProcessor.shared))
+                ): androidx.media3.exoplayer.audio.AudioSink {
+                    val probe = if (BuildConfig.DEBUG && BuildConfig.QA_AUDIT) qaPcmSink else null
+                    val processors: Array<AudioProcessor> = if (probe == null) {
+                        arrayOf(ParametricEqProcessor.shared)
+                    } else {
+                        arrayOf(ParametricEqProcessor.shared, TeeAudioProcessor(probe))
+                    }
+                    return androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context)
+                        .setAudioProcessors(processors)
                         .setEnableFloatOutput(enableFloatOutput)
                         .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
                         .build()
+                }
             }
             sharedPlayer ?: ExoPlayer.Builder(appCtx, renderersFactory)
                 .setMediaSourceFactory(DefaultMediaSourceFactory(ProviderAudioDataSource.Factory(appCtx)))

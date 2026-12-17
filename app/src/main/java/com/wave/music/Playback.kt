@@ -344,6 +344,7 @@ internal class TransportPlaybackEngine(
     private val _progress = MutableStateFlow(0f)
     override val progress = _progress.asStateFlow()
     private var loaded: String? = null
+    private val qaTimeline = if (BuildConfig.DEBUG && BuildConfig.QA_AUDIT) transport as? QaLocalTimelineTransport else null
     private var clock: Job? = null
     private var resolving: Job? = null
     private var prefetchJob: Job? = null
@@ -360,6 +361,7 @@ internal class TransportPlaybackEngine(
     // Local-first/offline policy is checked at use time, not only when the URL was resolved.
     var canReusePrefetched: (Track) -> Boolean = { true }
     fun invalidatePrefetch() {
+        qaTimeline?.discardLocalQaPair()
         prefetchJob?.cancel()
         prefetchJob = null
         synchronized(prefetchedUris) { prefetchedUris.clear() }
@@ -414,7 +416,7 @@ internal class TransportPlaybackEngine(
     var crossfadeSeconds: Int = 0
         set(value) {
             field = value.coerceIn(0, 12)
-            if (field == 0) cancelFade()
+            if (field == 0) cancelFade() else qaTimeline?.discardLocalQaPair()
         }
 
     init {
@@ -479,6 +481,7 @@ internal class TransportPlaybackEngine(
     }
 
     private fun beginIntentionalSelection() {
+        qaTimeline?.discardLocalQaPair()
         transportSession = null
         onAudioSelectionChanged?.invoke()
         recoveryBudget.reset()
@@ -519,15 +522,69 @@ internal class TransportPlaybackEngine(
         (operationId == 0L || operationId == activeOperationId) &&
             transportSession?.isCurrent() == true
 
-    private fun loadAudio(session: SessionKey, track: Track, uri: String) {
+    private fun loadAudio(session: SessionKey, track: Track, uri: String, operationId: Long = ++operationCounter) {
         loaded = uri
-        val operationId = ++operationCounter
         activeOperationId = operationId
         transportSession = session
         onCurrentUriLoaded?.invoke(track, uri)
         onCurrentAudioOperation?.invoke(track, uri, operationId)
         transport.load(uri, track, operationId)
     }
+
+    private fun loadQaLocalPair(session: SessionKey, firstUri: String): Boolean {
+        val prototype = qaTimeline ?: return false
+        val original = queue.playback.value
+        val next = original.queue.getOrNull(1) ?: return false
+        val pair = QaLocalTimeline.forFirst(original.track.id, next.id) ?: return false
+        fun deny(reason: String): Boolean { QaLocalTimeline.mark(reason); return false }
+        if (original.queue.size != 2 || original.index != 0) return deny("queue_not_two_from_start")
+        if (original.repeat != RepeatMode.Off || original.shuffled) return deny("queue_repeat_or_shuffle")
+        if (!original.playing) return deny("queue_not_playing_" + original.phase)
+        if (crossfadeSeconds != 0) return deny("queue_fade_active")
+        if (pendingRestore != null) return deny("queue_restore_pending")
+        if (pendingSeekTargetMs != null || pendingSeekFraction != null) return deny("queue_seek_pending")
+        if (original.track.isPodcast || next.isPodcast) return deny("spoken_content")
+        if (!session.isCurrent()) return deny("selection_changed")
+        // B is fixed by the local, in-process fixture; transport re-resolves it inside the
+        // platform's existing local sandbox. The experiment never invokes prefetch/providers.
+        val secondUri = pair.secondUri
+        val first = QaTimelineItem(original.track, firstUri, ++operationCounter)
+        val second = QaTimelineItem(next, secondUri, ++operationCounter)
+        val staged = prototype.stageLocalQaPair(first, second) {
+            val live = queue.playback.value
+            if (!transportOwnsSelection(first.operation) || resolving?.isActive == true ||
+                live.index != 0 || live.queue != original.queue || live.entryIds != original.entryIds ||
+                live.repeat != RepeatMode.Off || live.shuffled || !live.playing) {
+                false
+            } else {
+                queue.complete()
+                activeSession = currentSessionKey()
+                transportSession = activeSession
+                activeOperationId = second.operation
+                loaded = second.uri
+                pendingSeekTargetMs = null
+                pendingSeekFraction = null
+                lastKnownPositionMs = 0L
+                retryPositionMs = 0L
+                recoveryBudget.reset()
+                onAudioSelectionChanged?.invoke()
+                _progress.value = 0f
+                onCurrentAudioOperation?.invoke(second.track, second.uri, second.operation)
+                true
+            }
+        }
+        if (!staged) return false
+        loadAudio(session, first.track, first.uri, first.operation)
+        return true
+    }
+
+    // Queue mutations close the experimental second MediaItem before using the normal queue rules.
+    override fun repeat() { qaTimeline?.discardLocalQaPair(); queue.repeat() }
+    override fun shuffle() { qaTimeline?.discardLocalQaPair(); queue.shuffle() }
+    override fun move(from: Int, to: Int) { qaTimeline?.discardLocalQaPair(); queue.move(from, to) }
+    override fun clearUpcoming() { qaTimeline?.discardLocalQaPair(); queue.clearUpcoming() }
+    override fun enqueue(track: Track) { qaTimeline?.discardLocalQaPair(); queue.enqueue(track) }
+    override fun remove(index: Int) { qaTimeline?.discardLocalQaPair(); queue.remove(index) }
 
     private fun SessionKey.key(): String = "$queueGeneration|$entryId|$trackId"
 
@@ -783,6 +840,7 @@ internal class TransportPlaybackEngine(
     }
 
     override fun toggle() {
+        qaTimeline?.discardLocalQaPair()
         if (queue.playback.value.phase == PlaybackPhase.Failed) {
             // Explicit retry is the only failed-state action that renews the budget; the failed
             // target is intentionally kept so the user resumes from the same point.
@@ -798,6 +856,7 @@ internal class TransportPlaybackEngine(
     }
 
     override fun seek(fraction: Float) {
+        qaTimeline?.discardLocalQaPair()
         pendingRestore = null
         cancelFade()
         val clamped = fraction.coerceIn(0f, 1f)
@@ -855,6 +914,7 @@ internal class TransportPlaybackEngine(
             // Resolution may suspend; never let the restore target follow a newer entry.
             if (!session.isCurrent()) return@launch
             val restore = pendingRestore?.takeIf { it.entryId == session.entryId }
+            var pairedQa = false
             if (uri != null && uri == loaded && loaded != null) {
                 transportSession = session
                 onCurrentAudioOperation?.invoke(current.track, uri, activeOperationId)
@@ -868,7 +928,11 @@ internal class TransportPlaybackEngine(
                     activeOperationId = 0L
                     queue.fail()
                 } else {
-                    loadAudio(session, current.track, uri)
+                    pairedQa = loadQaLocalPair(session, uri)
+                    if (!pairedQa) {
+                        if (!session.isCurrent()) return@launch
+                        loadAudio(session, current.track, uri)
+                    }
                 }
             }
             if (restore != null && uri != null) {
@@ -883,7 +947,7 @@ internal class TransportPlaybackEngine(
                 retryPositionMs = 0L
             }
             apply()
-            if (uri != null) scheduleNextPrefetch(current)
+            if (uri != null && !pairedQa) scheduleNextPrefetch(current)
         }
     }
 

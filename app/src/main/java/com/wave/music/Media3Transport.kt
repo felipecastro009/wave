@@ -66,7 +66,7 @@ internal fun parseContentRange(value: String?): ParsedContentRange? {
 
 /** Media3 output for [TransportPlaybackEngine] (DEC-RAES-015, debug only). Must be created on the main thread. */
 @OptIn(UnstableApi::class)
-internal class Media3Transport(context: Context) : AudioTransport {
+internal class Media3Transport(context: Context) : AudioTransport, QaLocalTimelineTransport {
     private val appContext = context.applicationContext
     private val player = PlaybackServiceBridge.player(appContext)
     private var controllerFuture: ListenableFuture<MediaController>? = null
@@ -93,6 +93,57 @@ internal class Media3Transport(context: Context) : AudioTransport {
     @Volatile private var currentLoadedUri: String? = null
     override val durationMs get() = player.duration.takeIf { it != C.TIME_UNSET } ?: 0L
 
+    private data class LocalQaPair(val first: QaTimelineItem, val second: QaTimelineItem, val adoptSecond: () -> Boolean)
+    private var stagedLocalPair: LocalQaPair? = null
+    private var activeLocalPair: LocalQaPair? = null
+
+    override fun stageLocalQaPair(first: QaTimelineItem, second: QaTimelineItem, adoptSecond: () -> Boolean): Boolean {
+        fun deny(reason: String): Boolean { QaLocalTimeline.mark(reason); return false }
+        val spec = QaLocalTimeline.forFirst(first.track.id, second.track.id)
+            ?: return deny("transport_identity_mismatch")
+        // Raw file URI aliases differ across Android profiles. Ask the ordinary local resolver
+        // to identify the trusted file independently, then verify every observed/expected input.
+        val firstFile = trustedLocalQaFile(first.track.id, first.uri)
+            ?: return deny("observed_first_outside_fixture")
+        val expectedFirst = trustedLocalQaFile(first.track.id, spec.firstUri)
+            ?: return deny("expected_first_outside_fixture")
+        val secondFile = trustedLocalQaFile(second.track.id, second.uri)
+            ?: return deny("observed_second_outside_fixture")
+        val expectedSecond = trustedLocalQaFile(second.track.id, spec.secondUri)
+            ?: return deny("expected_second_outside_fixture")
+        if (firstFile != expectedFirst || secondFile != expectedSecond || firstFile == secondFile) {
+            return deny("different_local_fixture")
+        }
+        if (currentNormalize || currentEqPreset != EqualizerPreset.Off || player.skipSilenceEnabled) return deny("dsp_active")
+        val a = qaWaveShape(firstFile) ?: return deny("first_format_ineligible")
+        val b = qaWaveShape(secondFile) ?: return deny("second_format_ineligible")
+        if (a != b) return deny("mixed_format")
+        stagedLocalPair = LocalQaPair(first, second, adoptSecond)
+        QaLocalTimeline.mark("staged")
+        return true
+    }
+
+    private fun trustedLocalQaFile(trackId: String, raw: String): java.io.File? = runCatching {
+        val observed = Uri.parse(raw)
+        if (observed.scheme != "file" || !observed.authority.isNullOrEmpty() || observed.query != null ||
+            observed.fragment != null || !isAllowedPlaybackUri(raw)) return null
+        val trusted = resolveLocalAudioUri(appContext.filesDir, trackId) ?: return null
+        val path = observed.path ?: return null
+        val canonical = java.io.File(path).canonicalFile
+        val trustedPath = Uri.parse(trusted).path ?: return null
+        canonical.takeIf { it == java.io.File(trustedPath).canonicalFile }
+    }.getOrNull()
+
+    override fun discardLocalQaPair() {
+        stagedLocalPair = null
+        if (activeLocalPair == null) return
+        activeLocalPair = null
+        // While the first local file is still playing, dropping the second does not seek or reload it.
+        if (player.currentMediaItemIndex == 0 && player.mediaItemCount > 1) {
+            player.removeMediaItems(1, player.mediaItemCount)
+        }
+    }
+
     private val effects = AudioEffectsController()
     var onAudioFormatChanged: ((Long, AudioStreamInfo) -> Unit)? = null
     private var currentEqPreset: EqualizerPreset = EqualizerPreset.Off
@@ -112,6 +163,25 @@ internal class Media3Transport(context: Context) : AudioTransport {
     )
 
     private val listener = object : Player.Listener {
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            val pair = activeLocalPair ?: return
+            if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_AUTO ||
+                mediaItem?.localConfiguration?.tag != pair.second.operation) return
+            activeLocalPair = null
+            if (pair.adoptSecond()) {
+                currentOperationId = pair.second.operation
+                currentLoadedUri = pair.second.uri
+                pendingSeekMs = null
+                currentLoudnessDb = null
+                nextLoudnessReference = null
+            } else {
+                // Declined ownership must not let an unowned staged item continue.
+                expectedPlayWhenReady = false
+                player.pause()
+                onEndedOperation?.invoke(pair.first.operation)
+            }
+        }
+
         override fun onPlaybackStateChanged(state: Int) {
             if (state == Player.STATE_READY) {
                 pendingSeekMs?.let { target ->
@@ -240,6 +310,7 @@ internal class Media3Transport(context: Context) : AudioTransport {
 
     @OptIn(UnstableApi::class)
     fun setSkipSilence(enabled: Boolean) {
+        if (enabled) discardLocalQaPair()
         player.skipSilenceEnabled = enabled
     }
 
@@ -248,6 +319,7 @@ internal class Media3Transport(context: Context) : AudioTransport {
     }
 
     fun setAudioEffects(preset: EqualizerPreset, normalizeLoudness: Boolean) {
+        if (preset != EqualizerPreset.Off || normalizeLoudness) discardLocalQaPair()
         currentEqPreset = preset
         currentNormalize = normalizeLoudness
         applyEffectsNow()
@@ -324,14 +396,18 @@ internal class Media3Transport(context: Context) : AudioTransport {
         ensureServiceBound()
         player.setAudioAttributes(playbackAudioAttributes(track?.isPodcast == true), true)
         applyEffectiveVolume()
-        val item = MediaItem.Builder()
-            .setUri(uri)
-            .setTag(operationId)
-            .setMediaMetadata(buildMetadata(track))
-            .build()
-        player.setMediaItem(item)
+        val item = audioMediaItem(uri, track, operationId)
+        val pair = stagedLocalPair?.takeIf { it.first.operation == operationId && it.first.uri == uri }
+        stagedLocalPair = null
+        activeLocalPair = pair
+        if (pair == null) player.setMediaItem(item) else player.setMediaItems(listOf(
+            item, audioMediaItem(pair.second.uri, pair.second.track, pair.second.operation)
+        ))
         player.prepare()
     }
+
+    private fun audioMediaItem(uri: String, track: Track?, operation: Long): MediaItem =
+        MediaItem.Builder().setUri(uri).setTag(operation).setMediaMetadata(buildMetadata(track)).build()
 
     override fun play() {
         expectedPlayWhenReady = true
@@ -344,6 +420,7 @@ internal class Media3Transport(context: Context) : AudioTransport {
         player.pause()
     }
     override fun clearSession() {
+        discardLocalQaPair()
         pause()
         currentOperationId = 0L
         currentLoadedUri = null
@@ -364,6 +441,7 @@ internal class Media3Transport(context: Context) : AudioTransport {
     }
 
     override fun release() {
+        discardLocalQaPair()
         stallReviver.release()
         player.removeListener(listener)
         player.removeAnalyticsListener(inputListener)
