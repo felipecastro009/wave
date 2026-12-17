@@ -1078,10 +1078,7 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                         Column(Modifier.width(126.dp)) {
                             val artwork = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(14.dp))
                                 .clearAndSetSemantics {}.clickable { open("record/${record.id}") }
-                            if (record.id == "neon") {
-                                Image(painterResource(R.drawable.destaque_noite), null, artwork,
-                                    contentScale = ContentScale.Crop)
-                            } else Cover(record, artwork)
+                            Cover(record, artwork)
                             RecordCaption(record, "record/${record.id}", open)
                         }
                     }

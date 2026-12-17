@@ -818,3 +818,6 @@ O botão de autenticação desce quando a largura tipográfica é insuficiente. 
 
 ### RC privada · intenção no onboarding
 Sair sem alterar não grava preferências ao reabrir; continuar sem sincronizar é a recusa explícita inicial. No passo final curto, o rodapé acompanha o conteúdo; em alturas limitadas, o conteúdo rola e os controles mantêm espaço.
+
+### RC privada · identidade de capa
+O cartão de lançamentos local usa a mesma arte do próprio disco, sem override específico de demonstração. Catálogo online inalterado.
