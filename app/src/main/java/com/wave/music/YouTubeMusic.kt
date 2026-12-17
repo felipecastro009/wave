@@ -287,7 +287,7 @@ class YouTubeMusicProvider(
                 marked
             } else {
                 val country = java.util.Locale.getDefault().country.takeIf { it.length == 2 }
-                val shows = searchPodcasts(if (country != null) "podcast $country" else "podcast").take(12)
+                val shows = filteredPodcastSearch(if (country != null) "podcast $country" else "podcast").take(12)
                 if (shows.isEmpty()) RemoteHomeFeed(loadFailed = raw.loadFailed)
                 else RemoteHomeFeed(
                     shelves = listOf(RemoteHomeShelf("", null, shows.map { RemoteHomeItem.Playlist(it) })),
@@ -317,14 +317,14 @@ class YouTubeMusicProvider(
         }
     }
 
+    private suspend fun filteredPodcastSearch(query: String) = backend.searchPodcasts(query)
+        .filter { it.name.isNotBlank() && it.artworkUrl != null }.distinctBy(Record::id).take(16)
+
     override suspend fun searchPodcasts(query: String): List<Record> {
         val clean = query.trim()
         if (clean.isEmpty()) return emptyList()
         return try {
-            backend.searchPodcasts(clean)
-                .filter { it.name.isNotBlank() && it.artworkUrl != null }
-                .distinctBy(Record::id)
-                .take(16)
+            filteredPodcastSearch(clean)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -856,14 +856,14 @@ internal object NativeInnerTubeBackend : YouTubeMusicBackend {
         return InnerTubeParser.parseHomeFeed(pages)
     }
 
-    override suspend fun searchPodcasts(query: String): List<Record> = runCatching {
+    override suspend fun searchPodcasts(query: String): List<Record> {
         val res = innerTube.search(query, InnerTubeClient.FILTER_PODCASTS)
         val rows = res.findAll("musicResponsiveListItemRenderer").mapNotNull { InnerTubeParser.parsePodcastRow(it) }
         val cards = res.findAll("musicTwoRowItemRenderer").mapNotNull { InnerTubeParser.parseTwoRow(it) }
             .filter { it.second.id.startsWith("MPSPP") || it.second.genre.equals("Podcast", true) }
             .map { it.second }
-        (rows + cards).distinctBy(Record::id)
-    }.getOrDefault(emptyList())
+        return (rows + cards).distinctBy(Record::id)
+    }
 
     override suspend fun episodeContext(videoId: String, withTimedCues: Boolean): EpisodeContext? = withContext(Dispatchers.IO) {
         if (!SAFE_VIDEO_ID.matches(videoId)) return@withContext null

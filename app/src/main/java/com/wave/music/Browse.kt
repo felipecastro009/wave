@@ -1961,8 +1961,8 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
     val recent by model.recent.collectAsStateWithLifecycle()
     val downloaded by model.downloaded.collectAsStateWithLifecycle()
     var remoteGenres by remember { mutableStateOf(model.cachedGenres) }
-    LaunchedEffect(model.realPlayback) {
-        if (model.realPlayback && remoteGenres.isEmpty()) {
+    LaunchedEffect(model.realPlayback, offline) {
+        if (!offline && model.realPlayback && remoteGenres.isEmpty()) {
             val loaded = model.youtube?.moodsAndGenres().orEmpty()
             if (loaded.isNotEmpty()) {
                 model.cachedGenres = loaded
@@ -1975,9 +1975,9 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
         if (!focus || model.realPlayback) emptyList() else model.catalog.suggestions(term, recent, limit = 2)
     }
     var liveSuggestions by remember { mutableStateOf<List<String>>(emptyList()) }
-    LaunchedEffect(input, focus, model.realPlayback) {
+    LaunchedEffect(input, focus, model.realPlayback, offline) {
         val term = input.trim()
-        if (!model.realPlayback || !focus || term.length < 2) {
+        if (offline || !model.realPlayback || !focus || term.length < 2) {
             liveSuggestions = emptyList()
             return@LaunchedEffect
         }
@@ -2001,12 +2001,14 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
     var ytmTracks by remember { mutableStateOf(emptyList<Track>()) }
     var ytmAlbums by remember { mutableStateOf(emptyList<Record>()) }
     var ytmArtists by remember { mutableStateOf(emptyList<Record>()) }
+    var retryRemote by remember { mutableIntStateOf(0) }
+    var failedSections by remember(query) { mutableStateOf(emptySet<MusicModel.SearchSection>()) }
     var remotePlaylists by remember { mutableStateOf<CatalogResult<Record>?>(null) }
     var ytmLoading by remember {
         mutableStateOf(query.isNotBlank() && model.youtube != null && model.searchCache[query] == null)
     }
     var ytmTracksLoading by remember { mutableStateOf(false) }
-    LaunchedEffect(query) {
+    LaunchedEffect(query, retryRemote, offline) {
         val youtube = model.youtube
         if (youtube == null) {
             ytmLoading = false
@@ -2037,6 +2039,12 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                 return@LaunchedEffect
             }
         }
+        if (offline) {
+            if (cached == null) { ytmTracks = emptyList(); ytmAlbums = emptyList(); ytmArtists = emptyList(); remotePlaylists = null }
+            ytmLoading = false; ytmTracksLoading = false
+            return@LaunchedEffect
+        }
+        failedSections = emptySet()
         ytmLoading = true
         ytmTracksLoading = MusicModel.SearchSection.Tracks in missing
         var local = cached ?: MusicModel.SearchCacheEntry(
@@ -2063,6 +2071,7 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                     cacheQuery()
                 }
                 else -> {
+                    failedSections = failedSections + MusicModel.SearchSection.Tracks
                     ytmTracks = emptyList()
                     local = local.copy(tracks = emptyList())
                 }
@@ -2083,7 +2092,7 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                     local = local.copy(albums = emptyList(), missing = local.missing - MusicModel.SearchSection.Albums)
                     cacheQuery()
                 }
-                else -> ytmAlbums = emptyList()
+                else -> { failedSections = failedSections + MusicModel.SearchSection.Albums; ytmAlbums = emptyList() }
             }
         }
         suspend fun loadArtists() {
@@ -2100,7 +2109,7 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                     local = local.copy(artists = emptyList(), missing = local.missing - MusicModel.SearchSection.Artists)
                     cacheQuery()
                 }
-                else -> ytmArtists = emptyList()
+                else -> { failedSections = failedSections + MusicModel.SearchSection.Artists; ytmArtists = emptyList() }
             }
         }
         suspend fun loadPlaylists() {
@@ -2117,7 +2126,7 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                     local = local.copy(playlists = CatalogResult.Empty, missing = local.missing - MusicModel.SearchSection.Playlists)
                     cacheQuery()
                 }
-                else -> remotePlaylists = null
+                else -> { failedSections = failedSections + MusicModel.SearchSection.Playlists; remotePlaylists = result }
             }
         }
         try {
@@ -2138,9 +2147,9 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
     var podcastSearch by remember { mutableStateOf<List<Record>?>(null) }
     var podcastLoading by remember { mutableStateOf(false) }
     var podcastQuery by remember { mutableStateOf("") }
-    LaunchedEffect(query, filter.usesPodcastSearch) {
+    LaunchedEffect(query, filter.usesPodcastSearch, offline) {
         val youtube = model.youtube
-        if (query.isBlank() || !filter.usesPodcastSearch || youtube == null) {
+        if (offline || query.isBlank() || !filter.usesPodcastSearch || youtube == null) {
             podcastLoading = false
             return@LaunchedEffect
         }
@@ -2156,16 +2165,16 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
             if (latestQuery == query) podcastLoading = false
         }
     }
-    var retryRemote by remember { mutableIntStateOf(0) }
     val geminiConfigured by model.geminiConfigured.collectAsStateWithLifecycle()
     val aiSearchScope = rememberCoroutineScope()
     val aiLangTag = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].toLanguageTag()
     var aiSearchTracks by remember(query) { mutableStateOf<List<Track>>(emptyList()) }
     var aiSearchLoading by remember(query) { mutableStateOf(false) }
     val artistFilter = filter == SearchScope.Artists
-    LaunchedEffect(query, artistFilter, retryRemote) {
+    LaunchedEffect(query, artistFilter, retryRemote, offline) {
         val source = model.remote
-        if (source == null || query.isBlank()) {
+        if (offline || source == null || query.isBlank()) {
+            if (offline) remote = null
             remoteLoading = false
             return@LaunchedEffect
         }
@@ -2215,6 +2224,16 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                 val playlistsShown = if (filter.includes(SearchScope.Playlists)) found.collections.filter { it.id == "mostarda" } else emptyList()
                 val artistsShown = if (filter.includes(SearchScope.Artists)) found.artists else emptyList()
                 val sectionTracks = tracksShown.isNotEmpty()
+                val scopedFailure = when (filter) {
+                    SearchScope.Tracks -> MusicModel.SearchSection.Tracks in failedSections
+                    SearchScope.Albums -> MusicModel.SearchSection.Albums in failedSections
+                    SearchScope.Artists -> MusicModel.SearchSection.Artists in failedSections
+                    SearchScope.Playlists -> MusicModel.SearchSection.Playlists in failedSections
+                    SearchScope.All -> failedSections.isNotEmpty()
+                    else -> false
+                }
+                val providerNotice = !searching && (scopedFailure || (remote is RemoteSearch.Fallback &&
+                    (artistFilter || !sectionTracks) && ytmTracks.isEmpty() && ytmArtists.isEmpty()))
                 val onOpen: (String) -> Unit = { route ->
                     model.rememberSearch(query)
                     focusManager.clearFocus()
@@ -2315,11 +2334,9 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                         }
                     }
                     if (model.remote != null && simulated) item("fallback") { SourceNote(stringResource(R.string.mb_fallback)) }
-                    if (searching) item("carregando") { SourceNote(stringResource(R.string.searching)) }
-                    if (!searching && remote is RemoteSearch.Fallback &&
-                        (artistFilter || !sectionTracks) && ytmTracks.isEmpty() && ytmArtists.isEmpty()
-                    ) item("falha na busca") {
-                        val reason = (remote as RemoteSearch.Fallback).reason
+                    if (searching && !offline) item("carregando") { SourceNote(stringResource(R.string.searching)) }
+                    if (offline || providerNotice) item("falha na busca") {
+                        val reason = (remote as? RemoteSearch.Fallback)?.reason
                         ContentNotice(stringResource(if (offline || reason == CatalogResult.Offline) offlineTitle else R.string.catalog_notice_search_error),
                             stringResource(if (offline || reason == CatalogResult.Offline) R.string.catalog_notice_search_offline else R.string.catalog_notice_search_retry),
                             retry = if (offline) null else ({ retryRemote++ }))
@@ -2340,7 +2357,7 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                             ) { Text(suggestion, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                         }
                     }
-                    if (!searching && (real != null || simulated) && !sectionTracks && albumsShown.isEmpty() && playlistsShown.isEmpty() && artistsShown.isEmpty() && podcastsShown.isEmpty()) {
+                    if (!offline && !providerNotice && !searching && (real != null || simulated || model.youtube != null) && !sectionTracks && albumsShown.isEmpty() && playlistsShown.isEmpty() && artistsShown.isEmpty() && podcastsShown.isEmpty()) {
                         if (filter != SearchScope.Playlists || model.youtube == null ||
                             remotePlaylists == CatalogResult.Empty) item {
                             ContentNotice(stringResource(R.string.no_results), stringResource(R.string.search_hint))
@@ -2496,18 +2513,7 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                                     }, record.artist)
                                 }
                             }
-                            remotePlaylists == null && searching -> Unit
-                            remotePlaylists == CatalogResult.Empty -> Unit
-                            remotePlaylists == null -> Unit
-                            // A single notice already explains artist/track provider failure above.
-                            !searching && remote is RemoteSearch.Fallback && (artistFilter || !sectionTracks) &&
-                                ytmTracks.isEmpty() && ytmArtists.isEmpty() -> Unit
-                            else -> item {
-                                val lost = offline || remotePlaylists == CatalogResult.Offline
-                                ContentNotice(stringResource(if (lost) offlineTitle else R.string.catalog_notice_search_error),
-                                    stringResource(if (lost) R.string.catalog_notice_search_offline else R.string.catalog_notice_search_retry),
-                                    retry = if (offline) null else ({ retryRemote++ }))
-                            }
+                            else -> Unit // Empty, offline and failed states are rendered once for the current scope.
                         }
                     }
                     if (playlistsShown.isNotEmpty()) item { SectionTitle(stringResource(R.string.playlists)) }

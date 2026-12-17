@@ -25,12 +25,21 @@ class YouTubeMusicProviderTest {
         val asked = mutableListOf<String>()
         val sessions = mutableListOf<String?>()
         override suspend fun search(query: String): List<YtmSong> { error?.let { throw it }; return songs }
+        override suspend fun searchPodcasts(query: String): List<Record> { error?.let { throw it }; return emptyList() }
         override suspend fun searchArtists(query: String): List<Record> { error?.let { throw it }; return artists }
         override suspend fun artistPage(browseId: String): RemoteArtistPage? { error?.let { throw it }; return artistPages[browseId] }
         override suspend fun relatedTracks(videoId: String, cookie: String?): List<YtmSong> { error?.let { throw it }; return related }
         override suspend fun audioFormats(videoId: String, cookie: String?): List<YtmFormat> {
             asked += videoId; sessions += cookie; error?.let { throw it }; return formats
         }
+    }
+
+    @Test fun emptyPodcastFeedAndFailedFallbackStayDistinct() = runBlocking {
+        val empty = YouTubeMusicProvider(FakeBackend()).podcastsFeed()
+        val unavailable = YouTubeMusicProvider(FakeBackend(error = IOException())).podcastsFeed()
+        assertFalse(empty.loadFailed)
+        assertTrue(unavailable.loadFailed)
+        assertTrue(empty.mixes.isEmpty() && unavailable.mixes.isEmpty())
     }
 
     // Synthetic placeholder, not a real cookie value.

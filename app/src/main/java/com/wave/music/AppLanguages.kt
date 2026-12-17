@@ -100,6 +100,9 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -247,6 +250,8 @@ internal object AppLanguages {
                     val profileName = accountProfile?.name?.takeIf { isSignedIn && it.isNotBlank() }
                     val profileHandle = accountProfile?.handle?.takeIf { isSignedIn && it.isNotBlank() }
                     val privateSession by model.privateSession.collectAsStateWithLifecycle()
+                    val privateLabel = stringResource(R.string.settings_private_session)
+                    val privateHint = stringResource(R.string.settings_private_session_desc)
                     SettingsSection(stringResource(R.string.settings_account_sync), index = accountIdx) {
                         Column {
                             BoxWithConstraints(Modifier.fillMaxWidth().padding(16.dp)) {
@@ -313,20 +318,21 @@ internal object AppLanguages {
                             Row(
                                 Modifier.fillMaxWidth().heightIn(min = 48.dp)
                                     .toggleable(value = privateSession, role = Role.Switch, onValueChange = model::setPrivateSession)
+                                    .semantics { contentDescription = "$privateLabel. $privateHint" }
                                     .padding(horizontal = 16.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(14.dp)
                             ) {
                                 SettingsIconBadge(Icons.Default.VisibilityOff)
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Column(Modifier.weight(1f).clearAndSetSemantics { }, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Text(
-                                        stringResource(R.string.settings_private_session),
+                                        privateLabel,
                                         color = Neutral.ink,
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.Medium
                                     )
                                     Text(
-                                        stringResource(R.string.settings_private_session_desc),
+                                        privateHint,
                                         color = NeutralMuted,
                                         style = MaterialTheme.typography.bodySmall
                                     )
