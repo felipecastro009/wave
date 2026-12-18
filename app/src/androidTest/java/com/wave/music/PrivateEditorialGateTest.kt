@@ -71,6 +71,14 @@ class PrivateEditorialGateTest {
         action(c,R.string.albums).performClick();action(c,R.string.albums).assertIsSelected()
         shot("library-filter")
     }
+    @Test fun openingPlaylistActionsNeverCreatesOrImportsOnItsOwn() {
+        val c=mount("en",384,1f){m,_->Library(m,m.playback.value,emptySet(),{})}
+        compose.onNodeWithContentDescription(c.getString(R.string.create_or_import_playlist)).performClick()
+        compose.onNodeWithText(c.getString(R.string.create_playlist)).assertIsDisplayed()
+        androidx.test.espresso.Espresso.pressBack()
+        compose.onNodeWithText(c.getString(R.string.create_playlist)).assertDoesNotExist()
+        compose.onNode(hasSetTextAction()).assertIsDisplayed()
+    }
     @Test fun compactArabicLibraryActionsAreSeparate() {
         val c=mount("ar",320,1.75f){m,_->Library(m,m.playback.value,emptySet(),{})}
         val q=compose.onNode(hasSetTextAction());val d=action(c,R.string.downloads)
