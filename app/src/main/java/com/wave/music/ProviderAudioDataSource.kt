@@ -12,7 +12,6 @@ import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.TransferListener
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import java.io.IOException
-import java.util.Locale
 import java.util.concurrent.TimeUnit
 import okhttp3.CookieJar
 import okhttp3.OkHttpClient
@@ -26,9 +25,12 @@ import okhttp3.OkHttpClient
  * forwarded to a different host.
  */
 @OptIn(UnstableApi::class)
-internal class ProviderAudioDataSource(context: Context) : DataSource {
+internal class ProviderAudioDataSource(
+    context: Context,
+    seekOpenGate: NativeSeekOpenGate? = null
+) : DataSource {
     private val appContext = context.applicationContext
-    private val youtubeSource = ChunkedYouTubeDataSource(appContext)
+    private val youtubeSource = ChunkedYouTubeDataSource(appContext, seekOpenGate = seekOpenGate)
     private val newPipeHttp: HttpDataSource = OkHttpDataSource.Factory(NewPipeHttpClient.client).createDataSource().apply {
         setRequestProperty(
             "User-Agent",
@@ -44,14 +46,8 @@ internal class ProviderAudioDataSource(context: Context) : DataSource {
     private val genericSource = DefaultDataSource(appContext, genericHttp)
     private var active: DataSource? = null
 
-    class Factory(private val context: Context) : DataSource.Factory {
-        override fun createDataSource(): DataSource = ProviderAudioDataSource(context)
-    }
-
-    private fun isYouTubeMediaHost(uri: Uri): Boolean {
-        if (!uri.scheme.equals("https", ignoreCase = true)) return false
-        val host = uri.host?.lowercase(Locale.ROOT) ?: return false
-        return host == "googlevideo.com" || host.endsWith(".googlevideo.com")
+    class Factory(private val context: Context, private val seekOpenGate: NativeSeekOpenGate? = null) : DataSource.Factory {
+        override fun createDataSource(): DataSource = ProviderAudioDataSource(context, seekOpenGate)
     }
 
     override fun addTransferListener(transferListener: TransferListener) {
@@ -68,7 +64,7 @@ internal class ProviderAudioDataSource(context: Context) : DataSource {
             // NewPipe URLs use their own generic range-capable client and never enter the native
             // chunked YouTube source (whose UA ladder would send the wrong client identity).
             NewPipeUrlRegistry.contains(uri.toString()) -> newPipeSource
-            isYouTubeMediaHost(uri) -> youtubeSource
+            isNativeGoogleVideoUri(uri) -> youtubeSource
             MuzoStreamAuth.isAllowedHost(uri) -> {
                 if (QaMuzoGuard.shouldBlock("cdn")) throw IOException("Muzo blocked in QA build")
                 val authorization = MuzoStreamAuth.authorizationFor(uri)

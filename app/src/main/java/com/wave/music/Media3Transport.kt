@@ -66,9 +66,18 @@ internal fun parseContentRange(value: String?): ParsedContentRange? {
 
 /** Media3 output for [TransportPlaybackEngine] (DEC-RAES-015, debug only). Must be created on the main thread. */
 @OptIn(UnstableApi::class)
-internal class Media3Transport(context: Context) : AudioTransport, QaLocalTimelineTransport {
+internal class Media3Transport private constructor(
+    context: Context,
+    private val player: ExoPlayer,
+    private val seekOpenGate: NativeSeekOpenGate,
+    private val bindPlatform: Boolean
+) : AudioTransport, QaLocalTimelineTransport {
+    constructor(context: Context) : this(
+        context, PlaybackServiceBridge.player(context), PlaybackServiceBridge.nativeSeekOpenGate, true
+    )
+
     private val appContext = context.applicationContext
-    private val player = PlaybackServiceBridge.player(appContext)
+    private var nativeSeekMediaKey: String? = null
     private var controllerFuture: ListenableFuture<MediaController>? = null
     override var onEnded: () -> Unit = {}
     override var onFailed: () -> Unit = {}
@@ -185,7 +194,10 @@ internal class Media3Transport(context: Context) : AudioTransport, QaLocalTimeli
         override fun onPlaybackStateChanged(state: Int) {
             if (state == Player.STATE_READY) {
                 pendingSeekMs?.let { target ->
-                    if (seekTargetReached(player.currentPosition, target)) pendingSeekMs = null
+                    if (seekTargetReached(player.currentPosition, target)) {
+                        pendingSeekMs = null
+                        seekOpenGate.clear(nativeSeekMediaKey)
+                    }
                 }
                 applyEffectsNow()
             }
@@ -216,7 +228,7 @@ internal class Media3Transport(context: Context) : AudioTransport, QaLocalTimeli
             failureOperationId = operation
             debugLog { "onPlayerError code=${error.errorCodeName} httpStatus=$failureHttpStatus" }
             if ((failureStage == PlaybackFailureStage.Network || failureStage == PlaybackFailureStage.MediaTransport) &&
-                stallReviver.onPlaybackError(failureHttpStatus)
+                bindPlatform && stallReviver.onPlaybackError(failureHttpStatus)
             ) return
             onFailed()
     }
@@ -328,12 +340,12 @@ internal class Media3Transport(context: Context) : AudioTransport, QaLocalTimeli
     init {
         player.addListener(listener)
         player.addAnalyticsListener(inputListener)
-        stallReviver.start()
+        if (bindPlatform) stallReviver.start()
         ensureServiceBound()
     }
 
     private fun ensureServiceBound() {
-        if (controllerFuture != null) return
+        if (!bindPlatform || controllerFuture != null) return
         runCatching {
             val token = SessionToken(appContext, ComponentName(appContext, WavePlaybackService::class.java))
             controllerFuture = MediaController.Builder(appContext, token).buildAsync()
@@ -375,6 +387,8 @@ internal class Media3Transport(context: Context) : AudioTransport, QaLocalTimeli
     override fun load(uri: String, track: Track?) = load(uri, track, 0L)
 
     override fun load(uri: String, track: Track?, operationId: Long) {
+        seekOpenGate.clear(nativeSeekMediaKey)
+        nativeSeekMediaKey = null
         if (!isAllowedPlaybackUri(uri)) {
             failureOperationId = operationId
             failureStage = PlaybackFailureStage.LocalPolicy
@@ -396,7 +410,9 @@ internal class Media3Transport(context: Context) : AudioTransport, QaLocalTimeli
         ensureServiceBound()
         player.setAudioAttributes(playbackAudioAttributes(track?.isPodcast == true), true)
         applyEffectiveVolume()
-        val item = audioMediaItem(uri, track, operationId)
+        nativeSeekMediaKey = uri.takeIf { isNativeGoogleVideoUri(Uri.parse(it)) && !NewPipeUrlRegistry.contains(it) }
+            ?.let { seekOpenGate.mediaKey() }
+        val item = audioMediaItem(uri, track, operationId, nativeSeekMediaKey)
         val pair = stagedLocalPair?.takeIf { it.first.operation == operationId && it.first.uri == uri }
         stagedLocalPair = null
         activeLocalPair = pair
@@ -406,8 +422,9 @@ internal class Media3Transport(context: Context) : AudioTransport, QaLocalTimeli
         player.prepare()
     }
 
-    private fun audioMediaItem(uri: String, track: Track?, operation: Long): MediaItem =
-        MediaItem.Builder().setUri(uri).setTag(operation).setMediaMetadata(buildMetadata(track)).build()
+    private fun audioMediaItem(uri: String, track: Track?, operation: Long, mediaKey: String? = null): MediaItem =
+        MediaItem.Builder().setUri(uri).setTag(operation).setCustomCacheKey(mediaKey)
+            .setMediaMetadata(buildMetadata(track)).build()
 
     override fun play() {
         expectedPlayWhenReady = true
@@ -420,6 +437,8 @@ internal class Media3Transport(context: Context) : AudioTransport, QaLocalTimeli
         player.pause()
     }
     override fun clearSession() {
+        seekOpenGate.clear(nativeSeekMediaKey)
+        nativeSeekMediaKey = null
         discardLocalQaPair()
         pause()
         currentOperationId = 0L
@@ -432,6 +451,7 @@ internal class Media3Transport(context: Context) : AudioTransport, QaLocalTimeli
 
     override fun seekTo(ms: Long) {
         pendingSeekMs = ms.coerceAtLeast(0L)
+        nativeSeekMediaKey?.let { seekOpenGate.arm(it, ms) }
         player.seekTo(ms)
     }
     override fun setSpeed(speed: Float) { player.setPlaybackSpeed(speed.coerceIn(0.5f, 3f)) }
@@ -441,18 +461,37 @@ internal class Media3Transport(context: Context) : AudioTransport, QaLocalTimeli
     }
 
     override fun release() {
+        seekOpenGate.clear(nativeSeekMediaKey)
+        nativeSeekMediaKey = null
         discardLocalQaPair()
         stallReviver.release()
         player.removeListener(listener)
         player.removeAnalyticsListener(inputListener)
-        PlaybackServiceBridge.onSkipNext = null
-        PlaybackServiceBridge.onSkipPrevious = null
-        PlaybackServiceBridge.onSetPlaying = null
+        if (bindPlatform) {
+            PlaybackServiceBridge.onSkipNext = null
+            PlaybackServiceBridge.onSkipPrevious = null
+            PlaybackServiceBridge.onSetPlaying = null
+        }
         effects.release()
         player.pause()
         controllerFuture?.let { MediaController.releaseFuture(it) }
         controllerFuture = null
     }
+
+    companion object {
+        /** In-process QA only: allow local HTTPS with external network disabled and no device session. */
+        internal fun forHttpsLab(context: Context, player: ExoPlayer, gate: NativeSeekOpenGate): Media3Transport {
+            check(BuildConfig.DEBUG && BuildConfig.QA_AUDIT && BuildConfig.QA_BLOCK_MUZO &&
+                BuildConfig.QA_BLOCK_GEMINI && context.packageName == "com.wave.music.synctest")
+            return Media3Transport(context, player, gate, bindPlatform = false)
+        }
+    }
+}
+
+internal fun isNativeGoogleVideoUri(uri: Uri): Boolean {
+    if (!uri.scheme.equals("https", ignoreCase = true)) return false
+    val host = uri.host?.lowercase(java.util.Locale.ROOT) ?: return false
+    return host == "googlevideo.com" || host.endsWith(".googlevideo.com")
 }
 
 /**
@@ -464,7 +503,8 @@ internal class Media3Transport(context: Context) : AudioTransport, QaLocalTimeli
 @UnstableApi
 internal class ChunkedYouTubeDataSource(
     context: Context,
-    private val httpFactory: HttpDataSource.Factory = YOUTUBE_HTTP_FACTORY
+    private val httpFactory: HttpDataSource.Factory = YOUTUBE_HTTP_FACTORY,
+    private val seekOpenGate: NativeSeekOpenGate? = null
 ) : DataSource {
     private val appContext = context.applicationContext
     private val httpSource: HttpDataSource = httpFactory.createDataSource()
@@ -491,15 +531,9 @@ internal class ChunkedYouTubeDataSource(
         fallbackSource.addTransferListener(transferListener)
     }
 
-    private fun isYouTubeMediaHost(uri: Uri): Boolean {
-        if (!uri.scheme.equals("https", ignoreCase = true)) return false
-        val host = uri.host?.lowercase(java.util.Locale.ROOT) ?: return false
-        return host == "googlevideo.com" || host.endsWith(".googlevideo.com")
-    }
-
     override fun open(dataSpec: DataSpec): Long {
         close()
-        if (!isYouTubeMediaHost(dataSpec.uri)) {
+        if (!isNativeGoogleVideoUri(dataSpec.uri)) {
             chunked = false
             fallbackOpen = true
             return fallbackSource.open(dataSpec)
@@ -516,7 +550,13 @@ internal class ChunkedYouTubeDataSource(
             clen != null -> clen
             else -> unset
         }
-        if (!openNextChunk()) return 0L
+        val seek = seekOpenGate?.atOpen(dataSpec)
+        try {
+            if (!openNextChunk()) return 0L
+        } catch (error: IOException) {
+            if (seek != null) throw NativeSeekOpenFailure(seek, error)
+            throw error
+        }
         // The first chunk's Content-Range may reveal the document size when `clen` was absent.
         return if (requestedEnd != unset) (requestedEnd - dataSpec.position).coerceAtLeast(0L) else unset
     }

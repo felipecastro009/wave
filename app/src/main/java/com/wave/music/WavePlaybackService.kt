@@ -49,6 +49,7 @@ internal object PlaybackServiceBridge {
     /** Whether the current track is in favourites; drives the heart custom action. */
     val currentLiked = kotlinx.coroutines.flow.MutableStateFlow(false)
     @Volatile private var sharedPlayer: ExoPlayer? = null
+    internal val nativeSeekOpenGate = NativeSeekOpenGate()
 
     // In-process instrumentation seam; not an intent, preference, or selectable runtime feature.
     @OptIn(UnstableApi::class)
@@ -88,7 +89,10 @@ internal object PlaybackServiceBridge {
                 }
             }
             sharedPlayer ?: ExoPlayer.Builder(appCtx, renderersFactory)
-                .setMediaSourceFactory(DefaultMediaSourceFactory(ProviderAudioDataSource.Factory(appCtx)))
+                .setMediaSourceFactory(
+                    DefaultMediaSourceFactory(ProviderAudioDataSource.Factory(appCtx, nativeSeekOpenGate))
+                        .setLoadErrorHandlingPolicy(NativeSeekOpenErrorPolicy(nativeSeekOpenGate))
+                )
                 .setAudioAttributes(
                     AudioAttributes.Builder()
                         .setUsage(C.USAGE_MEDIA)

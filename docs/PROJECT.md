@@ -8,6 +8,8 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ## Estado atual
 
+- **Engenharia isolada / seek fora do buffer:** em bancada HTTPS sintética, Media3 1.11.1 expôs progresso de um salto WAV após retentar um OPEN falho em bytes anteriores ao alvo. A mudança experimental entrega só o OPEN nativo não zero, sem bytes recebidos, ligado à operação e ao alvo exato do seek, ao orçamento de recuperação já existente. Faixa válida, leituras em curso e política Lossless não mudam. A/B com saída PCM e validação física permanecem como gates; não identifica a causa de uma faixa pública nem altera o APK de avaliação já entregue.
+
 - **RC privada / idiomas:** os quatro textos novos de Insights, Player, Fila e Downloads têm recursos dedicados em todos os idiomas suportados. Preservado o marcador de posição que usa o nome localizado da ação de baixar. Falta revisão humana idiomática fora dos idiomas da matriz de QA.
 
 - **RC privada / empacotamento 26:** somente a variante isolada de avaliação `com.wave.music.rcintegrated` recebe versionCode 26. Pacote principal, versão pública e assinatura de publicação não mudam. Sem autorização de publicação.
