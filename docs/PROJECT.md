@@ -8,6 +8,8 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ## Estado atual
 
+- **RC privada / Player e Fila:** o estado de falha/reconexão é texto independente do badge de qualidade. Em falha, o botão central indica retry e continua usando o handler existente, que preserva o ponto. A fila vazia não promete recomendações e só oferece similares se a faixa, o provedor e a conexão permitirem. Nenhuma alteração em seek, transporte ou autoplay. Gate no APK ainda pendente.
+
 - **RC privada / Insights:** sem reproduções no período não há horário de pico nem barras de atividade. Um intervalo sem reproduções não gera barra artificial; contagens positivas baixas continuam visíveis. Regressão JVM adicionada para períodos vazios, atividade às 15h e fim de dia. Gate no APK ainda pendente.
 
 - **Mini player / alvo de seek:** Felipe aprovou reservar 48 dp (+14 dp no contêiner, +7 dp na linha relativa à arte), sem alterar cores, controles, artwork ou comportamento. No AVD sintético, 41,1 → 48 dp; nenhuma sobreposição e toques independentes em Pausar e na borda inferior do seek. As fixtures de layout 320 dp / fonte 1,5× usam player simulado na thread de UI; não são prova de TalkBack físico.

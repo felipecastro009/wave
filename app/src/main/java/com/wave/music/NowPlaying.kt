@@ -1090,6 +1090,7 @@ private fun MisturaPlayerControls(
                 colors = playColors,
                 shape = CircleShape,
                 iconSize = 34.dp,
+                retry = failed,
                 modifier = Modifier.fillMaxSize()
                     .onGloballyPositioned { primaryBounds?.invoke(it.boundsInRoot()) }
                     .graphicsLayer { alpha = if (sharedPrimary) 0f else 1f }
@@ -1145,11 +1146,12 @@ internal fun PlaybackArtwork(
 
 @Composable
 internal fun PlaybackFace(playing: Boolean, colors: Tones, shape: androidx.compose.ui.graphics.Shape,
-    iconSize: Dp, modifier: Modifier = Modifier
+    iconSize: Dp, modifier: Modifier = Modifier, retry: Boolean = false
 ) {
     val tint = colors.onAccent
     Box(modifier.clip(shape).background(FloatingTokens.primaryControl(colors)), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.size(iconSize)) {
+        if (retry) Icon(Icons.Default.Refresh, null, Modifier.size(iconSize), tint = tint)
+        else Canvas(Modifier.size(iconSize)) {
             val u = size.width / 32
             if (playing) {
                 for (x in listOf(8f, 18f)) drawRoundRect(tint, Offset(x*u, 6*u),
@@ -1307,15 +1309,24 @@ internal fun ExpressiveProgress(
         if (!compact && !queue) {
             val audioInfo by model.currentAudioInfo.collectAsStateWithLifecycle()
             val audioSourceSettings by model.audioSourceSettings.settings.collectAsStateWithLifecycle()
-            val statusBadge = when {
-                playback.reconnecting && playback.phase != PlaybackPhase.Paused ->
-                    stringResource(R.string.reconnecting).uppercase()
-                playback.phase == PlaybackPhase.Failed -> stringResource(R.string.state_unavailable).uppercase()
+            val feedback = playerFeedbackRes(playback.phase, playback.reconnecting)
+            val qualityLabel = when {
+                feedback != null -> null
                 !model.realPlayback -> stringResource(R.string.simulation).uppercase()
                 !audioSourceSettings.showQualityInfo -> null
                 else -> audioInfo?.label
             }
-            PlaybackTimeLabels(displayFraction, effectiveSeconds, colors.ink, colors.accent, statusBadge)
+            PlaybackTimeLabels(displayFraction, effectiveSeconds, colors.ink, colors.accent, qualityLabel)
+            if (feedback != null) {
+                Text(
+                    stringResource(feedback),
+                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp)
+                        .semantics { liveRegion = LiveRegionMode.Polite },
+                    color = colors.ink,
+                    style = MaterialTheme.typography.bodySmall,
+                    textAlign = TextAlign.Center
+                )
+            }
         }
     }
 }
@@ -1409,6 +1420,15 @@ internal fun playbackToggleLabelRes(playing: Boolean, failed: Boolean): Int = wh
     else -> R.string.play
 }
 
+internal fun playerFeedbackRes(phase: PlaybackPhase, reconnecting: Boolean): Int? = when {
+    phase == PlaybackPhase.Failed -> R.string.playback_interrupted
+    reconnecting && phase != PlaybackPhase.Paused -> R.string.reconnecting
+    else -> null
+}
+
+internal fun queueMayOfferSimilar(track: Track, realPlayback: Boolean, offline: Boolean, hasProvider: Boolean): Boolean =
+    hasProvider && track.canSeedSimilar(realPlayback, offline)
+
 @Composable
 internal fun QueueScreen(model: MusicModel, playback: Playback, back: () -> Unit) {
     var tab by rememberSaveable { mutableStateOf("Fila atual") }
@@ -1438,6 +1458,8 @@ internal fun QueueScreen(model: MusicModel, playback: Playback, back: () -> Unit
         playback.entryIds.mapIndexed { index, id -> id to index }.drop(playback.index + 1)
     }
     val offlineOnly by model.offlineOnlyMode.collectAsStateWithLifecycle()
+    val disconnected = catalogDisconnected()
+    val canAddSimilar = queueMayOfferSimilar(playback.track, model.realPlayback, offlineOnly || disconnected, model.youtube != null)
     var similarLoading by remember(playback.track.id) { mutableStateOf(false) }
     val similarScope = rememberCoroutineScope()
     val latestPlayback by rememberUpdatedState(playback)
@@ -1598,8 +1620,8 @@ internal fun QueueScreen(model: MusicModel, playback: Playback, back: () -> Unit
                 }
                 if (upcoming.isEmpty()) item {
                     Column(Modifier.padding(horizontal = 24.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(stringResource(R.string.autoplay_desc), color = mutedInk, style = MaterialTheme.typography.bodyMedium)
-                        if (playback.track.canSeedSimilar(model.realPlayback, offlineOnly)) FilledTonalButton(
+                        Text(stringResource(R.string.queue_no_upcoming), color = mutedInk, style = MaterialTheme.typography.bodyMedium)
+                        if (canAddSimilar) FilledTonalButton(
                             onClick = {
                                 haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                                 similarLoading = true

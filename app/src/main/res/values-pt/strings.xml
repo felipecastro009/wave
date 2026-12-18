@@ -144,6 +144,8 @@
     <string name="unknown_artist">Artista desconhecido</string>
     <string name="track_unavailable">%1$s · Indisponível</string>
     <string name="reconnecting">Reconectando…</string>
+    <string name="playback_interrupted">Reprodução interrompida</string>
+    <string name="queue_no_upcoming">Nenhuma faixa a seguir</string>
     <string name="state_unavailable">Indisponível</string>
     <string name="state_playing">Em reprodução</string>
     <string name="state_paused">Pausada</string>
