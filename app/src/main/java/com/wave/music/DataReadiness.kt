@@ -83,16 +83,19 @@ internal fun ContentNotice(
     message: String,
     retry: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
-    colors: Tones = Neutral
+    colors: Tones = Neutral,
+    actionLabel: String = stringResource(R.string.retry),
+    action: (() -> Unit)? = retry
 ) {
     Column(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(title, color = colors.ink, style = MaterialTheme.typography.titleLarge)
         Text(message, color = colors.ink.copy(alpha = .78f), style = MaterialTheme.typography.bodyMedium)
-        if (retry != null) TextButton(
-            onClick = retry,
+        if (action != null) TextButton(
+            onClick = action,
+            modifier = Modifier.heightIn(min = 48.dp),
             colors = ButtonDefaults.textButtonColors(contentColor = colors.accent)
-        ) { Text(stringResource(R.string.retry)) }
+        ) { Text(actionLabel) }
     }
 }
 

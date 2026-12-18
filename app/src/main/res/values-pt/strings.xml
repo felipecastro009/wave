@@ -449,6 +449,7 @@
     <string name="search_in_library">Buscar na biblioteca</string>
     <string name="close_library_search">Fechar busca da biblioteca</string>
     <string name="create_or_import_playlist">Criar ou importar playlist</string>
+    <string name="library_downloads_empty_hint">Com internet, abra o menu de uma faixa disponível para download e escolha %1$s.</string>
     <string name="library_empty_downloads_real">Nenhuma música baixada neste aparelho</string>
     <string name="podcast_excerpt_play_hint">Tocar em um trecho prepara este episódio e substitui a reprodução atual.</string>
 

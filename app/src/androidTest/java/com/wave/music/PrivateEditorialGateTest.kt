@@ -65,6 +65,7 @@ class PrivateEditorialGateTest {
         q.performTextInput("unlikely-test-fixture");q.performImeAction();shot("library-search")
         action(c,R.string.downloads).performClick()
         compose.onNode(hasText(c.getString(R.string.library_empty_downloads)) or hasText(c.getString(R.string.library_empty_downloads_real))).assertExists()
+        compose.onNodeWithText(c.resources.getQuantityString(R.plurals.track_count,2,0)).assertDoesNotExist()
         shot("library-downloads-empty");compose.onNodeWithContentDescription(c.getString(R.string.back)).performClick()
         compose.onNode(hasSetTextAction() and hasText("unlikely-test-fixture")).assertIsDisplayed()
         compose.onNodeWithContentDescription(c.getString(R.string.clear_search)).performClick()

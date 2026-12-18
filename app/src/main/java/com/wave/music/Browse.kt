@@ -2341,9 +2341,17 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                     if (searching && !offline) item("carregando") { SourceNote(stringResource(R.string.searching)) }
                     if (offline || providerNotice) item("falha na busca") {
                         val reason = (remote as? RemoteSearch.Fallback)?.reason
-                        ContentNotice(stringResource(if (offline || reason == CatalogResult.Offline) offlineTitle else R.string.catalog_notice_search_error),
-                            stringResource(if (offline || reason == CatalogResult.Offline) R.string.catalog_notice_search_offline else R.string.catalog_notice_search_retry),
-                            retry = if (offline) null else ({ retryRemote++ }))
+                        val offlineNotice = offline || reason == CatalogResult.Offline
+                        ContentNotice(
+                            stringResource(if (offlineNotice) offlineTitle else R.string.catalog_notice_search_error),
+                            stringResource(if (offlineNotice) R.string.catalog_notice_search_offline else R.string.catalog_notice_search_retry),
+                            actionLabel = stringResource(if (offlineNotice) R.string.nav_library else R.string.retry),
+                            action = if (offlineNotice) ({
+                                focusManager.clearFocus()
+                                // Tab navigation saves the Search back stack, including its rememberSaveable query.
+                                open("tab/3")
+                            }) else ({ retryRemote++ })
+                        )
                     }
                     if (suggestions.isNotEmpty()) {
                         item { SectionTitle(stringResource(R.string.suggestions)) }
@@ -3032,7 +3040,7 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
-                        Text(
+                        if (!isDownloads || tracks.isNotEmpty()) Text(
                             pluralStringResource(R.plurals.track_count, if (tracks.size == 0) 2 else tracks.size, tracks.size),
                             color = NeutralMuted,
                             style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum")
@@ -3064,12 +3072,20 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                         isDownloads -> libraryEmptyDownloadsRes(model.realPlayback)
                         else -> R.string.no_liked_tracks
                     }
-                    Text(
-                        stringResource(collectionEmpty),
+                    Column(
                         Modifier.padding(horizontal = 24.dp, vertical = 20.dp),
-                        color = NeutralMuted,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(stringResource(collectionEmpty), color = Neutral.ink,
+                            style = MaterialTheme.typography.bodyMedium)
+                        if (isDownloads && tracks.isEmpty() && model.realPlayback) {
+                            Text(
+                                stringResource(R.string.library_downloads_empty_hint, stringResource(R.string.download_track)),
+                                color = NeutralMuted,
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
+                    }
                 }
             } else {
                 items(filteredTracks, key = { "col-track-${it.id}" }) { track ->

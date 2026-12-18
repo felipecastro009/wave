@@ -450,6 +450,7 @@
     <string name="search_in_library">Search library</string>
     <string name="close_library_search">Close library search</string>
     <string name="create_or_import_playlist">Create or import playlist</string>
+    <string name="library_downloads_empty_hint">When online, open the menu of an eligible track and choose %1$s.</string>
     <string name="library_empty_downloads_real">No music downloaded on this device</string>
     <string name="podcast_excerpt_play_hint">Playing a moment starts this episode and replaces the current playback.</string>
 
