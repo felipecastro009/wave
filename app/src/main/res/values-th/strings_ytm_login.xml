@@ -7,4 +7,6 @@
     <string name="ytm_sign_out">ออกจากระบบ</string>
     <string name="ytm_signed_in">เซสชันทำงานอยู่บนอุปกรณ์นี้</string>
     <string name="ytm_signed_out">โหมดไม่ระบุตัวตน</string>
+    <string name="account_logout_title">ออกจากระบบ YouTube Music ไหม</string>
+    <string name="account_logout_body">Wave จะหยุดซิงค์บัญชีนี้บนอุปกรณ์นี้ คุณลงชื่อเข้าใช้อีกครั้งได้</string>
 </resources>

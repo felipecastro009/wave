@@ -7,4 +7,6 @@
     <string name="ytm_sign_out">Đăng xuất</string>
     <string name="ytm_signed_in">Phiên đang hoạt động trên thiết bị này</string>
     <string name="ytm_signed_out">Chế độ ẩn danh</string>
+    <string name="account_logout_title">Đăng xuất khỏi YouTube Music?</string>
+    <string name="account_logout_body">Wave sẽ ngừng đồng bộ hóa tài khoản này trên thiết bị này. Bạn có thể đăng nhập lại.</string>
 </resources>

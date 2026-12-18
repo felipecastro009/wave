@@ -7,4 +7,6 @@
     <string name="ytm_sign_out">تسجيل الخروج</string>
     <string name="ytm_signed_in">الجلسة نشطة على هذا الجهاز</string>
     <string name="ytm_signed_out">الوضع المجهول</string>
+    <string name="account_logout_title">هل تريد تسجيل الخروج من YouTube Music؟</string>
+    <string name="account_logout_body">سيتوقف Wave عن مزامنة هذا الحساب على هذا الجهاز. يمكنك تسجيل الدخول مجددًا.</string>
 </resources>

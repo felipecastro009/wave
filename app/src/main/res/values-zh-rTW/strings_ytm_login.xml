@@ -7,4 +7,6 @@
     <string name="ytm_sign_out">登出</string>
     <string name="ytm_signed_in">工作階段已在此裝置上啟用</string>
     <string name="ytm_signed_out">匿名模式</string>
+    <string name="account_logout_title">要登出 YouTube Music 嗎？</string>
+    <string name="account_logout_body">Wave 將停止在這部裝置上同步這個帳戶。你可以重新登入。</string>
 </resources>

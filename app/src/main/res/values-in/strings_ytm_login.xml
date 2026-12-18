@@ -7,4 +7,6 @@
     <string name="ytm_sign_out">Keluar</string>
     <string name="ytm_signed_in">Sesi aktif di perangkat ini</string>
     <string name="ytm_signed_out">Mode anonim</string>
+    <string name="account_logout_title">Keluar dari YouTube Music?</string>
+    <string name="account_logout_body">Wave akan berhenti menyinkronkan akun ini di perangkat ini. Anda dapat masuk kembali.</string>
 </resources>

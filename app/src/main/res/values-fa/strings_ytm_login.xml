@@ -7,4 +7,6 @@
     <string name="ytm_sign_out">خروج</string>
     <string name="ytm_signed_in">نشست در این دستگاه فعال است</string>
     <string name="ytm_signed_out">حالت ناشناس</string>
+    <string name="account_logout_title">از YouTube Music خارج می‌شوید؟</string>
+    <string name="account_logout_body">Wave همگام‌سازی این حساب را در این دستگاه متوقف می‌کند. می‌توانید دوباره وارد شوید.</string>
 </resources>

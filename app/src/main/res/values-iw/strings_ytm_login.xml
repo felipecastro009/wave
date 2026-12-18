@@ -7,4 +7,6 @@
     <string name="ytm_sign_out">יציאה</string>
     <string name="ytm_signed_in">ההפעלה פעילה במכשיר זה</string>
     <string name="ytm_signed_out">מצב אנונימי</string>
+    <string name="account_logout_title">לצאת מחשבון YouTube Music?</string>
+    <string name="account_logout_body">הסנכרון של החשבון הזה במכשיר הזה יופסק ב־Wave. אפשר להיכנס שוב.</string>
 </resources>

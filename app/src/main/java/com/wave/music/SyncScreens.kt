@@ -48,8 +48,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 
 @Composable
-private fun syncPhaseLabel(status: SyncStatus?): String {
-    val phase = status?.phase ?: SyncPhase.WAITING_CONNECTION
+private fun syncPhaseLabel(phase: SyncPhase): String {
     return when (phase) {
         SyncPhase.SYNCED -> stringResource(R.string.sync_status_synced)
         SyncPhase.SYNCING -> stringResource(R.string.sync_status_syncing)
@@ -60,6 +59,14 @@ private fun syncPhaseLabel(status: SyncStatus?): String {
         SyncPhase.PARTIAL_FAILURE -> stringResource(R.string.sync_status_partial)
         SyncPhase.CONFLICT -> stringResource(R.string.sync_status_conflict)
     }
+}
+
+/** A disabled schedule does not erase an expired account or a partial failure requiring action. */
+@Composable
+internal fun syncSettingsStatusLabel(autoEnabled: Boolean, phase: SyncPhase?): String {
+    val actionable = phase in setOf(SyncPhase.SESSION_EXPIRED, SyncPhase.REAUTH_REQUIRED, SyncPhase.PARTIAL_FAILURE)
+    return if (!autoEnabled && !actionable) stringResource(R.string.sync_status_paused)
+    else syncPhaseLabel(phase ?: SyncPhase.WAITING_CONNECTION)
 }
 
 @Composable
@@ -86,9 +93,7 @@ internal fun SyncSettingsContent(model: MusicModel) {
     var conflict by remember { mutableStateOf<PlaylistSyncRow?>(null) }
     val lastSuccess = status?.lastSuccessAtMs ?: 0L
     val pending = status?.pending ?: 0
-    val phaseLabel = if (!autoSyncEnabled && status?.phase != SyncPhase.REAUTH_REQUIRED) {
-        stringResource(R.string.sync_status_paused)
-    } else syncPhaseLabel(status)
+    val phaseLabel = syncSettingsStatusLabel(autoSyncEnabled, status?.phase)
     val showRetry = status?.phase == SyncPhase.PARTIAL_FAILURE || status?.phase == SyncPhase.SESSION_EXPIRED
 
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->

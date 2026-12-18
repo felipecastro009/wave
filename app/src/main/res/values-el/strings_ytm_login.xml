@@ -7,4 +7,6 @@
     <string name="ytm_sign_out">Αποσύνδεση</string>
     <string name="ytm_signed_in">Ενεργή περίοδος σύνδεσης σε αυτήν τη συσκευή</string>
     <string name="ytm_signed_out">Ανώνυμη λειτουργία</string>
+    <string name="account_logout_title">Αποσύνδεση από το YouTube Music;</string>
+    <string name="account_logout_body">Το Wave θα σταματήσει να συγχρονίζει αυτόν τον λογαριασμό σε αυτή τη συσκευή. Μπορείτε να συνδεθείτε ξανά.</string>
 </resources>

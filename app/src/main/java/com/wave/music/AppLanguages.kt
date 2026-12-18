@@ -33,9 +33,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -254,66 +252,13 @@ internal object AppLanguages {
                     val privateHint = stringResource(R.string.settings_private_session_desc)
                     SettingsSection(stringResource(R.string.settings_account_sync), index = accountIdx) {
                         Column {
-                            BoxWithConstraints(Modifier.fillMaxWidth().padding(16.dp)) {
-                                val stack = maxWidth < 440.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
-                                val identity: @Composable () -> Unit = {
-                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Box(
-                                    Modifier.size(44.dp).clip(CircleShape)
-                                        .background(if (isSignedIn) Neutral.selected else Neutral.surface),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    if (avatarUrl != null) {
-                                        PlaybackArtwork(ArtKey.Night, Modifier.fillMaxSize(), 22.dp, FloatingTokens.missingArtwork, avatarUrl)
-                                    } else {
-                                        Icon(
-                                            Icons.Default.AccountCircle,
-                                            null,
-                                            Modifier.size(26.dp),
-                                            if (isSignedIn) Neutral.accent else NeutralMuted
-                                        )
-                                    }
-                                }
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(
-                                        profileName ?: "YouTube Music",
-                                        color = Neutral.ink,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        profileHandle ?: stringResource(if (isSignedIn) R.string.ytm_signed_in else R.string.ytm_signed_out),
-                                        color = NeutralMuted,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                                    }
-                                }
-                                val action: @Composable () -> Unit = {
-                                FilledTonalButton(
-                                    onClick = {
-                                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                        if (isSignedIn) signOut() else signIn()
-                                    },
-                                    colors = ButtonDefaults.filledTonalButtonColors(
-                                        containerColor = if (isSignedIn) Neutral.surface else Neutral.accent,
-                                        contentColor = if (isSignedIn) Neutral.ink else Neutral.onAccent
-                                    )
-                                ) {
-                                    Text(stringResource(if (isSignedIn) R.string.ytm_sign_out else R.string.ytm_sign_in))
-                                }
-                                }
-                                if (stack) Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    identity(); action()
-                                } else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                                    Box(Modifier.weight(1f)) { identity() }; action()
-                                }
-                            }
+                            SettingsAccountIdentity(
+                                signedIn = isSignedIn, avatarUrl = avatarUrl,
+                                title = profileName ?: "YouTube Music",
+                                subtitle = profileHandle ?: stringResource(
+                                    if (isSignedIn) R.string.ytm_signed_in else R.string.ytm_signed_out),
+                                signIn = signIn, signOut = signOut
+                            )
                             SettingsDivider()
                             Box(Modifier.fillMaxWidth()) {
                                 Row(

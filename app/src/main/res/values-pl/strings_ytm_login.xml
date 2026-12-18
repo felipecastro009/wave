@@ -7,4 +7,6 @@
     <string name="ytm_sign_out">Wyloguj się</string>
     <string name="ytm_signed_in">Sesja aktywna na tym urządzeniu</string>
     <string name="ytm_signed_out">Tryb anonimowy</string>
+    <string name="account_logout_title">Wylogować się z YouTube Music?</string>
+    <string name="account_logout_body">Wave przestanie synchronizować to konto na tym urządzeniu. Możesz zalogować się ponownie.</string>
 </resources>

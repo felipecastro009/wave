@@ -7,4 +7,6 @@
     <string name="ytm_sign_out">Mag-sign out</string>
     <string name="ytm_signed_in">Aktibo ang session sa device na ito</string>
     <string name="ytm_signed_out">Mode na hindi nagpapakilala</string>
+    <string name="account_logout_title">Mag-sign out sa YouTube Music?</string>
+    <string name="account_logout_body">Ihihinto ng Wave ang pag-sync ng account na ito sa device na ito. Maaari kang mag-sign in ulit.</string>
 </resources>

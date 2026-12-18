@@ -7,4 +7,6 @@
     <string name="ytm_sign_out">Se déconnecter</string>
     <string name="ytm_signed_in">Session active sur cet appareil</string>
     <string name="ytm_signed_out">Mode anonyme</string>
+    <string name="account_logout_title">Se déconnecter de YouTube Music ?</string>
+    <string name="account_logout_body">Wave ne synchronisera plus ce compte sur cet appareil. Vous pourrez vous reconnecter.</string>
 </resources>

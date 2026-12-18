@@ -7,4 +7,6 @@
     <string name="ytm_sign_out">Oturumu kapat</string>
     <string name="ytm_signed_in">Bu cihazda oturum etkin</string>
     <string name="ytm_signed_out">Anonim mod</string>
+    <string name="account_logout_title">YouTube Music oturumu kapatılsın mı?</string>
+    <string name="account_logout_body">Wave bu cihazda bu hesabı eşitlemeyi durduracak. Tekrar oturum açabilirsiniz.</string>
 </resources>

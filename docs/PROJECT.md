@@ -839,3 +839,7 @@ A anotação de opt-in da biblioteca não admite alvo field em Kotlin. O coletor
 Bloqueador reproduzido na matriz em emulador API 30 (não OPPO): em fila vazia, o toque em Sessão privada lia entryIds[0] antes de testar início da reprodução e encerrava a Activity. A preferência é aplicada imediatamente e a marcação de histórico agora identifica apenas uma música ativa com índice e entrada válidos. Teste JVM cobre fila vazia, final, podcast e entrada ausente; roteiro de APK inclui toque sem fila em tela normal e compacta.
 
 RC22, contraprova da ponte Android: Compose exportava a descrição como filho virtual sem foco separado do alvo checkable. Mantido o mesmo visual, com um único controle sobre toda a linha sem descendentes semânticos. Gate exige nome explícito no próprio nó, papel/estado e transição após toque. TalkBack audível não está instalado no AVD.
+
+## RC1 privada 23: cartão de conta
+
+Base imutável: privada 22 (7a97e67). Mudança confinada à apresentação: mede a identidade e a ação, mantém saída discreta na extremidade quando couber e confirma antes do callback existente. Modo anônimo preservado. Sessão expirada não é suprimida pelo agendamento desligado. Exercitar conta sintética, nomes longos, escrita RTL, ampliação e atualização 22→23. Não atribuir testes sintéticos a contas reais, nem liberar sem evidência física.
