@@ -148,8 +148,25 @@ class PrivateEditorialGateTest {
         compose.onNodeWithText(track.title).assertIsDisplayed()
         // Match the UI's elapsed-time utility, not an English or invented formatted duration.
         val remain=((1f-progress.fraction)*progress.durationSeconds).toLong()
-        compose.onNodeWithText(c.getString(R.string.podcasts_remaining_listened,DateUtils.formatElapsedTime(remain),40)).assertIsDisplayed()
+        val title=compose.onNodeWithText(track.title).fetchSemanticsNode().boundsInRoot
+        val byline=compose.onNodeWithText(show.name).fetchSemanticsNode().boundsInRoot
+        assertTrue("episode title precedes the programme",title.bottom<=byline.top+1f)
+        compose.onNodeWithText(c.getString(R.string.time_remaining,DateUtils.formatElapsedTime(remain))).assertIsDisplayed()
+        compose.onNodeWithText(c.getString(R.string.podcasts_remaining_listened,DateUtils.formatElapsedTime(remain),40)).assertDoesNotExist()
+        compose.onNode(SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.ProgressBarRangeInfo,
+            androidx.compose.ui.semantics.ProgressBarRangeInfo(0.4f,0f..1f))).assertIsDisplayed()
         val play=action(c,R.string.podcasts_resume);boundsOK(play);shot("podcast-pt-resume-large");play.performClick();assertEquals(1,clicks)
+    }
+    @Test fun unknownDurationStillExposesActualPodcastProgress() {
+        val show=Record("fixture:show","Rádio de testes","","Podcast",ArtKey.Focus)
+        val track=Track("fixture:ep","A volta das marés",show,0,isPodcast=true)
+        val progress=PodcastProgress(track.id,track.title,show.id,show.name,"",durationSeconds=0,fraction=.4f,updatedAtMs=1000L)
+        val c=mount("pt-BR",320,1.75f){_,_->PodcastEditorialLead(track,progress){}}
+        compose.onNode(SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.ProgressBarRangeInfo,
+            androidx.compose.ui.semantics.ProgressBarRangeInfo(0.4f,0f..1f))).assertIsDisplayed()
+        compose.onNodeWithText(c.getString(R.string.podcasts_percent_listened,40)).assertDoesNotExist()
+        boundsOK(action(c,R.string.podcasts_resume))
+        shot("podcast-progress-unknown-duration")
     }
     @Test fun showWithNoEpisodeOpensCollectionNotPlay() {
         val show=Record("fixture:show","موجات البحر","إذاعة الأمواج","Podcast",ArtKey.Focus)

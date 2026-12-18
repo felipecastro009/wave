@@ -55,23 +55,22 @@ internal fun PodcastEditorialHeading(title: String, top: Int = 20) {
 internal fun PodcastEditorialLead(
     track: Track, progress: PodcastProgress? = null, onPlay: () -> Unit
 ) {
-    val remaining = progress?.takeIf { it.durationSeconds > 0 }?.let {
+    val resume = progress?.takeIf { it.fraction.isFinite() && it.fraction > 0f && it.fraction < 1f }
+    val remaining = resume?.takeIf { it.durationSeconds > 0 }?.let {
         ((1f - it.fraction) * it.durationSeconds).toLong().coerceAtLeast(1L)
     }
-    val percent = progress?.let { (it.fraction * 100).toInt().coerceIn(0, 99) }
     val duration = track.durationLabel.takeIf { track.seconds > 0 }
-    val progressLabel = when {
-        remaining != null && percent != null -> stringResource(R.string.podcasts_remaining_listened,
-            DateUtils.formatElapsedTime(remaining), percent)
-        percent != null -> stringResource(R.string.podcasts_percent_listened, percent)
+    val detail = when {
+        remaining != null -> stringResource(R.string.time_remaining, DateUtils.formatElapsedTime(remaining))
+        resume != null -> null
         else -> duration
     }
     val show = track.record.name.takeIf { it.isNotBlank() && it != track.title }
         ?: track.artistLabel.takeIf(String::isNotBlank)
     PodcastEditorialCard(
-        title = track.title, byline = show, detail = progressLabel,
+        title = track.title, byline = show, detail = detail,
         artwork = track.artwork, artworkUrl = track.record.artworkUrl,
-        progress = progress?.fraction, resultsLead = false, onAction = onPlay
+        progress = resume?.fraction, resultsLead = false, onAction = onPlay
     )
 }
 
@@ -116,13 +115,13 @@ private fun PodcastEditorialCard(
         }
         val labels: @Composable (Modifier) -> Unit = { modifier ->
             Column(modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                if (byline != null) {
-                    Text(byline, style = MaterialTheme.typography.labelLarge,
-                        color = accentText(accent, tinted, Neutral.ink), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                }
                 Text(title, style = MaterialTheme.typography.titleLarge.copy(
                     fontWeight = FontWeight.SemiBold, letterSpacing = (-.4).sp
                 ), color = Neutral.ink, maxLines = if (stack) 4 else 3, overflow = TextOverflow.Ellipsis)
+                if (byline != null) {
+                    Text(byline, style = MaterialTheme.typography.bodySmall,
+                        color = NeutralMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
                 if (!detail.isNullOrBlank()) Text(detail,
                     color = NeutralMuted, style = MaterialTheme.typography.bodySmall)
             }

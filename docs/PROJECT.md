@@ -8,6 +8,8 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ## Estado atual
 
+- **RC privada / Podcasts:** no destaque, o episódio vem antes do programa, que tem peso de texto secundário. Em retomada, uma única descrição de tempo restante acompanha a barra; o leitor de tela preserva o percentual pela semântica da barra mesmo sem duração conhecida. Não há alteração de layout das demais seções, fontes, reprodução ou downloads. Gate offline em fonte ampliada e RTL ainda pendente.
+
 - **RC privada / Busca e Downloads:** Busca offline oferece destino direto para a Biblioteca, sem confundir ausência de rede com ausência de resultados. O estado da consulta usa o mecanismo de preservação das abas. Downloads vazio remove o contador redundante e documenta a ação real para baixar uma faixa elegível quando conectado. Gate de navegação e preservação da consulta ainda pendente.
 
 - **RC privada / Player e Fila:** o estado de falha/reconexão é texto independente do badge de qualidade. Em falha, o botão central indica retry e continua usando o handler existente, que preserva o ponto. A fila vazia não promete recomendações e só oferece similares se a faixa, o provedor e a conexão permitirem. Nenhuma alteração em seek, transporte ou autoplay. Fixtures de UI offline em claro e texto grande acrescentadas; gate no APK ainda pendente.
