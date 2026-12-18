@@ -104,6 +104,40 @@ class PrivateEditorialGateTest {
         compose.onNodeWithContentDescription(c.getString(R.string.create_or_import_playlist)).assertIsDisplayed()
         shot("library-arabic-compact")
     }
+    @Test fun emptyInsightsDoesNotInventMidnightPeak() {
+        val c=mount("en",384,1f){m,_->ListeningInsightsScreen(m){}}
+        compose.onNodeWithText(c.getString(R.string.insights_no_history_in_period)).assertIsDisplayed()
+        compose.onNodeWithText("00h–03h").assertDoesNotExist()
+        shot("insights-empty")
+    }
+    @Test fun localQueueDoesNotPromiseSuggestions() {
+        val local=Catalog.tracks.first().copy(id="local:queue-fixture")
+        val c=mount("en",384,1f){m,_->
+            QueueScreen(m,Playback(listOf(local),phase=PlaybackPhase.Paused)){}
+        }
+        compose.onNodeWithText(c.getString(R.string.queue_no_upcoming)).assertIsDisplayed()
+        compose.onNodeWithText(c.getString(R.string.autoplay_desc)).assertDoesNotExist()
+        compose.onNodeWithText(c.getString(R.string.queue_play_similar)).assertDoesNotExist()
+        shot("queue-empty-local")
+    }
+    @Test fun playbackFeedbackReplacesTheQualityBadgeAndClearsOnPause() {
+        val state=mutableStateOf(PlaybackPhase.Failed)
+        val track=Catalog.tracks.first()
+        val c=mount("pt-BR",320,1.75f){m,_->
+            ExpressiveProgress(m,Playback(listOf(track),phase=state.value,reconnecting=true),Neutral)
+        }
+        compose.onNodeWithText(c.getString(R.string.playback_interrupted)).assertIsDisplayed()
+        compose.onNodeWithText(c.getString(R.string.reconnecting)).assertDoesNotExist()
+        compose.onNodeWithText(c.getString(R.string.simulation).uppercase()).assertDoesNotExist()
+        shot("player-failed-pt-large")
+        compose.runOnIdle{state.value=PlaybackPhase.Buffering}
+        compose.onNodeWithText(c.getString(R.string.reconnecting)).assertIsDisplayed()
+        compose.onNodeWithText(c.getString(R.string.playback_interrupted)).assertDoesNotExist()
+        shot("player-reconnecting-pt-large")
+        compose.runOnIdle{state.value=PlaybackPhase.Paused}
+        compose.onNodeWithText(c.getString(R.string.simulation).uppercase()).assertIsDisplayed()
+        compose.onNodeWithText(c.getString(R.string.reconnecting)).assertDoesNotExist()
+    }
     @Test fun episodeLeadUsesActualRemainingTimeAndFiresOnce() {
         val show=Record("fixture:show","Rádio de testes","","Podcast",ArtKey.Focus)
         val track=Track("fixture:ep","A volta das marés",show,3600,isPodcast=true)
