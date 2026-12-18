@@ -58,7 +58,9 @@ class SettingsAccountGateTest {
         }
         val density = a.resources.displayMetrics.density
         compose.setContent {
-            CompositionLocalProvider(LocalContext provides c, LocalConfiguration provides c.resources.configuration,
+            CompositionLocalProvider(androidx.activity.compose.LocalActivityResultRegistryOwner provides a,
+                androidx.activity.compose.LocalOnBackPressedDispatcherOwner provides a, LocalContext provides c,
+                LocalConfiguration provides c.resources.configuration,
                 LocalDensity provides Density(density, scale),
                 LocalLayoutDirection provides if (tag == "ar") LayoutDirection.Rtl else LayoutDirection.Ltr) {
                 WaveTheme(ThemeMode.Light) {
