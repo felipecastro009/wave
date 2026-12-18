@@ -725,4 +725,12 @@
     <string name="rc_lab_seed">شغّل مقطعًا من YouTube Music عبر الإنترنت قبل إنشاء الراديو.</string>
     <string name="rc_lab_title">مختبر RC1</string>
     <string name="rc_lab_wait">العينتان المحليتان A ثم B: اترك الأولى تنتهي دون لمس عناصر التحكم.</string>
+    <plurals name="library_item_count">
+        <item quantity="zero">%d عنصر</item>
+        <item quantity="one">%d عنصر</item>
+        <item quantity="two">%d عنصران</item>
+        <item quantity="few">%d عناصر</item>
+        <item quantity="many">%d عنصرًا</item>
+        <item quantity="other">%d عنصر</item>
+    </plurals>
 </resources>

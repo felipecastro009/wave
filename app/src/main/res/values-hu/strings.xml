@@ -689,4 +689,8 @@
     <string name="rc_lab_title">RC1-labor</string>
     <string name="rc_lab_wait">Helyi hangminták (A → B): hagyd végigjátszódni az elsőt anélkül, hogy hozzáérnél a vezérlőkhöz.</string>
     <string name="rc_leave_unchanged">Kilépés módosítás nélkül</string>
+    <plurals name="library_item_count">
+        <item quantity="one">%d elem</item>
+        <item quantity="other">%d elem</item>
+    </plurals>
 </resources>

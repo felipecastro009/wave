@@ -532,6 +532,9 @@ Metodologia: 5 séries × 3 ciclos por tela; `dumpsys gfxinfo reset`; aqueciment
 
 ## Preferências de Felipe
 
+- **Avaliação privada · Biblioteca editorial:** busca local visível, Downloads com acesso direto, contagem com rótulo e ordenação separada; lista mais densa em fonte padrão e títulos de até três linhas com fonte ampliada. Preserva acervo, ordem existente por fonte, favoritos, sincronização, reprodução e navegação. Etapa visual reversível; QA da candidata ainda pendente.
+
+
 Aprovado:
 
 - 2026-12-04: Home "Saudação Viva + Pulso de Ambiente" ("ficou legal, pode avançar"); seção de podcasts opção 1; nome Wave com ícone preto e branco; capas de playlist já prontas por consistência visual.

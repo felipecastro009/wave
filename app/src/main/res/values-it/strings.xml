@@ -695,4 +695,8 @@
     <string name="rc_lab_title">Laboratorio RC1</string>
     <string name="rc_lab_wait">Campioni locali A → B: lascia terminare il primo senza toccare i controlli.</string>
     <string name="rc_leave_unchanged">Esci senza modifiche</string>
+    <plurals name="library_item_count">
+        <item quantity="one">%d elemento</item>
+        <item quantity="other">%d elementi</item>
+    </plurals>
 </resources>

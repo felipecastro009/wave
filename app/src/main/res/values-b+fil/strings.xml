@@ -689,4 +689,8 @@
     <string name="rc_lab_title">RC1 Lab</string>
     <string name="rc_lab_wait">Mga lokal na sample A → B: hayaang matapos ang una nang hindi ginagalaw ang mga kontrol.</string>
     <string name="rc_leave_unchanged">Lumabas nang walang binabago</string>
+    <plurals name="library_item_count">
+        <item quantity="one">%d item</item>
+        <item quantity="other">%d item</item>
+    </plurals>
 </resources>

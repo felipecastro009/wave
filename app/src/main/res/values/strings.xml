@@ -696,4 +696,8 @@
     <string name="catalog_notice_podcast_retry">Try loading the podcast feed again in a moment.</string>
     <string name="catalog_notice_podcast_empty">No shows to display yet</string>
     <string name="catalog_notice_offline_mode">Offline mode is on</string>
+    <plurals name="library_item_count">
+        <item quantity="one">%d item</item>
+        <item quantity="other">%d items</item>
+    </plurals>
 </resources>

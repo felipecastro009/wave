@@ -698,4 +698,9 @@
     <string name="rc_lab_title">Laborator RC1</string>
     <string name="rc_lab_wait">Mostre locale A → B: lasă prima mostră să se termine fără să atingi comenzile.</string>
     <string name="rc_leave_unchanged">Ieși fără modificări</string>
+    <plurals name="library_item_count">
+        <item quantity="one">%d articol</item>
+        <item quantity="few">%d articole</item>
+        <item quantity="other">%d de articole</item>
+    </plurals>
 </resources>

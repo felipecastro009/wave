@@ -689,4 +689,8 @@
     <string name="rc_lab_title">آزمایشگاه RC1</string>
     <string name="rc_lab_wait">نمونه‌های محلی A و سپس B: بدون لمس کنترل‌ها اجازه دهید نمونهٔ اول تا پایان پخش شود.</string>
     <string name="rc_leave_unchanged">خروج بدون تغییر</string>
+    <plurals name="library_item_count">
+        <item quantity="one">%d مورد</item>
+        <item quantity="other">%d مورد</item>
+    </plurals>
 </resources>

@@ -695,4 +695,8 @@
     <string name="catalog_notice_podcast_retry">Tente carregar a lista de podcasts novamente em instantes.</string>
     <string name="catalog_notice_podcast_empty">Ainda não há programas para mostrar</string>
     <string name="catalog_notice_offline_mode">Modo offline ativado</string>
+    <plurals name="library_item_count">
+        <item quantity="one">%d item</item>
+        <item quantity="other">%d itens</item>
+    </plurals>
 </resources>

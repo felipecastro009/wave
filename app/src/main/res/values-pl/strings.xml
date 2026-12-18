@@ -707,4 +707,10 @@
     <string name="rc_lab_title">Laboratorium RC1</string>
     <string name="rc_lab_wait">Próbki lokalne A → B: poczekaj na zakończenie pierwszej, nie dotykając elementów sterujących.</string>
     <string name="rc_leave_unchanged">Wyjdź bez zmian</string>
+    <plurals name="library_item_count">
+        <item quantity="one">%d element</item>
+        <item quantity="few">%d elementy</item>
+        <item quantity="many">%d elementów</item>
+        <item quantity="other">%d elementu</item>
+    </plurals>
 </resources>

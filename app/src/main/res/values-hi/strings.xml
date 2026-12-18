@@ -689,4 +689,8 @@
     <string name="rc_lab_title">RC1 लैब</string>
     <string name="rc_lab_wait">स्थानीय नमूने A और फिर B: किसी भी कंट्रोल को छुए बिना पहला नमूना पूरा चलने दें।</string>
     <string name="rc_leave_unchanged">बिना बदलाव किए बाहर निकलें</string>
+    <plurals name="library_item_count">
+        <item quantity="one">%d आइटम</item>
+        <item quantity="other">%d आइटम</item>
+    </plurals>
 </resources>

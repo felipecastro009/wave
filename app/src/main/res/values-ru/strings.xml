@@ -707,4 +707,10 @@
     <string name="rc_lab_title">Лаборатория RC1</string>
     <string name="rc_lab_wait">Локальные фрагменты A → B: дождитесь конца первого, не нажимая кнопки управления.</string>
     <string name="rc_leave_unchanged">Выйти без изменений</string>
+    <plurals name="library_item_count">
+        <item quantity="one">%d элемент</item>
+        <item quantity="few">%d элемента</item>
+        <item quantity="many">%d элементов</item>
+        <item quantity="other">%d элемента</item>
+    </plurals>
 </resources>

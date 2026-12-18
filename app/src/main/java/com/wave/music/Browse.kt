@@ -19,6 +19,8 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -2775,7 +2777,6 @@ internal fun libraryEmptyDownloadsRes(realPlayback: Boolean): Int =
 internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, open: (String) -> Unit) {
     var filter by rememberSaveable { mutableStateOf("Tudo") }
     var alphabetical by rememberSaveable { mutableStateOf(false) }
-    var searchOpen by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var queryBeforeCollection by rememberSaveable { mutableStateOf("") }
     // Sub-collection drill-in ("liked" or "downloads") keeps Liked & Downloads as clean list rows on the main screen.
@@ -2796,6 +2797,8 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
     val accountLikedSongs by model.accountLikedSongs.collectAsStateWithLifecycle()
     val offlineTracks by model.offlineTracks.collectAsStateWithLifecycle()
     val offlineOnly by model.offlineOnlyMode.collectAsStateWithLifecycle()
+    val list = rememberLazyListState()
+    val focusManager = LocalFocusManager.current
 
     LaunchedEffect(model.realPlayback, signedIn) {
         model.ensureAccountLibraryLoaded()
@@ -2805,6 +2808,7 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
     }
 
     fun enterCollection(name: String) {
+        focusManager.clearFocus()
         val (cleared, saved) = libraryQueryAfterEnteringCollection(searchQuery)
         queryBeforeCollection = saved
         searchQuery = cleared
@@ -2814,10 +2818,10 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
         collectionView = null
         searchQuery = libraryQueryAfterLeavingCollection(queryBeforeCollection)
     }
-    androidx.activity.compose.BackHandler(enabled = collectionView != null || searchOpen) {
+    androidx.activity.compose.BackHandler(enabled = collectionView != null || searchQuery.isNotBlank()) {
         if (collectionView != null) leaveCollection()
         else {
-            searchOpen = false
+            focusManager.clearFocus()
             searchQuery = ""
         }
     }
@@ -3023,7 +3027,7 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                             stringResource(if (isDownloads) R.string.downloads else R.string.liked),
                             color = Neutral.ink,
                             style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
@@ -3042,7 +3046,7 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                                 containerColor = Neutral.ink,
                                 contentColor = Neutral.surface
                             ),
-                            modifier = Modifier.heightIn(min = 44.dp)
+                            modifier = Modifier.heightIn(min = 48.dp)
                         ) {
                             Icon(StrokeIcons.Shuffle, null, Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
@@ -3083,91 +3087,26 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
     }
 
     val showLikedRow = filter == "Tudo" && matches(stringResource(R.string.liked))
-    val showDownloadsRow = filter == "Tudo" && (downloadedTracks.isNotEmpty() || offlineOnly) && matches(stringResource(R.string.downloads))
     val totalCount = (if (showLikedRow) 1 else 0) +
-        (if (showDownloadsRow) 1 else 0) +
         visibleRecords.size + visiblePlaylists.size +
         visibleYtmPlaylists.size + visibleYtmAlbums.size +
         visibleYtmArtists.size + localArtists.size
     val countPending = loadingLibrary && visibleYtmPlaylists.isEmpty() &&
         visibleYtmAlbums.isEmpty() && visibleYtmArtists.isEmpty()
 
-    val list = rememberLazyListState()
     LazyColumn(
         Modifier.fillMaxSize().scrollAwareContinuity(list),
         state = list,
         contentPadding = edge.padding(bottom = edge.bottom + 24.dp)
     ) {
-        // Mistura Line A header: 34sp SemiBold title + Search and '+' buttons on right.
         item("library-header") {
-            Row(
-                Modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp, top = 16.dp),
-                verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    stringResource(R.string.nav_library),
-                    color = Neutral.ink,
-                    style = MaterialTheme.typography.headlineLarge.copy(
-                        fontSize = 34.sp,
-                        lineHeight = 38.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = (-0.6).sp
-                    ),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Glyph(
-                        if (searchOpen) Icons.Default.Close else Icons.Default.Search,
-                        stringResource(librarySearchActionLabelRes(searchOpen)),
-                        Neutral.ink
-                    ) {
-                        searchOpen = !searchOpen
-                        if (!searchOpen) searchQuery = ""
-                    }
-                    Glyph(
-                        Icons.Default.Add,
-                        stringResource(R.string.create_or_import_playlist),
-                        Neutral.ink
-                    ) {
-                        showAddMenu = true
-                    }
-                }
-            }
-        }
-        item("library-search-bar") {
-            androidx.compose.animation.AnimatedVisibility(
-                visible = searchOpen,
-                enter = if (MotionSystem.reducedMotion()) fadeIn(snap()) else fadeIn(tween(MotionSystem.state, easing = MotionSystem.easeOut)),
-                exit = if (MotionSystem.reducedMotion()) fadeOut(snap()) else fadeOut(tween(MotionSystem.feedback, easing = MotionSystem.easeOut))
-            ) {
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    singleLine = true,
-                    placeholder = { Text(stringResource(R.string.search_in_library), color = NeutralMuted) },
-                    leadingIcon = { Icon(Icons.Default.Search, null, tint = NeutralMuted) },
-                    trailingIcon = {
-                        if (searchQuery.isNotEmpty()) {
-                            IconButton(onClick = { searchQuery = "" }) {
-                                Icon(Icons.Default.Close, stringResource(R.string.clear_search), tint = NeutralMuted)
-                            }
-                        }
-                    },
-                    shape = CircleShape,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = Neutral.container,
-                        unfocusedContainerColor = Neutral.container,
-                        focusedBorderColor = Color.Transparent,
-                        unfocusedBorderColor = Color.Transparent,
-                        focusedTextColor = Neutral.ink,
-                        unfocusedTextColor = Neutral.ink
-                    ),
-                    modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 12.dp)
-                )
-            }
+            LibraryEditorialHeader(
+                query = searchQuery,
+                onQuery = { searchQuery = it },
+                onDone = { focusManager.clearFocus() },
+                onDownloads = { enterCollection("downloads") },
+                onAdd = { showAddMenu = true }
+            )
         }
         // 4 clean Line A filter chips: Tudo, Playlists, Álbuns, Artistas.
         item("library-chips") {
@@ -3175,7 +3114,7 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
             val labels = listOf(R.string.filter_all, R.string.playlists, R.string.albums, R.string.artists)
                 .map { stringResource(it) }
             LazyRow(
-                Modifier.fillMaxWidth().padding(top = 16.dp),
+                Modifier.fillMaxWidth().padding(top = 4.dp).selectableGroup(),
                 contentPadding = PaddingValues(horizontal = 24.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -3184,11 +3123,11 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                     val active = filter == key
                     val chipInteraction = remember { MutableInteractionSource() }
                     Box(
-                        Modifier.heightIn(min = 42.dp)
+                        Modifier.heightIn(min = 48.dp)
                             .tactilePress(chipInteraction, .95f)
                             .clip(RoundedCornerShape(20.dp))
-                            .background(if (active) Neutral.ink else Neutral.container)
-                            .clickable(interactionSource = chipInteraction, indication = ripple(), role = androidx.compose.ui.semantics.Role.Tab) {
+                            .background(if (active) Neutral.selected else Neutral.container)
+                            .selectable(selected = active, interactionSource = chipInteraction, indication = ripple(), role = androidx.compose.ui.semantics.Role.Tab) {
                                 if (filter != key) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                                 filter = key
                             }
@@ -3197,10 +3136,10 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                     ) {
                         Text(
                             labels[index],
-                            color = if (active) Neutral.surface else Neutral.ink,
+                            color = if (active) accentText(accent, Neutral.selected, Neutral.ink) else Neutral.ink,
                             style = MaterialTheme.typography.labelLarge.copy(
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Medium
+                                fontSize = 13.sp,
+                                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium
                             ),
                             maxLines = 1
                         )
@@ -3212,7 +3151,7 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
             item("offline-only-banner") {
                 val shape = RoundedCornerShape(14.dp)
                 Row(
-                    Modifier.padding(start = 24.dp, end = 24.dp, top = 14.dp).fillMaxWidth()
+                    Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp).fillMaxWidth().heightIn(min = 48.dp)
                         .clip(shape)
                         .background(accent.copy(alpha = .12f))
                         .clickable { enterCollection("downloads") }
@@ -3230,59 +3169,17 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                 }
             }
         }
-        // Metadata row: sort toggle ("Recentes" / "A–Z") on left, item count on right.
         item("library-meta-row") {
-            Row(
-                Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 14.dp, bottom = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    Modifier.heightIn(min = 40.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable {
-                            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                            alphabetical = !alphabetical
-                        }
-                        .padding(vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Text(
-                        stringResource(if (alphabetical) R.string.sort_alphabetical else R.string.sort_catalog),
-                        color = NeutralMuted,
-                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp)
-                    )
-                    Icon(Icons.AutoMirrored.Filled.Sort, null, Modifier.size(16.dp), NeutralMuted)
+            LibraryEditorialCollectionBar(
+                count = totalCount,
+                loading = countPending,
+                searching = normalizedQuery.isNotEmpty(),
+                alphabetical = alphabetical,
+                onSort = {
+                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                    alphabetical = !alphabetical
                 }
-                val countStyle = MaterialTheme.typography.bodyMedium.copy(
-                    fontSize = 14.sp,
-                    fontFeatureSettings = "tnum"
-                )
-                Box(contentAlignment = Alignment.CenterEnd) {
-                    // Four tabular digits reserve the final width; the total fades in without shifting the meta row.
-                    Text(
-                        "0000",
-                        Modifier.clearAndSetSemantics {}.graphicsLayer { alpha = 0f },
-                        color = NeutralMuted,
-                        style = countStyle
-                    )
-                    AnimatedContent(
-                        targetState = if (countPending) null else totalCount,
-                        transitionSpec = {
-                            if (MotionSystem.reducedMotion()) fadeIn(snap()) togetherWith fadeOut(snap())
-                            else fadeIn(tween(MotionSystem.feedback)) togetherWith fadeOut(tween(MotionSystem.feedback))
-                        },
-                        label = "library-total"
-                    ) { value ->
-                        Text(
-                            if (value == null) "—" else "$value",
-                            color = NeutralMuted,
-                            style = countStyle
-                        )
-                    }
-                }
-            }
+            )
         }
         // "Músicas curtidas" as a clean list row (56dp gradient cover with heart icon).
         if (showLikedRow) {
@@ -3293,7 +3190,7 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                     onClick = { enterCollection("liked") },
                     artwork = {
                         Box(
-                            Modifier.size(56.dp)
+                            Modifier.size(46.dp)
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(Brush.linearGradient(listOf(likedCover.start, likedCover.end))),
                             contentAlignment = Alignment.Center
@@ -3315,10 +3212,10 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                 onClick = { open("local-playlist/${playlist.id}") },
                 artwork = {
                     if (firstTrack != null) {
-                        PlaybackArtwork(firstTrack.artwork, Modifier.size(56.dp), 12.dp, Neutral, firstTrack.record.artworkUrl)
+                        PlaybackArtwork(firstTrack.artwork, Modifier.size(46.dp), 12.dp, Neutral, firstTrack.record.artworkUrl)
                     } else {
                         Box(
-                            Modifier.size(56.dp).clip(RoundedCornerShape(12.dp)).background(Neutral.container),
+                            Modifier.size(46.dp).clip(RoundedCornerShape(12.dp)).background(Neutral.container),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(Icons.Default.LibraryMusic, null, Modifier.size(24.dp), NeutralMuted)
@@ -3339,7 +3236,7 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                 subtitle = subtitle,
                 onClick = { open("record/${record.id}") },
                 artwork = {
-                    PlaybackArtwork(record.art, Modifier.size(56.dp), 12.dp, Neutral, record.artworkUrl)
+                    PlaybackArtwork(record.art, Modifier.size(46.dp), 12.dp, Neutral, record.artworkUrl)
                 }
             )
         }
@@ -3348,11 +3245,11 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
             visibleYtmAlbums.map { "ytm-album" to it }
         items(cloudItems, key = { (prefix, item) -> "cloud-$prefix-${item.id}" }) { (prefix, item) ->
             val route = "$prefix/${item.id}"
-            val subtitle = collectionSubtitle(
-                item.artist,
-                if (prefix == "ytm-album") R.string.album_with else R.string.playlist_with,
-                if (prefix == "ytm-album") R.string.albums else R.string.playlists
-            )
+            // The remote owner often repeats across every user playlist. A real artist still
+            // disambiguates albums; don't infer or invent an episode/track count for playlists.
+            val subtitle = if (prefix == "ytm-album")
+                collectionSubtitle(item.artist, R.string.album_with, R.string.albums)
+            else stringResource(R.string.playlists)
             Box(Modifier.animateItem()) {
                 MisturaLibraryRow(
                     title = item.name,
@@ -3362,7 +3259,7 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                         open(route)
                     },
                     artwork = {
-                        PlaybackArtwork(ArtKey.Night, Modifier.size(56.dp), 12.dp, FloatingTokens.missingArtwork, item.artworkUrl)
+                        PlaybackArtwork(ArtKey.Night, Modifier.size(46.dp), 12.dp, FloatingTokens.missingArtwork, item.artworkUrl)
                     }
                 )
             }
@@ -3378,7 +3275,7 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                         open("ytm-artist/${artist.id}")
                     },
                     artwork = {
-                        PlaybackArtwork(ArtKey.Night, Modifier.size(56.dp), 28.dp, FloatingTokens.missingArtwork, artist.artworkUrl)
+                        PlaybackArtwork(ArtKey.Night, Modifier.size(46.dp), 23.dp, FloatingTokens.missingArtwork, artist.artworkUrl)
                     }
                 )
             }
@@ -3390,41 +3287,21 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                 subtitle = stringResource(R.string.artist),
                 onClick = { open("artist/${artist.id}") },
                 artwork = {
-                    PlaybackArtwork(artist.art, Modifier.size(56.dp), 28.dp, Neutral, artist.artworkUrl)
+                    PlaybackArtwork(artist.art, Modifier.size(46.dp), 23.dp, Neutral, artist.artworkUrl)
                 }
             )
-        }
-        // "Baixadas" as a clean list row at the bottom of Tudo.
-        if (showDownloadsRow) {
-            item("library-downloads-row") {
-                MisturaLibraryRow(
-                    title = stringResource(R.string.downloads),
-                    subtitle = pluralStringResource(R.plurals.track_count, if (downloadedTracks.size == 0) 2 else downloadedTracks.size, downloadedTracks.size),
-                    onClick = { enterCollection("downloads") },
-                    artwork = {
-                        Box(
-                            Modifier.size(56.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(Neutral.container),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(StrokeIcons.DownloadDone, null, Modifier.size(24.dp), NeutralMuted)
-                        }
-                    }
-                )
-            }
         }
         // Loading / Empty states
         val emptyContent = visibleRecords.isEmpty() && visiblePlaylists.isEmpty() &&
             visibleYtmPlaylists.isEmpty() && visibleYtmAlbums.isEmpty() &&
             visibleYtmArtists.isEmpty() && localArtists.isEmpty() &&
-            !showLikedRow && !showDownloadsRow
+            !showLikedRow
         if (countPending) {
             item("library-loading") {
                 Column(Modifier.padding(horizontal = 24.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     repeat(4) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                            ShimmerBox(Modifier.size(56.dp), shape = RoundedCornerShape(12.dp))
+                            ShimmerBox(Modifier.size(46.dp), shape = RoundedCornerShape(12.dp))
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 ShimmerBox(Modifier.fillMaxWidth(.55f).height(16.dp), shape = RoundedCornerShape(8.dp))
                                 ShimmerBox(Modifier.fillMaxWidth(.35f).height(12.dp), shape = RoundedCornerShape(6.dp))
@@ -3454,36 +3331,40 @@ private fun MisturaLibraryRow(
     artwork: @Composable () -> Unit
 ) {
     val interaction = remember { MutableInteractionSource() }
-    Row(
-        Modifier.fillMaxWidth()
-            .heightIn(min = 70.dp)
-            .tactilePress(interaction, .98f)
-            .clickable(interactionSource = interaction, indication = ripple(), role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
-            .padding(horizontal = 24.dp, vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        artwork()
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            val titleLines = titleLinesForFontScale(androidx.compose.ui.platform.LocalDensity.current.fontScale)
-            Text(
-                title,
-                color = Neutral.ink,
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Medium
-                ),
-                maxLines = titleLines,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                subtitle,
-                color = NeutralMuted,
-                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+    Column {
+        Row(
+            Modifier.fillMaxWidth()
+                .heightIn(min = 60.dp)
+                .tactilePress(interaction, .98f)
+                .clickable(interactionSource = interaction, indication = ripple(), role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
+                .padding(horizontal = 24.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(11.dp)
+        ) {
+            artwork()
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                val largeFont = LocalDensity.current.fontScale >= 1.3f
+                val titleLines = if (largeFont) 3 else 1
+                Text(
+                    title,
+                    color = Neutral.ink,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold
+                    ),
+                    maxLines = titleLines,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    subtitle,
+                    color = NeutralMuted,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
+                    maxLines = if (largeFont) 2 else 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
+        HorizontalDivider(Modifier.padding(horizontal = 24.dp), color = Neutral.ink.copy(alpha = .08f))
     }
 }
 

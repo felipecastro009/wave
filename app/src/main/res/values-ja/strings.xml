@@ -683,4 +683,7 @@
     <string name="rc_lab_title">RC1 ラボ</string>
     <string name="rc_lab_wait">端末内のサンプル A → B：操作せずに最初のサンプルが終わるまでお待ちください。</string>
     <string name="rc_leave_unchanged">変更せずに終了</string>
+    <plurals name="library_item_count">
+        <item quantity="other">%d 件</item>
+    </plurals>
 </resources>

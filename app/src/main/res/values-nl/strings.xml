@@ -689,4 +689,8 @@
     <string name="rc_lab_title">RC1-lab</string>
     <string name="rc_lab_wait">Lokale fragmenten A → B: laat het eerste fragment helemaal afspelen zonder de bediening aan te raken.</string>
     <string name="rc_leave_unchanged">Afsluiten zonder wijzigingen</string>
+    <plurals name="library_item_count">
+        <item quantity="one">%d item</item>
+        <item quantity="other">%d items</item>
+    </plurals>
 </resources>
