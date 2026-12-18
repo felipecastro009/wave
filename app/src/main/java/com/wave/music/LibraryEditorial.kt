@@ -57,7 +57,8 @@ internal fun LibraryEditorialHeader(
         }
         BoxWithConstraints {
             // Let long labels and text scales reflow rather than taking the field's usable width.
-            val stack = maxWidth < 300.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+            val availableWidth = maxWidth
+            val stack = availableWidth < 300.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
             val search: @Composable (Modifier) -> Unit = { modifier ->
                 val label = stringResource(R.string.search_in_library)
                 val clearAction: (@Composable () -> Unit)? = if (query.isEmpty()) null else ({
@@ -102,7 +103,7 @@ internal fun LibraryEditorialHeader(
             } else {
                 Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                     search(Modifier.weight(1f))
-                    Box(Modifier.widthIn(max = maxWidth * .43f)) { downloads(Modifier) }
+                    Box(Modifier.widthIn(max = availableWidth * .43f)) { downloads(Modifier) }
                 }
             }
         }
@@ -118,7 +119,8 @@ internal fun LibraryEditorialCollectionBar(
         val title = stringResource(if (searching) R.string.saved_items else R.string.studio_eyebrow_library)
         val sorting = stringResource(if (alphabetical) R.string.sort_alphabetical else R.string.sort_catalog)
         val countLabel = if (loading) null else pluralStringResource(R.plurals.library_item_count, count, count)
-        val stack = maxWidth < 288.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+        val availableWidth = maxWidth
+        val stack = availableWidth < 288.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
         Column {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                 Column(Modifier.weight(1f).padding(end = 4.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
@@ -129,7 +131,7 @@ internal fun LibraryEditorialCollectionBar(
                 // Preserve the actual provider/local group order; do not label it as a merged chronological sort.
                 TextButton(
                     onClick = onSort,
-                    modifier = Modifier.widthIn(min = 48.dp, max = if (stack) maxWidth * .43f else maxWidth * .46f)
+                    modifier = Modifier.widthIn(min = 48.dp, max = if (stack) availableWidth * .43f else availableWidth * .46f)
                         .heightIn(min = 48.dp),
                     contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
                     colors = ButtonDefaults.textButtonColors(contentColor = accentText(accent, Neutral.surface, Neutral.ink))
