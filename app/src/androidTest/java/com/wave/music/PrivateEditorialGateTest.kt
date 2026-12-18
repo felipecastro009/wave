@@ -60,7 +60,7 @@ class PrivateEditorialGateTest {
         assertTrue(a.left>=root.left-1 && a.right<=root.right+1 && a.top>=root.top-1 && a.bottom<=root.bottom+1)
     }
     @Test fun libraryQuerySurvivesDownloadsAndBack() {
-        val c=mount("en",384,1f){model,_->Library(model,model.playback.value,emptySet(),{})}
+        val c=mount("en",384,1f){model,_->Library(model,model.playback.collectAsState().value,emptySet(),{})}
         val q=compose.onNode(hasSetTextAction());boundsOK(action(c,R.string.downloads))
         q.performTextInput("unlikely-test-fixture");q.performImeAction();shot("library-search")
         action(c,R.string.downloads).performClick()
@@ -72,7 +72,7 @@ class PrivateEditorialGateTest {
         shot("library-filter")
     }
     @Test fun openingPlaylistActionsNeverCreatesOrImportsOnItsOwn() {
-        val c=mount("en",384,1f){m,_->Library(m,m.playback.value,emptySet(),{})}
+        val c=mount("en",384,1f){m,_->Library(m,m.playback.collectAsState().value,emptySet(),{})}
         compose.onNodeWithContentDescription(c.getString(R.string.create_or_import_playlist)).performClick()
         compose.onNodeWithText(c.getString(R.string.create_playlist)).assertIsDisplayed()
         androidx.test.espresso.Espresso.pressBack()
@@ -80,7 +80,7 @@ class PrivateEditorialGateTest {
         compose.onNode(hasSetTextAction()).assertIsDisplayed()
     }
     @Test fun compactArabicLibraryActionsAreSeparate() {
-        val c=mount("ar",320,1.75f){m,_->Library(m,m.playback.value,emptySet(),{})}
+        val c=mount("ar",320,1.75f){m,_->Library(m,m.playback.collectAsState().value,emptySet(),{})}
         val q=compose.onNode(hasSetTextAction());val d=action(c,R.string.downloads)
         boundsOK(d);assertFalse(q.fetchSemanticsNode().boundsInRoot.overlaps(d.fetchSemanticsNode().boundsInRoot))
         compose.onNodeWithContentDescription(c.getString(R.string.create_or_import_playlist)).assertIsDisplayed()
