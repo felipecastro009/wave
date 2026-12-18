@@ -1069,6 +1069,7 @@ internal fun StudioSearchField(
     hint: String,
     onSearch: () -> Unit,
     modifier: Modifier = Modifier,
+    useOuterInsets: Boolean = true,
     onFocusChange: (Boolean) -> Unit = {}
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -1076,7 +1077,8 @@ internal fun StudioSearchField(
     TextField(
         value = value,
         onValueChange = onValueChange,
-        modifier = modifier.fillMaxWidth().padding(horizontal = inset, vertical = 8.dp)
+        modifier = modifier.fillMaxWidth()
+            .then(if (useOuterInsets) Modifier.padding(horizontal = inset, vertical = 8.dp) else Modifier)
             .onFocusChanged {
                 focused = it.hasFocus
                 onFocusChange(it.hasFocus)

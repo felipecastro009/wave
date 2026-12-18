@@ -532,6 +532,7 @@ Metodologia: 5 séries × 3 ciclos por tela; `dumpsys gfxinfo reset`; aqueciment
 
 ## Preferências de Felipe
 
+- **Refinamento da Biblioteca (candidata privada):** o feedback da RC24 motivou busca de largura inteira com o componente do Wave, Downloads abaixo dos filtros, filtros WaveChip com estado selecionado acessível, ação de playlist sem contorno, respiro entre grupos e remoção do subtítulo redundante de playlists remotas quando já filtradas. Podcasts e lógica do acervo não mudam.
 - **Avaliação privada · Biblioteca editorial:** busca local visível, Downloads com acesso direto, contagem com rótulo e ordenação separada; lista mais densa em fonte padrão e títulos de até três linhas com fonte ampliada. Preserva acervo, ordem existente por fonte, favoritos, sincronização, reprodução e navegação. Etapa visual reversível; QA da candidata ainda pendente.
 
 

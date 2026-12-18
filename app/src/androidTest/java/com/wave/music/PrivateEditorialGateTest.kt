@@ -71,6 +71,24 @@ class PrivateEditorialGateTest {
         action(c,R.string.albums).performClick();action(c,R.string.albums).assertIsSelected()
         shot("library-filter")
     }
+    @Test fun librarySearchFiltersAndDownloadsHaveSeparateAlignedRows() {
+        val c=mount("pt-BR",384,1f){m,_->Library(m,m.playback.collectAsState().value,emptySet(),{})}
+        val field=compose.onNode(hasSetTextAction()).fetchSemanticsNode().boundsInRoot
+        val firstFilter=action(c,R.string.filter_all)
+        val filter=firstFilter.fetchSemanticsNode().boundsInRoot
+        val downloads=action(c,R.string.downloads)
+        val shortcut=downloads.fetchSemanticsNode().boundsInRoot
+        val d=compose.activity.resources.displayMetrics.density
+        val root=compose.onNodeWithTag("editorial-fixture").fetchSemanticsNode().boundsInRoot
+        assertTrue("search uses the content width", field.width >= root.width - 49f*d)
+        assertTrue("search has a distinct gap before filters", filter.top - field.bottom >= 15f*d)
+        assertTrue("downloads is on its own row below filters", shortcut.top > filter.bottom)
+        assertEquals("start alignment", field.left, shortcut.left, 2f*d)
+        boundsOK(firstFilter)
+        boundsOK(downloads)
+        firstFilter.assertIsSelected()
+        shot("library-audit-pt-BR")
+    }
     @Test fun openingPlaylistActionsNeverCreatesOrImportsOnItsOwn() {
         val c=mount("en",384,1f){m,_->Library(m,m.playback.collectAsState().value,emptySet(),{})}
         compose.onNodeWithContentDescription(c.getString(R.string.create_or_import_playlist)).performClick()

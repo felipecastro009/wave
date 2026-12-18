@@ -44,6 +44,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
@@ -3104,48 +3106,31 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                 query = searchQuery,
                 onQuery = { searchQuery = it },
                 onDone = { focusManager.clearFocus() },
-                onDownloads = { enterCollection("downloads") },
                 onAdd = { showAddMenu = true }
             )
         }
-        // 4 clean Line A filter chips: Tudo, Playlists, Álbuns, Artistas.
         item("library-chips") {
             val keys = listOf("Tudo", "Playlists", "Álbuns", "Artistas")
             val labels = listOf(R.string.filter_all, R.string.playlists, R.string.albums, R.string.artists)
                 .map { stringResource(it) }
             LazyRow(
-                Modifier.fillMaxWidth().padding(top = 4.dp).selectableGroup(),
-                contentPadding = PaddingValues(horizontal = 24.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                Modifier.fillMaxWidth().padding(top = LibraryLayoutTokens.sectionGap).selectableGroup(),
+                contentPadding = PaddingValues(horizontal = LibraryLayoutTokens.gutter),
+                horizontalArrangement = Arrangement.spacedBy(LibraryLayoutTokens.relatedGap)
             ) {
                 items(keys.size) { index ->
                     val key = keys[index]
                     val active = filter == key
-                    val chipInteraction = remember { MutableInteractionSource() }
-                    Box(
-                        Modifier.heightIn(min = 48.dp)
-                            .tactilePress(chipInteraction, .95f)
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(if (active) Neutral.selected else Neutral.container)
-                            .selectable(selected = active, interactionSource = chipInteraction, indication = ripple(), role = androidx.compose.ui.semantics.Role.Tab) {
-                                if (filter != key) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                filter = key
-                            }
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            labels[index],
-                            color = if (active) accentText(accent, Neutral.selected, Neutral.ink) else Neutral.ink,
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontSize = 13.sp,
-                                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium
-                            ),
-                            maxLines = 1
-                        )
-                    }
+                    WaveChip(
+                        label = labels[index], selected = active, onClick = { filter = key },
+                        modifier = Modifier.heightIn(min = LibraryLayoutTokens.actionHeight)
+                            .semantics { selected = active }
+                    )
                 }
             }
+        }
+        item("library-downloads") {
+            LibraryDownloadsShortcut(onDownloads = { enterCollection("downloads") })
         }
         if (offlineOnly) {
             item("offline-only-banner") {
@@ -3249,7 +3234,7 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
             // disambiguates albums; don't infer or invent an episode/track count for playlists.
             val subtitle = if (prefix == "ytm-album")
                 collectionSubtitle(item.artist, R.string.album_with, R.string.albums)
-            else stringResource(R.string.playlists)
+            else if (filter == "Playlists") null else stringResource(R.string.playlists)
             Box(Modifier.animateItem()) {
                 MisturaLibraryRow(
                     title = item.name,
@@ -3326,7 +3311,7 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
 @Composable
 private fun MisturaLibraryRow(
     title: String,
-    subtitle: String,
+    subtitle: String?,
     onClick: () -> Unit,
     artwork: @Composable () -> Unit
 ) {
@@ -3355,7 +3340,7 @@ private fun MisturaLibraryRow(
                     maxLines = titleLines,
                     overflow = TextOverflow.Ellipsis
                 )
-                Text(
+                if (!subtitle.isNullOrBlank()) Text(
                     subtitle,
                     color = NeutralMuted,
                     style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),

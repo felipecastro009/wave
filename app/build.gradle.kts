@@ -5,6 +5,12 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+androidComponents {
+    onVariants(selector().withBuildType("rcIntegrated")) { variant ->
+        variant.outputs.forEach { it.versionCode.set(25) }
+    }
+}
+
 android {
     namespace = "com.wave.music"
     compileSdk = 37
