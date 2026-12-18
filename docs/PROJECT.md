@@ -837,3 +837,5 @@ RC 22, revisão independente: no modo avião a Busca exibe um único aviso por c
 A anotação de opt-in da biblioteca não admite alvo field em Kotlin. O coletor PCM continua volátil e privado, dentro de um objeto de teste mínimo anotado com o opt-in de classe aceito; sem supressão global, sem interferir nos ramos de produção.
 
 Bloqueador reproduzido na matriz em emulador API 30 (não OPPO): em fila vazia, o toque em Sessão privada lia entryIds[0] antes de testar início da reprodução e encerrava a Activity. A preferência é aplicada imediatamente e a marcação de histórico agora identifica apenas uma música ativa com índice e entrada válidos. Teste JVM cobre fila vazia, final, podcast e entrada ausente; roteiro de APK inclui toque sem fila em tela normal e compacta.
+
+RC22, contraprova da ponte Android: Compose exportava a descrição como filho virtual sem foco separado do alvo checkable. Mantido o mesmo visual, com um único controle sobre toda a linha sem descendentes semânticos. Gate exige nome explícito no próprio nó, papel/estado e transição após toque. TalkBack audível não está instalado no AVD.

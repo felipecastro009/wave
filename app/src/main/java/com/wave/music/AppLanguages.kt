@@ -315,33 +315,39 @@ internal object AppLanguages {
                                 }
                             }
                             SettingsDivider()
-                            Row(
-                                Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                                    .toggleable(value = privateSession, role = Role.Switch, onValueChange = model::setPrivateSession)
-                                    .semantics { contentDescription = "$privateLabel. $privateHint" }
-                                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(14.dp)
-                            ) {
-                                SettingsIconBadge(Icons.Default.VisibilityOff)
-                                Column(Modifier.weight(1f).clearAndSetSemantics { }, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(
-                                        privateLabel,
-                                        color = Neutral.ink,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Medium
-                                    )
-                                    Text(
-                                        privateHint,
-                                        color = NeutralMuted,
-                                        style = MaterialTheme.typography.bodySmall
+                            Box(Modifier.fillMaxWidth()) {
+                                Row(
+                                    Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                        .clearAndSetSemantics { }
+                                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                                ) {
+                                    SettingsIconBadge(Icons.Default.VisibilityOff)
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(
+                                            privateLabel,
+                                            color = Neutral.ink,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Medium
+                                        )
+                                        Text(
+                                            privateHint,
+                                            color = NeutralMuted,
+                                            style = MaterialTheme.typography.bodySmall
+                                        )
+                                    }
+                                    Switch(
+                                        checked = privateSession,
+                                        onCheckedChange = null,
+                                        colors = settingsSwitchColors()
                                     )
                                 }
-                                Switch(
-                                    checked = privateSession,
-                                    onCheckedChange = null,
-                                    colors = settingsSwitchColors()
-                                )
+                                // Give Android one actual leaf for the whole row, rather than a focusable
+                                // toggle and a separate virtual child carrying only its spoken label.
+                                Spacer(Modifier.matchParentSize()
+                                    .toggleable(value = privateSession, role = Role.Switch, onValueChange = model::setPrivateSession)
+                                    .semantics { contentDescription = "$privateLabel. $privateHint" })
                             }
                             if (isSignedIn) {
                                 SettingsDivider()
