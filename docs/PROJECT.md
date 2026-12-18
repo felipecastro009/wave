@@ -849,3 +849,6 @@ RC22, contraprova da ponte Android: Compose exportava a descrição como filho v
 ## RC1 privada 23: cartão de conta
 
 Base imutável: privada 22 (7a97e67). Mudança confinada à apresentação: mede a identidade e a ação, mantém saída discreta na extremidade quando couber e confirma antes do callback existente. Modo anônimo preservado. Sessão expirada não é suprimida pelo agendamento desligado. Exercitar conta sintética, nomes longos, escrita RTL, ampliação e atualização 22→23. Não atribuir testes sintéticos a contas reais, nem liberar sem evidência física.
+
+## Candidata privada RC1 24 – experiência em avaliação
+Código 24, mesmo pacote privado, sem publicação. As propostas de Biblioteca e Podcasts têm commits independentes sobre a RC23 e não alteram o checkout ou a instalação principal. O perfil conservador é a RC23 sem nenhuma delas; seleção explícita de cada proposta ao compor uma candidata (não são flags dinâmicas). Relatar escopo real de jornadas, fixtures, comparativos e evidências por SHA.

@@ -1,0 +1,99 @@
+package com.wave.music
+
+import android.content.Context
+import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.text.format.DateUtils
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.*
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.unit.*
+import androidx.lifecycle.ViewModelProvider
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import java.util.Locale
+import java.io.File
+
+/** Private before-publication gates. All content here is fictional and all media actions are callbacks. */
+class PrivateEditorialGateTest {
+    @get:Rule(order=0) val offline = OfflineCatalogRule()
+    @get:Rule(order=1) val compose = createAndroidComposeRule<ComponentActivity>()
+    private fun mount(lang:String, width:Int, scale:Float, block:@Composable (MusicModel, Context)->Unit):Context {
+        val a=compose.activity; require(a.packageName=="com.wave.music.synctest")
+        val locale=Locale.forLanguageTag(lang)
+        val cfg=Configuration(a.resources.configuration).apply {setLocale(locale);setLayoutDirection(locale)}
+        val c=a.createConfigurationContext(cfg);val den=a.resources.displayMetrics.density;lateinit var model:MusicModel
+        compose.runOnUiThread {
+            model=ViewModelProvider(a, object:androidx.lifecycle.ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST")
+                override fun <T:androidx.lifecycle.ViewModel> create(modelClass:Class<T>):T=MusicModel(a.application,AdversarialCatalog) as T
+            })[MusicModel::class.java]
+        }
+        compose.setContent {
+            CompositionLocalProvider(LocalContext provides c,LocalConfiguration provides cfg,LocalDensity provides Density(den,scale),
+                androidx.activity.compose.LocalActivityResultRegistryOwner provides a,
+                androidx.activity.compose.LocalOnBackPressedDispatcherOwner provides a,
+                LocalLayoutDirection provides if(lang=="ar") LayoutDirection.Rtl else LayoutDirection.Ltr) {
+                WaveTheme(if(lang=="ar") ThemeMode.Dark else ThemeMode.Light) {
+                    Box(Modifier.width(width.dp).fillMaxHeight().testTag("editorial-fixture")) { block(model,c) }
+                }
+            }
+        }
+        return c
+    }
+    private fun shot(name:String){
+        val out=File(compose.activity.filesDir,"editorial-gate").apply{mkdirs()}
+        File(out,"$name.png").outputStream().use{compose.onNodeWithTag("editorial-fixture").captureToImage()
+            .asAndroidBitmap().compress(Bitmap.CompressFormat.PNG,100,it)}
+    }
+    private fun action(c:Context,key:Int)=compose.onNode(hasText(c.getString(key)) and hasClickAction())
+    private fun boundsOK(n:SemanticsNodeInteraction) {
+        val a=n.assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val root=compose.onNodeWithTag("editorial-fixture").fetchSemanticsNode().boundsInRoot
+        assertTrue(a.height>=47.5f*compose.activity.resources.displayMetrics.density)
+        assertTrue(a.left>=root.left-1 && a.right<=root.right+1 && a.top>=root.top-1 && a.bottom<=root.bottom+1)
+    }
+    @Test fun libraryQuerySurvivesDownloadsAndBack() {
+        val c=mount("en",384,1f){model,_->Library(model,model.playback.value,emptySet(),{})}
+        val q=compose.onNode(hasSetTextAction());boundsOK(action(c,R.string.downloads))
+        q.performTextInput("unlikely-test-fixture");q.performImeAction();shot("library-search")
+        action(c,R.string.downloads).performClick()
+        compose.onNode(hasText(c.getString(R.string.library_empty_downloads)) or hasText(c.getString(R.string.library_empty_downloads_real))).assertExists()
+        shot("library-downloads-empty");compose.onNodeWithContentDescription(c.getString(R.string.back)).performClick()
+        compose.onNode(hasSetTextAction() and hasText("unlikely-test-fixture")).assertIsDisplayed()
+        compose.onNodeWithContentDescription(c.getString(R.string.clear_search)).performClick()
+        action(c,R.string.albums).performClick();action(c,R.string.albums).assertIsSelected()
+        shot("library-filter")
+    }
+    @Test fun compactArabicLibraryActionsAreSeparate() {
+        val c=mount("ar",320,1.75f){m,_->Library(m,m.playback.value,emptySet(),{})}
+        val q=compose.onNode(hasSetTextAction());val d=action(c,R.string.downloads)
+        boundsOK(d);assertFalse(q.fetchSemanticsNode().boundsInRoot.overlaps(d.fetchSemanticsNode().boundsInRoot))
+        compose.onNodeWithContentDescription(c.getString(R.string.create_or_import_playlist)).assertIsDisplayed()
+        shot("library-arabic-compact")
+    }
+    @Test fun episodeLeadUsesActualRemainingTimeAndFiresOnce() {
+        val show=Record("fixture:show","Rádio de testes","","Podcast",ArtKey.Focus)
+        val track=Track("fixture:ep","A volta das marés",show,3600,isPodcast=true)
+        val progress=PodcastProgress(track.id,track.title,show.id,show.name,"",durationSeconds=3600,fraction=.4f,updatedAtMs=1000L)
+        var clicks=0
+        val c=mount("pt-BR",320,1.75f){_,_->PodcastEditorialLead(track,progress){clicks++}}
+        compose.onNodeWithText(track.title).assertIsDisplayed()
+        // Match the UI's elapsed-time utility, not an English or invented formatted duration.
+        val remain=((1f-progress.fraction)*progress.durationSeconds).toLong()
+        compose.onNodeWithText(c.getString(R.string.podcasts_remaining_listened,DateUtils.formatElapsedTime(remain),40)).assertIsDisplayed()
+        val play=action(c,R.string.podcasts_resume);boundsOK(play);shot("podcast-pt-resume-large");play.performClick();assertEquals(1,clicks)
+    }
+    @Test fun showWithNoEpisodeOpensCollectionNotPlay() {
+        val show=Record("fixture:show","موجات البحر","إذاعة الأمواج","Podcast",ArtKey.Focus)
+        var opens=0; val c=mount("ar",320,1.75f){_,_->PodcastEditorialShowLead(show){opens++}}
+        compose.onNodeWithText(show.name).assertIsDisplayed();val next=action(c,R.string.open_collection);boundsOK(next)
+        shot("podcast-show-rtl");next.performClick();assertEquals(1,opens)
+    }
+}
