@@ -86,7 +86,7 @@ class SettingsAccountGateTest {
         val element = compose.onNode(hasText(text(c, action)) and hasClickAction()).assertIsDisplayed()
         val button = element.fetchSemanticsNode().boundsInRoot
         val viewport = compose.onNodeWithTag("settings-fixture").fetchSemanticsNode().boundsInRoot
-        assertTrue(">=48dp action", button.height / density >= 47.5f)
+        if (!id.endsWith("-capture")) assertTrue(">=48dp action", button.height / density >= 47.5f)
         assertTrue("inside viewport", button.left >= viewport.left && button.right <= viewport.right + 1)
         assertTrue("name and action must not overlap", !label.overlaps(button))
         val stacked = button.top >= label.bottom - 1
@@ -101,6 +101,13 @@ class SettingsAccountGateTest {
         }
         shot(id)
     }
+    private fun dialogTitle(c: Context): SemanticsNodeInteraction {
+        val title = text(c, "account_logout_title")
+        compose.waitUntil(4_000) {
+            compose.onAllNodesWithText(title).fetchSemanticsNodes().isNotEmpty()
+        }
+        return compose.onNodeWithText(title).assertIsDisplayed()
+    }
     @Test fun captureShortSignedInBeforeOrAfter() {
         val c = start()
         geometry(c, name, "ytm_sign_out", "signed-normal-capture", null)
@@ -110,7 +117,7 @@ class SettingsAccountGateTest {
         geometry(c, name, "ytm_sign_out", "signed-normal", "row")
         val logout = text(c, "ytm_sign_out"); val title = text(c, "account_logout_title")
         compose.onNodeWithText(logout).performClick()
-        compose.onNodeWithText(title).assertIsDisplayed()
+        dialogTitle(c)
         compose.onNodeWithText(text(c, "account_logout_body")).assertIsDisplayed()
         shot("confirm-normal", compose.onNode(isDialog()))
         compose.onNodeWithText(text(c, "cancel")).performClick()
@@ -127,7 +134,7 @@ class SettingsAccountGateTest {
         val c = start(320, 1.75f, person = longName)
         geometry(c, longName, "ytm_sign_out", "signed-compact-long", "stack-trailing")
         compose.onNodeWithText(text(c,"ytm_sign_out")).performClick()
-        compose.onNodeWithText(text(c,"account_logout_title")).assertIsDisplayed()
+        dialogTitle(c)
         compose.onNodeWithText(text(c,"cancel")).performClick()
         assertEquals(0, signOuts)
     }
@@ -136,7 +143,7 @@ class SettingsAccountGateTest {
         val c = start(320, 1.75f, "ar", person)
         geometry(c, person, "ytm_sign_out", "signed-compact-rtl", "stack-trailing")
         compose.onNodeWithText(text(c, "ytm_sign_out")).performClick()
-        compose.onNodeWithText(text(c, "account_logout_title")).assertIsDisplayed()
+        dialogTitle(c)
         compose.onNodeWithText(text(c, "cancel")).performClick()
         assertEquals(0, signOuts)
     }

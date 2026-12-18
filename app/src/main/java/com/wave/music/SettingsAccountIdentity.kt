@@ -76,15 +76,22 @@ internal fun SettingsAccountIdentity(
                 if (sideBySide) (height - button.height) / 2 else identity.height + rowGap)
         }
     }
-    if (confirming && signedIn) AlertDialog(
+    if (confirming && signedIn) {
+        // Capture these in the screen's resources. The separate dialog window can otherwise
+        // resolve the system locale rather than the app locale on older Android versions.
+        val titleText = stringResource(R.string.account_logout_title)
+        val bodyText = stringResource(R.string.account_logout_body)
+        val cancelText = stringResource(R.string.cancel)
+        AlertDialog(
         onDismissRequest = { confirming = false },
-        title = { Text(stringResource(R.string.account_logout_title)) },
-        text = { Text(stringResource(R.string.account_logout_body)) },
-        dismissButton = { TextButton(onClick = { confirming = false }) { Text(stringResource(R.string.cancel)) } },
+        title = { Text(titleText) },
+        text = { Text(bodyText) },
+        dismissButton = { TextButton(onClick = { confirming = false }) { Text(cancelText) } },
         confirmButton = {
             TextButton(onClick = {
                 if (confirming) { confirming = false; signOut() }
             }) { Text(action) }
         }
-    )
+        )
+    }
 }
