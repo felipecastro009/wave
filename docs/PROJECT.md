@@ -574,6 +574,9 @@ Rejeitado:
 
 ## Direção de design
 
+- **Avaliação privada · Podcasts editorial:** destaque único de retomada real ou episódio/programa disponível, seguido por episódios e programas seguidos. Retomada não duplica o mini player; downloads derivam do cache, e modo offline omite descoberta remota. Sem novos provedores, promessas de datas, personalização, cobrança ou alterações no player. Decisões visuais reversíveis separadamente da Biblioteca; QA da candidata ainda pendente.
+
+
 - Base: Material 3 Expressive, nativo, editorial, imersivo. Outfit Variable em todos os papéis tipográficos (`WaveTypography.kt`). Cider é a referência de motion (2026-12-12). Stitch (`references/stitch`) é contexto histórico; Felipe autorizou divergir dele quando o uso no aparelho pedir (DEC-RAES-034), preservando identidade do Wave, movimento reduzido, alvos de 48 dp e rótulos de acessibilidade.
 - Destinos primários: Início, Podcasts, Buscar, Biblioteca, em navegação flutuante (ícone acima do rótulo, cápsula neutra, indicador com morph, 56 dp de altura, 288 dp de largura padrão, margens de 16 dp). O mini player usa as mesmas margens, 60 dp de altura mínima, e colapsa em bolha de 56 dp.
 - Superfícies: tom da arte da faixa para player e mini player; tom da entidade para detalhes; grafite neutro como fallback. Translucidez com desfoque real em modo Hybrid (`SurfaceContinuity.kt`: Off, Tonal, Hybrid; mini player 89%, barra 87%), proteção tonal como fallback. A faixa pausada continua carregada (mini player e paleta preservados).
