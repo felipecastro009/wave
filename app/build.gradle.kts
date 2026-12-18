@@ -7,7 +7,7 @@ plugins {
 
 androidComponents {
     onVariants(selector().withBuildType("rcIntegrated")) { variant ->
-        variant.outputs.forEach { it.versionCode.set(26) }
+        variant.outputs.forEach { it.versionCode.set(27) }
     }
 }
 
