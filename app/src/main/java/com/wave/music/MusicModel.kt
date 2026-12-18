@@ -1714,8 +1714,7 @@ class MusicModel @JvmOverloads constructor(
             // Only the entry currently on screen belongs to this interval. A stale pending song
             // left behind by a podcast switch is not retroactively marked.
             val state = playback.value
-            val key = "${state.queueGeneration}:${state.entryId}"
-            if (state.hasStarted && !state.track.isPodcast && key == listeningSession.entryId) {
+            if (state.matchesActiveListeningSong(listeningSession.entryId)) {
                 listeningSession.onPrivateModeChanged(true)
             }
         }

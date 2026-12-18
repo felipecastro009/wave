@@ -12,6 +12,13 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import java.util.UUID
 
+/** A privacy toggle is valid before the first track and must not dereference an idle/empty queue. */
+internal fun Playback.matchesActiveListeningSong(activeKey: String?): Boolean {
+    if (!hasStarted || activeKey == null || queue.getOrNull(index)?.isPodcast != false) return false
+    val id = entryIds.getOrNull(index) ?: return false
+    return "$queueGeneration:$id" == activeKey
+}
+
 enum class PlaybackPhase { Idle, Preparing, Buffering, Playing, Paused, Ended, Failed }
 
 /** Depth of the in-memory "Histórico" tab; persistent listening history lives in Room. */
