@@ -6,6 +6,8 @@ p = argparse.ArgumentParser()
 p.add_argument("--serial", required=True)
 p.add_argument("--old", required=True)
 p.add_argument("--new", required=True)
+p.add_argument("--from-code", type=int, default=21)
+p.add_argument("--to-code", type=int, default=22)
 a = p.parse_args()
 assert re.fullmatch(r"emulator-\d{4,5}", a.serial)
 sdk = pathlib.Path(os.environ.get("ANDROID_HOME", "~/Library/Android/sdk")).expanduser()
@@ -31,7 +33,7 @@ def onboarding_nodes():
     return [n for n in hierarchy() if n.get("package") == pkg]
 assert "Success" in cmd("install", a.old)
 old=data()
-assert old["versionCode"] == "21"
+assert old["versionCode"] == str(a.from_code) and a.to_code > a.from_code
 launch()
 skip = next(n for n in onboarding_nodes() if n.get("text") in {"Skip","Pular"})
 x1,y1,x2,y2=map(int,re.findall(r"\d+",skip.get("bounds")))
@@ -41,9 +43,9 @@ assert not any(n.get("text") in {"Skip","Pular"} for n in onboarding_nodes())
 cmd("shell","am","force-stop",pkg)
 assert "Success" in cmd("install","-r",a.new)
 new=data()
-assert new["versionCode"] == "22"
+assert new["versionCode"] == str(a.to_code)
 assert old["firstInstallTime"] == new["firstInstallTime"] and old["userId"] == new["userId"]
 launch()
 nodes=onboarding_nodes()
 assert nodes and not any(n.get("text") in {"Skip","Pular","Music, front and center.","Música em primeiro plano."} for n in nodes)
-print("PASS code 21 to 22 in-place, package UID/first install preserved, onboarding completion retained offline.")
+print(f"PASS code {a.from_code} to {a.to_code} in-place, package UID/first install preserved, onboarding completion retained offline.")
