@@ -733,4 +733,8 @@
         <item quantity="many">%d عنصرًا</item>
         <item quantity="other">%d عنصر</item>
     </plurals>
+    <string name="playback_interrupted">توقف التشغيل</string>
+    <string name="queue_no_upcoming">لا توجد مقاطع تالية في قائمة الانتظار</string>
+    <string name="insights_no_history_in_period">لا يوجد سجل استماع في هذه الفترة.</string>
+    <string name="library_downloads_empty_hint">عند الاتصال بالإنترنت، افتح قائمة مقطع متاح للتنزيل واختر %1$s.</string>
 </resources>

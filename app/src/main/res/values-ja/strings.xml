@@ -686,4 +686,8 @@
     <plurals name="library_item_count">
         <item quantity="other">%d 件</item>
     </plurals>
+    <string name="playback_interrupted">再生が中断されました</string>
+    <string name="queue_no_upcoming">キューに次の曲がありません</string>
+    <string name="insights_no_history_in_period">この期間の再生履歴はありません。</string>
+    <string name="library_downloads_empty_hint">オンラインでダウンロード可能な曲のメニューを開き、%1$sを選択してください。</string>
 </resources>

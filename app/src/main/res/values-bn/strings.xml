@@ -693,4 +693,8 @@
         <item quantity="one">%dটি আইটেম</item>
         <item quantity="other">%dটি আইটেম</item>
     </plurals>
+    <string name="playback_interrupted">প্লেব্যাক থেমে গেছে</string>
+    <string name="queue_no_upcoming">সারিতে পরবর্তী কোনো ট্র্যাক নেই</string>
+    <string name="insights_no_history_in_period">এই সময়ে শোনার কোনো ইতিহাস নেই।</string>
+    <string name="library_downloads_empty_hint">অনলাইনে থাকলে ডাউনলোড করা যায় এমন ট্র্যাকের মেনু খুলে %1$s বেছে নিন।</string>
 </resources>

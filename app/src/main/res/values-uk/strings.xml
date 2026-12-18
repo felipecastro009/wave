@@ -713,4 +713,8 @@
         <item quantity="many">%d елементів</item>
         <item quantity="other">%d елемента</item>
     </plurals>
+    <string name="playback_interrupted">Відтворення перервано</string>
+    <string name="queue_no_upcoming">У черзі більше немає композицій</string>
+    <string name="insights_no_history_in_period">За цей період немає історії прослуховування.</string>
+    <string name="library_downloads_empty_hint">Підключіться до інтернету, відкрийте меню композиції, доступної для завантаження, і виберіть %1$s.</string>
 </resources>

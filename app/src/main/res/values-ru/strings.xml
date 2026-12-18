@@ -713,4 +713,8 @@
         <item quantity="many">%d элементов</item>
         <item quantity="other">%d элемента</item>
     </plurals>
+    <string name="playback_interrupted">Воспроизведение прервано</string>
+    <string name="queue_no_upcoming">В очереди больше нет треков</string>
+    <string name="insights_no_history_in_period">За этот период нет истории прослушивания.</string>
+    <string name="library_downloads_empty_hint">Подключитесь к интернету, откройте меню трека, доступного для скачивания, и выберите %1$s.</string>
 </resources>

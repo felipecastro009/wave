@@ -693,4 +693,8 @@
         <item quantity="one">%d مورد</item>
         <item quantity="other">%d مورد</item>
     </plurals>
+    <string name="playback_interrupted">پخش قطع شد</string>
+    <string name="queue_no_upcoming">قطعهٔ دیگری در صف نیست</string>
+    <string name="insights_no_history_in_period">در این بازه سابقهٔ شنیداری وجود ندارد.</string>
+    <string name="library_downloads_empty_hint">وقتی به اینترنت وصل هستید، منوی قطعه‌ای را که امکان دانلود دارد باز کنید و %1$s را انتخاب کنید.</string>
 </resources>

@@ -713,4 +713,8 @@
         <item quantity="many">%d položky</item>
         <item quantity="other">%d položek</item>
     </plurals>
+    <string name="playback_interrupted">Přehrávání bylo přerušeno</string>
+    <string name="queue_no_upcoming">Ve frontě nejsou další skladby</string>
+    <string name="insights_no_history_in_period">V tomto období není žádná historie poslechu.</string>
+    <string name="library_downloads_empty_hint">Až budete online, otevřete nabídku skladby, kterou lze stáhnout, a vyberte %1$s.</string>
 </resources>

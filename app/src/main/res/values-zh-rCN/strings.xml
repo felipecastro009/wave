@@ -686,4 +686,8 @@
     <plurals name="library_item_count">
         <item quantity="other">%d 项</item>
     </plurals>
+    <string name="playback_interrupted">播放已中断</string>
+    <string name="queue_no_upcoming">队列中没有后续曲目</string>
+    <string name="insights_no_history_in_period">此时段没有收听记录。</string>
+    <string name="library_downloads_empty_hint">联网后，打开可下载曲目的菜单，然后选择%1$s。</string>
 </resources>

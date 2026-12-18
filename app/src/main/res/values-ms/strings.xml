@@ -686,4 +686,8 @@
     <plurals name="library_item_count">
         <item quantity="other">%d item</item>
     </plurals>
+    <string name="playback_interrupted">Main balik terganggu</string>
+    <string name="queue_no_upcoming">Tiada trek seterusnya dalam baris gilir</string>
+    <string name="insights_no_history_in_period">Tiada sejarah pendengaran dalam tempoh ini.</string>
+    <string name="library_downloads_empty_hint">Semasa dalam talian, buka menu trek yang boleh dimuat turun dan pilih %1$s.</string>
 </resources>

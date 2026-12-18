@@ -686,4 +686,8 @@
     <plurals name="library_item_count">
         <item quantity="other">%d item</item>
     </plurals>
+    <string name="playback_interrupted">Pemutaran terhenti</string>
+    <string name="queue_no_upcoming">Tidak ada lagu berikutnya dalam antrean</string>
+    <string name="insights_no_history_in_period">Tidak ada riwayat mendengarkan pada periode ini.</string>
+    <string name="library_downloads_empty_hint">Saat online, buka menu lagu yang dapat diunduh, lalu pilih %1$s.</string>
 </resources>

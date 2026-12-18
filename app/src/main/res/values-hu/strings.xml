@@ -693,4 +693,8 @@
         <item quantity="one">%d elem</item>
         <item quantity="other">%d elem</item>
     </plurals>
+    <string name="playback_interrupted">A lejátszás megszakadt</string>
+    <string name="queue_no_upcoming">Nincs több szám a lejátszási sorban</string>
+    <string name="insights_no_history_in_period">Ebben az időszakban nincs hallgatási előzmény.</string>
+    <string name="library_downloads_empty_hint">Ha online vagy, nyisd meg egy letölthető szám menüjét, és válaszd ezt: %1$s.</string>
 </resources>

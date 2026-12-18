@@ -693,4 +693,8 @@
         <item quantity="one">%d öğe</item>
         <item quantity="other">%d öğe</item>
     </plurals>
+    <string name="playback_interrupted">Oynatma kesintiye uğradı</string>
+    <string name="queue_no_upcoming">Sırada başka parça yok</string>
+    <string name="insights_no_history_in_period">Bu dönemde dinleme geçmişi yok.</string>
+    <string name="library_downloads_empty_hint">Çevrimiçiyken indirilebilen bir parçanın menüsünü açıp %1$s seçeneğini seç.</string>
 </resources>

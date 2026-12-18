@@ -703,4 +703,8 @@
         <item quantity="few">%d articole</item>
         <item quantity="other">%d de articole</item>
     </plurals>
+    <string name="playback_interrupted">Redare întreruptă</string>
+    <string name="queue_no_upcoming">Nu mai sunt melodii în coadă</string>
+    <string name="insights_no_history_in_period">Nu există istoric de ascultare pentru această perioadă.</string>
+    <string name="library_downloads_empty_hint">Când ești online, deschide meniul unei melodii care poate fi descărcată și alege %1$s.</string>
 </resources>

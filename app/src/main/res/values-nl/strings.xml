@@ -693,4 +693,8 @@
         <item quantity="one">%d item</item>
         <item quantity="other">%d items</item>
     </plurals>
+    <string name="playback_interrupted">Afspelen onderbroken</string>
+    <string name="queue_no_upcoming">Geen volgende nummers in de wachtrij</string>
+    <string name="insights_no_history_in_period">Geen luistergeschiedenis in deze periode.</string>
+    <string name="library_downloads_empty_hint">Open online het menu van een nummer dat je kunt downloaden en kies %1$s.</string>
 </resources>

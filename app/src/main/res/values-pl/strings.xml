@@ -713,4 +713,8 @@
         <item quantity="many">%d elementów</item>
         <item quantity="other">%d elementu</item>
     </plurals>
+    <string name="playback_interrupted">Odtwarzanie zostało przerwane</string>
+    <string name="queue_no_upcoming">Brak kolejnych utworów w kolejce</string>
+    <string name="insights_no_history_in_period">Brak historii słuchania w tym okresie.</string>
+    <string name="library_downloads_empty_hint">Po połączeniu z internetem otwórz menu utworu dostępnego do pobrania i wybierz %1$s.</string>
 </resources>

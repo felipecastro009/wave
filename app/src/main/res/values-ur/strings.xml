@@ -693,4 +693,8 @@
         <item quantity="one">%d آئٹم</item>
         <item quantity="other">%d آئٹمز</item>
     </plurals>
+    <string name="playback_interrupted">پلے بیک رک گیا</string>
+    <string name="queue_no_upcoming">قطار میں اگلا ٹریک نہیں ہے</string>
+    <string name="insights_no_history_in_period">اس مدت کے لیے سننے کی کوئی سرگزشت نہیں ہے۔</string>
+    <string name="library_downloads_empty_hint">آن لائن ہونے پر ڈاؤن لوڈ کے لیے دستیاب ٹریک کا مینو کھولیں اور %1$s منتخب کریں۔</string>
 </resources>

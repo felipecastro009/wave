@@ -686,4 +686,8 @@
     <plurals name="library_item_count">
         <item quantity="other">%d รายการ</item>
     </plurals>
+    <string name="playback_interrupted">การเล่นหยุดชะงัก</string>
+    <string name="queue_no_upcoming">ไม่มีเพลงถัดไปในคิว</string>
+    <string name="insights_no_history_in_period">ไม่มีประวัติการฟังในช่วงเวลานี้</string>
+    <string name="library_downloads_empty_hint">เมื่อออนไลน์ ให้เปิดเมนูของเพลงที่ดาวน์โหลดได้แล้วเลือก %1$s</string>
 </resources>

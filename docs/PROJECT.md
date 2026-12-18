@@ -8,6 +8,8 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ## Estado atual
 
+- **RC privada / idiomas:** os quatro textos novos de Insights, Player, Fila e Downloads têm recursos dedicados em todos os idiomas suportados. Preservado o marcador de posição que usa o nome localizado da ação de baixar. Falta revisão humana idiomática fora dos idiomas da matriz de QA.
+
 - **RC privada / empacotamento 26:** somente a variante isolada de avaliação `com.wave.music.rcintegrated` recebe versionCode 26. Pacote principal, versão pública e assinatura de publicação não mudam. Sem autorização de publicação.
 
 - **RC privada / Podcasts:** no destaque, o episódio vem antes do programa, que tem peso de texto secundário. Em retomada, uma única descrição de tempo restante acompanha a barra; o leitor de tela preserva o percentual pela semântica da barra mesmo sem duração conhecida. Não há alteração de layout das demais seções, fontes, reprodução ou downloads. Gate offline em fonte ampliada e RTL ainda pendente.

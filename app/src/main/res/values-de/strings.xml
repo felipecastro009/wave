@@ -693,4 +693,8 @@
         <item quantity="one">%d Eintrag</item>
         <item quantity="other">%d Einträge</item>
     </plurals>
+    <string name="playback_interrupted">Wiedergabe unterbrochen</string>
+    <string name="queue_no_upcoming">Keine weiteren Titel in der Warteschlange</string>
+    <string name="insights_no_history_in_period">Für diesen Zeitraum gibt es keinen Hörverlauf.</string>
+    <string name="library_downloads_empty_hint">Öffne online das Menü eines Titels, der sich herunterladen lässt, und wähle %1$s.</string>
 </resources>

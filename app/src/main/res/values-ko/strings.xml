@@ -686,4 +686,8 @@
     <plurals name="library_item_count">
         <item quantity="other">%d개</item>
     </plurals>
+    <string name="playback_interrupted">재생이 중단되었습니다</string>
+    <string name="queue_no_upcoming">대기열에 다음 곡이 없습니다</string>
+    <string name="insights_no_history_in_period">이 기간에 청취 기록이 없습니다.</string>
+    <string name="library_downloads_empty_hint">온라인에서 다운로드할 수 있는 곡의 메뉴를 열고 %1$s을 선택하세요.</string>
 </resources>

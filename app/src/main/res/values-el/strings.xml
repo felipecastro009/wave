@@ -693,4 +693,8 @@
         <item quantity="one">%d στοιχείο</item>
         <item quantity="other">%d στοιχεία</item>
     </plurals>
+    <string name="playback_interrupted">Η αναπαραγωγή διακόπηκε</string>
+    <string name="queue_no_upcoming">Δεν υπάρχουν άλλα κομμάτια στην ουρά</string>
+    <string name="insights_no_history_in_period">Δεν υπάρχει ιστορικό ακρόασης για αυτή την περίοδο.</string>
+    <string name="library_downloads_empty_hint">Όταν είσαι συνδεδεμένος στο διαδίκτυο, άνοιξε το μενού ενός κομματιού που επιτρέπει λήψη και επίλεξε %1$s.</string>
 </resources>

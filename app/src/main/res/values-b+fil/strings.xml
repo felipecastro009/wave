@@ -693,4 +693,8 @@
         <item quantity="one">%d item</item>
         <item quantity="other">%d item</item>
     </plurals>
+    <string name="playback_interrupted">Naputol ang pag-play</string>
+    <string name="queue_no_upcoming">Walang susunod na track sa pila</string>
+    <string name="insights_no_history_in_period">Walang kasaysayan ng pakikinig sa panahong ito.</string>
+    <string name="library_downloads_empty_hint">Kapag online, buksan ang menu ng track na maaaring i-download at piliin ang %1$s.</string>
 </resources>

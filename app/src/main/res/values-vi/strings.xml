@@ -686,4 +686,8 @@
     <plurals name="library_item_count">
         <item quantity="other">%d mục</item>
     </plurals>
+    <string name="playback_interrupted">Quá trình phát bị gián đoạn</string>
+    <string name="queue_no_upcoming">Không có bài hát tiếp theo trong hàng đợi</string>
+    <string name="insights_no_history_in_period">Không có lịch sử nghe trong khoảng thời gian này.</string>
+    <string name="library_downloads_empty_hint">Khi có kết nối mạng, mở trình đơn của bài hát có thể tải xuống rồi chọn %1$s.</string>
 </resources>

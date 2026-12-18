@@ -699,4 +699,8 @@
         <item quantity="one">%d elemento</item>
         <item quantity="other">%d elementos</item>
     </plurals>
+    <string name="playback_interrupted">Reproducción interrumpida</string>
+    <string name="queue_no_upcoming">No hay más canciones en la cola</string>
+    <string name="insights_no_history_in_period">No hay historial de escucha en este periodo.</string>
+    <string name="library_downloads_empty_hint">Con conexión, abre el menú de una canción que se pueda descargar y elige %1$s.</string>
 </resources>

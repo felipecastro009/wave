@@ -703,4 +703,8 @@
         <item quantity="two">%d פריטים</item>
         <item quantity="other">%d פריטים</item>
     </plurals>
+    <string name="playback_interrupted">ההפעלה הופסקה</string>
+    <string name="queue_no_upcoming">אין עוד רצועות בתור</string>
+    <string name="insights_no_history_in_period">אין היסטוריית האזנה בתקופה זו.</string>
+    <string name="library_downloads_empty_hint">כשיש חיבור לאינטרנט, יש לפתוח את התפריט של רצועה הזמינה להורדה ולבחור באפשרות %1$s.</string>
 </resources>

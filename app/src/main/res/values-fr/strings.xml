@@ -699,4 +699,8 @@
         <item quantity="one">%d élément</item>
         <item quantity="other">%d éléments</item>
     </plurals>
+    <string name="playback_interrupted">Lecture interrompue</string>
+    <string name="queue_no_upcoming">Aucun autre titre dans la file</string>
+    <string name="insights_no_history_in_period">Aucun historique d’écoute pour cette période.</string>
+    <string name="library_downloads_empty_hint">Une fois en ligne, ouvrez le menu d’un titre disponible au téléchargement et choisissez %1$s.</string>
 </resources>
