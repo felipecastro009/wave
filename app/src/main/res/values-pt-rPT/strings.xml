@@ -434,6 +434,7 @@
     <string name="insights_total_time">Tempo de escuta</string>
     <string name="insights_tracks_played">Faixas tocadas</string>
     <string name="insights_unique_artists">Artistas únicos</string>
+    <string name="insights_no_history_in_period">Sem histórico de reprodução neste período.</string>
     <string name="insights_peak_hour">Horário de pico</string>
     <string name="insights_activity_by_hour">Atividade por hora</string>
     <string name="insights_top_artists">Principais artistas</string>

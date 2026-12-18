@@ -28,6 +28,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
+internal fun ListeningInsightsSnapshot.peakHourDisplayRange(): String? {
+    if (playsByHourBucket.getOrElse(peakHourBucket) { 0 } <= 0) return null
+    fun hour(offset: Int) = ((peakHourBucket * 3 + offset) % 24).toString().padStart(2, '0') + "h"
+    return "${hour(0)}–${hour(3)}"
+}
+
+internal fun insightBucketBarRatio(count: Int, maxCount: Int): Float =
+    if (count <= 0) 0f else (count.toFloat() / maxCount.coerceAtLeast(1)).coerceIn(0.08f, 1f)
+
 /**
  * Editorial Listening Insights screen powered strictly by local Room `play_events` telemetry.
  * Styled natively in Wave's Warm Obsidian / Mistura palette with tabular numerals (`tnum`).
@@ -66,7 +75,7 @@ internal fun ListeningInsightsScreen(
     val hours = totalMinutes / 60
     val mins = totalMinutes % 60
     val totalFormatted = if (hours > 0) "${hours}h ${mins}m" else "${mins}m"
-    val peakHourLabel = "${(insights.peakHourBucket * 3).toString().padStart(2, '0')}h–${((insights.peakHourBucket * 3 + 3) % 24).toString().padStart(2, '0')}h"
+    val peakHourLabel = insights.peakHourDisplayRange()
     val bucketLabels = listOf("00h", "03h", "06h", "09h", "12h", "15h", "18h", "21h")
     val maxBucket = insights.playsByHourBucket.maxOrNull()?.coerceAtLeast(1) ?: 1
 
@@ -156,7 +165,7 @@ internal fun ListeningInsightsScreen(
                 )
                 InsightMetricCard(
                     label = stringResource(R.string.insights_peak_hour),
-                    value = peakHourLabel,
+                    value = peakHourLabel ?: "—",
                     cardBg = cardBg,
                     ink = ink,
                     muted = muted,
@@ -201,7 +210,10 @@ internal fun ListeningInsightsScreen(
                     color = ink,
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
                 )
-                Row(
+                if (peakHourLabel == null) {
+                    Text(stringResource(R.string.insights_no_history_in_period), color = muted,
+                        style = MaterialTheme.typography.bodyMedium)
+                } else Row(
                     Modifier
                         .fillMaxWidth()
                         .height(108.dp),
@@ -210,14 +222,14 @@ internal fun ListeningInsightsScreen(
                 ) {
                     for (i in 0 until 8) {
                         val count = insights.playsByHourBucket.getOrElse(i) { 0 }
-                        val ratio = (count.toFloat() / maxBucket.toFloat()).coerceIn(0.08f, 1f)
+                        val ratio = insightBucketBarRatio(count, maxBucket)
                         val isPeak = i == insights.peakHourBucket && count > 0
                         Column(
                             Modifier.weight(1f),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Bottom
                         ) {
-                            Box(
+                            if (ratio > 0f) Box(
                                 Modifier
                                     .fillMaxWidth(0.72f)
                                     .height((78f * ratio).dp)

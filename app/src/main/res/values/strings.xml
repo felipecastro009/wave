@@ -433,6 +433,7 @@
     <string name="insights_total_time">Listening time</string>
     <string name="insights_tracks_played">Tracks played</string>
     <string name="insights_unique_artists">Unique artists</string>
+    <string name="insights_no_history_in_period">No listening history in this period.</string>
     <string name="insights_peak_hour">Peak hour</string>
     <string name="insights_activity_by_hour">Activity by hour</string>
     <string name="insights_top_artists">Top artists</string>

@@ -8,6 +8,8 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ## Estado atual
 
+- **RC privada / Insights:** sem reproduções no período não há horário de pico nem barras de atividade. Um intervalo sem reproduções não gera barra artificial; contagens positivas baixas continuam visíveis. Regressão JVM adicionada para períodos vazios, atividade às 15h e fim de dia. Gate no APK ainda pendente.
+
 - **Mini player / alvo de seek:** Felipe aprovou reservar 48 dp (+14 dp no contêiner, +7 dp na linha relativa à arte), sem alterar cores, controles, artwork ou comportamento. No AVD sintético, 41,1 → 48 dp; nenhuma sobreposição e toques independentes em Pausar e na borda inferior do seek. As fixtures de layout 320 dp / fonte 1,5× usam player simulado na thread de UI; não são prova de TalkBack físico.
 
 - **Workspace e infraestrutura QA:** inventário e metodologia em WAVE_HOME, sem mover Git/worktrees ativos nem duplicar SDK ou chaves. Baseline local offline e estrutura L1–L4 verificadas; emulador API 30 reutilizado. Os laboratórios permanentes e a bateria noturna serão ampliados por evidência, sem depender do OPPO e sem considerar teste sintético uma aprovação física.
