@@ -51,14 +51,16 @@ internal object PlaybackServiceBridge {
     @Volatile private var sharedPlayer: ExoPlayer? = null
 
     // In-process instrumentation seam; not an intent, preference, or selectable runtime feature.
-    @field:OptIn(UnstableApi::class)
-    @Volatile private var qaPcmSink: TeeAudioProcessor.AudioBufferSink? = null
+    @OptIn(UnstableApi::class)
+    private object QaProbeSlot {
+        @Volatile var sink: TeeAudioProcessor.AudioBufferSink? = null
+    }
 
     @OptIn(UnstableApi::class)
     fun setQaPcmSink(context: Context, sink: TeeAudioProcessor.AudioBufferSink?) = synchronized(this) {
         check(BuildConfig.DEBUG && BuildConfig.QA_AUDIT && context.packageName == "com.wave.music.synctest")
         check(sharedPlayer == null)
-        qaPcmSink = sink
+        QaProbeSlot.sink = sink
     }
 
     @OptIn(UnstableApi::class)
@@ -72,7 +74,7 @@ internal object PlaybackServiceBridge {
                     enableFloatOutput: Boolean,
                     enableAudioTrackPlaybackParams: Boolean
                 ): androidx.media3.exoplayer.audio.AudioSink {
-                    val probe = if (BuildConfig.DEBUG && BuildConfig.QA_AUDIT) qaPcmSink else null
+                    val probe = if (BuildConfig.DEBUG && BuildConfig.QA_AUDIT) QaProbeSlot.sink else null
                     val processors: Array<AudioProcessor> = if (probe == null) {
                         arrayOf(ParametricEqProcessor.shared)
                     } else {
