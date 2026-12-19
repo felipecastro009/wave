@@ -5,8 +5,6 @@ This project adheres to [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
-## [v1.0.0-beta.10] - 2026-12-17
-
 - Keep the latest seek target during playback recovery and distinguish media transport failures from decoder and output failures.
 - Clarify the volume transition setting and separate detected audio input from unverified physical output.
 - Normalize known audio without amplifying tracks with missing loudness data.
