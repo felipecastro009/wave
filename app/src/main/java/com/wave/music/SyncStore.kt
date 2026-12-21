@@ -112,6 +112,30 @@ internal data class SyncMetaRow(
     val lastError: String? = null
 )
 
+internal const val SYNC_RESULT_UNKNOWN = "SYNC_RESULT_UNKNOWN"
+internal const val SYNC_AUTHORIZATION_INTERRUPTED = "AUTHORIZATION_INTERRUPTED"
+
+internal fun needsHoldAfterUncertainMutation(kind: String): Boolean =
+    kind == SyncKind.PLAYLIST_SYNC || kind == SyncKind.PLAYLIST_DELETE || kind == SyncKind.HISTORY
+
+internal suspend fun selectOwnedSyncRow(
+    auth: SyncSessionGrant,
+    stillAuthorized: () -> Boolean,
+    select: suspend (String) -> SyncOutboxRow?
+): SyncOutboxRow? {
+    if (!stillAuthorized()) return null
+    return select(auth.accountScope)?.takeIf { it.accountScope == auth.accountScope && stillAuthorized() }
+}
+
+internal fun ownsSyncPlaylist(row: SyncOutboxRow, link: PlaylistSyncRow): Boolean =
+    row.accountScope == link.accountScope && row.localPlaylistId == link.localPlaylistId &&
+        link.ownership in setOf(PlaylistOwnership.LOCAL, PlaylistOwnership.OWNED) &&
+        (row.remotePlaylistId == null || row.remotePlaylistId == link.remotePlaylistId)
+
+internal fun canDeleteSyncPlaylist(row: SyncOutboxRow, link: PlaylistSyncRow): Boolean =
+    ownsSyncPlaylist(row, link) && link.ownership == PlaylistOwnership.OWNED &&
+        !row.remotePlaylistId.isNullOrBlank()
+
 @Dao
 internal abstract class SyncDao {
     @Insert
@@ -119,6 +143,9 @@ internal abstract class SyncDao {
 
     @Update
     abstract suspend fun updateOutbox(row: SyncOutboxRow)
+
+    @Query("SELECT EXISTS(SELECT 1 FROM sync_outbox WHERE accountScope = :scope AND lastError IN ('SYNC_RESULT_UNKNOWN','AUTHORIZATION_INTERRUPTED') AND ((:localId > 0 AND localPlaylistId = :localId AND kind IN ('playlist_sync','playlist_delete')) OR (:localId = 0 AND kind = 'history' AND targetId = :target)))")
+    abstract suspend fun hasSafetyHold(scope: String, localId: Long, target: String): Boolean
 
     @Query("SELECT * FROM sync_outbox WHERE id = :id")
     abstract suspend fun outboxById(id: Long): SyncOutboxRow?
@@ -132,6 +159,9 @@ internal abstract class SyncDao {
     @Query("SELECT * FROM sync_outbox WHERE accountScope = :scope AND state IN ('PENDING','RETRY') AND nextAttemptAtMs <= :now ORDER BY id LIMIT 1")
     abstract suspend fun nextDue(scope: String, now: Long): SyncOutboxRow?
 
+    @Query("SELECT * FROM sync_outbox WHERE accountScope = :scope AND state = 'INFLIGHT' ORDER BY id")
+    abstract suspend fun abandonedClaims(scope: String): List<SyncOutboxRow>
+
     @Query("SELECT * FROM sync_outbox WHERE accountScope = :scope AND state NOT IN ('DONE','CANCELLED') ORDER BY id")
     abstract fun observePending(scope: String): Flow<List<SyncOutboxRow>>
 
@@ -141,20 +171,26 @@ internal abstract class SyncDao {
     @Query("DELETE FROM sync_outbox WHERE accountScope = :scope AND kind = :kind AND state IN ('PENDING','RETRY','WAITING_CONNECTION')")
     abstract suspend fun cancelPendingKind(scope: String, kind: String)
 
-    @Query("DELETE FROM sync_outbox WHERE accountScope = :scope AND kind = :kind AND state != 'INFLIGHT'")
+    @Query("DELETE FROM sync_outbox WHERE accountScope = :scope AND kind = :kind AND state != 'INFLIGHT' AND (lastError IS NULL OR lastError NOT IN ('SYNC_RESULT_UNKNOWN','AUTHORIZATION_INTERRUPTED'))")
     abstract suspend fun cancelKind(scope: String, kind: String)
 
     @Query("SELECT * FROM sync_outbox WHERE accountScope = :scope AND kind = :kind AND targetId = :target AND state IN ('PENDING','RETRY','WAITING_CONNECTION') LIMIT 1")
     abstract suspend fun pendingFor(scope: String, kind: String, target: String): SyncOutboxRow?
 
-    @Query("DELETE FROM sync_outbox WHERE accountScope = :scope AND localPlaylistId = :localId AND kind = 'playlist_sync'")
+    @Query("DELETE FROM sync_outbox WHERE accountScope = :scope AND localPlaylistId = :localId AND kind = 'playlist_sync' AND (lastError IS NULL OR lastError NOT IN ('SYNC_RESULT_UNKNOWN','AUTHORIZATION_INTERRUPTED'))")
     abstract suspend fun clearPlaylistSync(scope: String, localId: Long)
 
-    @Query("DELETE FROM sync_outbox WHERE accountScope = :scope AND localPlaylistId = :localId AND kind = 'playlist_sync' AND state != 'INFLIGHT'")
+    @Query("DELETE FROM sync_outbox WHERE accountScope = :scope AND localPlaylistId = :localId AND kind = 'playlist_sync' AND state != 'INFLIGHT' AND (lastError IS NULL OR lastError NOT IN ('SYNC_RESULT_UNKNOWN','AUTHORIZATION_INTERRUPTED'))")
     abstract suspend fun cancelPlaylistSync(scope: String, localId: Long)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract suspend fun putLink(row: PlaylistSyncRow)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    abstract suspend fun putNewLink(row: PlaylistSyncRow): Long
+
+    @Query("DELETE FROM playlist_sync WHERE localPlaylistId = :id AND accountScope = :scope")
+    abstract suspend fun deleteOwnedLink(id: Long, scope: String)
 
     @Query("SELECT * FROM playlist_sync WHERE localPlaylistId = :id")
     abstract suspend fun link(id: Long): PlaylistSyncRow?
@@ -195,7 +231,7 @@ internal abstract class SyncDao {
     @Query("SELECT COUNT(*) FROM sync_outbox WHERE accountScope = :scope AND state NOT IN ('DONE','CANCELLED')")
     abstract suspend fun countPending(scope: String): Int
 
-    @Query("UPDATE sync_outbox SET state = 'PENDING', nextAttemptAtMs = :now, lastError = NULL WHERE accountScope = :scope AND state IN ('FAILED','WAITING_CONNECTION','RETRY')")
+    @Query("UPDATE sync_outbox SET state = 'PENDING', nextAttemptAtMs = :now, lastError = NULL WHERE accountScope = :scope AND state IN ('FAILED','WAITING_CONNECTION','RETRY') AND (lastError IS NULL OR lastError != 'PLAYLIST_OWNERSHIP_UNVERIFIED')")
     abstract suspend fun retryAll(scope: String, now: Long)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)

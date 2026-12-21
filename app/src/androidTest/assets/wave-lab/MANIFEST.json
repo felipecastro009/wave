@@ -1,0 +1,12 @@
+{
+  "origin": "Wave Audio Lab, fully programmatic synthetic PCM and Opus silence",
+  "sourceSampleRate": 48000,
+  "channels": 1,
+  "nominalFrames": 24000,
+  "files": {
+    "seam-control-mono-48000.wav": "3684806b76f7d70eb63ff4c6a6611bb3343e54e62c875a89f0d674ebb1c61a2c",
+    "seam-control.flac": "f93dee249f03fe66d08f1cc2d25e0af564b541f1fce48f8d0425db542526bf37",
+    "seam-control.m4a": "2a0f06354c77528c822f276cdc3d5c7886b6a6cfd8513c713a06ab5d73ae9e58",
+    "opus-silence-48000.opus": "0a8046a131d7abc287d2de324e2a08ba0dc4e4b1c1b2cae4058689184e26e2eb"
+  }
+}

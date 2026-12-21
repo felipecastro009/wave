@@ -7,4 +7,6 @@
     <string name="ytm_sign_out">Logga ut</string>
     <string name="ytm_signed_in">Session aktiv på den här enheten</string>
     <string name="ytm_signed_out">Anonymt läge</string>
+    <string name="account_logout_title">Logga ut från YouTube Music?</string>
+    <string name="account_logout_body">Wave slutar synkronisera det här kontot på den här enheten. Du kan logga in igen.</string>
 </resources>

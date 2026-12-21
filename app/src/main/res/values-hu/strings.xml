@@ -1,4 +1,34 @@
 <resources>
+    <string name="ai_status_configure">Set up</string>
+    <string name="ai_status_configured">Configured</string>
+    <string name="audio_sources_badge_requires_key">Requires key</string>
+    <string name="badge_live">Live</string>
+    <string name="badge_mix">Mix</string>
+    <string name="dock_tap_retry">Koppints az újrapróbálkozáshoz</string>
+    <string name="insights_clear_history_confirm">Delete history</string>
+    <string name="insights_clear_history_message">This removes local listening history, your taste profile and insights. This can’t be undone.</string>
+    <string name="insights_clear_history_title">Delete listening history?</string>
+    <string name="insights_explore_music">Explore music</string>
+    <string name="library_bring_collection_body">Sign in to sync your playlists or create a local playlist on this device.</string>
+    <string name="library_bring_collection_title">Bring your collection to Wave</string>
+    <string name="library_connect_account">Connect account</string>
+    <string name="library_create_local">Create local</string>
+    <string name="library_local_formats">FLAC · OPUS · MP3</string>
+    <string name="paste_link">Paste link</string>
+    <string name="player_sound_pill">Sound</string>
+    <string name="queue_save_playlist">Save as playlist</string>
+    <string name="queue_save_playlist_title">Save queue as playlist</string>
+    <string name="queue_up_next_title">Up next</string>
+    <string name="read_more">Read more</string>
+    <string name="search_genres_title">Genres</string>
+    <string name="search_moods_title">Moods</string>
+    <string name="settings_dynamic_colors">Dynamic colors</string>
+    <string name="settings_dynamic_colors_desc">Extract a palette from the cover across the app</string>
+    <string name="state_offline_body">Connect to the internet or listen to your downloads.</string>
+    <string name="state_offline_title">You’re offline</string>
+    <string name="state_open_downloads">Open Downloads</string>
+    <string name="state_skip">Skip</string>
+    <string name="state_track_unavailable_body">This track can’t be played right now.</string>
     <string name="nav_home">Kezdőlap</string>
     <string name="nav_search">Keresés</string>
     <string name="nav_library">Könyvtár</string>
@@ -216,10 +246,10 @@
     <string name="onboarding_feat_home_desc">Rendezd át vagy rejtsd el a szekciókat, és tartsd a kedvenc rádióidat pontosan ott, ahol hagytad őket.</string>
     <string name="onboarding_feat_podcasts_title">Podcastok, élő várólista &amp; helyi lejátszási listák</string>
     <string name="onboarding_feat_podcasts_desc">Folytasd az epizódokat onnan, ahol megállítottad, állítsd be a lejátszási sebességet, és rendszerezd a könyvtárad.</string>
-    <string name="onboarding_eyebrow_setup">02 · ELSŐ BEÁLLÍTÁS</string>
+    <string name="onboarding_eyebrow_setup">ELSŐ BEÁLLÍTÁS</string>
     <string name="onboarding_setup_title">Alakítsd a saját ízlésedre.</string>
     <string name="onboarding_setup_body">Válaszd ki a vizuális megjelenést és a nyelvet. Ezeket bármikor módosíthatod a Beállításokban.</string>
-    <string name="onboarding_eyebrow_account">03 · YOUTUBE MUSIC-FIÓK</string>
+    <string name="onboarding_eyebrow_account">YOUTUBE MUSIC-FIÓK</string>
     <string name="onboarding_account_title">Kapcsold össze Google-fiókodat.</string>
     <string name="onboarding_account_body">Jelentkezz be a YouTube Music lejátszási listáid, kedvelt dalaid, hallgatási előzményeid, rádióid és követett podcastjaid szinkronizálásához. Teljesen opcionális — fiók nélkül is böngészhetsz.</string>
     <string name="onboarding_connect_google">Google-fiók összekapcsolása</string>
@@ -337,8 +367,8 @@
     <string name="done">Kész</string>
     <string name="offline_download_all">Összes letöltése offline</string>
     <string name="offline_all_downloaded">Minden szám elérhető offline</string>
-    <string name="settings_crossfade">Átúsztatás</string>
-    <string name="settings_crossfade_desc">Simább hangerő-átmenet a számok között</string>
+    <string name="settings_crossfade">Hangerő-átmenet</string>
+    <string name="settings_crossfade_desc">A hangerő a szám végén csökken, a következő szám elején pedig nő.</string>
     <string name="settings_offline_only">Offline mód</string>
     <string name="settings_offline_only_desc">Csak letöltött számok lejátszása adatforgalom nélkül</string>
     <string name="library_offline_only_banner">Az offline mód be van kapcsolva · Csak letöltött számok lejátszása</string>
@@ -451,6 +481,7 @@
     <string name="sync_status_waiting">Várakozás a csatlakozásra</string>
     <string name="sync_status_pending">Függőben lévő változtatások</string>
     <string name="sync_status_expired">A munkamenet lejárt</string>
+    <string name="sync_status_reauth_required">A szinkronizáláshoz jelentkezz be újra</string>
     <string name="sync_status_partial">Részleges meghibásodás</string>
     <string name="sync_status_conflict">Konfliktus észlelve</string>
     <string name="sync_now">Szinkronizálás most</string>
@@ -504,7 +535,7 @@
     <string name="sync_preview_ready_title">Könyvtára készen áll a szinkronizálásra</string>
     <string name="sync_preview_activate">Szinkronizálás engedélyezése</string>
     <string name="sync_preview_keep_local">Tartsa helyben a könyvtárat</string>
-    <string name="onboarding_eyebrow_sync">04 · KÖNYVTÁR SZINK</string>
+    <string name="onboarding_eyebrow_sync">KÖNYVTÁR SZINK</string>
     <string name="onboarding_sync_title">Szinkronizálja könyvtárát</string>
     <string name="onboarding_sync_body">Tartsa naprakészen dalait, lejátszási listáit, albumait és előadóit a Wave és a YouTube Music között.</string>
     <string name="onboarding_sync_auto">Automatikus szinkronizálás</string>
@@ -660,4 +691,59 @@
     <string name="audio_info_reason">Indoklás</string>
     <string name="audio_reason_no_lossless">A megtekintett forrásokban nem található veszteségmentes verzió.</string>
     <string name="audio_reason_provider">Egy forrás meghibásodott, vagy hozzáférési hibát jelzett.</string>
+    <string name="audio_info_source_only">Bemeneti formátum. A fizikai hangkimenet nincs ellenőrizve.</string>
+    <item type="string" name="onboarding_save_preferences">@string/scrobbling_save</item>
+    <string name="catalog_notice_offline">Nincs internetkapcsolat</string>
+    <string name="catalog_notice_offline_mode">Az offline mód be van kapcsolva</string>
+    <string name="catalog_notice_podcast_empty">Még nincsenek megjeleníthető műsorok</string>
+    <string name="catalog_notice_podcast_error">A műsorok betöltése nem sikerült</string>
+    <string name="catalog_notice_podcast_offline">Új műsorok betöltéséhez csatlakozz az internethez. A mentett epizódok továbbra is megjelenhetnek itt.</string>
+    <string name="catalog_notice_podcast_retry">Próbáld meg egy kis idő múlva újra betölteni a podcastcsatornát.</string>
+    <string name="catalog_notice_search_error">A keresés átmenetileg nem érhető el</string>
+    <string name="catalog_notice_search_offline">Az online katalógusban való kereséshez csatlakozz az internethez. A mentett zenéid továbbra is a könyvtáradban vannak.</string>
+    <string name="catalog_notice_search_retry">Az online találatok betöltése nem sikerült. Próbáld újra egy kis idő múlva.</string>
+    <string name="rc_continue_without_sync">Folytatás szinkronizálás nélkül</string>
+    <string name="rc_lab_a">Helyi hangminta A</string>
+    <string name="rc_lab_album">Helyi RC1-hangminták</string>
+    <string name="rc_lab_b">Helyi hangminta B</string>
+    <string name="rc_lab_changed">A kiválasztás vagy a beállítások megváltoztak. Koppints az újrakezdéshez.</string>
+    <string name="rc_lab_count">RC1 Felfedezés rádió. Zeneszámok száma: %1$d.</string>
+    <string name="rc_lab_discovery">RC1 Felfedezés</string>
+    <string name="rc_lab_dsp">Kapcsold ki az átkeverést, a hangszínszabályzót, a normalizálást, a csend átugrását, a véletlen sorrendet és az ismétlést.</string>
+    <string name="rc_lab_empty">Nem található zeneszám. Próbálj ki másik előadót.</string>
+    <string name="rc_lab_error">A helyi hangmintákat nem sikerült előkészíteni.</string>
+    <string name="rc_lab_generating">RC1 Felfedezés létrehozása Gemini nélkül…</string>
+    <string name="rc_lab_local">Két helyi hangminta lejátszása</string>
+    <string name="rc_lab_radio">RC1 Felfedezés rádió létrehozása</string>
+    <string name="rc_lab_seed">A rádió létrehozása előtt játssz le online egy számot a YouTube Music kínálatából.</string>
+    <string name="rc_lab_title">RC1-labor</string>
+    <string name="rc_lab_wait">Helyi hangminták (A → B): hagyd végigjátszódni az elsőt anélkül, hogy hozzáérnél a vezérlőkhöz.</string>
+    <string name="rc_leave_unchanged">Kilépés módosítás nélkül</string>
+    <plurals name="library_item_count">
+        <item quantity="one">%d elem</item>
+        <item quantity="other">%d elem</item>
+    </plurals>
+    <string name="playback_interrupted">A lejátszás megszakadt</string>
+    <string name="queue_no_upcoming">Nincs több szám a lejátszási sorban</string>
+    <string name="insights_no_history_in_period">Ebben az időszakban nincs hallgatási előzmény.</string>
+    <string name="library_downloads_empty_hint">Ha online vagy, nyisd meg egy letölthető szám menüjét, és válaszd ezt: %1$s.</string>
+
+    <string name="settings_account">Fiók</string>
+    <string name="settings_privacy">Adatvédelem</string>
+    <string name="settings_sync_backup">Szinkronizálás és biztonsági mentés</string>
+    <string name="sync_backup_local_title">Helyi mentés (fiók nélkül is működik)</string>
+    <string name="library_new">Új</string>
+    <plurals name="library_downloads_summary">
+        <item quantity="one">%1$d szám · %2$s offline</item>
+        <item quantity="many">%1$d szám · %2$s offline</item>
+        <item quantity="other">%1$d szám · %2$s offline</item>
+    </plurals>
+    <plurals name="library_liked_count">
+        <item quantity="one">Kitűzve · %1$d szám</item>
+        <item quantity="many">Kitűzve · %1$d szám</item>
+        <item quantity="other">Kitűzve · %1$d szám</item>
+    </plurals>
+    <string name="podcasts_discover">Felfedezés</string>
+    <string name="podcasts_details">Részletek</string>
+    <string name="podcasts_more_in_progress">Még %1$d folyamatban</string>
 </resources>

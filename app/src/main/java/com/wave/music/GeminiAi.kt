@@ -157,6 +157,14 @@ internal data class AiPodcastSummary(
     val fromTranscript: Boolean = false
 )
 
+private class GeminiQaBlocked : java.io.IOException("Gemini is disabled in this evaluation build")
+
+// One fail-closed transport for model discovery, tests, generation, and every fallback.
+internal fun OkHttpClient.Builder.blockQaGemini(blocked: Boolean = BuildConfig.QA_BLOCK_GEMINI): OkHttpClient.Builder =
+    apply {
+        if (blocked) addInterceptor { throw GeminiQaBlocked() }
+    }
+
 /**
  * Lightweight, secure Gemini 2.5 Flash client over HTTPS (no redirects, API key sent only via x-goog-api-key header).
  */
@@ -172,6 +180,7 @@ internal object GeminiClient {
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
     private val http = OkHttpClient.Builder()
+        .blockQaGemini()
         .readTimeout(45, TimeUnit.SECONDS)
         .writeTimeout(20, TimeUnit.SECONDS)
         .callTimeout(60, TimeUnit.SECONDS)

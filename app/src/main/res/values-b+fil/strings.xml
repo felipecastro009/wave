@@ -1,4 +1,34 @@
 <resources>
+    <string name="ai_status_configure">Set up</string>
+    <string name="ai_status_configured">Configured</string>
+    <string name="audio_sources_badge_requires_key">Requires key</string>
+    <string name="badge_live">Live</string>
+    <string name="badge_mix">Mix</string>
+    <string name="dock_tap_retry">I-tap para subukang muli</string>
+    <string name="insights_clear_history_confirm">Delete history</string>
+    <string name="insights_clear_history_message">This removes local listening history, your taste profile and insights. This can’t be undone.</string>
+    <string name="insights_clear_history_title">Delete listening history?</string>
+    <string name="insights_explore_music">Explore music</string>
+    <string name="library_bring_collection_body">Sign in to sync your playlists or create a local playlist on this device.</string>
+    <string name="library_bring_collection_title">Bring your collection to Wave</string>
+    <string name="library_connect_account">Connect account</string>
+    <string name="library_create_local">Create local</string>
+    <string name="library_local_formats">FLAC · OPUS · MP3</string>
+    <string name="paste_link">Paste link</string>
+    <string name="player_sound_pill">Sound</string>
+    <string name="queue_save_playlist">Save as playlist</string>
+    <string name="queue_save_playlist_title">Save queue as playlist</string>
+    <string name="queue_up_next_title">Up next</string>
+    <string name="read_more">Read more</string>
+    <string name="search_genres_title">Genres</string>
+    <string name="search_moods_title">Moods</string>
+    <string name="settings_dynamic_colors">Dynamic colors</string>
+    <string name="settings_dynamic_colors_desc">Extract a palette from the cover across the app</string>
+    <string name="state_offline_body">Connect to the internet or listen to your downloads.</string>
+    <string name="state_offline_title">You’re offline</string>
+    <string name="state_open_downloads">Open Downloads</string>
+    <string name="state_skip">Skip</string>
+    <string name="state_track_unavailable_body">This track can’t be played right now.</string>
     <string name="nav_home">Tahanan</string>
     <string name="nav_search">Maghanap</string>
     <string name="nav_library">Aklatan</string>
@@ -216,10 +246,10 @@
     <string name="onboarding_feat_home_desc">Ayusin o itago ang mga seksyon at panatilihin ang mga paborito mong radyo kung saan mo sila iniwan.</string>
     <string name="onboarding_feat_podcasts_title">Mga podcast, live na pila at lokal na playlist</string>
     <string name="onboarding_feat_podcasts_desc">Ituloy ang mga episode kung saan ka huminto, ayusin ang bilis ng playback, at organisahin ang library mo.</string>
-    <string name="onboarding_eyebrow_setup">02 · UNANG SETUP</string>
+    <string name="onboarding_eyebrow_setup">UNANG SETUP</string>
     <string name="onboarding_setup_title">Gawin itong parang iyo.</string>
     <string name="onboarding_setup_body">Piliin ang visual na tema at wika mo. Puwede mo itong baguhin anumang oras sa Mga Setting.</string>
-    <string name="onboarding_eyebrow_account">03 · ACCOUNT SA YOUTUBE MUSIC</string>
+    <string name="onboarding_eyebrow_account">ACCOUNT SA YOUTUBE MUSIC</string>
     <string name="onboarding_account_title">Ikonekta ang iyong Google account.</string>
     <string name="onboarding_account_body">Mag-sign in para i-sync ang mga YouTube Music playlist, ni-like na kanta, kasaysayan ng pakikinig, radyo, at sinusundang podcast. Opsyonal lang — puwede ka ring mag-browse kahit walang account.</string>
     <string name="onboarding_connect_google">Ikonekta ang Google account</string>
@@ -337,8 +367,8 @@
     <string name="done">Tapos na</string>
     <string name="offline_download_all">I-download lahat para sa offline</string>
     <string name="offline_all_downloaded">Available na offline ang lahat ng kanta</string>
-    <string name="settings_crossfade">Crossfade</string>
-    <string name="settings_crossfade_desc">Makinis na paglipat ng volume sa pagitan ng mga kanta</string>
+    <string name="settings_crossfade">Transisyon ng volume</string>
+    <string name="settings_crossfade_desc">Unti-unting humihina ang tunog sa dulo ng track at lumalakas sa simula ng susunod.</string>
     <string name="settings_offline_only">Offline lamang</string>
     <string name="settings_offline_only_desc">I-play lang ang mga na-download na kanta nang hindi gumagamit ng data</string>
     <string name="library_offline_only_banner">Naka-on ang offline mode · Mga na-download na kanta lang ang nagpe-play</string>
@@ -451,6 +481,7 @@
     <string name="sync_status_waiting">Naghihintay ng koneksyon</string>
     <string name="sync_status_pending">Nakabinbing pagbabago</string>
     <string name="sync_status_expired">Nag-expire na ang session</string>
+    <string name="sync_status_reauth_required">Mag-sign in muli para mag-sync</string>
     <string name="sync_status_partial">Bahagyang kabiguan</string>
     <string name="sync_status_conflict">May nakitang salungatan</string>
     <string name="sync_now">I-sync ngayon</string>
@@ -504,7 +535,7 @@
     <string name="sync_preview_ready_title">Handa nang mag-sync ang iyong library</string>
     <string name="sync_preview_activate">Paganahin ang pag-sync</string>
     <string name="sync_preview_keep_local">Panatilihing lokal ang library</string>
-    <string name="onboarding_eyebrow_sync">04 · LIBRARY SYNC</string>
+    <string name="onboarding_eyebrow_sync">LIBRARY SYNC</string>
     <string name="onboarding_sync_title">I-sync ang iyong library</string>
     <string name="onboarding_sync_body">Panatilihing updated ang iyong mga kanta, playlist, album at artist sa pagitan ng Wave at YouTube Music.</string>
     <string name="onboarding_sync_auto">Awtomatikong pag-sync</string>
@@ -660,4 +691,59 @@
     <string name="audio_info_reason">Rason</string>
     <string name="audio_reason_no_lossless">Walang lossless na bersyon na natagpuan sa mga pinagkunan na kinonsulta.</string>
     <string name="audio_reason_provider">Nagkaproblema sa isang source o nagbalik ito ng error sa pag-access.</string>
+    <string name="audio_info_source_only">Input na format. Hindi nasuri ang aktuwal na audio output.</string>
+    <item type="string" name="onboarding_save_preferences">@string/scrobbling_save</item>
+    <string name="catalog_notice_offline">Offline ka</string>
+    <string name="catalog_notice_offline_mode">Naka-on ang offline mode</string>
+    <string name="catalog_notice_podcast_empty">Wala pang palabas na maipapakita</string>
+    <string name="catalog_notice_podcast_error">Hindi ma-load ang mga palabas</string>
+    <string name="catalog_notice_podcast_offline">Kumonekta para mag-load ng mga bagong palabas. Maaari pa ring lumitaw rito ang mga naka-save na episode.</string>
+    <string name="catalog_notice_podcast_retry">Subukang i-load ulit ang podcast feed pagkaraan ng ilang sandali.</string>
+    <string name="catalog_notice_search_error">Pansamantalang hindi magagamit ang paghahanap</string>
+    <string name="catalog_notice_search_offline">Kumonekta para makapaghanap sa online na katalogo. Nasa aklatan pa rin ang naka-save mong musika.</string>
+    <string name="catalog_notice_search_retry">Hindi ma-load ang mga resulta mula sa internet. Subukan ulit pagkaraan ng ilang sandali.</string>
+    <string name="rc_continue_without_sync">Magpatuloy nang hindi nagsi-sync</string>
+    <string name="rc_lab_a">Lokal na sample A</string>
+    <string name="rc_lab_album">Mga lokal na sample ng RC1</string>
+    <string name="rc_lab_b">Lokal na sample B</string>
+    <string name="rc_lab_changed">Nagbago ang napili o ang mga setting. I-tap para magsimula ulit.</string>
+    <string name="rc_lab_count">RC1 Discovery radio. Bilang ng mga track: %1$d.</string>
+    <string name="rc_lab_discovery">RC1 Discovery</string>
+    <string name="rc_lab_dsp">I-off ang crossfade, equalizer, normalization, paglaktaw sa katahimikan, shuffle at repeat.</string>
+    <string name="rc_lab_empty">Walang nakitang track. Subukan ang ibang artist.</string>
+    <string name="rc_lab_error">Hindi maihanda ang mga lokal na sample.</string>
+    <string name="rc_lab_generating">Ginagawa ang RC1 Discovery nang walang Gemini…</string>
+    <string name="rc_lab_local">Magpatugtog ng dalawang lokal na sample</string>
+    <string name="rc_lab_radio">Gumawa ng RC1 Discovery radio</string>
+    <string name="rc_lab_seed">Magpatugtog muna ng track mula sa YouTube Music habang online bago gawin ang radyo.</string>
+    <string name="rc_lab_title">RC1 Lab</string>
+    <string name="rc_lab_wait">Mga lokal na sample A → B: hayaang matapos ang una nang hindi ginagalaw ang mga kontrol.</string>
+    <string name="rc_leave_unchanged">Lumabas nang walang binabago</string>
+    <plurals name="library_item_count">
+        <item quantity="one">%d item</item>
+        <item quantity="other">%d item</item>
+    </plurals>
+    <string name="playback_interrupted">Naputol ang pag-play</string>
+    <string name="queue_no_upcoming">Walang susunod na track sa pila</string>
+    <string name="insights_no_history_in_period">Walang kasaysayan ng pakikinig sa panahong ito.</string>
+    <string name="library_downloads_empty_hint">Kapag online, buksan ang menu ng track na maaaring i-download at piliin ang %1$s.</string>
+
+    <string name="settings_account">Account</string>
+    <string name="settings_privacy">Privacy</string>
+    <string name="settings_sync_backup">Sync at backup</string>
+    <string name="sync_backup_local_title">Lokal na backup (gumagana kahit walang account)</string>
+    <string name="library_new">Bago</string>
+    <plurals name="library_downloads_summary">
+        <item quantity="one">%1$d track · %2$s offline</item>
+        <item quantity="many">%1$d mga track · %2$s offline</item>
+        <item quantity="other">%1$d mga track · %2$s offline</item>
+    </plurals>
+    <plurals name="library_liked_count">
+        <item quantity="one">Naka-pin · %1$d track</item>
+        <item quantity="many">Naka-pin · %1$d mga track</item>
+        <item quantity="other">Naka-pin · %1$d mga track</item>
+    </plurals>
+    <string name="podcasts_discover">Tumuklas</string>
+    <string name="podcasts_details">Mga detalye</string>
+    <string name="podcasts_more_in_progress">%1$d pang isinasagawa</string>
 </resources>

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DragIndicator
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.ui.graphics.Color
@@ -432,7 +433,8 @@ internal fun CollectionActions(
     isSaved: Boolean = false,
     onSave: (() -> Unit)? = null,
     source: PlayingFrom? = null,
-    loadAll: (suspend () -> CollectionLoadResult)? = null
+    loadAll: (suspend () -> CollectionLoadResult)? = null,
+    onSaveCopy: (() -> Unit)? = null
 ) {
     val actionScope = rememberCoroutineScope()
     var loadingAll by remember { mutableStateOf(false) }
@@ -533,6 +535,16 @@ internal fun CollectionActions(
                         onClick = {
                             menu = false
                             withAll { all -> all.forEach { model.enqueue(it.track) } }
+                        }
+                    )
+                    if (onSaveCopy != null) DropdownMenuItem(
+                        text = { Text(stringResource(R.string.sync_playlist_save_copy), color = colors.ink) },
+                        leadingIcon = {
+                            Icon(Icons.Default.Add, null, Modifier.size(18.dp), tint = colors.ink)
+                        },
+                        onClick = {
+                            menu = false
+                            onSaveCopy()
                         }
                     )
                 }
@@ -649,14 +661,9 @@ internal fun RemotePlaylistScreen(
                     isSaved = saveKey in saved,
                     onSave = { model.save(saveKey, remoteId = id.takeIf { it.startsWith("MPRE") || it.startsWith("OLAK5uy_") }) },
                     source = source,
-                    loadAll = if (cursor != null) loadAllEntries else null
-                )
-            }
-            if (!album) item {
-                TextButton(
-                    enabled = !savingCopy && entries.isNotEmpty(),
-                    onClick = {
-                        if (!savingCopy) {
+                    loadAll = if (cursor != null) loadAllEntries else null,
+                    onSaveCopy = if (!album) ({
+                        if (!savingCopy && entries.isNotEmpty()) {
                             savingCopy = true
                             saveScope.launch {
                                 try {
@@ -670,9 +677,8 @@ internal fun RemotePlaylistScreen(
                                 }
                             }
                         }
-                    },
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) { Text(stringResource(R.string.sync_playlist_save_copy)) }
+                    }) else null
+                )
             }
             itemsIndexed(entries, key = { _, entry -> entry.id }) { index, entry ->
                 val active = entry.id == currentId

@@ -44,6 +44,7 @@ class StreamRecoveryTest {
         override var durationMs = 200_000L
         override var resumePositionMs = 0L
         override var failureHttpStatus = 0
+        override var failureStage = PlaybackFailureStage.MediaTransport
         override var failureWasRangeRequest = false
         override var failureRetryAfterMs: Long? = null
         override var failureOperationId = 0L
@@ -137,6 +138,144 @@ class StreamRecoveryTest {
             assertEquals("status $status", 1, calls)
             assertEquals("status $status", 7_000L, t.seeks.last())
         }
+    }
+
+    @Test fun outputErrorsDoNotReResolveRemoteMediaAndDecoderFailuresRetryInPlace() {
+        engine.playEntries(listOf(TrackEntry("e", track)))
+        transport.failureStage = PlaybackFailureStage.Output
+        transport.fail(0, 7_000L)
+        assertEquals(0, recoveries)
+        assertEquals(PlaybackPhase.Failed, engine.playback.value.phase)
+
+        val t = FakeTransport()
+        var decoderRecoveries = 0
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        val decoderEngine = TransportPlaybackEngine(
+            scope, SimulatedPlaybackEngine(scope, Catalog, { 0L }, { false }), t
+        ) { "https://a.googlevideo.com/v?c=IOS_MUSIC" }.also { e ->
+            e.decoderRetryDelayMs = { 0L }
+            e.recoveryDelayMs = { _, _, _ -> 0L }
+            e.recoverUri = { _, _, _ -> decoderRecoveries++; healthyReplacement }
+        }
+        decoderEngine.playEntries(listOf(TrackEntry("e", track)))
+        t.failureStage = PlaybackFailureStage.Decoder
+        t.fail(0, 7_000L)
+        assertEquals(0, decoderRecoveries)
+        assertEquals(PlaybackPhase.Playing, decoderEngine.playback.value.phase)
+        assertEquals(listOf("https://a.googlevideo.com/v?c=IOS_MUSIC", "https://a.googlevideo.com/v?c=IOS_MUSIC"), t.loads)
+        assertEquals(7_000L, t.seeks.last())
+        // Two in-place decoder replays, then the remote URL is not re-resolved.
+        t.fail(0, 7_000L)
+        assertEquals(PlaybackPhase.Playing, decoderEngine.playback.value.phase)
+        t.fail(0, 7_000L)
+        assertEquals(0, decoderRecoveries)
+        assertEquals(PlaybackPhase.Failed, decoderEngine.playback.value.phase)
+    }
+
+    @Test fun missingLocalFileFallsBackToRemoteReplacement() {
+        val t = FakeTransport()
+        var calls = 0
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        val e = TransportPlaybackEngine(scope, SimulatedPlaybackEngine(scope, Catalog, { 0L }, { false }), t) {
+            "file:///missing/${it.id}.wav"
+        }.also { engine ->
+            engine.recoveryDelayMs = { _, _, _ -> 0L }
+            engine.recoverUri = { _, _, _ -> calls++; healthyReplacement }
+        }
+        e.playEntries(listOf(TrackEntry("e", track)))
+        t.failureStage = PlaybackFailureStage.Unknown
+        t.failureHttpStatus = 0
+        t.fail(0, 5_000L)
+        assertEquals(1, calls)
+        assertEquals(healthyReplacement, t.loads.last())
+        assertEquals(5_000L, t.seeks.last())
+        assertEquals(PlaybackPhase.Playing, e.playback.value.phase)
+    }
+
+    @Test fun exhaustedFailureAdvancesToNextWhenQueueHasNext() {
+        val t = FakeTransport()
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        val e = TransportPlaybackEngine(scope, SimulatedPlaybackEngine(scope, Catalog, { 0L }, { false }), t) {
+            "https://fixtures.invalid/${it.id}"
+        }.also { engine ->
+            engine.recoveryDelayMs = { _, _, _ -> 0L }
+            engine.recoverUri = { _, _, _ -> null }
+        }
+        e.playEntries(listOf(TrackEntry("a", track), TrackEntry("b", otherTrack)))
+        t.fail(403, 0L)
+        assertEquals("b", e.playback.value.entryId)
+        assertEquals(otherTrack.id, e.playback.value.track.id)
+        assertEquals(PlaybackPhase.Playing, e.playback.value.phase)
+        assertEquals(2, t.loads.size)
+    }
+
+    @Test fun nonRecoverableFailureAdvancesWhenQueueHasNext() {
+        val t = FakeTransport()
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        val e = TransportPlaybackEngine(scope, SimulatedPlaybackEngine(scope, Catalog, { 0L }, { false }), t) {
+            "https://fixtures.invalid/${it.id}"
+        }.also { engine ->
+            engine.recoveryDelayMs = { _, _, _ -> 0L }
+            engine.recoverUri = { _, _, _ -> healthyReplacement }
+        }
+        e.playEntries(listOf(TrackEntry("a", track), TrackEntry("b", otherTrack)))
+        t.failureStage = PlaybackFailureStage.Output
+        t.failureHttpStatus = 0
+        t.fail(0, 0L)
+        assertEquals("b", e.playback.value.entryId)
+        assertEquals(PlaybackPhase.Playing, e.playback.value.phase)
+        assertEquals(2, t.loads.size)
+    }
+
+    @Test fun transientNetworkFailureRetriesInPlaceBeforeReResolving() {
+        val t = FakeTransport()
+        var networkRecoveries = 0
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        val e = TransportPlaybackEngine(scope, SimulatedPlaybackEngine(scope, Catalog, { 0L }, { false }), t) {
+            "https://a.googlevideo.com/v?c=IOS_MUSIC"
+        }.also { engine ->
+            engine.networkRetryDelayMs = { 0L }
+            engine.recoveryDelayMs = { _, _, _ -> 0L }
+            engine.recoverUri = { _, _, _ -> networkRecoveries++; healthyReplacement }
+        }
+        e.playEntries(listOf(TrackEntry("e", track)))
+        t.failureStage = PlaybackFailureStage.Network
+        t.failureHttpStatus = 0
+        t.fail(0, 12_000L)
+        assertEquals(0, networkRecoveries)
+        assertEquals(PlaybackPhase.Playing, e.playback.value.phase)
+        assertEquals(listOf("https://a.googlevideo.com/v?c=IOS_MUSIC", "https://a.googlevideo.com/v?c=IOS_MUSIC"), t.loads)
+        assertEquals(12_000L, t.seeks.last())
+        t.fail(0, 12_000L)
+        t.fail(0, 12_000L)
+        assertEquals(0, networkRecoveries)
+        assertEquals(4, t.loads.size)
+        // The fourth failure exhausts the in-place retries and only then re-resolves.
+        t.fail(0, 12_000L)
+        assertEquals(1, networkRecoveries)
+        assertEquals(healthyReplacement, t.loads.last())
+    }
+
+    @Test fun seekToZeroWhileReplacementIsResolvingWinsOverOldTransportPosition() {
+        val gate = CompletableDeferred<Unit>()
+        engine.recoverUri = { _, _, _ -> gate.await(); healthyReplacement }
+        engine.playEntries(listOf(TrackEntry("e", track)))
+        transport.fail(403, 42_000L)
+        engine.seek(0f)
+        transport.positionMs = 42_000L
+        engine.publishPosition()
+        gate.complete(Unit)
+        assertEquals(healthyReplacement, transport.loads.last())
+        assertEquals(0L, transport.positionMs)
+        assertTrue(transport.seeks.isEmpty())
+    }
+
+    @Test fun invalidResponse503HonorsLongRetryAfterWithoutRetrying() {
+        engine.playEntries(listOf(TrackEntry("e", track)))
+        transport.failureRetryAfterMs = 3_000L
+        transport.fail(503, 500L)
+        assertEquals(0, recoveries)
+        assertEquals(PlaybackPhase.Failed, engine.playback.value.phase)
     }
 
     @Test fun persistentResolutionFailureStopsAfterTwoAppRecoveries() {
@@ -291,6 +430,115 @@ class StreamRecoveryTest {
         assertFalse(t.loads.any { it == healthyReplacement })
     }
 
+    @Test fun newSelectionSeekUsesNewTrackDurationBeforeOldTransportIsReplaced() {
+        val gate = CompletableDeferred<Unit>()
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        val old = track.copy(seconds = 60)
+        val next = otherTrack.copy(seconds = 240)
+        transport.durationMs = 60_000L
+        val player = TransportPlaybackEngine(scope, SimulatedPlaybackEngine(scope, Catalog, { 0L }, { false }), transport) {
+            if (it.id == next.id) gate.await()
+            "https://fixtures.invalid/${it.id}"
+        }
+        player.playEntries(listOf(TrackEntry("a", old), TrackEntry("b", next)))
+        player.next()
+        player.seek(.50f)
+        assertTrue(transport.seeks.isEmpty())
+        transport.durationMs = 240_000L
+        gate.complete(Unit)
+        assertEquals(120_000L, transport.seeks.last())
+    }
+
+    @Test fun pauseAndResumeWhileNewSelectionResolvesDoesNotPlayOldTrackOrRestartResolution() {
+        val gate = CompletableDeferred<Unit>()
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        var newResolutions = 0
+        val player = TransportPlaybackEngine(scope, SimulatedPlaybackEngine(scope, Catalog, { 0L }, { false }), transport) {
+            if (it.id == otherTrack.id) {
+                newResolutions++
+                gate.await()
+            }
+            "https://fixtures.invalid/${it.id}"
+        }
+        player.playEntries(listOf(TrackEntry("a", track), TrackEntry("b", otherTrack)))
+        assertTrue(transport.playing)
+        player.next()
+        assertEquals("b", player.playback.value.entryId)
+        assertFalse(transport.playing)
+
+        player.toggle()
+        assertEquals(PlaybackPhase.Paused, player.playback.value.phase)
+        player.toggle()
+        assertEquals(PlaybackPhase.Playing, player.playback.value.phase)
+        assertFalse("A is still loaded, but B is selected", transport.playing)
+        assertEquals(1, newResolutions)
+
+        gate.complete(Unit)
+        assertEquals(listOf("https://fixtures.invalid/${track.id}", "https://fixtures.invalid/${otherTrack.id}"), transport.loads)
+        assertEquals(1, newResolutions)
+        assertTrue(transport.playing)
+    }
+
+    @Test fun previousWhileNewSelectionResolvesDoesNotReadOldTrackPosition() {
+        val gate = CompletableDeferred<Unit>()
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        val player = TransportPlaybackEngine(scope, SimulatedPlaybackEngine(scope, Catalog, { 0L }, { false }), transport) {
+            if (it.id == otherTrack.id) gate.await()
+            "https://fixtures.invalid/${it.id}"
+        }
+        player.playEntries(listOf(TrackEntry("a", track), TrackEntry("b", otherTrack)))
+        transport.positionMs = 10_000L
+        player.next()
+        assertEquals("b", player.playback.value.entryId)
+
+        player.previous()
+        assertEquals("a", player.playback.value.entryId)
+        assertEquals(0L, transport.positionMs)
+        assertTrue(transport.playing)
+        gate.complete(Unit)
+        assertEquals(listOf("https://fixtures.invalid/${track.id}"), transport.loads)
+    }
+
+    @Test fun relativeSeekDuringSelectionOnlyUsesSelectedTrackCoordinates() {
+        val gate = CompletableDeferred<Unit>()
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        val a = track.copy(seconds = 60)
+        val b = otherTrack.copy(seconds = 240)
+        transport.durationMs = 60_000L
+        val player = TransportPlaybackEngine(scope, SimulatedPlaybackEngine(scope, Catalog, { 0L }, { false }), transport) {
+            if (it.id == b.id) gate.await()
+            "https://fixtures.invalid/${it.id}"
+        }
+        player.playEntries(listOf(TrackEntry("a", a), TrackEntry("b", b)))
+        transport.positionMs = 30_000L
+        player.next()
+        val fraction = requireNotNull(player.relativeSeekFraction(12))
+        assertEquals(.05f, fraction, .0001f)
+        player.seek(fraction)
+        transport.durationMs = 240_000L
+        gate.complete(Unit)
+        assertEquals(12_000L, transport.seeks.last())
+    }
+
+    @Test fun previousDecoderFailureDoesNotFailNewSelectionWhileItsResolutionIsPending() {
+        val gate = CompletableDeferred<Unit>()
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        val player = TransportPlaybackEngine(scope, SimulatedPlaybackEngine(scope, Catalog, { 0L }, { false }), transport) {
+            if (it.id == otherTrack.id) gate.await()
+            "https://fixtures.invalid/${it.id}"
+        }
+        player.playEntries(listOf(TrackEntry("a", track), TrackEntry("b", otherTrack)))
+        player.next()
+        transport.failureOperationId = 1L
+        transport.failureStage = PlaybackFailureStage.Decoder
+        transport.onFailed()
+        assertEquals("b", player.playback.value.entryId)
+        assertEquals(PlaybackPhase.Playing, player.playback.value.phase)
+        gate.complete(Unit)
+        assertEquals(2, transport.loads.size)
+        assertEquals(PlaybackPhase.Playing, player.playback.value.phase)
+    }
+
     @Test fun staleFailureOperationIsIgnored() {
         engine.playEntries(listOf(TrackEntry("e", track)))
         val before = transport.loads.size
@@ -426,6 +674,8 @@ class StreamRecoveryTest {
     }
 
     @Test fun videoModeRecoversOnceKeepingPositionAndPlayState() {
+        val operations = mutableListOf<Pair<String, Long>>()
+        engine.onCurrentAudioOperation = { _, uri, op -> operations += uri to op }
         startVideo(v2)
         transport.fail(403, 42_000L)
         assertEquals(listOf(Triple(v2, 42_000L, true)), transport.videoLoads)
@@ -436,6 +686,8 @@ class StreamRecoveryTest {
         assertEquals("https://b.googlevideo.com/a?c=ANDROID_VR", transport.loads.last())
         assertEquals(43_000L, transport.seeks.last())
         assertEquals(1, fallbacks)
+        assertEquals(transport.loads.last(), operations.last().first)
+        assertTrue(operations.last().second > operations.first().second)
         assertEquals(PlaybackPhase.Playing, engine.playback.value.phase)
     }
 

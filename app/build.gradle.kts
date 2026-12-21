@@ -5,6 +5,12 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+androidComponents {
+    onVariants(selector().withBuildType("rcIntegrated")) { variant ->
+        variant.outputs.forEach { it.versionCode.set(27) }
+    }
+}
+
 android {
     namespace = "com.wave.music"
     compileSdk = 37
@@ -14,15 +20,17 @@ android {
         manifestPlaceholders["waveLabel"] = "Wave"
         minSdk = 26
         targetSdk = 36
-        versionCode = 18
-        versionName = "1.0.0-beta.9"
+        versionCode = 25
+        versionName = "1.0.0-beta.10"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("boolean", "MB_PILOT", "false")
         buildConfigField("String", "MB_USER_AGENT", "\"\"")
         buildConfigField("boolean", "REAL_PLAYBACK", "true")
         buildConfigField("boolean", "YTM_PILOT", "true")
         buildConfigField("boolean", "QA_BLOCK_MUZO", "false")
+        buildConfigField("boolean", "QA_BLOCK_GEMINI", "false")
         buildConfigField("boolean", "QA_AUDIT", "false")
+        buildConfigField("boolean", "RC_PRIVATE", "false")
         buildConfigField("boolean", "QA_FAULTS", "false")
     }
     buildFeatures { buildConfig = true }
@@ -77,13 +85,26 @@ android {
             matchingFallbacks += listOf("release")
             isProfileable = true
             buildConfigField("boolean", "QA_BLOCK_MUZO", "true")
+            buildConfigField("boolean", "QA_BLOCK_GEMINI", "true")
             buildConfigField("boolean", "QA_FAULTS", "true")
             val motionAudit = providers.environmentVariable("WAVE_QA_AUDIT").orElse("").get() == "1"
             buildConfigField("boolean", "QA_AUDIT", motionAudit.toString())
         }
+        create("rcIntegrated") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".rcintegrated"
+            versionNameSuffix = "-rc.1"
+            manifestPlaceholders["waveLabel"] = "Wave RC1 Privado"
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+            buildConfigField("boolean", "RC_PRIVATE", "true")
+            buildConfigField("boolean", "QA_BLOCK_MUZO", "true")
+            buildConfigField("boolean", "QA_BLOCK_GEMINI", "true")
+        }
         // MusicBrainz pilot (DEC-RAES-007) only in debug; the value is embedded in the debug APK and never printed.
         debug {
             buildConfigField("boolean", "QA_BLOCK_MUZO", "true")
+            buildConfigField("boolean", "QA_BLOCK_GEMINI", "true")
             buildConfigField("boolean", "QA_AUDIT", "true")
             buildConfigField("boolean", "QA_FAULTS", "true")
             if (providers.gradleProperty("waveSyncTest").orNull == "true") {
@@ -113,7 +134,15 @@ dependencies {
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.session)
     implementation(libs.media3.okhttp)
+    implementation(libs.media3.hls)
+    implementation(libs.media3.dash)
     implementation("com.github.teamnewpipe:NewPipeExtractor:v0.27.1")
+    // YouTube stream resolution: live client catalog + cipher/EJS + PoToken route.
+    implementation("com.github.MetrolistGroup.innertubex:innertubex-android:${libs.versions.innertubex.get()}")
+    implementation(libs.ktor.core)
+    implementation(libs.ktor.okhttp)
+    implementation(libs.ktor.negotiation)
+    implementation(libs.ktor.json)
     implementation(libs.okhttp)
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)

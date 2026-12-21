@@ -7,4 +7,6 @@
     <string name="ytm_sign_out">साइन आउट करें</string>
     <string name="ytm_signed_in">इस डिवाइस पर सत्र सक्रिय है</string>
     <string name="ytm_signed_out">अनाम मोड</string>
+    <string name="account_logout_title">YouTube Music से साइन आउट करें?</string>
+    <string name="account_logout_body">Wave इस डिवाइस पर इस खाते को सिंक करना बंद कर देगा। आप फिर से साइन इन कर सकते हैं।</string>
 </resources>

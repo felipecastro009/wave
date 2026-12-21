@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 import java.security.KeyStore
 import java.security.MessageDigest
 import javax.crypto.Cipher
@@ -70,7 +71,20 @@ interface SessionStore {
     fun readScope(): String? = null
     fun writeScope(scope: String) {}
     fun clearScope() {}
+
+    // Test stores may use their in-memory pair. Production overrides both methods with one encrypted record.
+    fun readOwned(): StoredYtmSession? = read()?.let { StoredYtmSession(it, readScope(), true) }
+    fun writeOwned(cookie: String, scope: String) {
+        writeScope(scope)
+        write(cookie)
+    }
 }
+
+/** Never use a data class: diagnostic toString must not contain a credential. */
+class StoredYtmSession(val cookie: String, val scope: String?, internal val scoped: Boolean)
+internal class SyncSessionGrant(val accountScope: String, internal val cookie: String)
+internal class SyncAuthorizationChanged : IOException("Sync authorization changed")
+
 
 /** Holds the YouTube Music session; [cookie] is null on the anonymous path (the default). */
 class YouTubeMusicSession(
@@ -85,6 +99,39 @@ class YouTubeMusicSession(
     private val lock = Any()
     @Volatile private var loaded = false
     @Volatile private var cached: String? = null
+    private var grant: SyncSessionGrant? = null
+    private val _syncAuthorized = MutableStateFlow(false)
+    internal val syncAuthorized = _syncAuthorized.asStateFlow()
+    private val activeSyncCalls = mutableSetOf<okhttp3.Call>()
+
+    internal fun syncAuthorization(): SyncSessionGrant? = synchronized(lock) { grant }
+
+    internal fun dispatchSync(
+        expected: SyncSessionGrant,
+        call: okhttp3.Call,
+        enqueue: () -> Unit
+    ) = synchronized(lock) {
+        if (grant !== expected) throw SyncAuthorizationChanged()
+        activeSyncCalls.add(call)
+        try {
+            enqueue()
+        } catch (e: Exception) {
+            activeSyncCalls.remove(call)
+            throw e
+        }
+    }
+
+    internal fun completeSync(call: okhttp3.Call) {
+        synchronized(lock) { activeSyncCalls.remove(call) }
+    }
+
+    private fun revokeSync() {
+        grant = null
+        _syncAuthorized.value = false
+        val calls = activeSyncCalls.toList()
+        activeSyncCalls.clear()
+        calls.forEach { it.cancel() }
+    }
     private val _signedIn = MutableStateFlow(false)
     val signedIn = _signedIn.asStateFlow()
 
@@ -102,78 +149,74 @@ class YouTubeMusicSession(
     @Volatile
     var onScopeChanged: (() -> Unit)? = null
 
-    private fun readPersisted(): Pair<String?, String> {
-        val cookie = runCatching { store.read() }.getOrNull()?.takeIf(::hasYtmSession)
-        if (cookie == null) return null to ANONYMOUS_CACHE_SCOPE
-        val scope = runCatching { store.readScope() }.getOrNull()?.takeIf { it.isNotBlank() }
-            ?: newScope().also { runCatching { store.writeScope(it) } }
-        return cookie to scope
+    // Called under the same lock as sign-in/out, including when startup is deferred to IO.
+    private fun hydrateFromStore() = synchronized(lock) {
+        if (loaded) return@synchronized
+        val stored = runCatching { store.readOwned() }.getOrNull()?.takeIf { hasYtmSession(it.cookie) }
+        val scope = stored?.scope?.takeIf { it.isNotBlank() && it != ANONYMOUS_CACHE_SCOPE }
+            ?: if (stored == null) ANONYMOUS_CACHE_SCOPE else newScope()
+        if (stored?.scoped == true && stored.scope == null) runCatching { store.writeOwned(stored.cookie, scope) }
+        publishSession(stored?.cookie, scope, owned = stored?.scoped == true)
     }
 
-    private fun hydrateFromStore() {
-        val (cookie, scope) = readPersisted()
-        synchronized(lock) {
-            if (loaded) return
-            applyPersisted(cookie, scope)
-        }
-    }
-
-    private fun applyPersisted(cookie: String?, scope: String) {
+    private fun publishSession(cookie: String?, scope: String, owned: Boolean) {
         cached = cookie
+        grant = if (cookie != null && owned && scope != ANONYMOUS_CACHE_SCOPE) SyncSessionGrant(scope, cookie) else null
+        _syncAuthorized.value = grant != null
         _signedIn.value = cookie != null
-        _cacheScope.value = if (cookie != null) scope else ANONYMOUS_CACHE_SCOPE
+        _cacheScope.value = scope
         loaded = true
     }
 
-    /**
-     * App startup uses this to keep the Keystore read off the main thread. Until it resolves the
-     * session is anonymous (never a stored-logout decision); no private request uses a wrong cookie.
-     */
+    /** Deferred startup reads the encrypted store off the main thread. */
     suspend fun loadDeferred() {
-        if (loaded) return
-        val (cookie, scope) = withContext(Dispatchers.IO) { readPersisted() }
-        synchronized(lock) {
-            if (loaded) return
-            applyPersisted(cookie, scope)
-        }
+        if (!loaded) withContext(Dispatchers.IO) { hydrateFromStore() }
     }
 
     fun cookie(): String? = cached
 
     /** Keeps [cookieHeader] only when it is a signed-in session; returns whether it was kept. */
-    fun signIn(cookieHeader: String?): Boolean {
-        if (cookieHeader == null || !hasYtmSession(cookieHeader)) return false
-        if (runCatching { store.write(cookieHeader) }.isFailure) return false
-        cached = cookieHeader
+    fun signIn(cookieHeader: String?): Boolean = synchronized(lock) {
+        if (cookieHeader == null || !hasYtmSession(cookieHeader)) return@synchronized false
         val scope = newScope()
-        runCatching { store.writeScope(scope) }
-        onScopeChanged?.invoke()
-        synchronized(lock) {
-            _cacheScope.value = scope
-            _signedIn.value = true
-            loaded = true
-        }
-        return true
-    }
-
-    /** Best-effort server-side logout on a background thread, then wipes the local session. */
-    fun signOut() {
-        cached?.let { cookie -> Thread { runCatching { serverLogout(cookie) } }.apply { isDaemon = true }.start() }
-        store.clear()
-        store.clearScope()
-        clearWebCookies()
+        if (runCatching { store.writeOwned(cookieHeader, scope) }.isFailure) return@synchronized false
+        revokeSync()
         cached = null
         onScopeChanged?.invoke()
-        synchronized(lock) {
-            _cacheScope.value = ANONYMOUS_CACHE_SCOPE
-            _signedIn.value = false
-            loaded = true
+        publishSession(cookieHeader, scope, owned = true)
+        true
+    }
+
+    /** Revokes local authorization before account owners are notified. */
+    fun signOut() {
+        val prior = synchronized(lock) {
+            val cookie = cached
+            revokeSync()
+            cached = null
+            runCatching { store.clear() }
+            runCatching { store.clearScope() }
+            onScopeChanged?.invoke()
+            publishSession(null, ANONYMOUS_CACHE_SCOPE, owned = false)
+            cookie
         }
+        clearWebCookies()
+        prior?.let { cookie -> Thread { runCatching { serverLogout(cookie) } }.apply { isDaemon = true }.start() }
     }
 
     private companion object {
         const val ANONYMOUS_CACHE_SCOPE = "anonymous"
     }
+}
+
+// UI and WorkManager run in the same app process; neither can keep an independently
+// hydrated sync lease alive after the other has changed the account.
+internal object WaveYtmSessions {
+    private var active: YouTubeMusicSession? = null
+
+    @Synchronized
+    fun get(dir: File): YouTubeMusicSession = active ?: YouTubeMusicSession(
+        KeystoreSessionStore(dir), ::clearWebSession, deferLoad = true
+    ).also { active = it }
 }
 
 /**
@@ -197,13 +240,14 @@ class KeystoreSessionStore(dir: File) : SessionStore {
             .apply { init(spec) }.generateKey()
     }
 
+    private val atomic = android.util.AtomicFile(file)
     @Synchronized
-    override fun read(): String? {
-        if (!file.exists()) return null
+    private fun readRecord(): String? {
+        if (!file.exists() && !File(file.path + ".bak").exists()) return null
         return runCatching {
-            val bytes = file.readBytes()
+            val bytes = atomic.readFully()
             if (bytes.size <= IV + GCM_TAG_BYTES) {
-                file.delete()
+                atomic.delete()
                 return null
             }
             val cipher = Cipher.getInstance(TRANSFORMATION)
@@ -215,34 +259,61 @@ class KeystoreSessionStore(dir: File) : SessionStore {
                 clear.fill(0)
             }
         }.getOrElse {
-            file.delete()
+            atomic.delete()
             null
         }
     }
 
     @Synchronized
-    override fun write(cookie: String) {
+    override fun read(): String? = readOwned()?.cookie
+
+    @Synchronized
+    override fun readOwned(): StoredYtmSession? {
+        val plaintext = readRecord() ?: return null
+        if (!plaintext.startsWith(OWNED_PREFIX)) {
+            // Legacy stored cookies remain usable for read/playback. Their former sidecar
+            // cannot prove an atomic owner, so no legacy outbox can dispatch from this lease.
+            return StoredYtmSession(plaintext, readScope(), false)
+        }
+        val body = plaintext.removePrefix(OWNED_PREFIX)
+        val scope = body.substringBefore('\n')
+        val cookie = body.substringAfter('\n', "")
+        return StoredYtmSession(cookie, scope, true).takeIf {
+            scope.isNotBlank() && scope != "anonymous" && hasYtmSession(cookie)
+        }
+    }
+
+    @Synchronized
+    override fun write(cookie: String) = writeRecord(cookie)
+
+    @Synchronized
+    override fun writeOwned(cookie: String, scope: String) {
+        require(scope.isNotBlank() && '\n' !in scope && scope != "anonymous")
+        writeRecord(OWNED_PREFIX + scope + "\n" + cookie)
+    }
+
+    private fun writeRecord(record: String) {
         val cipher = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, key()) }
-        val raw = cookie.toByteArray()
+        val raw = record.toByteArray()
         val payload = try {
             cipher.iv + cipher.doFinal(raw)
         } finally {
             raw.fill(0)
         }
-        val tmp = File(file.parentFile, "${file.name}.tmp")
+        val output = atomic.startWrite()
         try {
-            tmp.writeBytes(payload)
-            if (!tmp.renameTo(file)) {
-                file.writeBytes(payload)
-            }
-        } finally {
-            tmp.delete()
+            output.write(payload)
+            atomic.finishWrite(output)
+        } catch (e: Exception) {
+            atomic.failWrite(output)
+            throw e
         }
+        if (readRecord() != record) throw IOException("Session write not confirmed")
     }
 
     @Synchronized
     override fun clear() {
-        file.delete()
+        atomic.delete()
     }
 
     @Synchronized
@@ -261,6 +332,7 @@ class KeystoreSessionStore(dir: File) : SessionStore {
     }
 
     private companion object {
+        const val OWNED_PREFIX = "wave-owned-v2\n"
         const val ALIAS = "wave-ytm-session"
         const val TRANSFORMATION = "AES/GCM/NoPadding"
         const val IV = 12

@@ -21,7 +21,11 @@ class SignedOutSettingsAccessTest {
         val settings = File("src/main/java/com/wave/music/AppLanguages.kt").readText()
         val account = settings.substringAfter("item(\"account-card\")")
             .substringBefore("val appearanceIdx = nextIndex()")
-        assertTrue("sign-in remains available inside Settings", account.contains("if (isSignedIn) signOut() else signIn()"))
-        assertTrue(account.contains("R.string.ytm_sign_in"))
+        // Wiring guard only; SettingsAccountGateTest clicks the real rendered anonymous CTA.
+        val component = File("src/main/java/com/wave/music/SettingsAccountIdentity.kt").readText()
+        assertTrue(account.contains("SettingsAccountIdentity("))
+        assertTrue(account.contains("signIn = signIn, signOut = signOut"))
+        assertTrue(component.contains("if (signedIn) confirming = true else signIn()"))
+        assertTrue(component.contains("R.string.ytm_sign_in"))
     }
 }

@@ -17,6 +17,7 @@ internal enum class AudioSourceId(val key: String) {
     Downloads("downloads"),
     LocalFiles("local_files"),
     YouTubeMusic("youtube_music"),
+    Qobuz("qobuz"),
     MuzoData("muzo_data"),
     Palv("palv");
 
@@ -30,12 +31,14 @@ internal data class AudioSourceSettings(
         AudioSourceId.Downloads,
         AudioSourceId.LocalFiles,
         AudioSourceId.YouTubeMusic,
+        AudioSourceId.Qobuz,
         AudioSourceId.MuzoData
     ),
     val enabled: Set<AudioSourceId> = setOf(
         AudioSourceId.Downloads,
         AudioSourceId.LocalFiles,
-        AudioSourceId.YouTubeMusic
+        AudioSourceId.YouTubeMusic,
+        AudioSourceId.Qobuz
     ),
     val quality: PlaybackQualityPreference = PlaybackQualityPreference.Automatic,
     val losslessOnlyOnWifi: Boolean = true,
@@ -97,7 +100,18 @@ internal class AudioSourceSettingsStore(context: Context, prefsName: String = "a
         val storedEnabled = prefs.getStringSet("enabled", null)
             ?.mapNotNull(AudioSourceId::fromKey)
             ?.toSet()
-        val enabled = storedEnabled?.takeIf { it.isNotEmpty() }
+        val qobuzSeeded = prefs.getBoolean("qobuz_seeded_v1", false)
+        val migratedEnabled = if (storedEnabled != null && !qobuzSeeded) {
+            (storedEnabled + AudioSourceId.Qobuz).also {
+                prefs.edit()
+                    .putStringSet("enabled", it.mapTo(HashSet()) { id -> id.key })
+                    .putBoolean("qobuz_seeded_v1", true)
+                    .apply()
+            }
+        } else {
+            storedEnabled
+        }
+        val enabled = migratedEnabled?.takeIf { it.isNotEmpty() }
             ?: defaults.enabled.intersect(order.toSet())
         val safeEnabled = enabled.intersect(order.toSet())
         return AudioSourceSettings(
@@ -115,6 +129,7 @@ internal class AudioSourceSettingsStore(context: Context, prefsName: String = "a
         prefs.edit()
             .putString("order", settings.order.joinToString(",") { it.key })
             .putStringSet("enabled", settings.enabled.mapTo(HashSet()) { it.key })
+            .putBoolean("qobuz_seeded_v1", true)
             .putString("quality", settings.quality.key)
             .putBoolean("lossless_wifi", settings.losslessOnlyOnWifi)
             .putBoolean("allow_fallback", settings.allowFallback)
@@ -132,7 +147,8 @@ internal fun AudioSourceSettings.usableSourceIds(
     downloadsUsable: Boolean,
     localFilesUsable: Boolean,
     youtubeUsable: Boolean,
-    muzoConnected: Boolean
+    muzoConnected: Boolean,
+    qobuzUsable: Boolean = true
 ): List<AudioSourceId> = order.filter { id ->
     val source = registry.source(id) ?: return@filter false
     if (id !in enabled) return@filter false
@@ -141,6 +157,7 @@ internal fun AudioSourceSettings.usableSourceIds(
         AudioSourceId.Downloads -> downloadsUsable
         AudioSourceId.LocalFiles -> localFilesUsable
         AudioSourceId.YouTubeMusic -> youtubeUsable
+        AudioSourceId.Qobuz -> qobuzUsable
         AudioSourceId.MuzoData -> muzoConnected
         else -> true
     }

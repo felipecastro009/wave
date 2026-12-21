@@ -4,7 +4,9 @@
     <string name="ytm_login_finishing">Concluindo a entrada…</string>
     <string name="ytm_account">Conta do YouTube Music</string>
     <string name="ytm_sign_in">Entrar com Google</string>
-    <string name="ytm_sign_out">Sair</string>
+    <string name="ytm_sign_out">Sair da conta</string>
     <string name="ytm_signed_in">Sessão ativa neste aparelho</string>
     <string name="ytm_signed_out">Modo anônimo</string>
+    <string name="account_logout_title">Sair da conta do YouTube Music?</string>
+    <string name="account_logout_body">O Wave deixará de sincronizar esta conta neste aparelho. Você poderá entrar novamente.</string>
 </resources>

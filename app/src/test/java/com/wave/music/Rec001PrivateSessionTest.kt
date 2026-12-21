@@ -7,6 +7,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class Rec001PrivateSessionTest {
+    @Test fun privacyToggleBeforeFirstTrackOrAfterEndHasNoActiveListeningEntry() {
+        assertFalse(Playback(emptyList()).matchesActiveListeningSong(null))
+        assertFalse(Playback(emptyList(), phase = PlaybackPhase.Playing).matchesActiveListeningSong("0:queue:0"))
+        val playing = Playback(listOf(Catalog.tracks.first().copy(isPodcast = false)), phase = PlaybackPhase.Playing)
+        assertTrue(playing.matchesActiveListeningSong("0:queue:0"))
+        assertFalse(playing.copy(phase = PlaybackPhase.Ended).matchesActiveListeningSong("0:queue:0"))
+        assertFalse(playing.copy(entryIds = emptyList()).matchesActiveListeningSong("0:queue:0"))
+        assertFalse(playing.copy(queue = listOf(playing.track.copy(isPodcast = true))).matchesActiveListeningSong("0:queue:0"))
+    }
+
     private val record = Record("r", "Álbum", "Artista", "", ArtKey.Night)
     private val track = Track("ytm:a", "Faixa", record, 200, listOf("Artista"))
 

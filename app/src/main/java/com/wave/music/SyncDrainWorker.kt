@@ -25,26 +25,30 @@ internal class SyncDrainWorker(
 ) : CoroutineWorker(appContext, params) {
     override suspend fun doWork(): Result {
         val context = applicationContext
+        if (WaveOfflineNetwork.enabled || context.getSharedPreferences("home_preferences", 0)
+                .getBoolean("offline_only_mode", false)
+        ) return Result.retry()
         val legacyFavorites = context.getSharedPreferences("library", 0)
             .getStringSet(
                 "saved",
                 if (BuildConfig.YTM_PILOT) emptySet() else setOf("horizonte", "mostarda", "artist-acustico", "neon-0")
             ).orEmpty().map { typedLibraryKey(it, Catalog.records) }.toSet()
         val db = LocalLibrary.get(context, legacyFavorites)
-        val session = YouTubeMusicSession(KeystoreSessionStore(context.noBackupFilesDir), deferLoad = false)
-        if (!session.signedIn.value) return Result.success()
+        val session = WaveYtmSessions.get(context.noBackupFilesDir)
+        session.loadDeferred()
+        if (session.syncAuthorization() == null) return Result.success()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         val controller = SyncController(
             scope = scope,
             dao = db.syncDao(),
             accountScope = session.cacheScopeFlow,
             signedIn = session.signedIn,
-            autoSyncEnabled = {
-                SyncPreferences.autoDecision(context.getSharedPreferences("home_preferences", 0), session.cacheScope) == true
+            autoSyncEnabled = { account ->
+                SyncPreferences.autoDecision(context.getSharedPreferences("home_preferences", 0), account) == true
             },
-            cookie = { session.cookie() },
-            historyEnabled = {
-                SyncPreferences.historyEnabled(context.getSharedPreferences("home_preferences", 0), session.cacheScope)
+            session = session,
+            historyEnabled = { account ->
+                SyncPreferences.historyEnabled(context.getSharedPreferences("home_preferences", 0), account)
             }
         )
         return try {

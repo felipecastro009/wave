@@ -1,4 +1,34 @@
 <resources>
+    <string name="ai_status_configure">Set up</string>
+    <string name="ai_status_configured">Configured</string>
+    <string name="audio_sources_badge_requires_key">Requires key</string>
+    <string name="badge_live">Live</string>
+    <string name="badge_mix">Mix</string>
+    <string name="dock_tap_retry">फिर से कोशिश करने के लिए टैप करें</string>
+    <string name="insights_clear_history_confirm">Delete history</string>
+    <string name="insights_clear_history_message">This removes local listening history, your taste profile and insights. This can’t be undone.</string>
+    <string name="insights_clear_history_title">Delete listening history?</string>
+    <string name="insights_explore_music">Explore music</string>
+    <string name="library_bring_collection_body">Sign in to sync your playlists or create a local playlist on this device.</string>
+    <string name="library_bring_collection_title">Bring your collection to Wave</string>
+    <string name="library_connect_account">Connect account</string>
+    <string name="library_create_local">Create local</string>
+    <string name="library_local_formats">FLAC · OPUS · MP3</string>
+    <string name="paste_link">Paste link</string>
+    <string name="player_sound_pill">Sound</string>
+    <string name="queue_save_playlist">Save as playlist</string>
+    <string name="queue_save_playlist_title">Save queue as playlist</string>
+    <string name="queue_up_next_title">Up next</string>
+    <string name="read_more">Read more</string>
+    <string name="search_genres_title">Genres</string>
+    <string name="search_moods_title">Moods</string>
+    <string name="settings_dynamic_colors">Dynamic colors</string>
+    <string name="settings_dynamic_colors_desc">Extract a palette from the cover across the app</string>
+    <string name="state_offline_body">Connect to the internet or listen to your downloads.</string>
+    <string name="state_offline_title">You’re offline</string>
+    <string name="state_open_downloads">Open Downloads</string>
+    <string name="state_skip">Skip</string>
+    <string name="state_track_unavailable_body">This track can’t be played right now.</string>
     <string name="nav_home">होम</string>
     <string name="nav_search">खोजें</string>
     <string name="nav_library">लाइब्रेरी</string>
@@ -216,10 +246,10 @@
     <string name="onboarding_feat_home_desc">सेक्शन का क्रम बदलें या छिपाएं और अपने पसंदीदा रेडियो वहीं रखें जहां आपने छोड़े थे।</string>
     <string name="onboarding_feat_podcasts_title">पॉडकास्ट, लाइव कतार और लोकल प्लेलिस्ट</string>
     <string name="onboarding_feat_podcasts_desc">एपिसोड वहीं से सुनें जहां आपने रोका था, प्लेबैक गति समायोजित करें और अपनी लाइब्रेरी व्यवस्थित करें।</string>
-    <string name="onboarding_eyebrow_setup">02 · पहला सेटअप</string>
+    <string name="onboarding_eyebrow_setup">पहला सेटअप</string>
     <string name="onboarding_setup_title">इसे अपना बनाएं।</string>
     <string name="onboarding_setup_body">अपना विज़ुअल थीम और भाषा चुनें। आप इन्हें सेटिंग्स में कभी भी बदल सकते हैं।</string>
-    <string name="onboarding_eyebrow_account">03 · YOUTUBE MUSIC खाता</string>
+    <string name="onboarding_eyebrow_account">YOUTUBE MUSIC खाता</string>
     <string name="onboarding_account_title">अपना Google खाता कनेक्ट करें।</string>
     <string name="onboarding_account_body">अपनी YouTube Music प्लेलिस्ट, पसंद किए गए गाने, सुनने का इतिहास, रेडियो और फ़ॉलो किए गए पॉडकास्ट सिंक करने के लिए साइन इन करें। यह पूरी तरह वैकल्पिक है — आप बिना खाते के भी ब्राउज़ कर सकते हैं।</string>
     <string name="onboarding_connect_google">Google खाता कनेक्ट करें</string>
@@ -337,8 +367,8 @@
     <string name="done">पूर्ण</string>
     <string name="offline_download_all">सभी ऑफ़लाइन डाउनलोड करें</string>
     <string name="offline_all_downloaded">सभी गाने ऑफ़लाइन उपलब्ध हैं</string>
-    <string name="settings_crossfade">क्रॉसफ़ेड</string>
-    <string name="settings_crossfade_desc">गानों के बीच वॉल्यूम का सहज बदलाव</string>
+    <string name="settings_crossfade">वॉल्यूम बदलाव</string>
+    <string name="settings_crossfade_desc">ट्रैक के अंत में आवाज़ धीरे घटती है और अगले ट्रैक की शुरुआत में बढ़ती है।</string>
     <string name="settings_offline_only">ऑफ़लाइन मोड</string>
     <string name="settings_offline_only_desc">डेटा खर्च किए बिना केवल डाउनलोड किए गए गाने चलाएं</string>
     <string name="library_offline_only_banner">ऑफ़लाइन मोड चालू है · केवल डाउनलोड किए गए गाने चल रहे हैं</string>
@@ -451,6 +481,7 @@
     <string name="sync_status_waiting">जुडने के लिए इंतजार</string>
     <string name="sync_status_pending">लंबित परिवर्तन</string>
     <string name="sync_status_expired">सत्र समाप्त हुआ</string>
+    <string name="sync_status_reauth_required">सिंक करने के लिए फिर से साइन इन करें</string>
     <string name="sync_status_partial">आंशिक विफलता</string>
     <string name="sync_status_conflict">संघर्ष का पता चला</string>
     <string name="sync_now">अभी सिंक करें</string>
@@ -504,7 +535,7 @@
     <string name="sync_preview_ready_title">आपकी लाइब्रेरी सिंक करने के लिए तैयार है</string>
     <string name="sync_preview_activate">समन्वयन सक्षम करें</string>
     <string name="sync_preview_keep_local">लाइब्रेरी को स्थानीय रखें</string>
-    <string name="onboarding_eyebrow_sync">04 · लाइब्रेरी सिंक</string>
+    <string name="onboarding_eyebrow_sync">लाइब्रेरी सिंक</string>
     <string name="onboarding_sync_title">अपनी लाइब्रेरी सिंक करें</string>
     <string name="onboarding_sync_body">वेव और यूट्यूब म्यूजिक के बीच अपने गाने, प्लेलिस्ट, एल्बम और कलाकारों को अपडेट रखें।</string>
     <string name="onboarding_sync_auto">स्वचालित समन्वयन</string>
@@ -660,4 +691,59 @@
     <string name="audio_info_reason">कारण</string>
     <string name="audio_reason_no_lossless">जिन स्रोतों को देखा गया, उनमें बिना किसी नुकसान वाला कोई वर्ज़न नहीं मिला।</string>
     <string name="audio_reason_provider">कोई सोर्स विफल हो गया या उसने ऐक्सेस संबंधी गड़बड़ी बताई।</string>
+    <string name="audio_info_source_only">इनपुट फ़ॉर्मैट। वास्तविक ऑडियो आउटपुट की पुष्टि नहीं हुई है।</string>
+    <item type="string" name="onboarding_save_preferences">@string/scrobbling_save</item>
+    <string name="catalog_notice_offline">आप ऑफ़लाइन हैं</string>
+    <string name="catalog_notice_offline_mode">ऑफ़लाइन मोड चालू है</string>
+    <string name="catalog_notice_podcast_empty">फ़िलहाल दिखाने के लिए कोई शो नहीं है</string>
+    <string name="catalog_notice_podcast_error">शो लोड नहीं हो सके</string>
+    <string name="catalog_notice_podcast_offline">नए शो लोड करने के लिए इंटरनेट से जुड़ें। पहले सेव किए गए एपिसोड अब भी यहाँ दिख सकते हैं।</string>
+    <string name="catalog_notice_podcast_retry">थोड़ी देर बाद पॉडकास्ट फ़ीड फिर से लोड करें।</string>
+    <string name="catalog_notice_search_error">खोज फ़िलहाल उपलब्ध नहीं है</string>
+    <string name="catalog_notice_search_offline">ऑनलाइन कैटलॉग में खोजने के लिए इंटरनेट से जुड़ें। आपका सेव किया गया संगीत अब भी आपकी लाइब्रेरी में है।</string>
+    <string name="catalog_notice_search_retry">ऑनलाइन नतीजे लोड नहीं हो सके। थोड़ी देर बाद फिर कोशिश करें।</string>
+    <string name="rc_continue_without_sync">सिंक किए बिना जारी रखें</string>
+    <string name="rc_lab_a">स्थानीय नमूना A</string>
+    <string name="rc_lab_album">RC1 के स्थानीय नमूने</string>
+    <string name="rc_lab_b">स्थानीय नमूना B</string>
+    <string name="rc_lab_changed">चयन या सेटिंग बदल गई है। फिर से शुरू करने के लिए टैप करें।</string>
+    <string name="rc_lab_count">RC1 डिस्कवरी रेडियो। ट्रैक की संख्या: %1$d।</string>
+    <string name="rc_lab_discovery">RC1 डिस्कवरी</string>
+    <string name="rc_lab_dsp">क्रॉसफ़ेड, इक्वलाइज़र, आवाज़ का स्तर बराबर करना, सन्नाटा छोड़ना, शफ़ल और दोहराना बंद करें।</string>
+    <string name="rc_lab_empty">कोई ट्रैक नहीं मिला। किसी दूसरे कलाकार को आज़माएँ।</string>
+    <string name="rc_lab_error">स्थानीय नमूने तैयार नहीं हो सके।</string>
+    <string name="rc_lab_generating">Gemini के बिना RC1 डिस्कवरी रेडियो बनाया जा रहा है…</string>
+    <string name="rc_lab_local">दो स्थानीय ऑडियो नमूने चलाएँ</string>
+    <string name="rc_lab_radio">RC1 डिस्कवरी रेडियो बनाएँ</string>
+    <string name="rc_lab_seed">रेडियो बनाने से पहले YouTube Music का कोई ट्रैक ऑनलाइन चलाएँ।</string>
+    <string name="rc_lab_title">RC1 लैब</string>
+    <string name="rc_lab_wait">स्थानीय नमूने A और फिर B: किसी भी कंट्रोल को छुए बिना पहला नमूना पूरा चलने दें।</string>
+    <string name="rc_leave_unchanged">बिना बदलाव किए बाहर निकलें</string>
+    <plurals name="library_item_count">
+        <item quantity="one">%d आइटम</item>
+        <item quantity="other">%d आइटम</item>
+    </plurals>
+    <string name="playback_interrupted">प्लेबैक रुक गया</string>
+    <string name="queue_no_upcoming">कतार में आगे कोई ट्रैक नहीं है</string>
+    <string name="insights_no_history_in_period">इस अवधि में सुनने का कोई इतिहास नहीं है।</string>
+    <string name="library_downloads_empty_hint">ऑनलाइन होने पर, डाउनलोड किए जा सकने वाले ट्रैक का मेनू खोलें और %1$s चुनें।</string>
+
+    <string name="settings_account">खाता</string>
+    <string name="settings_privacy">गोपनीयता</string>
+    <string name="settings_sync_backup">सिंक और बैकअप</string>
+    <string name="sync_backup_local_title">स्थानीय बैकअप (बिना खाते के भी काम करता है)</string>
+    <string name="library_new">नया</string>
+    <plurals name="library_downloads_summary">
+        <item quantity="one">%1$d ट्रैक · %2$s ऑफ़लाइन</item>
+        <item quantity="many">%1$d ट्रैक · %2$s ऑफ़लाइन</item>
+        <item quantity="other">%1$d ट्रैक · %2$s ऑफ़लाइन</item>
+    </plurals>
+    <plurals name="library_liked_count">
+        <item quantity="one">पिन किया गया · %1$d ट्रैक</item>
+        <item quantity="many">पिन किए गए · %1$d ट्रैक</item>
+        <item quantity="other">पिन किए गए · %1$d ट्रैक</item>
+    </plurals>
+    <string name="podcasts_discover">खोजें</string>
+    <string name="podcasts_details">विवरण</string>
+    <string name="podcasts_more_in_progress">%1$d और प्रगति पर</string>
 </resources>

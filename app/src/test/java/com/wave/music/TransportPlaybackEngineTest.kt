@@ -22,6 +22,18 @@ class TransportPlaybackEngineTest {
         var playing = false
         var gain = 1f
         val loads = mutableListOf<String>()
+        override var onUpcomingTrackStarted: ((Long) -> Unit)? = null
+        val upcoming = mutableListOf<Triple<String, Track?, Long>>()
+        var clearUpcomingCalls = 0
+        override fun setUpcoming(uri: String, track: Track?, operationId: Long) {
+            upcoming.removeAll { it.third != operationId }
+            upcoming += Triple(uri, track, operationId)
+        }
+        override fun clearUpcoming() { clearUpcomingCalls++; upcoming.clear() }
+        fun startUpcoming() {
+            val item = upcoming.removeAt(0)
+            onUpcomingTrackStarted?.invoke(item.third)
+        }
         override fun load(uri: String) { loads += uri; positionMs = 0 }
         override fun play() { playing = true }
         override fun pause() { playing = false }
@@ -70,6 +82,26 @@ class TransportPlaybackEngineTest {
         transport.playing = true
         transport.onPlayingChanged(true)
         assertEquals(PlaybackPhase.Playing, engine.playback.value.phase)
+    }
+
+    @Test fun routeInterruptionCallbackKeepsLocalSelectionAndPositionUntilExplicitResume() {
+        engine.playEntries(tracks.mapIndexed { index, track -> TrackEntry("e$index", track) })
+        engine.seek(.35f)
+        transport.playing = false
+        // This is the player's notification boundary, not an Android route or device change.
+        transport.onPlayingChanged(false)
+        assertEquals(PlaybackPhase.Paused, engine.playback.value.phase)
+        assertEquals("e0", engine.playback.value.entryId)
+        assertEquals(3_500L, transport.positionMs)
+        assertEquals(1, transport.loads.size)
+        engine.seek(.60f)
+        assertEquals(false, transport.playing)
+        assertEquals(6_000L, transport.positionMs)
+        engine.toggle()
+        assertTrue(transport.playing)
+        assertEquals("e0", engine.playback.value.entryId)
+        assertEquals(6_000L, transport.positionMs)
+        assertEquals(1, transport.loads.size)
     }
 
     @Test fun endOfLastTrackEndsAndToggleRestarts() {
@@ -197,6 +229,45 @@ class TransportPlaybackEngineTest {
         engine.playQueued("restore:1")
         assertEquals(0L, transport.positionMs)
         assertEquals(0f, engine.progress.value, .001f)
+    }
+
+    @Test fun prefetchedNextTrackIsQueuedNativelyAndAdoptedWithoutReload() = runBlocking {
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        val t = FakeTransport()
+        val e = TransportPlaybackEngine(scope, SimulatedPlaybackEngine(scope, Catalog, { 0L }, { false }, startEmpty = true), t) {
+            "file:/audio/${it.id}"
+        }.also { engine ->
+            engine.prefetchUriFor = { "file:/audio/prefetched-${it.id}" }
+        }
+        e.playEntries(listOf(TrackEntry("e0", tracks[0]), TrackEntry("e1", tracks[1])))
+        assertEquals(1, t.loads.size)
+        withTimeout(2_500) {
+            while (t.upcoming.isEmpty()) delay(20)
+        }
+        val queued = t.upcoming.single()
+        assertEquals("file:/audio/prefetched-${tracks[1].id}", queued.first)
+        assertEquals(tracks[1].id, queued.second?.id)
+        t.startUpcoming()
+        assertEquals("e1", e.playback.value.entryId)
+        assertEquals(PlaybackPhase.Playing, e.playback.value.phase)
+        assertEquals(0f, e.progress.value, .001f)
+        // Gapless: the transport already had the next MediaItem, so no extra load() happened.
+        assertEquals(1, t.loads.size)
+    }
+
+    @Test fun queueMutationClearsTheNativeUpcomingItem() = runBlocking {
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        val t = FakeTransport()
+        val e = TransportPlaybackEngine(scope, SimulatedPlaybackEngine(scope, Catalog, { 0L }, { false }, startEmpty = true), t) {
+            "file:/audio/${it.id}"
+        }.also { engine -> engine.prefetchUriFor = { "file:/audio/prefetched-${it.id}" } }
+        e.playEntries(listOf(TrackEntry("e0", tracks[0]), TrackEntry("e1", tracks[1])))
+        withTimeout(2_500) {
+            while (t.upcoming.isEmpty()) delay(20)
+        }
+        e.clearUpcoming()
+        assertTrue(t.upcoming.isEmpty())
+        assertTrue(t.clearUpcomingCalls >= 1)
     }
 
     @Test fun restorePausedRestoresStateAndLoadsOnToggle() {

@@ -11,9 +11,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -21,6 +23,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -33,6 +37,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -94,9 +99,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -193,6 +202,8 @@ internal object AppLanguages {
         openAudioSources: () -> Unit = {},
         openSoundTransitions: () -> Unit = {},
         openScrobbling: () -> Unit = {},
+        dynamicColorsEnabled: Boolean = true,
+        setDynamicColorsEnabled: (Boolean) -> Unit = {},
         geminiConfigured: Boolean = false,
         saveGeminiKey: (String) -> Boolean = { false },
         clearGeminiKey: () -> Unit = {},
@@ -214,16 +225,12 @@ internal object AppLanguages {
         var showRegions by remember { mutableStateOf(false) }
         var updateChecking by remember { mutableStateOf(false) }
         var updateResult by remember { mutableStateOf<UpdateCheckResult?>(null) }
-        var geminiInput by remember { mutableStateOf("") }
-        var geminiTesting by remember { mutableStateOf(false) }
-        var geminiStatus by remember { mutableStateOf<Pair<Boolean, String?>?>(null) }
-        var showGeminiInfo by remember { mutableStateOf(false) }
+        var showGeminiSheet by remember { mutableStateOf(false) }
         val listState = rememberLazyListState()
-        var sectionIndex = 0
-        fun nextIndex(): String {
-            sectionIndex += 1
-            return sectionIndex.toString().padStart(2, '0')
-        }
+        val isSignedIn = signedIn == true
+        val avatarUrl = accountProfile?.avatarUrl?.takeIf { isSignedIn && it.startsWith("https://") }
+        val profileName = accountProfile?.name?.takeIf { isSignedIn && it.isNotBlank() }
+        val profileHandle = accountProfile?.handle?.takeIf { isSignedIn && it.isNotBlank() }
 
         Column(
             Modifier.fillMaxSize()
@@ -237,103 +244,35 @@ internal object AppLanguages {
                 contentPadding = edge.padding(top = 8.dp, bottom = edge.bottom + 24.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
-                val accountIdx = nextIndex()
                 item("account-card") {
-                    val isSignedIn = signedIn == true
-                    val avatarUrl = accountProfile?.avatarUrl?.takeIf { isSignedIn && it.startsWith("https://") }
-                    val profileName = accountProfile?.name?.takeIf { isSignedIn && it.isNotBlank() }
-                    val profileHandle = accountProfile?.handle?.takeIf { isSignedIn && it.isNotBlank() }
-                    val privateSession by model.privateSession.collectAsStateWithLifecycle()
-                    SettingsSection(stringResource(R.string.settings_account_sync), index = accountIdx) {
-                        Column {
-                            Row(
-                                Modifier.fillMaxWidth().padding(16.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(14.dp)
-                            ) {
-                                Box(
-                                    Modifier.size(44.dp).clip(CircleShape)
-                                        .background(if (isSignedIn) Neutral.selected else Neutral.surface),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    if (avatarUrl != null) {
-                                        PlaybackArtwork(ArtKey.Night, Modifier.fillMaxSize(), 22.dp, FloatingTokens.missingArtwork, avatarUrl)
-                                    } else {
-                                        Icon(
-                                            Icons.Default.AccountCircle,
-                                            null,
-                                            Modifier.size(26.dp),
-                                            if (isSignedIn) Neutral.accent else NeutralMuted
-                                        )
-                                    }
-                                }
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(
-                                        profileName ?: "YouTube Music",
-                                        color = Neutral.ink,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        profileHandle ?: stringResource(if (isSignedIn) R.string.ytm_signed_in else R.string.ytm_signed_out),
-                                        color = NeutralMuted,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                                FilledTonalButton(
-                                    onClick = {
-                                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                        if (isSignedIn) signOut() else signIn()
-                                    },
-                                    colors = ButtonDefaults.filledTonalButtonColors(
-                                        containerColor = if (isSignedIn) Neutral.surface else Neutral.accent,
-                                        contentColor = if (isSignedIn) Neutral.ink else Neutral.onAccent
-                                    )
-                                ) {
-                                    Text(stringResource(if (isSignedIn) R.string.ytm_sign_out else R.string.ytm_sign_in))
-                                }
-                            }
-                            SettingsDivider()
-                            Row(
-                                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(14.dp)
-                            ) {
-                                SettingsIconBadge(Icons.Default.VisibilityOff)
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(
-                                        stringResource(R.string.settings_private_session),
-                                        color = Neutral.ink,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Medium
-                                    )
-                                    Text(
-                                        stringResource(R.string.settings_private_session_desc),
-                                        color = NeutralMuted,
-                                        style = MaterialTheme.typography.bodySmall
-                                    )
-                                }
-                                Switch(
-                                    checked = privateSession,
-                                    onCheckedChange = { model.setPrivateSession(it) },
-                                    colors = settingsSwitchColors()
-                                )
-                            }
-                            if (isSignedIn) {
-                                SettingsDivider()
-                                SyncSettingsContent(model)
-                            }
-                        }
+                    SettingsSection(stringResource(R.string.settings_account)) {
+                        SettingsAccountIdentity(
+                            signedIn = isSignedIn, avatarUrl = avatarUrl,
+                            title = profileName ?: "YouTube Music",
+                            subtitle = profileHandle ?: stringResource(
+                                if (isSignedIn) R.string.ytm_signed_in else R.string.ytm_signed_out),
+                            signIn = signIn, signOut = signOut
+                        )
                     }
                 }
 
-                val appearanceIdx = nextIndex()
+                item("playback-card") {
+                    PlaybackSettingsCard(
+                        model = model,
+                        openAudioSources = openAudioSources,
+                        openSoundTransitions = openSoundTransitions
+                    )
+                }
+
+                item("storage-card") {
+                    StorageSettingsCard(
+                        model = model,
+                        openLocalFiles = openLocalFiles
+                    )
+                }
+
                 item("appearance-card") {
-                    SettingsSection(stringResource(R.string.settings_appearance), index = appearanceIdx) {
+                    SettingsSection(stringResource(R.string.settings_appearance)) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text(
                                 stringResource(R.string.settings_app_theme),
@@ -349,78 +288,59 @@ internal object AppLanguages {
                             val segSpec: androidx.compose.animation.core.AnimationSpec<Color> =
                                 if (MotionSystem.reducedMotion()) androidx.compose.animation.core.snap()
                                 else androidx.compose.animation.core.tween(MotionSystem.state)
-                            Row(
-                                Modifier.fillMaxWidth()
-                                    .clip(RoundedCornerShape(RadiusTokens.pill))
-                                    .background(Neutral.surface)
-                                    .padding(4.dp),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                modes.forEach { (mode, label, icon) ->
-                                    val selected = themeMode == mode
-                                    val interaction = remember { MutableInteractionSource() }
-                                    val bgColor by androidx.compose.animation.animateColorAsState(
-                                        if (selected) Neutral.selected else Neutral.surface,
-                                        segSpec,
-                                        label = "theme-seg-bg"
-                                    )
-                                    val fgColor by androidx.compose.animation.animateColorAsState(
-                                        if (selected) Neutral.accent else Neutral.ink.copy(alpha = .78f),
-                                        segSpec,
-                                        label = "theme-seg-fg"
-                                    )
+                            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                                val stacked = maxWidth < 220.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+                                if (stacked) {
+                                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        modes.forEach { (mode, label, icon) ->
+                                            ThemeChoicePill(
+                                                label = label, icon = icon,
+                                                selected = themeMode == mode, stacked = true,
+                                                spec = segSpec, modifier = Modifier.fillMaxWidth(),
+                                                onSelect = {
+                                                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                                    selectTheme(mode)
+                                                }
+                                            )
+                                        }
+                                    }
+                                } else {
                                     Row(
-                                        Modifier.weight(1f)
-                                            .heightIn(min = 48.dp)
-                                            .tactilePress(interaction, .96f)
+                                        Modifier.fillMaxWidth()
                                             .clip(RoundedCornerShape(RadiusTokens.pill))
-                                            .background(bgColor)
-                                            .selectable(selected, interactionSource = interaction, indication = ripple(), role = Role.RadioButton) {
-                                                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                                selectTheme(mode)
-                                            }
-                                            .padding(horizontal = 8.dp, vertical = 10.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-                                        verticalAlignment = Alignment.CenterVertically
+                                            .background(Neutral.surface)
+                                            .padding(4.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
-                                        Icon(icon, null, Modifier.size(18.dp), fgColor)
-                                        Text(
-                                            label,
-                                            color = fgColor,
-                                            style = MaterialTheme.typography.labelMedium,
-                                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
+                                        modes.forEach { (mode, label, icon) ->
+                                            ThemeChoicePill(
+                                                label = label, icon = icon,
+                                                selected = themeMode == mode, stacked = false,
+                                                spec = segSpec, modifier = Modifier.weight(1f),
+                                                onSelect = {
+                                                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                                    selectTheme(mode)
+                                                }
+                                            )
+                                        }
                                     }
                                 }
                             }
+                            Spacer(Modifier.height(2.dp))
+                            SettingsDivider()
+                            SettingsToggleRow(
+                                title = stringResource(R.string.settings_dynamic_colors),
+                                subtitle = stringResource(R.string.settings_dynamic_colors_desc),
+                                checked = dynamicColorsEnabled,
+                                icon = Icons.Default.Tune,
+                                onCheckedChange = setDynamicColorsEnabled
+                            )
                         }
                     }
                 }
 
-                val playbackIdx = nextIndex()
-                item("playback-card") {
-                    PlaybackSettingsCard(
-                        model = model,
-                        index = playbackIdx,
-                        openAudioSources = openAudioSources,
-                        openSoundTransitions = openSoundTransitions
-                    )
-                }
-
-                val storageIdx = nextIndex()
-                item("storage-card") {
-                    StorageSettingsCard(
-                        model = model,
-                        index = storageIdx,
-                        openLocalFiles = openLocalFiles
-                    )
-                }
-
-                val regionIdx = nextIndex()
                 item("region-card") {
-                    SettingsSection(stringResource(R.string.settings_language_discovery), index = regionIdx) {
+                    SettingsSection(stringResource(R.string.settings_language_discovery)) {
                         Column {
                             Row(
                                 Modifier.fillMaxWidth()
@@ -461,176 +381,50 @@ internal object AppLanguages {
                     }
                 }
 
-                val aiIdx = nextIndex()
-                item("ai-card") {
-                    SettingsSection(stringResource(R.string.settings_advanced_ai), index = aiIdx) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                item("privacy-card") {
+                    val privateSession by model.privateSession.collectAsStateWithLifecycle()
+                    val privateLabel = stringResource(R.string.settings_private_session)
+                    val privateHint = stringResource(R.string.settings_private_session_desc)
+                    SettingsSection(stringResource(R.string.settings_privacy)) {
+                        Box(Modifier.fillMaxWidth()) {
                             Row(
+                                Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                                    .clearAndSetSemantics { }
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(14.dp)
                             ) {
-                                Box(
-                                    Modifier.size(38.dp).clip(CircleShape)
-                                        .background(if (geminiConfigured) Neutral.selected else Neutral.surface),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        Icons.Default.AutoAwesome,
-                                        null,
-                                        Modifier.size(20.dp),
-                                        if (geminiConfigured) Neutral.accent else NeutralMuted
-                                    )
-                                }
+                                SettingsIconBadge(Icons.Default.VisibilityOff)
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Text(
-                                        stringResource(R.string.ai_provider_name),
+                                        privateLabel,
                                         color = Neutral.ink,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.SemiBold
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Medium
                                     )
                                     Text(
-                                        stringResource(if (geminiConfigured) R.string.ai_status_ready else R.string.ai_status_off),
-                                        color = if (geminiConfigured) Neutral.accent else NeutralMuted,
+                                        privateHint,
+                                        color = NeutralMuted,
                                         style = MaterialTheme.typography.bodySmall
                                     )
                                 }
-                                IconButton(
-                                    onClick = {
-                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        showGeminiInfo = !showGeminiInfo
-                                    },
-                                    modifier = Modifier.size(48.dp)
-                                ) {
-                                    Icon(
-                                        Icons.Default.Info,
-                                        contentDescription = stringResource(R.string.ai_info_label),
-                                        tint = if (showGeminiInfo) Neutral.accent else NeutralMuted
-                                    )
-                                }
-                            }
-                            AnimatedVisibility(
-                                visible = showGeminiInfo,
-                                enter = if (MotionSystem.reducedMotion()) androidx.compose.animation.fadeIn(androidx.compose.animation.core.snap())
-                                    else androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(MotionSystem.state)) +
-                                        androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(MotionSystem.state)),
-                                exit = if (MotionSystem.reducedMotion()) androidx.compose.animation.fadeOut(androidx.compose.animation.core.snap())
-                                    else androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(MotionSystem.feedback)) +
-                                        androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(MotionSystem.feedback))
-                            ) {
-                                val tipShape = RoundedCornerShape(14.dp)
-                                Column(
-                                    Modifier.fillMaxWidth()
-                                        .clip(tipShape)
-                                        .background(Neutral.surface)
-                                        .border(1.dp, Neutral.accent.copy(alpha = .24f), tipShape)
-                                        .padding(14.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Text(
-                                        stringResource(R.string.ai_info_label),
-                                        color = Neutral.accent,
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                    Text(
-                                        stringResource(R.string.ai_info_tooltip),
-                                        color = Neutral.ink.copy(alpha = .86f),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        lineHeight = 19.sp
-                                    )
-                                }
-                            }
-                            OutlinedTextField(
-                                value = geminiInput,
-                                onValueChange = { geminiInput = it; geminiStatus = null },
-                                modifier = Modifier.fillMaxWidth(),
-                                placeholder = {
-                                    Text(
-                                        stringResource(R.string.ai_key_hint),
-                                        color = NeutralMuted,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                },
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password),
-                                visualTransformation = PasswordVisualTransformation(),
-                                shape = RoundedCornerShape(RadiusTokens.compactCard),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedContainerColor = Neutral.surface,
-                                    unfocusedContainerColor = Neutral.surface,
-                                    focusedBorderColor = Neutral.accent.copy(alpha = .6f),
-                                    unfocusedBorderColor = Neutral.ink.copy(alpha = .10f),
-                                    focusedTextColor = Neutral.ink,
-                                    unfocusedTextColor = Neutral.ink
-                                )
-                            )
-                            Row(
-                                Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                FilledTonalButton(
-                                    onClick = {
-                                        if (saveGeminiKey(geminiInput)) {
-                                            haptics.performHapticFeedback(HapticFeedbackType.ToggleOn)
-                                            geminiInput = ""
-                                            geminiStatus = true to null
-                                        }
-                                    },
-                                    enabled = geminiInput.trim().length >= 16,
-                                    colors = ButtonDefaults.filledTonalButtonColors(
-                                        containerColor = Neutral.accent,
-                                        contentColor = Neutral.onAccent
-                                    )
-                                ) {
-                                    Text(stringResource(R.string.ai_save_key))
-                                }
-                                FilledTonalButton(
-                                    onClick = {
-                                        if (geminiTesting) return@FilledTonalButton
-                                        geminiTesting = true
-                                        geminiStatus = null
-                                        val candidate = geminiInput.trim().takeIf(String::isNotBlank)
-                                        scope.launch {
-                                            geminiStatus = testGeminiKey(candidate)
-                                            geminiTesting = false
-                                        }
-                                    },
-                                    enabled = !geminiTesting && (geminiConfigured || geminiInput.trim().length >= 16),
-                                    colors = ButtonDefaults.filledTonalButtonColors(
-                                        containerColor = Neutral.surface,
-                                        contentColor = Neutral.ink
-                                    )
-                                ) {
-                                    Text(stringResource(R.string.ai_test_key))
-                                }
-                                if (geminiConfigured) {
-                                    Spacer(Modifier.weight(1f))
-                                    TextButton(onClick = {
-                                        haptics.performHapticFeedback(HapticFeedbackType.ToggleOff)
-                                        clearGeminiKey()
-                                        geminiStatus = null
-                                    }) {
-                                        Text(stringResource(R.string.ai_remove_key), color = NeutralMuted)
-                                    }
-                                }
-                            }
-                            geminiStatus?.let { (ok, _) ->
-                                Text(
-                                    stringResource(if (ok) R.string.ai_test_ok else R.string.ai_test_fail),
-                                    color = if (ok) Neutral.accent else MaterialTheme.colorScheme.error,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    fontWeight = FontWeight.Medium
+                                Switch(
+                                    checked = privateSession,
+                                    onCheckedChange = null,
+                                    colors = settingsSwitchColors()
                                 )
                             }
+                            // Give Android one actual leaf for the whole row, rather than a focusable
+                            // toggle and a separate virtual child carrying only its spoken label.
+                            Spacer(Modifier.matchParentSize()
+                                .toggleable(value = privateSession, role = Role.Switch, onValueChange = model::setPrivateSession)
+                                .semantics { contentDescription = "$privateLabel. $privateHint" })
                         }
                     }
                 }
 
-                val activityIdx = nextIndex()
                 item("activity-card") {
-                    SettingsSection(stringResource(R.string.settings_activity), index = activityIdx) {
+                    SettingsSection(stringResource(R.string.settings_activity)) {
                         Row(
                             Modifier.fillMaxWidth()
                                 .clickable(role = Role.Button) {
@@ -660,9 +454,14 @@ internal object AppLanguages {
                     }
                 }
 
-                val integrationsIdx = nextIndex()
+                item("sync-card") {
+                    SettingsSection(stringResource(R.string.settings_sync_backup)) {
+                        SyncSettingsContent(model, signedIn = isSignedIn)
+                    }
+                }
+
                 item("integrations-card") {
-                    SettingsSection(stringResource(R.string.settings_integrations), index = integrationsIdx) {
+                    SettingsSection(stringResource(R.string.settings_integrations)) {
                         Column {
                             val integrationSwitchColors = settingsSwitchColors()
                             Row(
@@ -724,9 +523,43 @@ internal object AppLanguages {
                     }
                 }
 
-                val aboutIdx = nextIndex()
+                item("ai-card") {
+                    SettingsSection(stringResource(R.string.settings_advanced_ai)) {
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .heightIn(min = 56.dp)
+                                .clickable(role = Role.Button) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    showGeminiSheet = true
+                                }
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            SettingsIconBadge(Icons.Default.AutoAwesome)
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    stringResource(R.string.ai_provider_name),
+                                    color = Neutral.ink,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Text(
+                                    stringResource(
+                                        if (geminiConfigured) R.string.ai_status_configured
+                                        else R.string.ai_status_configure
+                                    ),
+                                    color = if (geminiConfigured) Neutral.accentText else NeutralMuted,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                            SettingsChevron(NeutralMuted)
+                        }
+                    }
+                }
+
                 item("about-card") {
-                    SettingsSection(stringResource(R.string.settings_about), index = aboutIdx) {
+                    SettingsSection(stringResource(R.string.settings_about)) {
                         Column {
                             Row(
                                 Modifier.fillMaxWidth().padding(16.dp),
@@ -959,28 +792,231 @@ internal object AppLanguages {
             }
         }
         if (showRegions) RegionPickerSheet(market, selectMarket) { showRegions = false }
+        if (showGeminiSheet) {
+            GeminiKeySheet(
+                configured = geminiConfigured,
+                saveKey = saveGeminiKey,
+                clearKey = clearGeminiKey,
+                testKey = testGeminiKey,
+                onDismiss = { showGeminiSheet = false }
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun GeminiKeySheet(
+    configured: Boolean,
+    saveKey: (String) -> Boolean,
+    clearKey: () -> Unit,
+    testKey: suspend (String?) -> Pair<Boolean, String?>,
+    onDismiss: () -> Unit
+) {
+    val haptics = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+    var input by remember { mutableStateOf("") }
+    var testing by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf<Pair<Boolean, String?>?>(null) }
+    var showInfo by remember { mutableStateOf(false) }
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(topStart = RadiusTokens.sheet, topEnd = RadiusTokens.sheet),
+        containerColor = Neutral.container,
+        contentColor = Neutral.ink
+    ) {
+        Column(
+            Modifier.fillMaxWidth().navigationBarsPadding().imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp).padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                SettingsIconBadge(Icons.Default.AutoAwesome)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        stringResource(R.string.ai_provider_name),
+                        color = Neutral.ink,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        stringResource(if (configured) R.string.ai_status_configured else R.string.ai_status_configure),
+                        color = if (configured) Neutral.accentText else NeutralMuted,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+                IconButton(
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        showInfo = !showInfo
+                    },
+                    modifier = Modifier.size(48.dp)
+                ) {
+                    Icon(
+                        Icons.Default.Info,
+                        contentDescription = stringResource(R.string.ai_info_label),
+                        tint = if (showInfo) Neutral.accentText else NeutralMuted
+                    )
+                }
+            }
+            AnimatedVisibility(
+                visible = showInfo,
+                enter = if (MotionSystem.reducedMotion()) androidx.compose.animation.fadeIn(androidx.compose.animation.core.snap())
+                    else androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(MotionSystem.state)) +
+                        androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(MotionSystem.state)),
+                exit = if (MotionSystem.reducedMotion()) androidx.compose.animation.fadeOut(androidx.compose.animation.core.snap())
+                    else androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(MotionSystem.feedback)) +
+                        androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(MotionSystem.feedback))
+            ) {
+                val tipShape = RoundedCornerShape(14.dp)
+                Column(
+                    Modifier.fillMaxWidth().clip(tipShape).background(Neutral.surface)
+                        .border(1.dp, Neutral.accent.copy(alpha = .24f), tipShape).padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        stringResource(R.string.ai_info_label),
+                        color = Neutral.accentText,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        stringResource(R.string.ai_info_tooltip),
+                        color = Neutral.ink,
+                        style = MaterialTheme.typography.bodySmall,
+                        lineHeight = 19.sp
+                    )
+                }
+            }
+            OutlinedTextField(
+                value = input,
+                onValueChange = { input = it; status = null },
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text(stringResource(R.string.ai_key_hint), color = NeutralMuted, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password),
+                visualTransformation = PasswordVisualTransformation(),
+                shape = RoundedCornerShape(RadiusTokens.compactCard),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = Neutral.surfaceLow,
+                    unfocusedContainerColor = Neutral.surfaceLow,
+                    focusedBorderColor = Neutral.accent,
+                    unfocusedBorderColor = Neutral.borderSubtle,
+                    focusedTextColor = Neutral.ink,
+                    unfocusedTextColor = Neutral.ink
+                )
+            )
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                FilledTonalButton(
+                    onClick = {
+                        if (saveKey(input)) {
+                            haptics.performHapticFeedback(HapticFeedbackType.ToggleOn)
+                            input = ""
+                            status = true to null
+                        }
+                    },
+                    enabled = input.trim().length >= 16,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                    colors = ButtonDefaults.filledTonalButtonColors(containerColor = Neutral.accent, contentColor = Neutral.onAccent)
+                ) { Text(stringResource(R.string.ai_save_key)) }
+                FilledTonalButton(
+                    onClick = {
+                        if (testing) return@FilledTonalButton
+                        testing = true
+                        status = null
+                        val candidate = input.trim().takeIf(String::isNotBlank)
+                        scope.launch {
+                            status = testKey(candidate)
+                            testing = false
+                        }
+                    },
+                    enabled = !testing && (configured || input.trim().length >= 16),
+                    modifier = Modifier.heightIn(min = 48.dp),
+                    colors = ButtonDefaults.filledTonalButtonColors(containerColor = Neutral.surfaceLow, contentColor = Neutral.ink)
+                ) { Text(stringResource(R.string.ai_test_key)) }
+                if (configured) {
+                    Spacer(Modifier.weight(1f))
+                    TextButton(
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.ToggleOff)
+                            clearKey()
+                            status = null
+                        },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) { Text(stringResource(R.string.ai_remove_key), color = NeutralMuted) }
+                }
+            }
+            status?.let { (ok, _) ->
+                Text(
+                    stringResource(if (ok) R.string.ai_test_ok else R.string.ai_test_fail),
+                    color = if (ok) stateSuccess else stateError,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+        }
     }
 }
 
 @Composable
-internal fun SettingsSection(title: String, index: String? = null, content: @Composable () -> Unit) {
+private fun ThemeChoicePill(
+    label: String,
+    icon: ImageVector,
+    selected: Boolean,
+    stacked: Boolean,
+    spec: androidx.compose.animation.core.AnimationSpec<Color>,
+    modifier: Modifier = Modifier,
+    onSelect: () -> Unit
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val bgColor by androidx.compose.animation.animateColorAsState(
+        if (selected) Neutral.accentSoft else Neutral.surface,
+        spec,
+        label = "theme-seg-bg"
+    )
+    val fgColor by androidx.compose.animation.animateColorAsState(
+        if (selected) Neutral.accentText else Neutral.inkSecondary,
+        spec,
+        label = "theme-seg-fg"
+    )
+    Row(
+        modifier
+            .heightIn(min = 48.dp)
+            .tactilePress(interaction, .96f)
+            .clip(RoundedCornerShape(RadiusTokens.pill))
+            .background(bgColor)
+            .selectable(selected, interactionSource = interaction, indication = ripple(), role = Role.RadioButton, onClick = onSelect)
+            .padding(horizontal = if (stacked) 14.dp else 8.dp, vertical = 10.dp),
+        horizontalArrangement = if (stacked) Arrangement.Start else Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(icon, null, Modifier.size(18.dp), fgColor)
+        if (stacked) Spacer(Modifier.width(10.dp)) else Spacer(Modifier.width(0.dp))
+        Text(
+            label,
+            color = fgColor,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            maxLines = if (stacked) 2 else 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = if (stacked) Modifier.weight(1f) else Modifier
+        )
+    }
+}
+
+@Composable
+internal fun SettingsSection(title: String, content: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
             Modifier.padding(start = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            if (!index.isNullOrBlank()) {
-                Text(
-                    index,
-                    color = Neutral.accent,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                        fontFeatureSettings = "tnum",
-                        fontWeight = FontWeight.Bold
-                    )
-                )
-            }
             Text(
                 title.uppercase(),
                 color = Neutral.ink.copy(alpha = .72f),
@@ -991,12 +1027,12 @@ internal fun SettingsSection(title: String, index: String? = null, content: @Com
                 fontWeight = FontWeight.SemiBold
             )
         }
-        val shape = RoundedCornerShape(RadiusTokens.recap)
+        val shape = RoundedCornerShape(22.dp)
         Box(
             Modifier.fillMaxWidth()
                 .clip(shape)
                 .background(Neutral.container)
-                .border(1.dp, Neutral.ink.copy(alpha = .07f), shape)
+                .border(1.dp, Neutral.borderSubtle, shape)
         ) {
             content()
         }
@@ -1006,10 +1042,10 @@ internal fun SettingsSection(title: String, index: String? = null, content: @Com
 @Composable
 internal fun SettingsIconBadge(icon: ImageVector) {
     Box(
-        Modifier.size(38.dp).clip(CircleShape).background(Neutral.surface),
+        Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Neutral.accentSoft),
         contentAlignment = Alignment.Center
     ) {
-        Icon(icon, null, Modifier.size(20.dp), Neutral.accent)
+        Icon(icon, null, Modifier.size(20.dp), Neutral.accentText)
     }
 }
 

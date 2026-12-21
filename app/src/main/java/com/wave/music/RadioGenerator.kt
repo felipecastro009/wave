@@ -26,7 +26,9 @@ internal object RadioGenerator {
         existingQueue: List<Track> = emptyList(),
         dislikedIds: Set<String> = emptySet(),
         earlySkippedIds: Set<String> = emptySet(),
-        limit: Int = 25
+        excludedArtistKeys: Set<String> = emptySet(),
+        limit: Int = 25,
+        recordingNoveltyOptIn: Boolean = false
     ): List<Track> = coroutineScope {
         val validSeeds = seeds.filter { it.available && !it.isPodcast && it.id.startsWith(YTM_PREFIX) }
             .distinctBy(Track::id).take(5)
@@ -45,16 +47,16 @@ internal object RadioGenerator {
         val maxLen = perSeedCandidates.maxOfOrNull { it.size } ?: 0
         for (i in 0 until maxLen) {
             for (pool in perSeedCandidates) {
-                pool.getOrNull(i)?.let(interleaved::add)
+                pool.getOrNull(i)?.let { candidate ->
+                    val artistKey = candidate.artistLabel.trim().lowercase(java.util.Locale.ROOT)
+                    if (excludedArtistKeys.isEmpty() || artistKey !in excludedArtistKeys) {
+                        interleaved.add(candidate)
+                    }
+                }
             }
         }
 
-        val discoveryRatio = when (mode) {
-            RadioMode.Favorites -> 0.20f
-            RadioMode.TrackSeed -> 0.45f
-            RadioMode.MultiSeed -> 0.55f
-            RadioMode.Discovery -> 0.85f
-        }
+        val discoveryRatio = discoveryRatioFor(mode)
 
         UserTasteProfile.rankCandidates(
             candidates = interleaved,
@@ -63,7 +65,21 @@ internal object RadioGenerator {
             dislikedIds = dislikedIds,
             earlySkippedIds = earlySkippedIds,
             discoveryRatio = discoveryRatio,
-            limit = limit
+            limit = limit,
+            confirmedRecordingNovelty = recordingNoveltyOptIn && (BuildConfig.RC_PRIVATE || (BuildConfig.DEBUG && BuildConfig.QA_AUDIT)) &&
+                mode == RadioMode.Discovery
         )
     }
+
+    internal fun discoveryRatioFor(mode: RadioMode): Float = when (mode) {
+        RadioMode.Favorites -> 0.20f
+        RadioMode.TrackSeed -> 0.45f
+        RadioMode.MultiSeed -> 0.55f
+        RadioMode.Discovery -> 0.85f
+    }
+
+    internal fun eligibleSeeds(candidates: List<Track>, limit: Int = 5): List<Track> =
+        candidates.filter { it.available && !it.isPodcast && it.id.startsWith(YTM_PREFIX) }
+            .distinctBy(Track::id)
+            .take(limit)
 }

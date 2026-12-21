@@ -25,12 +25,21 @@ class YouTubeMusicProviderTest {
         val asked = mutableListOf<String>()
         val sessions = mutableListOf<String?>()
         override suspend fun search(query: String): List<YtmSong> { error?.let { throw it }; return songs }
+        override suspend fun searchPodcasts(query: String): List<Record> { error?.let { throw it }; return emptyList() }
         override suspend fun searchArtists(query: String): List<Record> { error?.let { throw it }; return artists }
         override suspend fun artistPage(browseId: String): RemoteArtistPage? { error?.let { throw it }; return artistPages[browseId] }
         override suspend fun relatedTracks(videoId: String, cookie: String?): List<YtmSong> { error?.let { throw it }; return related }
         override suspend fun audioFormats(videoId: String, cookie: String?): List<YtmFormat> {
             asked += videoId; sessions += cookie; error?.let { throw it }; return formats
         }
+    }
+
+    @Test fun emptyPodcastFeedAndFailedFallbackStayDistinct() = runBlocking {
+        val empty = YouTubeMusicProvider(FakeBackend()).podcastsFeed()
+        val unavailable = YouTubeMusicProvider(FakeBackend(error = IOException())).podcastsFeed()
+        assertFalse(empty.loadFailed)
+        assertTrue(unavailable.loadFailed)
+        assertTrue(empty.mixes.isEmpty() && unavailable.mixes.isEmpty())
     }
 
     // Synthetic placeholder, not a real cookie value.
@@ -119,6 +128,34 @@ class YouTubeMusicProviderTest {
         val track = Track("ytm:abc123", "Canção", Catalog.tracks.first().record, 201)
         assertEquals("https://a/high", provider.streamUrl(track))
         assertEquals(listOf("abc123"), backend.asked)
+    }
+
+    @Test fun nativeStreamResolutionReceivesQualityAndExcludedUri() = runBlocking {
+        var seenQuality: AudioQuality? = null
+        var excluded: String? = null
+        val backend = object : YouTubeMusicBackend {
+            override suspend fun search(query: String): List<YtmSong> = emptyList()
+            override suspend fun audioFormats(videoId: String, cookie: String?): List<YtmFormat> = emptyList()
+            override suspend fun resolveAudioFormats(
+                videoId: String,
+                cookie: String?,
+                quality: AudioQuality,
+                excludeUri: String?,
+            ): List<YtmFormat> {
+                seenQuality = quality
+                excluded = excludeUri
+                return listOf(YtmFormat("https://a/new", "audio/webm", 128_000, drm = false))
+            }
+        }
+        val track = Track("ytm:abc123", "Canção", Catalog.tracks.first().record, 201)
+        val format = YouTubeMusicProvider(backend).streamFormat(
+            track,
+            AudioQuality.Normal,
+            excludeUri = "https://a/old",
+        )
+        assertEquals("https://a/new", format?.url)
+        assertEquals(AudioQuality.Normal, seenQuality)
+        assertEquals("https://a/old", excluded)
     }
 
     @Test fun streamUrlIsNullWhenOnlyProtectedFailingOrNotYtm() = runBlocking {

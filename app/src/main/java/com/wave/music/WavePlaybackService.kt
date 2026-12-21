@@ -11,10 +11,16 @@ import androidx.media3.common.C
 import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.ParserException
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.TeeAudioProcessor
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.session.CommandButton
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.LibraryResult
@@ -28,10 +34,14 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Shared bridge between [Media3Transport] / [MusicModel] and [WavePlaybackService].
@@ -46,27 +56,72 @@ internal object PlaybackServiceBridge {
     @Volatile var onSeekBySeconds: ((Int) -> Unit)? = null
     /** Whether the current track is in favourites; drives the heart custom action. */
     val currentLiked = kotlinx.coroutines.flow.MutableStateFlow(false)
+    /** Live synced lyric line mirrored through MediaSession metadata (for notifications / compatible islands). */
+    val liveLyricsEnabled = kotlinx.coroutines.flow.MutableStateFlow(false)
+    val liveLyricLine = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
     @Volatile private var sharedPlayer: ExoPlayer? = null
+    internal val nativeSeekOpenGate = NativeSeekOpenGate()
+
+    // In-process instrumentation seam; not an intent, preference, or selectable runtime feature.
+    @OptIn(UnstableApi::class)
+    private object QaProbeSlot {
+        @Volatile var sink: TeeAudioProcessor.AudioBufferSink? = null
+    }
+
+    @OptIn(UnstableApi::class)
+    fun setQaPcmSink(context: Context, sink: TeeAudioProcessor.AudioBufferSink?) = synchronized(this) {
+        check(BuildConfig.DEBUG && BuildConfig.QA_AUDIT && context.packageName == "com.wave.music.synctest")
+        check(sharedPlayer == null)
+        QaProbeSlot.sink = sink
+    }
 
     @OptIn(UnstableApi::class)
     fun player(context: Context): ExoPlayer {
         sharedPlayer?.let { return it }
         return synchronized(this) {
             val appCtx = context.applicationContext
+            WaveAudioCache.init(appCtx)
             val renderersFactory = object : androidx.media3.exoplayer.DefaultRenderersFactory(appCtx) {
+                init {
+                    setMediaCodecSelector(UnsafePlatformDecoders.selector)
+                    setEnableDecoderFallback(true)
+                }
                 override fun buildAudioSink(
                     context: Context,
                     enableFloatOutput: Boolean,
                     enableAudioTrackPlaybackParams: Boolean
-                ): androidx.media3.exoplayer.audio.AudioSink =
-                    androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context)
-                        .setAudioProcessors(arrayOf(ParametricEqProcessor.shared))
+                ): androidx.media3.exoplayer.audio.AudioSink {
+                    val probe = if (BuildConfig.DEBUG && BuildConfig.QA_AUDIT) QaProbeSlot.sink else null
+                    val processors: Array<AudioProcessor> = if (probe == null) {
+                        arrayOf(ParametricEqProcessor.shared)
+                    } else {
+                        arrayOf(ParametricEqProcessor.shared, TeeAudioProcessor(probe))
+                    }
+                    return androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context)
+                        .setAudioProcessors(processors)
                         .setEnableFloatOutput(enableFloatOutput)
                         .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
                         .build()
+                }
             }
             sharedPlayer ?: ExoPlayer.Builder(appCtx, renderersFactory)
-                .setMediaSourceFactory(DefaultMediaSourceFactory(ProviderAudioDataSource.Factory(appCtx)))
+                .setMediaSourceFactory(
+                    DefaultMediaSourceFactory(WaveAudioCache.dataSourceFactory(appCtx, nativeSeekOpenGate))
+                        .setLoadErrorHandlingPolicy(NativeSeekOpenErrorPolicy(nativeSeekOpenGate))
+                )
+                .setLoadControl(
+                    DefaultLoadControl.Builder()
+                        .setBufferDurationsMs(
+                            DefaultLoadControl.DEFAULT_MIN_BUFFER_MS,
+                            15 * 60 * 1000,
+                            500,
+                            2_000
+                        )
+                        .setTargetBufferBytes(8 * 1024 * 1024)
+                        .setBackBuffer(30_000, true)
+                        .build()
+                )
+                .setWakeMode(C.WAKE_MODE_NETWORK)
                 .setAudioAttributes(
                     AudioAttributes.Builder()
                         .setUsage(C.USAGE_MEDIA)
@@ -81,6 +136,7 @@ internal object PlaybackServiceBridge {
     }
 
     fun releasePlayer() {
+        WavePlaybackRuntime.dispose()
         synchronized(this) {
             sharedPlayer?.release()
             sharedPlayer = null
@@ -91,6 +147,7 @@ internal object PlaybackServiceBridge {
 @OptIn(UnstableApi::class)
 class WavePlaybackService : MediaLibraryService() {
     private var mediaLibrarySession: MediaLibrarySession? = null
+    private var sessionFacade: StableSessionPlayer? = null
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val uiScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val likeCommand = SessionCommand(ACTION_LIKE, Bundle.EMPTY)
@@ -99,6 +156,79 @@ class WavePlaybackService : MediaLibraryService() {
 
     private val metadataListener = object : Player.Listener {
         override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) = refreshButtons()
+    }
+    private var activeLyricLine: String? = null
+    private var delegatePlayer: ForwardingPlayer? = null
+    private val delegateListeners = java.util.concurrent.CopyOnWriteArraySet<Player.Listener>()
+
+    /**
+     * Minimal background safety net when no MusicModel is attached (Activity destroyed while the
+     * service keeps playing). A transient/cache failure gets two bounded in-place replays with the
+     * same item, discarding a poisoned cache entry on parser/EOF faults; a full URL re-resolution
+     * still belongs to the attached playback model.
+     */
+    private var fallbackPlayer: ExoPlayer? = null
+    private var fallbackJob: Job? = null
+    private var fallbackKey: String? = null
+    private var fallbackAttempts = 0
+    private val serviceFallbackListener = object : Player.Listener {
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            fallbackJob?.cancel()
+            fallbackJob = null
+            fallbackKey = null
+            fallbackAttempts = 0
+        }
+
+        override fun onPlayerError(error: PlaybackException) {
+            if (PlaybackServiceBridge.onSetPlaying != null) return
+            val player = fallbackPlayer ?: return
+            val item = player.currentMediaItem ?: return
+            val key = item.localConfiguration?.customCacheKey ?: item.mediaId.ifBlank { "" }
+            if (key != fallbackKey) {
+                fallbackKey = key
+                fallbackAttempts = 0
+            }
+            if (fallbackAttempts >= 2) return
+            val attempt = ++fallbackAttempts
+            val position = player.currentPosition.coerceAtLeast(0L)
+            val wasPlaying = player.playWhenReady
+            val itemUri = item.localConfiguration?.uri?.toString()
+            val concreteUri = itemUri?.let { WaveStreamUriRegistry.resolve(it) } ?: itemUri
+            val httpCode = generateSequence(error as Throwable) { it.cause }.take(24)
+                .filterIsInstance<HttpDataSource.InvalidResponseCodeException>().firstOrNull()?.responseCode
+            val cacheFault = generateSequence(error as Throwable) { it.cause }.take(24).any {
+                it is ParserException || it is java.io.EOFException ||
+                    it.javaClass.simpleName.contains("UnexpectedLoaderException")
+            }
+            fallbackJob?.cancel()
+            fallbackJob = uiScope.launch {
+                delay(if (attempt == 1) 500L else 2_000L)
+                if (PlaybackServiceBridge.onSetPlaying != null) return@launch
+                if (player.currentMediaItem?.localConfiguration?.uri?.toString() != itemUri) return@launch
+                if (cacheFault && key.isNotBlank()) {
+                    withContext(Dispatchers.IO) { WaveAudioCache.discard(key) }
+                }
+                val shouldRefresh = !concreteUri.isNullOrBlank() && (httpCode == 403 || httpCode == 410 || attempt == 2)
+                if (shouldRefresh) {
+                    val refreshed = withContext(Dispatchers.IO) {
+                        runCatching {
+                            runBlocking { WavePlaybackRefresh.refreshUrl(concreteUri!!, httpCode ?: 0) }
+                        }.getOrNull()
+                    }
+                    if (PlaybackServiceBridge.onSetPlaying != null) return@launch
+                    val virtual = itemUri?.let(WaveStreamUriRegistry::isVirtual) == true
+                    if (!virtual && !refreshed.isNullOrBlank() && refreshed != concreteUri &&
+                        player.currentMediaItem?.localConfiguration?.uri?.toString() == itemUri
+                    ) {
+                        val currentIndex = player.currentMediaItemIndex
+                        player.replaceMediaItem(currentIndex, item.buildUpon().setUri(Uri.parse(refreshed)).build())
+                    }
+                }
+                player.seekTo(position)
+                player.prepare()
+                if (wasPlaying) player.play()
+            }
+        }
     }
 
     private fun refreshButtons() {
@@ -135,26 +265,12 @@ class WavePlaybackService : MediaLibraryService() {
         setMediaNotificationProvider(provider)
 
         val basePlayer = PlaybackServiceBridge.player(this)
-        val forwarding = object : ForwardingPlayer(basePlayer) {
-            override fun getAvailableCommands(): Player.Commands = super.getAvailableCommands()
-                .buildUpon()
-                .add(COMMAND_SEEK_TO_NEXT)
-                .add(COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
-                .add(COMMAND_SEEK_TO_PREVIOUS)
-                .add(COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)
-                .build()
-
-            override fun isCommandAvailable(command: Int): Boolean = when (command) {
-                COMMAND_SEEK_TO_NEXT,
-                COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
-                COMMAND_SEEK_TO_PREVIOUS,
-                COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM -> true
-                else -> super.isCommandAvailable(command)
-            }
-
-            override fun hasNextMediaItem(): Boolean = true
-            override fun hasPreviousMediaItem(): Boolean = true
-
+        fallbackPlayer = basePlayer
+        basePlayer.addListener(serviceFallbackListener)
+        // The service bridge keeps the UI queue model in sync while a model is attached; when the
+        // model detaches, the native ExoPlayer queue window (current + pre-resolved next) takes
+        // over so background/Bluetooth/Android Auto controls keep working.
+        val delegate = object : ForwardingPlayer(basePlayer) {
             override fun play() {
                 val cb = PlaybackServiceBridge.onSetPlaying
                 if (cb != null) cb(true) else super.play()
@@ -166,21 +282,52 @@ class WavePlaybackService : MediaLibraryService() {
             }
 
             override fun seekToNext() {
-                PlaybackServiceBridge.onSkipNext?.invoke()
+                val cb = PlaybackServiceBridge.onSkipNext
+                if (cb != null) cb() else super.seekToNextMediaItem()
             }
 
             override fun seekToNextMediaItem() {
-                PlaybackServiceBridge.onSkipNext?.invoke()
+                val cb = PlaybackServiceBridge.onSkipNext
+                if (cb != null) cb() else super.seekToNextMediaItem()
             }
 
             override fun seekToPrevious() {
-                PlaybackServiceBridge.onSkipPrevious?.invoke()
+                val cb = PlaybackServiceBridge.onSkipPrevious
+                if (cb != null) cb() else super.seekToPreviousMediaItem()
             }
 
             override fun seekToPreviousMediaItem() {
-                PlaybackServiceBridge.onSkipPrevious?.invoke()
+                val cb = PlaybackServiceBridge.onSkipPrevious
+                if (cb != null) cb() else super.seekToPreviousMediaItem()
+            }
+
+            // The shared ExoPlayer belongs to PlaybackServiceBridge, never to the session facade.
+            override fun release() = Unit
+
+            override fun addListener(listener: Player.Listener) {
+                delegateListeners.add(listener)
+                super.addListener(listener)
+            }
+
+            override fun removeListener(listener: Player.Listener) {
+                delegateListeners.remove(listener)
+                super.removeListener(listener)
+            }
+
+            override fun getMediaMetadata(): MediaMetadata {
+                val base = super.getMediaMetadata()
+                val line = activeLyricLine
+                if (line.isNullOrBlank()) return base
+                if (base.mediaType == MediaMetadata.MEDIA_TYPE_PODCAST_EPISODE) return base
+                return base.buildUpon()
+                    .setArtist("♪ $line")
+                    .setSubtitle(line)
+                    .setDisplayTitle(base.title)
+                    .build()
             }
         }
+        delegatePlayer = delegate
+        val facade = StableSessionPlayer(delegate).also { sessionFacade = it }
 
         val launchIntent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -297,11 +444,37 @@ class WavePlaybackService : MediaLibraryService() {
             }
         }
 
-        mediaLibrarySession = MediaLibrarySession.Builder(this, forwarding, callback)
+        mediaLibrarySession = MediaLibrarySession.Builder(this, facade, callback)
             .setSessionActivity(contentIntent)
             .build()
         basePlayer.addListener(metadataListener)
         uiScope.launch { PlaybackServiceBridge.currentLiked.collect { refreshButtons() } }
+        uiScope.launch {
+            kotlinx.coroutines.flow.combine(
+                PlaybackServiceBridge.liveLyricsEnabled,
+                PlaybackServiceBridge.liveLyricLine
+            ) { enabled, line -> if (enabled) line else null }
+                .collect { line -> applyLiveLyricMetadata(basePlayer, line) }
+        }
+    }
+
+    private fun applyLiveLyricMetadata(player: ExoPlayer, lyricLine: String?) {
+        val cleaned = lyricLine?.trim()?.takeIf(String::isNotBlank)
+        if (cleaned == activeLyricLine) return
+        activeLyricLine = cleaned
+        val current = player.playlistMetadata
+        val next = if (cleaned != null) {
+            current.buildUpon().setSubtitle(cleaned).build()
+        } else {
+            current.buildUpon().setSubtitle(null).build()
+        }
+        if (next != current) {
+            player.playlistMetadata = next
+        }
+        val merged = delegatePlayer?.mediaMetadata ?: player.mediaMetadata
+        delegateListeners.forEach { listener ->
+            runCatching { listener.onMediaMetadataChanged(merged) }
+        }
     }
 
     private fun browsableFolder(id: String, title: String, type: Int): MediaItem =
@@ -347,11 +520,18 @@ class WavePlaybackService : MediaLibraryService() {
     }
 
     override fun onDestroy() {
+        fallbackJob?.cancel()
+        fallbackJob = null
+        fallbackPlayer?.removeListener(serviceFallbackListener)
+        fallbackPlayer = null
+        WavePlaybackRefresh.clear()
         serviceScope.cancel()
         uiScope.cancel()
         mediaLibrarySession?.player?.removeListener(metadataListener)
         mediaLibrarySession?.release()
         mediaLibrarySession = null
+        sessionFacade?.release()
+        sessionFacade = null
         super.onDestroy()
     }
 }

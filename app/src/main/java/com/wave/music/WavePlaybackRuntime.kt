@@ -1,0 +1,432 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package com.wave.music
+
+import android.app.Application
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+
+/** UI-side state callbacks of the currently attached model. */
+internal interface WavePlaybackUiHooks {
+    fun onAudioSelectionChanged()
+    fun onCurrentAudioOperation(track: Track, uri: String, operation: Long, resolved: ResolvedAudioSource?)
+    fun onAudioResolutionFailed(track: Track, issue: AudioResolutionReason?)
+    fun onNormalizationChanged(operation: Long, requested: Boolean, gain: Float)
+    fun onAudioFormatChanged(operation: Long, info: AudioStreamInfo)
+    fun onPlayingFromChanged(label: String?, route: String?)
+    fun autoplayFilters(): Pair<Set<String>, Set<String>> = emptySet<String>() to emptySet()
+    fun excludedArtistKeys(): Set<String> = emptySet()
+    fun onToggleCurrentLike(): Boolean = false
+    fun onPlayTrackById(trackId: String): Boolean = false
+}
+
+/** Resolution hooks used by the runtime; implemented by the process-scoped [WavePlaybackResolver]. */
+internal interface WavePlaybackEnvironment {
+    suspend fun resolve(track: Track): String?
+    suspend fun resolvePrefetch(track: Track): String?
+    fun prefetchIdentity(): String
+    fun prefetchExpiry(track: Track): Long?
+    fun canReusePrefetched(track: Track): Boolean
+    suspend fun recover(track: Track, failedUri: String, attempt: Int): String?
+    fun onUriRejected(track: Track, uri: String)
+    fun offlineOnlyFlow(): StateFlow<Boolean>? = null
+    suspend fun recommendations(trackId: String): List<Track> = emptyList()
+}
+
+/**
+ * Process/service-scoped owner of the real playback engine, queue, transport, checkpointing and
+ * background service commands. The resolver environment is process-scoped too, so destroying the
+ * Activity/ViewModel neither stops playback nor retains the old model.
+ */
+internal class WavePlaybackRuntime private constructor(
+    app: Application,
+    private val catalog: CatalogRepository,
+) {
+    private val appContext = app.applicationContext as Application
+    private val resolver = WavePlaybackResolver.getOrCreate(appContext)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    val transport = Media3Transport(appContext)
+    private val queue = SimulatedPlaybackEngine(scope, catalog, startEmpty = true)
+    @Volatile private var ui: WavePlaybackUiHooks? = null
+    @Volatile private var lastTrack: Track? = null
+    @Volatile private var lastUri: String? = null
+    @Volatile private var lastOperation: Long = 0L
+    @Volatile private var lastResolved: ResolvedAudioSource? = null
+    @Volatile private var lastResolutionTrack: Track? = null
+    @Volatile private var lastResolutionIssue: AudioResolutionReason? = null
+    private data class NormalizationSnapshot(val operation: Long, val requested: Boolean, val gain: Float)
+    private data class AudioFormatSnapshot(val operation: Long, val info: AudioStreamInfo)
+    @Volatile private var lastNormalization: NormalizationSnapshot? = null
+    @Volatile private var lastAudioFormat: AudioFormatSnapshot? = null
+    @Volatile private var attachGeneration = 0L
+    @Volatile private var disposed = false
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var autoplayJob: Job? = null
+
+    @Volatile private var dislikedIds: Set<String> = emptySet()
+    @Volatile private var earlySkippedIds: Set<String> = emptySet()
+    @Volatile private var excludedArtistKeys: Set<String> = emptySet()
+    @Volatile private var privateSession = false
+    @Volatile private var playingFromLabel: String? = null
+    @Volatile private var playingFromRoute: String? = null
+    private val legacyFavorites: Set<String> by lazy {
+        appContext.getSharedPreferences("library", 0)
+            .getStringSet("saved", if (BuildConfig.YTM_PILOT) emptySet() else setOf("horizonte", "mostarda", "artist-acustico", "neon-0"))
+            .orEmpty().map { typedLibraryKey(it, catalog.records) }.toSet()
+    }
+
+    private data class CheckpointSnapshot(
+        val scope: String, val queue: List<Track>, val ids: List<String>, val originalOrder: List<String>,
+        val selected: String, val positionMs: Long?, val fraction: Float, val repeat: RepeatMode,
+        val shuffled: Boolean, val label: String?, val route: String?
+    )
+    private val checkpointPrefs = appContext.getSharedPreferences("playback_state", 0)
+    private val checkpointChannel = Channel<CheckpointSnapshot>(Channel.CONFLATED)
+
+    val engine: TransportPlaybackEngine
+
+    init {
+        resolver.failureState = { transport.failureHttpStatus to transport.failureStage }
+        resolver.onResolutionChanged = { engine.invalidatePrefetch() }
+        engine = TransportPlaybackEngine(scope, queue, transport) { track ->
+            val uri = resolver.resolve(track)
+            if (uri == null) {
+                val issue = resolver.resolutionIssueFor(track.id)
+                lastResolutionTrack = track
+                lastResolutionIssue = issue
+                ui?.onAudioResolutionFailed(track, issue)
+            }
+            uri
+        }.also { e ->
+            e.prefetchUriFor = { track -> resolver.resolvePrefetch(track) }
+            e.prefetchIdentity = { resolver.prefetchIdentity() }
+            e.prefetchExpiryFor = { track -> resolver.prefetchExpiry(track) }
+            e.canReusePrefetched = { track -> resolver.canReusePrefetched(track) }
+            e.recoverUri = { track, failedUri, attempt -> resolver.recover(track, failedUri, attempt) }
+            e.onAudioSelectionChanged = {
+                lastTrack = null
+                lastUri = null
+                lastOperation = 0L
+                lastResolved = null
+                lastResolutionTrack = null
+                lastResolutionIssue = null
+                lastNormalization = null
+                lastAudioFormat = null
+                ui?.onAudioSelectionChanged()
+            }
+            e.onCurrentAudioOperation = { track, uri, operation ->
+                lastTrack = track
+                lastUri = uri
+                lastOperation = operation
+                lastResolutionTrack = null
+                lastResolutionIssue = null
+                val resolved = resolver.onCurrentAudioOperation(track, uri, operation)
+                lastResolved = resolved
+                val db = if (resolved?.provider == AudioSourceId.YouTubeMusic &&
+                    resolved.streamOrigin == AudioStreamOrigin.Native
+                ) {
+                    TrackLoudnessCache.get(track.id.removePrefix(YTM_PREFIX))
+                } else null
+                transport.setLoudnessReference(operation, db)
+                ui?.onCurrentAudioOperation(track, uri, operation, resolved)
+            }
+            e.onUriRejected = { track, uri -> resolver.onUriRejected(track, uri) }
+        }
+        transport.onNormalizationChanged = { operation, requested, gain ->
+            lastNormalization = NormalizationSnapshot(operation, requested, gain)
+            ui?.onNormalizationChanged(operation, requested, gain)
+        }
+        transport.onAudioFormatChanged = { operation, live ->
+            lastAudioFormat = AudioFormatSnapshot(operation, live)
+            ui?.onAudioFormatChanged(operation, live)
+        }
+        installServiceBridge()
+        startCheckpointing()
+    }
+
+    private fun installServiceBridge() {
+        PlaybackServiceBridge.onSkipNext = { engine.next() }
+        PlaybackServiceBridge.onSkipPrevious = { engine.previous() }
+        PlaybackServiceBridge.onSetPlaying = { wantPlay ->
+            if (engine.playback.value.playing != wantPlay) engine.toggle()
+        }
+        PlaybackServiceBridge.onSeekBySeconds = { delta ->
+            val fraction = engine.relativeSeekFraction(delta)
+            if (fraction != null) {
+                engine.seek(fraction)
+                saveCheckpointNow()
+            }
+        }
+        PlaybackServiceBridge.onToggleLike = {
+            val hook = ui
+            if (hook == null || !hook.onToggleCurrentLike()) scope.launch { toggleLikeFallback() }
+        }
+        PlaybackServiceBridge.onPlayTrackById = { trackId ->
+            val hook = ui
+            if (hook == null || !hook.onPlayTrackById(trackId)) scope.launch { playTrackByIdFallback(trackId) }
+        }
+    }
+
+    private suspend fun toggleLikeFallback() {
+        val state = engine.playback.value
+        if (!state.hasStarted) return
+        val track = state.track
+        val id = libraryKey(LibraryKind.Track, track.id)
+        val wasLiked = PlaybackServiceBridge.currentLiked.value
+        withContext(Dispatchers.IO) {
+            val dao = LocalLibrary.get(appContext, legacyFavorites).dao()
+            if (wasLiked) dao.removeFavorite(id)
+            else dao.putFavorite(LibraryFavorite(id, track.librarySnapshot()))
+        }
+        PlaybackServiceBridge.currentLiked.value = !wasLiked
+    }
+
+    private suspend fun playTrackByIdFallback(trackId: String) {
+        val current = engine.playback.value
+        current.queue.firstOrNull { it.id == trackId }?.let { active ->
+            withContext(Dispatchers.Main.immediate) {
+                engine.play(current.queue, active)
+            }
+            return
+        }
+        val pool = withContext(Dispatchers.IO) {
+            val dao = LocalLibrary.get(appContext, legacyFavorites).dao()
+            val favorites = libraryFavorites(dao)
+            val history = dao.history().first().mapNotNull { entry ->
+                runCatching { libraryTrack(entry.snapshot) }.getOrNull()
+            }
+            val downloads = runCatching { OfflineDownloadManager.readOnlyTracks(appContext.filesDir) }
+                .getOrDefault(emptyList())
+            (downloads + favorites + history + catalog.tracks).distinctBy(Track::id)
+        }
+        val target = pool.firstOrNull { it.id == trackId } ?: return
+        withContext(Dispatchers.Main.immediate) {
+            engine.play(pool, target)
+        }
+    }
+
+    private suspend fun libraryFavorites(dao: LibraryDao): List<Track> =
+        dao.favorites().first().mapNotNull { favorite ->
+            favorite.snapshot?.let { runCatching { libraryTrack(it) }.getOrNull() }
+        }
+
+    private fun startCheckpointing() {
+        scope.launch(Dispatchers.IO) {
+            for (snapshot in checkpointChannel) {
+                val encoded = encodePlaybackCheckpoint(
+                    PlaybackSessionCheckpoint(
+                        snapshot.scope, snapshot.queue.map { track ->
+                            JSONObject(track.copy(record = track.record.copy(artworkUrl = null)).librarySnapshot())
+                                .put("isPodcast", track.isPodcast).toString()
+                        }, snapshot.ids, snapshot.originalOrder, snapshot.selected, snapshot.positionMs,
+                        snapshot.fraction, snapshot.repeat.name, snapshot.shuffled, snapshot.label, snapshot.route
+                    )
+                )
+                checkpointPrefs.edit().putString(checkpointKey(snapshot.scope), encoded).commit()
+            }
+        }
+        scope.launch {
+            var lastState: Playback? = null
+            var lastSavedAtMs = 0L
+            combine(engine.playback, engine.progress) { state, fraction -> state to fraction }.collect { (state, fraction) ->
+                if (!state.hasStarted || state.queue.isEmpty()) return@collect
+                val now = SystemClock.elapsedRealtime()
+                val previous = lastState
+                val changed = previous == null || previous.queue !== state.queue ||
+                    previous.index != state.index || previous.repeat != state.repeat ||
+                    previous.shuffled != state.shuffled || previous.playing != state.playing
+                if (changed || now - lastSavedAtMs >= 5_000L) {
+                    lastState = state
+                    lastSavedAtMs = now
+                    savePlaybackSnapshot(state, fraction)
+                }
+            }
+        }
+        scope.launch {
+            runCatching { resolver.loadSessionDeferred() }
+            restoreCheckpointIfIdle()
+        }
+    }
+
+    private fun checkpointKey(scope: String) = "paused-v2:$scope"
+
+    private fun savePlaybackSnapshot(state: Playback, fraction: Float) {
+        if (!state.hasStarted || state.queue.isEmpty() || privateSession) return
+        val originalOrder = engine.orderForCheckpoint()
+        val clamped = fraction.coerceIn(0f, 0.99f)
+        val duration = transport.durationMs.takeIf { lastTrack?.id == state.track.id && it > 0L }
+        val exactTarget = engine.unresolvedCheckpointPosition(state.entryId)
+        checkpointChannel.trySend(
+            CheckpointSnapshot(
+                resolver.cacheScope(), state.queue, state.entryIds, originalOrder, state.entryId,
+                exactTarget ?: duration?.let { (it * clamped).toLong() }, clamped, state.repeat, state.shuffled,
+                playingFromLabel, playingFromRoute
+            )
+        )
+    }
+
+    private fun saveCheckpointNow() {
+        savePlaybackSnapshot(engine.playback.value, engine.progress.value)
+    }
+
+    private suspend fun restoreCheckpointIfIdle() {
+        if (engine.playback.value.hasStarted) return
+        val accountScope = resolver.cacheScope()
+        val hydrated = withContext(Dispatchers.IO) {
+            val saved = decodePlaybackCheckpoint(checkpointPrefs.getString(checkpointKey(accountScope), null), accountScope)
+                ?: return@withContext null
+            runCatching {
+                saved to saved.tracks.zip(saved.entryIds).map { (raw, id) ->
+                    val snapshot = JSONObject(raw)
+                    TrackEntry(id, libraryTrack(raw).copy(isPodcast = snapshot.optBoolean("isPodcast", false)))
+                }
+            }.getOrNull()
+        } ?: return
+        if (accountScope != resolver.cacheScope() || engine.playback.value.hasStarted) return
+        val (saved, entries) = hydrated
+        val repeat = RepeatMode.valueOf(saved.repeat)
+        playingFromLabel = saved.fromLabel
+        playingFromRoute = saved.fromRoute
+        ui?.onPlayingFromChanged(playingFromLabel, playingFromRoute)
+        engine.restoreCheckpoint(
+            entries, saved.selectedEntry, saved.fraction, saved.positionMs,
+            repeat, saved.shuffled, saved.originalOrder
+        )
+    }
+
+    fun updatePlayingFrom(label: String?, route: String?) {
+        playingFromLabel = label
+        playingFromRoute = route
+    }
+
+    fun updatePrivateSession(enabled: Boolean) {
+        privateSession = enabled
+    }
+
+    fun updateAutoplayFilters(disliked: Set<String>, earlySkipped: Set<String>, excludedArtists: Set<String> = excludedArtistKeys) {
+        dislikedIds = disliked
+        earlySkippedIds = earlySkipped
+        excludedArtistKeys = excludedArtists
+    }
+
+    fun saveCheckpointNowFromUi() = saveCheckpointNow()
+
+    fun attach(ui: WavePlaybackUiHooks) {
+        this.ui = ui
+        val generation = ++attachGeneration
+        // The model calls attach from its constructor. Deliver replayed state only after
+        // construction completes so every model property is initialized.
+        mainHandler.post {
+            if (disposed || attachGeneration != generation) return@post
+            val filters = ui.autoplayFilters()
+            updateAutoplayFilters(filters.first, filters.second, ui.excludedArtistKeys())
+            replayCurrent(ui)
+            restartAutoplay()
+        }
+    }
+
+    private fun replayCurrent(ui: WavePlaybackUiHooks) {
+        ui.onPlayingFromChanged(playingFromLabel, playingFromRoute)
+        val track = lastTrack
+        val uri = lastUri
+        if (track != null && !uri.isNullOrBlank()) {
+            ui.onCurrentAudioOperation(track, uri, lastOperation, lastResolved)
+            if (this.ui === ui) {
+                lastNormalization?.takeIf { it.operation == lastOperation }?.let {
+                    ui.onNormalizationChanged(it.operation, it.requested, it.gain)
+                }
+                lastAudioFormat?.takeIf { it.operation == lastOperation }?.let {
+                    ui.onAudioFormatChanged(it.operation, it.info)
+                }
+            }
+        } else {
+            lastResolutionTrack?.let { failed -> ui.onAudioResolutionFailed(failed, lastResolutionIssue) }
+        }
+    }
+
+    private fun restartAutoplay() {
+        autoplayJob?.cancel()
+        val offlineOnly = resolver.offlineOnlyFlow() ?: return
+        autoplayJob = scope.launch {
+            engine.keepAutoplayFilled(
+                offlineOnly = offlineOnly,
+                dislikedIds = { dislikedIds },
+                earlySkippedIds = { earlySkippedIds },
+                excludedArtistKeys = { excludedArtistKeys }
+            ) { trackId -> resolver.recommendations(trackId) }
+        }
+    }
+
+    fun detachUi(ui: WavePlaybackUiHooks) {
+        if (this.ui === ui) this.ui = null
+    }
+
+    fun applySettings(
+        skipSilence: Boolean,
+        equalizerPreset: EqualizerPreset,
+        normalizeLoudness: Boolean,
+        crossfadeSeconds: Int,
+    ) {
+        transport.setSkipSilence(skipSilence)
+        transport.setAudioEffects(equalizerPreset, normalizeLoudness)
+        engine.crossfadeSeconds = crossfadeSeconds
+    }
+
+    fun dispose() {
+        disposed = true
+        attachGeneration++
+        autoplayJob?.cancel()
+        autoplayJob = null
+        scope.cancel()
+        ui = null
+        lastTrack = null
+        lastUri = null
+        lastOperation = 0L
+        lastResolved = null
+        lastResolutionTrack = null
+        lastResolutionIssue = null
+        lastNormalization = null
+        lastAudioFormat = null
+        mainHandler.removeCallbacksAndMessages(null)
+        PlaybackServiceBridge.onSkipNext = null
+        PlaybackServiceBridge.onSkipPrevious = null
+        PlaybackServiceBridge.onSetPlaying = null
+        PlaybackServiceBridge.onSeekBySeconds = null
+        PlaybackServiceBridge.onToggleLike = null
+        PlaybackServiceBridge.onPlayTrackById = null
+        checkpointChannel.close()
+        runCatching { transport.release() }
+        WavePlaybackResolver.dispose()
+    }
+
+    companion object {
+        @Volatile private var instance: WavePlaybackRuntime? = null
+
+        fun getOrCreate(app: Application, catalog: CatalogRepository): WavePlaybackRuntime {
+            instance?.let { return it }
+            return synchronized(this) {
+                instance ?: WavePlaybackRuntime(app.applicationContext as Application, catalog).also { instance = it }
+            }
+        }
+
+        /** Releases the process runtime when the shared player/service is explicitly torn down. */
+        fun dispose() {
+            synchronized(this) {
+                instance?.dispose()
+                instance = null
+            }
+        }
+    }
+}

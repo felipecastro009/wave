@@ -7,4 +7,6 @@
     <string name="ytm_sign_out">Terminar sessão</string>
     <string name="ytm_signed_in">Sessão ativa neste dispositivo</string>
     <string name="ytm_signed_out">Modo anónimo</string>
+    <string name="account_logout_title">Terminar sessão no YouTube Music?</string>
+    <string name="account_logout_body">O Wave deixará de sincronizar esta conta neste dispositivo. Poderá iniciar sessão novamente.</string>
 </resources>

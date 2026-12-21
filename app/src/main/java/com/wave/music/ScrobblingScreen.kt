@@ -70,7 +70,7 @@ internal fun ScrobblingScreen(model: MusicModel, back: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
             item {
-                SettingsSection(stringResource(R.string.scrobbling_listenbrainz_title), index = "01") {
+                SettingsSection(stringResource(R.string.scrobbling_listenbrainz_title)) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -154,7 +154,7 @@ internal fun ScrobblingScreen(model: MusicModel, back: () -> Unit) {
             }
 
             item {
-                SettingsSection(stringResource(R.string.scrobbling_lastfm_title), index = "02") {
+                SettingsSection(stringResource(R.string.scrobbling_lastfm_title)) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,

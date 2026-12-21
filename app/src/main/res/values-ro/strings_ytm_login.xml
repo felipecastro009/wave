@@ -7,4 +7,6 @@
     <string name="ytm_sign_out">Deconectare</string>
     <string name="ytm_signed_in">Sesiune activă pe acest dispozitiv</string>
     <string name="ytm_signed_out">Mod anonim</string>
+    <string name="account_logout_title">Te deconectezi de la YouTube Music?</string>
+    <string name="account_logout_body">Wave nu va mai sincroniza acest cont pe dispozitiv. Te poți conecta din nou.</string>
 </resources>

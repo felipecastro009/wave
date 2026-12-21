@@ -13,9 +13,11 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.put
 import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.pow
+import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.tanh
 
@@ -86,6 +88,7 @@ internal class ParametricEqProcessor : BaseAudioProcessor() {
     @Volatile private var dirtyCoeffs = true
     private var sampleRate = 48_000.0
     private var channelCount = 2
+    private var encoding = C.ENCODING_PCM_16BIT
 
     fun setPreset(preset: EqualizerPreset) {
         val gains = when (preset) {
@@ -121,11 +124,12 @@ internal class ParametricEqProcessor : BaseAudioProcessor() {
     }.getOrDefault(false)
 
     override fun onConfigure(inputAudioFormat: AudioFormat): AudioFormat {
-        if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT) {
+        if (inputAudioFormat.encoding !in supportedEncodings) {
             return AudioFormat.NOT_SET
         }
         sampleRate = inputAudioFormat.sampleRate.toDouble()
         channelCount = inputAudioFormat.channelCount.coerceIn(1, 8)
+        encoding = inputAudioFormat.encoding
         dirtyCoeffs = true
         return inputAudioFormat
     }
@@ -145,23 +149,65 @@ internal class ParametricEqProcessor : BaseAudioProcessor() {
             dirtyCoeffs = false
         }
 
-        val out = replaceOutputBuffer(remaining)
+        val bytesPerSample = bytesPerSample(encoding)
+        inputBuffer.order(ByteOrder.LITTLE_ENDIAN)
+        val out = replaceOutputBuffer(remaining).order(ByteOrder.LITTLE_ENDIAN)
         val chCount = channelCount
         var ch = 0
-        while (inputBuffer.remaining() >= 2) {
-            val rawShort = inputBuffer.short
-            var sample = rawShort.toDouble() / 32768.0
+        while (inputBuffer.remaining() >= bytesPerSample) {
+            var sample = readSample(inputBuffer)
             for (b in bands) {
                 sample = b.process(ch, sample)
             }
             // Soft-knee peak limiter prevents digital clipping on boosted bass/vocal presets.
             // Unit slope at the knee and a 0.08 margin make the curve continuous and symmetric.
             sample = softKneeLimit(sample)
-            val pcm16 = (sample * 32767.0).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
-            out.putShort(pcm16)
+            writeSample(out, sample)
             ch = (ch + 1) % chCount
         }
+        // Preserve any trailing incomplete bytes rather than dropping them at the buffer edge.
+        while (inputBuffer.hasRemaining()) out.put(inputBuffer.get())
         out.flip()
+    }
+
+    private fun readSample(buffer: ByteBuffer): Double = when (encoding) {
+        C.ENCODING_PCM_FLOAT -> buffer.float.toDouble()
+        C.ENCODING_PCM_32BIT -> buffer.int.toDouble() / 2147483648.0
+        C.ENCODING_PCM_24BIT -> {
+            val b0 = buffer.get().toInt() and 0xFF
+            val b1 = buffer.get().toInt() and 0xFF
+            val b2 = buffer.get().toInt() and 0xFF
+            var value = b0 or (b1 shl 8) or (b2 shl 16)
+            if (value and 0x800000 != 0) value = value or -0x1000000
+            value.toDouble() / 8388608.0
+        }
+        else -> buffer.short.toDouble() / 32768.0
+    }
+
+    private fun writeSample(buffer: ByteBuffer, sample: Double) {
+        when (encoding) {
+            C.ENCODING_PCM_FLOAT -> buffer.putFloat(sample.toFloat())
+            C.ENCODING_PCM_32BIT -> {
+                val value = (sample * 2147483647.0).roundToInt().coerceIn(Int.MIN_VALUE, Int.MAX_VALUE)
+                buffer.putInt(value)
+            }
+            C.ENCODING_PCM_24BIT -> {
+                val value = (sample * 8388607.0).roundToInt().coerceIn(-8388608, 8388607)
+                buffer.put((value and 0xFF).toByte())
+                buffer.put(((value shr 8) and 0xFF).toByte())
+                buffer.put(((value shr 16) and 0xFF).toByte())
+            }
+            else -> {
+                val value = (sample * 32767.0).roundToInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
+                buffer.putShort(value.toShort())
+            }
+        }
+    }
+
+    private fun bytesPerSample(encoding: Int): Int = when (encoding) {
+        C.ENCODING_PCM_FLOAT, C.ENCODING_PCM_32BIT -> 4
+        C.ENCODING_PCM_24BIT -> 3
+        else -> 2
     }
 
     override fun onFlush() {
@@ -173,6 +219,12 @@ internal class ParametricEqProcessor : BaseAudioProcessor() {
     }
 
     companion object {
+        private val supportedEncodings = setOf(
+            C.ENCODING_PCM_16BIT,
+            C.ENCODING_PCM_24BIT,
+            C.ENCODING_PCM_32BIT,
+            C.ENCODING_PCM_FLOAT
+        )
         val shared = ParametricEqProcessor()
     }
 }

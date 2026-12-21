@@ -4,10 +4,26 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.border
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -30,6 +46,7 @@ import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Equalizer
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Lyrics
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Check
@@ -44,6 +61,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -53,6 +71,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -70,6 +89,48 @@ internal fun settingsSwitchColors(): SwitchColors = SwitchDefaults.colors(
     uncheckedTrackColor = Neutral.surface,
     uncheckedBorderColor = Neutral.ink.copy(alpha = .18f)
 )
+
+/** One full-row switch target (>=56dp) with a single merged semantics leaf. */
+@Composable
+internal fun SettingsToggleRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    enabled: Boolean = true,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    val colors = settingsSwitchColors()
+    Row(
+        Modifier.fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        if (icon != null) SettingsIconBadge(icon)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                title,
+                color = Neutral.ink,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Medium
+            )
+            Text(
+                subtitle,
+                color = NeutralMuted,
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+        Switch(
+            checked = checked,
+            enabled = enabled,
+            onCheckedChange = null,
+            colors = colors
+        )
+    }
+}
 
 internal fun qualityLabelRes(quality: PlaybackQualityPreference): Int = when (quality) {
     PlaybackQualityPreference.Automatic -> R.string.audio_sources_quality_auto
@@ -130,7 +191,6 @@ private fun SettingsNavigationRow(
 @Composable
 internal fun PlaybackSettingsCard(
     model: MusicModel,
-    index: String,
     openAudioSources: () -> Unit,
     openSoundTransitions: () -> Unit
 ) {
@@ -183,7 +243,7 @@ internal fun PlaybackSettingsCard(
         }.joinToString(" · ")
     }
 
-    SettingsSection(stringResource(R.string.settings_playback_audio), index = index) {
+    SettingsSection(stringResource(R.string.settings_playback_audio)) {
         Column {
             SettingsNavigationRow(
                 icon = Icons.Default.Tune,
@@ -305,7 +365,7 @@ private fun SleepTimerDialog(seconds: Int?, onSelect: (Int?) -> Unit, onDismiss:
 }
 
 @Composable
-internal fun StorageSettingsCard(model: MusicModel, index: String, openLocalFiles: () -> Unit) {
+internal fun StorageSettingsCard(model: MusicModel, openLocalFiles: () -> Unit) {
     val offlineOnly by model.offlineOnlyMode.collectAsStateWithLifecycle()
     val downloaded by model.downloaded.collectAsStateWithLifecycle()
     val offlineBytes by model.offlineBytes.collectAsStateWithLifecycle()
@@ -324,7 +384,7 @@ internal fun StorageSettingsCard(model: MusicModel, index: String, openLocalFile
     }
     val switchColors = settingsSwitchColors()
 
-    SettingsSection(stringResource(R.string.settings_downloads_storage), index = index) {
+    SettingsSection(stringResource(R.string.settings_downloads_storage)) {
         Column {
             SettingsNavigationRow(
                 icon = Icons.Default.Folder,
@@ -333,31 +393,13 @@ internal fun StorageSettingsCard(model: MusicModel, index: String, openLocalFile
                 onClick = openLocalFiles
             )
             SettingsDivider()
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                SettingsIconBadge(Icons.Default.CloudOff)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        stringResource(R.string.settings_offline_only),
-                        color = Neutral.ink,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Medium
-                    )
-                    Text(
-                        stringResource(R.string.settings_offline_only_desc),
-                        color = NeutralMuted,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-                Switch(
-                    checked = offlineOnly,
-                    onCheckedChange = { model.setOfflineOnlyMode(it) },
-                    colors = switchColors
-                )
-            }
+            SettingsToggleRow(
+                title = stringResource(R.string.settings_offline_only),
+                subtitle = stringResource(R.string.settings_offline_only_desc),
+                checked = offlineOnly,
+                icon = Icons.Default.CloudOff,
+                onCheckedChange = { model.setOfflineOnlyMode(it) }
+            )
             SettingsDivider()
             Row(
                 Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
@@ -448,12 +490,68 @@ internal fun StorageSettingsCard(model: MusicModel, index: String, openLocalFile
     }
 }
 
+/** Real 5-band gains matching ParametricEqProcessor's presets (DSP file stays untouched). */
+internal fun equalizerPresetGainsDb(preset: EqualizerPreset): List<Double> = when (preset) {
+    EqualizerPreset.Off -> listOf(0.0, 0.0, 0.0, 0.0, 0.0)
+    EqualizerPreset.Studio -> listOf(1.5, 0.6, 0.0, 1.1, 1.8)
+    EqualizerPreset.BassBoost -> listOf(5.0, 3.0, 0.3, 0.0, 0.6)
+    EqualizerPreset.Vocal -> listOf(-1.5, 0.6, 3.3, 2.7, 0.6)
+    EqualizerPreset.Acoustic -> listOf(2.1, 1.2, 0.6, 1.8, 2.4)
+}
+
+@Composable
+private fun EqualizerCurveCard(preset: EqualizerPreset, modifier: Modifier = Modifier) {
+    val gains = remember(preset) { equalizerPresetGainsDb(preset) }
+    val accent = Neutral.accent
+    val baseline = Neutral.ink.copy(alpha = .30f)
+    val shape = RoundedCornerShape(18.dp)
+    // Recreate the canvas node when the preset changes so the draw lambda never keeps the
+    // first composition's gain curve in optimized release builds.
+    key(preset) {
+        Canvas(
+            modifier.fillMaxWidth().heightIn(min = 92.dp)
+                .clip(shape).background(Neutral.surfaceLow)
+                .border(1.dp, Neutral.borderSubtle, shape)
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+        ) {
+            val midY = size.height / 2f
+            drawLine(
+                baseline, Offset(0f, midY), Offset(size.width, midY),
+                strokeWidth = 1.dp.toPx(),
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f))
+            )
+            if (gains.size < 2) return@Canvas
+            val maxDb = 12f
+            fun point(index: Int): Offset {
+                val x = size.width * index / (gains.size - 1).toFloat()
+                val ratio = (gains[index].toFloat().coerceIn(-maxDb, maxDb) / maxDb)
+                return Offset(x, midY - ratio * size.height * .42f)
+            }
+            val points = gains.indices.map(::point)
+            val path = Path()
+            path.moveTo(points.first().x, points.first().y)
+            for (i in 1 until points.size) {
+                val prev = points[i - 1]
+                val cur = points[i]
+                val midX = (prev.x + cur.x) / 2f
+                path.cubicTo(midX, prev.y, midX, cur.y, cur.x, cur.y)
+            }
+            drawPath(
+                path, accent,
+                style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+            )
+            points.forEach { drawCircle(accent, radius = 3.dp.toPx(), center = it) }
+        }
+    }
+}
+
 @Composable
 internal fun SoundTransitionsScreen(model: MusicModel, back: () -> Unit) {
     val equalizerPreset by model.equalizerPreset.collectAsStateWithLifecycle()
     val normalizeLoudness by model.normalizeLoudness.collectAsStateWithLifecycle()
     val crossfadeSeconds by model.crossfadeSeconds.collectAsStateWithLifecycle()
     val skipSilence by model.skipSilence.collectAsStateWithLifecycle()
+    val liveLyricsNotification by model.liveLyricsNotification.collectAsStateWithLifecycle()
     val switchColors = settingsSwitchColors()
     Column(
         Modifier.fillMaxSize().background(Neutral.surface).statusBarsPadding()
@@ -464,8 +562,18 @@ internal fun SoundTransitionsScreen(model: MusicModel, back: () -> Unit) {
             contentPadding = PaddingValues(bottom = 36.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
+            if (BuildConfig.RC_PRIVATE) item("rc-private-lab") {
+                val labStatus by model.rcLabStatus.collectAsStateWithLifecycle()
+                SettingsSection(stringResource(R.string.rc_lab_title)) {
+                    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                        TextButton(onClick = model::startRcAudioSample) { Text(stringResource(R.string.rc_lab_local)) }
+                        TextButton(onClick = model::startRcDiscoverySample) { Text(stringResource(R.string.rc_lab_radio)) }
+                        if (labStatus.isNotEmpty()) Text(labStatus, color = Neutral.ink)
+                    }
+                }
+            }
             item("sound") {
-                SettingsSection(stringResource(R.string.settings_sound_transitions), index = "01") {
+                SettingsSection(stringResource(R.string.settings_sound_transitions)) {
                     Column {
                         Text(
                             stringResource(R.string.settings_equalizer),
@@ -474,6 +582,11 @@ internal fun SoundTransitionsScreen(model: MusicModel, back: () -> Unit) {
                             fontWeight = FontWeight.Medium,
                             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 8.dp)
                         )
+                        EqualizerCurveCard(
+                            preset = equalizerPreset,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                        )
+                        Spacer(Modifier.height(6.dp))
                         FlowRow(
                             Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -533,22 +646,38 @@ internal fun SoundTransitionsScreen(model: MusicModel, back: () -> Unit) {
                             style = MaterialTheme.typography.bodySmall,
                             modifier = Modifier.padding(horizontal = 16.dp)
                         )
-                        FlowRow(
-                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)
+                                .clip(CircleShape).background(Neutral.surfaceMid).padding(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            listOf(
+                            val options = listOf(
                                 0 to stringResource(R.string.settings_off),
                                 3 to "3 s",
                                 5 to "5 s",
                                 8 to "8 s"
-                            ).forEach { (seconds, label) ->
-                                WaveChip(
-                                    label = label,
-                                    selected = crossfadeSeconds == seconds,
-                                    onClick = { model.setCrossfadeSeconds(seconds) }
-                                )
+                            )
+                            options.forEach { (seconds, label) ->
+                                val selected = crossfadeSeconds == seconds
+                                Box(
+                                    Modifier.weight(1f).heightIn(min = 48.dp)
+                                        .clip(CircleShape)
+                                        .background(if (selected) Neutral.accent else Color.Transparent)
+                                        .clickable(role = androidx.compose.ui.semantics.Role.RadioButton) {
+                                            model.setCrossfadeSeconds(seconds)
+                                        }
+                                        .padding(horizontal = 4.dp, vertical = 6.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        label,
+                                        color = if (selected) Neutral.onAccent else Neutral.inkSecondary,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
                         }
                         SettingsDivider()
@@ -574,6 +703,32 @@ internal fun SoundTransitionsScreen(model: MusicModel, back: () -> Unit) {
                             Switch(
                                 checked = skipSilence,
                                 onCheckedChange = { model.setSkipSilence(it) },
+                                colors = switchColors
+                            )
+                        }
+                        SettingsDivider()
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            SettingsIconBadge(Icons.Default.Lyrics)
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    stringResource(R.string.live_lyrics_island_title),
+                                    color = Neutral.ink,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Text(
+                                    stringResource(R.string.live_lyrics_island_desc),
+                                    color = NeutralMuted,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                            Switch(
+                                checked = liveLyricsNotification,
+                                onCheckedChange = { model.setLiveLyricsNotification(it) },
                                 colors = switchColors
                             )
                         }
@@ -618,7 +773,7 @@ internal fun YouTubeMusicSourceScreen(model: MusicModel, back: () -> Unit) {
                 }
             }
             item("quality") {
-                SettingsSection(stringResource(R.string.settings_ytm_quality), index = "01") {
+                SettingsSection(stringResource(R.string.settings_ytm_quality)) {
                     Column(Modifier.padding(vertical = 6.dp)) {
                         FlowRow(
                             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),

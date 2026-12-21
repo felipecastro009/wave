@@ -162,14 +162,20 @@ internal object QaAudit {
         }
     }
 
-    private class Listener : EventListener() {
+    private class Listener(private val categoryOverride: String? = null) : EventListener() {
         private var startNanos = 0L
         private var category = "other"
+        private var sent = false
 
         override fun callStart(call: Call) {
             if (!QaAudit.enabled) return
             startNanos = System.nanoTime()
-            category = QaAudit.category(call.request().url.host)
+            category = categoryOverride ?: QaAudit.category(call.request().url.host)
+        }
+
+        override fun requestHeadersStart(call: Call) {
+            if (!QaAudit.enabled || sent) return
+            sent = true
             QaAudit.httpStarted(category)
         }
 
@@ -182,16 +188,17 @@ internal object QaAudit {
         }
 
         override fun callFailed(call: Call, ioe: IOException) {
-            if (!QaAudit.enabled) return
+            if (!QaAudit.enabled || !sent) return
             QaAudit.httpFailed(category)
             QaAudit.httpLatency(category, (System.nanoTime() - startNanos) / 1_000_000L)
         }
     }
 
-    internal fun listener(): EventListener = Listener()
+    internal fun listener(categoryOverride: String? = null): EventListener = Listener(categoryOverride)
 }
 
 internal fun OkHttpClient.Builder.qaAudit(): OkHttpClient.Builder = apply {
+    addInterceptor(WaveOfflineNetwork.interceptor())
     if (BuildConfig.QA_AUDIT) eventListenerFactory { QaAudit.listener() }
 }
 

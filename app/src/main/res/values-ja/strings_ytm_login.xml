@@ -7,4 +7,6 @@
     <string name="ytm_sign_out">ログアウト</string>
     <string name="ytm_signed_in">このデバイスでセッションが有効です</string>
     <string name="ytm_signed_out">匿名モード</string>
+    <string name="account_logout_title">YouTube Music からログアウトしますか？</string>
+    <string name="account_logout_body">このデバイスでは Wave によるこのアカウントの同期が停止します。再度ログインできます。</string>
 </resources>

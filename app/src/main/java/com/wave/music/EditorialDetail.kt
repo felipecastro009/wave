@@ -19,6 +19,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -28,7 +29,7 @@ import androidx.compose.ui.unit.sp
 internal enum class DetailKind {
     Album, Playlist, Artist;
 
-    val heroTitleMaxLines: Int get() = if (this == Album) Int.MAX_VALUE else 2
+    val heroTitleMaxLines: Int get() = 2
 }
 
 internal val LocalEditorialTones = compositionLocalOf<(Tones) -> Unit> { {} }
@@ -41,12 +42,13 @@ internal val LocalEditorialPhoto = compositionLocalOf<(Boolean) -> Unit> { {} }
 internal fun adaptiveEditorialTitleStyle(title: String, artist: Boolean): androidx.compose.ui.text.TextStyle {
     val base = MaterialTheme.typography.headlineLarge
     if (artist) return base.copy(fontSize = 32.sp, lineHeight = 36.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.64).sp)
-    val len = title.trim().length
-    return when {
-        len <= 16 -> base.copy(fontSize = 36.sp, lineHeight = 40.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.9).sp)
-        len <= 28 -> base.copy(fontSize = 30.sp, lineHeight = 34.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.6).sp)
-        else -> base.copy(fontSize = 24.sp, lineHeight = 29.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp)
-    }
+    val longTitle = title.trim().length > 38
+    return base.copy(
+        fontSize = if (longTitle) 22.sp else 26.sp,
+        lineHeight = if (longTitle) 26.sp else 30.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = (-0.4).sp
+    )
 }
 
 @Composable
@@ -130,7 +132,7 @@ internal fun EditorialHero(
     ) {
         val heroWidth = minOf(maxWidth, 560.dp)
         if (artist) {
-            val fullBleedHeight = (heroWidth / 1.16f).coerceIn(290.dp, 400.dp)
+            val fullBleedHeight = (heroWidth / 1.24f).coerceIn(268.dp, 356.dp)
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 val heroModifier = if (!hasArtwork) {
                     Modifier.width(heroWidth).heightIn(min = topInset + 220.dp)
@@ -193,13 +195,14 @@ internal fun EditorialHero(
                     } else {
                         artwork(Modifier.fillMaxSize(), 0)
                         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-                            0f to colors.surface.copy(alpha = .34f),
-                            .38f to Color.Transparent,
-                            .72f to colors.surface.copy(alpha = .80f),
+                            0f to colors.surface.copy(alpha = .56f),
+                            .24f to colors.surface.copy(alpha = .20f),
+                            .44f to Color.Transparent,
+                            .74f to colors.surface.copy(alpha = .82f),
                             1f to colors.surface
                         )))
                         Column(
-                            Modifier.align(Alignment.BottomStart).padding(start = 18.dp, end = 18.dp, bottom = 14.dp),
+                            Modifier.align(Alignment.BottomStart).padding(start = 18.dp, end = 18.dp, bottom = 10.dp),
                             verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
                             if (eyebrow.isNotBlank()) {
@@ -278,7 +281,8 @@ internal fun EditorialHero(
                     )
                     if (subtitle.isNotBlank()) {
                         val action = if (onSubtitle == null) Modifier.padding(top = 2.dp)
-                        else Modifier.clickable(onClick = onSubtitle).padding(vertical = 4.dp, horizontal = 8.dp)
+                        else Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onSubtitle)
+                            .padding(horizontal = 8.dp)
                         Row(
                             action,
                             verticalAlignment = Alignment.CenterVertically,

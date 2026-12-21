@@ -39,7 +39,10 @@ data class RemoteArtistPage(
     val description: String,
     val songs: List<Track>,
     val albums: List<Record>,
-    val relatedArtists: List<Record>
+    val relatedArtists: List<Record>,
+    val singles: List<Record> = emptyList(),
+    val latestRelease: Record? = null,
+    val trackPlayCounts: Map<String, String> = emptyMap()
 )
 
 sealed interface RemoteHomeItem {
@@ -82,7 +85,8 @@ data class RemoteHomeFeed(
     val mixes: List<Record> = emptyList(),
     val artists: List<Record> = emptyList(),
     val quickPicks: List<Track> = emptyList(),
-    val continuation: String? = null
+    val continuation: String? = null,
+    val loadFailed: Boolean = false
 ) {
     fun mergeWith(next: RemoteHomeFeed): RemoteHomeFeed {
         val mergedShelves = (shelves + next.shelves).distinctBy(RemoteHomeShelf::title)
@@ -370,8 +374,20 @@ internal object InnerTubeParser {
             ?: header.obj("subscriptionButton", "subscribeButtonRenderer", "longSubscriberCountText").text()
             ?: ""
         val fallbackRecord = Record(browseId, "", name, "", ArtKey.Night, thumb)
-        val songs = res.findAll("musicResponsiveListItemRenderer")
-            .mapNotNull { parseSong(it, fallbackRecord) }
+        val playCountRegex = Regex("""\b\d+(?:[.,]\d+)?\s*(?:[kmbKMB]|mil|mi|bi)\b|\b\d+(?:[.,]\d+)?\s+(?:views?|plays?|reproduções|visualizações)\b""", RegexOption.IGNORE_CASE)
+        val rawSongRows = res.findAll("musicResponsiveListItemRenderer")
+        val playCounts = mutableMapOf<String, String>()
+        val songs = rawSongRows
+            .mapNotNull { row ->
+                val song = parseSong(row, fallbackRecord) ?: return@mapNotNull null
+                val extraCols = row.arr("flexColumns").orEmpty().drop(1)
+                    .mapNotNull { it.obj("musicResponsiveListItemFlexColumnRenderer", "text").text()?.trim() }
+                val plays = extraCols.firstOrNull { col ->
+                    playCountRegex.containsMatchIn(col) && col.length <= 28
+                }
+                if (plays != null) playCounts[YTM_PREFIX + song.videoId] = plays
+                song
+            }
             .distinctBy(YtmSong::videoId)
             .map { song ->
                 val rec = Record(
@@ -389,13 +405,39 @@ internal object InnerTubeParser {
                 )
             }
         val twoRows = res.findAll("musicTwoRowItemRenderer").mapNotNull(::parseTwoRow)
-        val albums = twoRows.filter { it.first == "album" }.map { (_, rec) ->
+        val allReleases = twoRows.filter { it.first == "album" }.map { (_, rec) ->
             val label = rec.genre.ifBlank { rec.artist.ifBlank { name } }
             rec.copy(artist = label)
         }.distinctBy(Record::id)
+        val singleHint = Regex("""\b(single|ep)\b""", RegexOption.IGNORE_CASE)
+        val singles = allReleases.filter { singleHint.containsMatchIn(it.genre) || singleHint.containsMatchIn(it.artist) }
+        val albums = allReleases.filterNot { it in singles }.ifEmpty { allReleases }
+        val yearRegex = Regex("""\b(19|20)\d{2}\b""")
+        val latestRelease = (singles + albums)
+            .distinctBy(Record::id)
+            .withIndex()
+            .maxWithOrNull(
+                compareBy<IndexedValue<Record>> { entry ->
+                    yearRegex.find(entry.value.genre)?.value?.toIntOrNull()
+                        ?: yearRegex.find(entry.value.artist)?.value?.toIntOrNull()
+                        ?: 0
+                }.thenByDescending { it.index }
+            )?.value
         val related = twoRows.filter { it.first == "artist" }.map { it.second }
             .filter { it.id != browseId }.distinctBy(Record::id)
-        return RemoteArtistPage(browseId, name, thumb, subscribers, description, songs, albums, related)
+        return RemoteArtistPage(
+            id = browseId,
+            name = name,
+            artworkUrl = thumb,
+            subtitle = subscribers,
+            description = description,
+            songs = songs,
+            albums = albums,
+            relatedArtists = related,
+            singles = singles,
+            latestRelease = latestRelease,
+            trackPlayCounts = playCounts
+        )
     }
 
     fun hasConfirmedYouTubePremium(membershipsPage: JsonObject): Boolean {
@@ -791,10 +833,12 @@ internal class InnerTubeClient(
         urlQuery: String,
         cookieOverride: String?,
         stripVisitor: Boolean = false,
-        validate: Boolean = true
+        validate: Boolean = true,
+        syncLease: SyncRequestLease? = null
     ): JsonObject = withContext(Dispatchers.IO) {
         val cookie = if (anonymous) null else (cookieOverride ?: session())?.takeIf(::hasYtmSession)
         val auth = cookie?.let { sapisidHash(it, ORIGIN, System.currentTimeMillis() / 1000) }
+        if (syncLease != null && auth == null) throw SyncExpired()
         val activeVisitor = if (stripVisitor) "" else visitorData
         val payload = buildJsonObject {
             putJsonObject("context") {
@@ -830,7 +874,7 @@ internal class InnerTubeClient(
                 }
             }
             .build()
-        val response = http.executeTextCancellable(req)
+        val response = http.executeTextCancellable(req, syncLease)
         if (response.code == 401) throw SyncExpired()
         if (response.code !in 200..299) {
             throw SyncHttpException(response.code, response.retryAfterMs, "InnerTube HTTP ${response.code}")
@@ -847,28 +891,30 @@ internal class InnerTubeClient(
         anonymous: Boolean = true,
         urlQuery: String = "",
         cookieOverride: String? = null,
-        validate: Boolean = true
+        validate: Boolean = true,
+        syncLease: SyncRequestLease? = null
     ): JsonObject {
         // Zero-latency cold start (ytmusicapi pattern): skip blocking HTML bootstrap and let
         // responseContext.visitorData populate on the first POST; only bootstrap lazily on HTTP 400.
         return try {
-            postOnce(endpoint, body, anonymous, urlQuery, cookieOverride, stripVisitor = false, validate = validate)
+            postOnce(endpoint, body, anonymous, urlQuery, cookieOverride, stripVisitor = false, validate = validate, syncLease = syncLease)
         } catch (e: IOException) {
-            if (e.message?.contains("HTTP 400") != true) throw e
+            if (syncLease?.mutating == true || e.message?.contains("HTTP 400") != true) throw e
             val base = baseGl
             if (gl == base && base != FALLBACK_GL) {
                 glOverride = base to FALLBACK_GL
                 try {
-                    return postOnce(endpoint, body, anonymous, urlQuery, cookieOverride, stripVisitor = false, validate = validate)
+                    return postOnce(endpoint, body, anonymous, urlQuery, cookieOverride, stripVisitor = false, validate = validate, syncLease = syncLease)
                 } catch (retry: IOException) {
                     glOverride = null
                 }
             }
             if (visitorData.isNotBlank()) {
-                postOnce(endpoint, body, anonymous, urlQuery, cookieOverride, stripVisitor = true, validate = validate)
+                postOnce(endpoint, body, anonymous, urlQuery, cookieOverride, stripVisitor = true, validate = validate, syncLease = syncLease)
             } else {
+                syncLease?.check?.invoke()
                 ensureBootstrap()
-                postOnce(endpoint, body, anonymous, urlQuery, cookieOverride, stripVisitor = false, validate = validate)
+                postOnce(endpoint, body, anonymous, urlQuery, cookieOverride, stripVisitor = false, validate = validate, syncLease = syncLease)
             }
         }
     }
@@ -904,9 +950,9 @@ internal class InnerTubeClient(
     }
 
     /** Registers one real, already-listened entry with YouTube Music's playback telemetry. */
-    suspend fun registerPlayback(videoId: String, cookie: String) {
+    suspend fun registerPlayback(videoId: String, cookie: String, syncLease: SyncRequestLease? = null) {
         if (!hasYtmSession(cookie)) throw SyncExpired()
-        val data = post("player", buildJsonObject { put("videoId", videoId) }, anonymous = false, cookieOverride = cookie)
+        val data = post("player", buildJsonObject { put("videoId", videoId) }, anonymous = false, cookieOverride = cookie, syncLease = syncLease)
         checkSyncResponse(data)
         val url = data.str("playbackTracking", "videostatsPlaybackUrl", "baseUrl")?.toHttpUrlOrNull()
             ?: throw IOException("History unavailable")
@@ -935,7 +981,7 @@ internal class InnerTubeClient(
             .header("X-YouTube-Client-Name", "67")
             .header("X-YouTube-Client-Version", clientVersion)
             .build()
-        val reply = http.executeTextCancellable(request)
+        val reply = http.executeTextCancellable(request, syncLease?.mutation())
         if (reply.code == 401) throw SyncExpired()
         if (reply.code !in 200..299) {
             throw SyncHttpException(reply.code, reply.retryAfterMs, "History rejected")

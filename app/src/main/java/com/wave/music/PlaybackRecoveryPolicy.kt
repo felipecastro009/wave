@@ -3,6 +3,8 @@ package com.wave.music
 import kotlin.math.abs
 
 /** Result of classifying a transport failure before touching the recovery budget. */
+enum class PlaybackFailureStage { Http, MediaTransport, Network, Decoder, Output, LocalPolicy, Unknown }
+
 internal enum class RecoveryDisposition { Recover, EndOfStream, Fail }
 
 internal const val MaxAppRecoveries = 2
@@ -23,8 +25,11 @@ internal fun recoveryDisposition(
     httpStatus: Int,
     failedWasRangeRequest: Boolean,
     resumePositionMs: Long,
-    durationMs: Long
+    durationMs: Long,
+    stage: PlaybackFailureStage = PlaybackFailureStage.MediaTransport
 ): RecoveryDisposition = when {
+    stage == PlaybackFailureStage.Decoder || stage == PlaybackFailureStage.Output ||
+        stage == PlaybackFailureStage.LocalPolicy -> RecoveryDisposition.Fail
     httpStatus == 416 -> {
         if (durationMs > 0L && resumePositionMs >= durationMs - RecoverySeekToleranceMs) {
             RecoveryDisposition.EndOfStream
@@ -34,7 +39,8 @@ internal fun recoveryDisposition(
     }
     httpStatus == 400 -> if (failedWasRangeRequest) RecoveryDisposition.Recover else RecoveryDisposition.Fail
     httpStatus == 401 || httpStatus == 403 || httpStatus == 404 || httpStatus == 410 ||
-        httpStatus == 429 || httpStatus in 500..599 || httpStatus == 0 -> RecoveryDisposition.Recover
+        httpStatus == 429 || httpStatus in 500..599 ||
+        (httpStatus == 0 && (stage == PlaybackFailureStage.MediaTransport || stage == PlaybackFailureStage.Network)) -> RecoveryDisposition.Recover
     else -> RecoveryDisposition.Fail
 }
 
@@ -46,8 +52,13 @@ internal fun seekTargetReached(positionMs: Long, targetMs: Long): Boolean =
  * rotating native URLs and let the final recovery attempt use NewPipe. HTTP status failures
  * keep the native client-rotation path, which can still recover with another issuing client.
  */
-internal fun forceNewPipeOnFinalAttempt(attempt: Int, httpStatus: Int, failedOrigin: AudioStreamOrigin?): Boolean =
-    attempt >= MaxAppRecoveries && httpStatus == 0 && failedOrigin != AudioStreamOrigin.NewPipe
+internal fun forceNewPipeOnFinalAttempt(
+    attempt: Int,
+    httpStatus: Int,
+    failedOrigin: AudioStreamOrigin?,
+    stage: PlaybackFailureStage = PlaybackFailureStage.MediaTransport
+): Boolean = attempt >= MaxAppRecoveries && httpStatus == 0 &&
+    stage == PlaybackFailureStage.MediaTransport && failedOrigin != AudioStreamOrigin.NewPipe
 
 /**
  * At most two app-coordinated recoveries per audio incident. The budget survives recovery

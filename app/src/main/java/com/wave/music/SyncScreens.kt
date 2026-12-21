@@ -6,6 +6,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,6 +16,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.AlertDialog
@@ -40,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -48,28 +51,36 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 
 @Composable
-private fun syncPhaseLabel(status: SyncStatus?): String {
-    val phase = status?.phase ?: SyncPhase.WAITING_CONNECTION
+private fun syncPhaseLabel(phase: SyncPhase): String {
     return when (phase) {
         SyncPhase.SYNCED -> stringResource(R.string.sync_status_synced)
         SyncPhase.SYNCING -> stringResource(R.string.sync_status_syncing)
         SyncPhase.WAITING_CONNECTION -> stringResource(R.string.sync_status_waiting)
         SyncPhase.PENDING -> stringResource(R.string.sync_status_pending)
         SyncPhase.SESSION_EXPIRED -> stringResource(R.string.sync_status_expired)
+        SyncPhase.REAUTH_REQUIRED -> stringResource(R.string.sync_status_reauth_required)
         SyncPhase.PARTIAL_FAILURE -> stringResource(R.string.sync_status_partial)
         SyncPhase.CONFLICT -> stringResource(R.string.sync_status_conflict)
     }
 }
 
+/** A disabled schedule does not erase an expired account or a partial failure requiring action. */
+@Composable
+internal fun syncSettingsStatusLabel(autoEnabled: Boolean, phase: SyncPhase?): String {
+    val actionable = phase in setOf(SyncPhase.SESSION_EXPIRED, SyncPhase.REAUTH_REQUIRED, SyncPhase.PARTIAL_FAILURE)
+    return if (!autoEnabled && !actionable) stringResource(R.string.sync_status_paused)
+    else syncPhaseLabel(phase ?: SyncPhase.WAITING_CONNECTION)
+}
+
 @Composable
 internal fun SyncSettingsCard(model: MusicModel, index: String) {
-    SettingsSection(stringResource(R.string.settings_sync), index = index) {
+    SettingsSection(stringResource(R.string.settings_sync)) {
         SyncSettingsContent(model)
     }
 }
 
 @Composable
-internal fun SyncSettingsContent(model: MusicModel) {
+internal fun SyncSettingsContent(model: MusicModel, signedIn: Boolean = true) {
     val status by model.syncStatus.collectAsStateWithLifecycle()
     val autoSyncEnabled by model.syncAutoEnabled.collectAsStateWithLifecycle()
     val historyEnabled by model.syncHistoryEnabled.collectAsStateWithLifecycle()
@@ -85,7 +96,7 @@ internal fun SyncSettingsContent(model: MusicModel) {
     var conflict by remember { mutableStateOf<PlaylistSyncRow?>(null) }
     val lastSuccess = status?.lastSuccessAtMs ?: 0L
     val pending = status?.pending ?: 0
-    val phaseLabel = if (!autoSyncEnabled) stringResource(R.string.sync_status_paused) else syncPhaseLabel(status)
+    val phaseLabel = syncSettingsStatusLabel(autoSyncEnabled, status?.phase)
     val showRetry = status?.phase == SyncPhase.PARTIAL_FAILURE || status?.phase == SyncPhase.SESSION_EXPIRED
 
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -105,17 +116,10 @@ internal fun SyncSettingsContent(model: MusicModel) {
             if (data == null) backupError = true else preview = data
         }
     }
-    val switchColors = SwitchDefaults.colors(
-        checkedThumbColor = Neutral.onAccent,
-        checkedTrackColor = Neutral.accent,
-        uncheckedThumbColor = Neutral.ink.copy(alpha = .58f),
-        uncheckedTrackColor = Neutral.surface,
-        uncheckedBorderColor = Neutral.ink.copy(alpha = .18f)
-    )
-
     Column {
+        if (signedIn) {
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
@@ -147,107 +151,112 @@ internal fun SyncSettingsContent(model: MusicModel) {
                 }
             }
             SettingsDivider()
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        stringResource(R.string.onboarding_sync_auto),
-                        color = Neutral.ink,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Medium
-                    )
-                    Text(
-                        stringResource(R.string.onboarding_sync_auto_desc),
-                        color = NeutralMuted,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-                Switch(
-                    checked = autoSyncEnabled,
-                    onCheckedChange = { model.setSyncAutoEnabled(it) },
-                    colors = switchColors
-                )
-            }
+            SettingsToggleRow(
+                title = stringResource(R.string.onboarding_sync_auto),
+                subtitle = stringResource(R.string.onboarding_sync_auto_desc),
+                checked = autoSyncEnabled,
+                onCheckedChange = { model.setSyncAutoEnabled(it) }
+            )
             SettingsDivider()
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        stringResource(R.string.sync_history_title),
-                        color = Neutral.ink,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Medium
-                    )
-                    Text(
-                        stringResource(R.string.sync_history_desc),
-                        color = NeutralMuted,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-                Switch(
-                    checked = historyEnabled && autoSyncEnabled,
-                    enabled = autoSyncEnabled,
-                    onCheckedChange = { model.setSyncHistoryEnabled(it) },
-                    colors = switchColors
-                )
-            }
-            SettingsDivider()
-            Column(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                if (showRetry) {
-                    TextButton(
-                        onClick = { model.syncNow() },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                    ) { Text(stringResource(R.string.sync_retry)) }
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TextButton(
-                        onClick = { exportLauncher.launch("wave-backup.json") },
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                    ) {
-                        Text(stringResource(R.string.sync_backup_export), maxLines = 2)
-                    }
-                    TextButton(
-                        onClick = { importLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                    ) {
-                        Text(stringResource(R.string.sync_backup_import), maxLines = 2)
-                    }
-                }
-                Text(
-                    stringResource(R.string.sync_backup_desc),
-                    color = NeutralMuted,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
-                )
-            }
-            if (conflicts.isNotEmpty()) {
+            SettingsToggleRow(
+                title = stringResource(R.string.sync_history_title),
+                subtitle = stringResource(R.string.sync_history_desc),
+                checked = historyEnabled && autoSyncEnabled,
+                enabled = autoSyncEnabled,
+                onCheckedChange = { model.setSyncHistoryEnabled(it) }
+            )
+            if (showRetry) {
                 SettingsDivider()
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
+                TextButton(
+                    onClick = { model.syncNow() },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                ) { Text(stringResource(R.string.sync_retry)) }
+            }
+        } else {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                SettingsIconBadge(Icons.Default.CloudOff)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        "${stringResource(R.string.sync_status_conflict)} · ${conflicts.size}",
+                        stringResource(R.string.ytm_signed_out),
                         color = Neutral.ink,
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.weight(1f)
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Medium
                     )
-                    TextButton(
-                        onClick = { conflict = conflicts.first() },
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    ) { Text(stringResource(R.string.sync_conflict_resolve)) }
+                    Text(
+                        stringResource(R.string.sync_backup_local_title),
+                        color = NeutralMuted,
+                        style = MaterialTheme.typography.bodySmall
+                    )
                 }
             }
+        }
+        SettingsDivider()
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(
+                stringResource(R.string.sync_backup_local_title),
+                color = Neutral.ink,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Medium
+            )
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val stacked = maxWidth < 260.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+                if (stacked) {
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilledTonalButton(
+                            onClick = { exportLauncher.launch("wave-backup.json") },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        ) { Text(stringResource(R.string.sync_backup_export), maxLines = 2) }
+                        FilledTonalButton(
+                            onClick = { importLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        ) { Text(stringResource(R.string.sync_backup_import), maxLines = 2) }
+                    }
+                } else {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilledTonalButton(
+                            onClick = { exportLauncher.launch("wave-backup.json") },
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        ) { Text(stringResource(R.string.sync_backup_export), maxLines = 2) }
+                        FilledTonalButton(
+                            onClick = { importLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        ) { Text(stringResource(R.string.sync_backup_import), maxLines = 2) }
+                    }
+                }
+            }
+            Text(
+                stringResource(R.string.sync_backup_desc),
+                color = NeutralMuted,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(horizontal = 2.dp, vertical = 2.dp)
+            )
+        }
+        if (signedIn && conflicts.isNotEmpty()) {
+            SettingsDivider()
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    "${stringResource(R.string.sync_status_conflict)} · ${conflicts.size}",
+                    color = Neutral.ink,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(
+                    onClick = { conflict = conflicts.first() },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) { Text(stringResource(R.string.sync_conflict_resolve)) }
+            }
+        }
     }
 
     preview?.let { data ->

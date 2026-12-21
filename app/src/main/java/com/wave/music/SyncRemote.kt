@@ -26,14 +26,21 @@ internal data class ManagedPlaylist(
  * catalog helpers, every method here throws on a failed or ambiguous response so the outbox can
  * retry or report a real failure instead of treating HTTP 200 as confirmation.
  */
-internal class SyncRemote(private val client: InnerTubeClient, private val cookie: String) {
+internal class SyncRemote(
+    private val client: InnerTubeClient,
+    private val grant: SyncSessionGrant,
+    private val lease: SyncRequestLease
+) {
+    private val cookie get() = grant.cookie
+    internal fun requireActive() = lease.check()
+
 
     private suspend fun browse(id: String, params: String? = null): JsonObject {
         val body = buildJsonObject {
             put("browseId", id)
             if (params != null) put("params", params)
         }
-        val res = client.post("browse", body, anonymous = false, cookieOverride = cookie)
+        val res = client.post("browse", body, anonymous = false, cookieOverride = cookie, syncLease = lease)
         checkSyncResponse(res)
         return res
     }
@@ -45,7 +52,7 @@ internal class SyncRemote(private val client: InnerTubeClient, private val cooki
         }
         val actionNames = actions.joinToString(",") { it.str("action") ?: "?" }
         val res = try {
-            client.post("browse/edit_playlist", body, anonymous = false, cookieOverride = cookie, validate = false)
+            client.post("browse/edit_playlist", body, anonymous = false, cookieOverride = cookie, validate = false, syncLease = lease.mutation())
         } catch (e: SyncExpired) {
             throw e
         } catch (e: IOException) {
@@ -57,7 +64,7 @@ internal class SyncRemote(private val client: InnerTubeClient, private val cooki
 
     suspend fun rate(videoId: String, liked: Boolean): Unit = withContext(Dispatchers.IO) {
         val body = buildJsonObject { putJsonObject("target") { put("videoId", videoId) } }
-        val res = client.post(if (liked) "like/like" else "like/removelike", body, anonymous = false, cookieOverride = cookie)
+        val res = client.post(if (liked) "like/like" else "like/removelike", body, anonymous = false, cookieOverride = cookie, syncLease = lease.mutation())
         checkSyncResponse(res)
     }
 
@@ -66,7 +73,7 @@ internal class SyncRemote(private val client: InnerTubeClient, private val cooki
             putJsonArray("channelIds") { add(kotlinx.serialization.json.JsonPrimitive(channelId)) }
         }
         val res = client.post(if (follow) "subscription/subscribe" else "subscription/unsubscribe", body,
-            anonymous = false, cookieOverride = cookie)
+            anonymous = false, cookieOverride = cookie, syncLease = lease.mutation())
         checkSyncResponse(res)
     }
 
@@ -80,7 +87,7 @@ internal class SyncRemote(private val client: InnerTubeClient, private val cooki
                 ?: throw IOException("Album playlist missing")
         }
         val body = buildJsonObject { putJsonObject("target") { put("playlistId", playlistId) } }
-        val r = client.post(if (like) "like/like" else "like/removelike", body, anonymous = false, cookieOverride = cookie)
+        val r = client.post(if (like) "like/like" else "like/removelike", body, anonymous = false, cookieOverride = cookie, syncLease = lease.mutation())
         checkSyncResponse(r)
     }
 
@@ -127,7 +134,7 @@ internal class SyncRemote(private val client: InnerTubeClient, private val cooki
             put("title", title)
             put("privacyStatus", "PRIVATE")
         }
-        val res = client.post("playlist/create", body, anonymous = false, cookieOverride = cookie)
+        val res = client.post("playlist/create", body, anonymous = false, cookieOverride = cookie, syncLease = lease.mutation())
         checkSyncResponse(res)
         res.str("playlistId")?.removePrefix("VL")?.takeIf(String::isNotBlank)
             ?: throw IOException("playlistId missing")
@@ -135,12 +142,12 @@ internal class SyncRemote(private val client: InnerTubeClient, private val cooki
 
     suspend fun delete(id: String): Unit = withContext(Dispatchers.IO) {
         val body = buildJsonObject { put("playlistId", id) }
-        val res = client.post("playlist/delete", body, anonymous = false, cookieOverride = cookie)
+        val res = client.post("playlist/delete", body, anonymous = false, cookieOverride = cookie, syncLease = lease.mutation())
         checkSyncResponse(res)
     }
 
     suspend fun read(id: String): ManagedPlaylist = withContext(Dispatchers.IO) {
-        val pages = client.accountPages(if (id.startsWith("VL")) id else "VL$id", cookie)
+        val pages = client.accountPages(if (id.startsWith("VL")) id else "VL$id", cookie, lease)
         val title = pages.firstNotNullOfOrNull { page ->
             InnerTubeParser.parseCollectionPage(id, page).record.name.takeIf(String::isNotBlank)
         }
@@ -156,17 +163,7 @@ internal class SyncRemote(private val client: InnerTubeClient, private val cooki
         ManagedPlaylist(title, entries)
     }
 
-    suspend fun findPlaylistIdsByTitle(title: String): List<String> = withContext(Dispatchers.IO) {
-        val pages = client.accountPages("FEmusic_liked_playlists", cookie)
-        pages.flatMap { page ->
-            page.findAll("musicTwoRowItemRenderer").mapNotNull { row ->
-                val parsed = InnerTubeParser.parseTwoRow(row) ?: return@mapNotNull null
-                if (parsed.first == "playlist" && parsed.second.name.trim() == title.trim()) parsed.second.id else null
-            }
-        }.distinct()
-    }
-
     suspend fun history(videoId: String): Unit = withContext(Dispatchers.IO) {
-        client.registerPlayback(videoId, cookie)
+        client.registerPlayback(videoId, cookie, lease)
     }
 }

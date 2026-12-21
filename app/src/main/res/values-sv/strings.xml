@@ -1,4 +1,34 @@
 <resources>
+    <string name="ai_status_configure">Set up</string>
+    <string name="ai_status_configured">Configured</string>
+    <string name="audio_sources_badge_requires_key">Requires key</string>
+    <string name="badge_live">Live</string>
+    <string name="badge_mix">Mix</string>
+    <string name="dock_tap_retry">Tryck för att försöka igen</string>
+    <string name="insights_clear_history_confirm">Delete history</string>
+    <string name="insights_clear_history_message">This removes local listening history, your taste profile and insights. This can’t be undone.</string>
+    <string name="insights_clear_history_title">Delete listening history?</string>
+    <string name="insights_explore_music">Explore music</string>
+    <string name="library_bring_collection_body">Sign in to sync your playlists or create a local playlist on this device.</string>
+    <string name="library_bring_collection_title">Bring your collection to Wave</string>
+    <string name="library_connect_account">Connect account</string>
+    <string name="library_create_local">Create local</string>
+    <string name="library_local_formats">FLAC · OPUS · MP3</string>
+    <string name="paste_link">Paste link</string>
+    <string name="player_sound_pill">Sound</string>
+    <string name="queue_save_playlist">Save as playlist</string>
+    <string name="queue_save_playlist_title">Save queue as playlist</string>
+    <string name="queue_up_next_title">Up next</string>
+    <string name="read_more">Read more</string>
+    <string name="search_genres_title">Genres</string>
+    <string name="search_moods_title">Moods</string>
+    <string name="settings_dynamic_colors">Dynamic colors</string>
+    <string name="settings_dynamic_colors_desc">Extract a palette from the cover across the app</string>
+    <string name="state_offline_body">Connect to the internet or listen to your downloads.</string>
+    <string name="state_offline_title">You’re offline</string>
+    <string name="state_open_downloads">Open Downloads</string>
+    <string name="state_skip">Skip</string>
+    <string name="state_track_unavailable_body">This track can’t be played right now.</string>
     <string name="nav_home">Hem</string>
     <string name="nav_search">Sök</string>
     <string name="nav_library">Bibliotek</string>
@@ -216,10 +246,10 @@
     <string name="onboarding_feat_home_desc">Ändra ordning eller dölj sektioner och behåll dina favoritstationer precis där du lämnade dem.</string>
     <string name="onboarding_feat_podcasts_title">Podcaster, livekö &amp; lokala spellistor</string>
     <string name="onboarding_feat_podcasts_desc">Fortsätt avsnitt där du pausade, justera uppspelningshastighet och organisera ditt bibliotek.</string>
-    <string name="onboarding_eyebrow_setup">02 · FÖRSTA INSTÄLLNINGEN</string>
+    <string name="onboarding_eyebrow_setup">FÖRSTA INSTÄLLNINGEN</string>
     <string name="onboarding_setup_title">Gör appen till din egen.</string>
     <string name="onboarding_setup_body">Välj din visuella stil och ditt språk. Du kan ändra detta när som helst i Inställningar.</string>
-    <string name="onboarding_eyebrow_account">03 · YOUTUBE MUSIC-KONTO</string>
+    <string name="onboarding_eyebrow_account">YOUTUBE MUSIC-KONTO</string>
     <string name="onboarding_account_title">Anslut ditt Google-konto.</string>
     <string name="onboarding_account_body">Logga in för att synkronisera dina spellistor, gillade låtar, lyssningshistorik, radiostationer och följda podcaster från YouTube Music. Helt valfritt — du kan utforska utan konto också.</string>
     <string name="onboarding_connect_google">Anslut Google-konto</string>
@@ -337,8 +367,8 @@
     <string name="done">Klar</string>
     <string name="offline_download_all">Ladda ned allt offline</string>
     <string name="offline_all_downloaded">Alla spår tillgängliga offline</string>
-    <string name="settings_crossfade">Toning</string>
-    <string name="settings_crossfade_desc">Mjuk volymövergång mellan spår</string>
+    <string name="settings_crossfade">Volymövergång</string>
+    <string name="settings_crossfade_desc">Volymen tonas ned i slutet av ett spår och upp i början av nästa.</string>
     <string name="settings_offline_only">Offlineläge</string>
     <string name="settings_offline_only_desc">Spela endast nedladdade spår utan att använda mobildata</string>
     <string name="library_offline_only_banner">Offlineläget är på · Spelar endast nedladdade spår</string>
@@ -451,6 +481,7 @@
     <string name="sync_status_waiting">Väntar på anslutning</string>
     <string name="sync_status_pending">Väntande ändringar</string>
     <string name="sync_status_expired">Sessionen har löpt ut</string>
+    <string name="sync_status_reauth_required">Logga in igen för att synkronisera</string>
     <string name="sync_status_partial">Partiellt misslyckande</string>
     <string name="sync_status_conflict">Konflikt upptäckt</string>
     <string name="sync_now">Synkronisera nu</string>
@@ -504,7 +535,7 @@
     <string name="sync_preview_ready_title">Ditt bibliotek är redo att synkroniseras</string>
     <string name="sync_preview_activate">Aktivera synkronisering</string>
     <string name="sync_preview_keep_local">Håll biblioteket lokalt</string>
-    <string name="onboarding_eyebrow_sync">04 · BIBLIOTEKSSYNK</string>
+    <string name="onboarding_eyebrow_sync">BIBLIOTEKSSYNK</string>
     <string name="onboarding_sync_title">Synkronisera ditt bibliotek</string>
     <string name="onboarding_sync_body">Håll dina låtar, spellistor, album och artister uppdaterade mellan Wave och YouTube Music.</string>
     <string name="onboarding_sync_auto">Automatisk synkronisering</string>
@@ -660,4 +691,59 @@
     <string name="audio_info_reason">Orsak</string>
     <string name="audio_reason_no_lossless">Ingen förlustfri version hittades i de undersökta källorna.</string>
     <string name="audio_reason_provider">En källa misslyckades eller returnerade ett åtkomstfel.</string>
+    <string name="audio_info_source_only">Ingångsformat. Den fysiska ljudutgången har inte verifierats.</string>
+    <item type="string" name="onboarding_save_preferences">@string/scrobbling_save</item>
+    <string name="catalog_notice_offline">Du är offline</string>
+    <string name="catalog_notice_offline_mode">Offlineläget är aktiverat</string>
+    <string name="catalog_notice_podcast_empty">Det finns inga program att visa ännu</string>
+    <string name="catalog_notice_podcast_error">Det gick inte att läsa in programmen</string>
+    <string name="catalog_notice_podcast_offline">Anslut till internet för att läsa in nya program. Sparade avsnitt kan fortfarande visas här.</string>
+    <string name="catalog_notice_podcast_retry">Försök att läsa in poddflödet igen om en stund.</string>
+    <string name="catalog_notice_search_error">Sökningen är tillfälligt otillgänglig</string>
+    <string name="catalog_notice_search_offline">Anslut till internet för att söka i onlinekatalogen. Din sparade musik finns kvar i biblioteket.</string>
+    <string name="catalog_notice_search_retry">Det gick inte att läsa in sökresultaten. Försök igen om en stund.</string>
+    <string name="rc_continue_without_sync">Fortsätt utan att synkronisera</string>
+    <string name="rc_lab_a">Lokalt ljudklipp A</string>
+    <string name="rc_lab_album">Lokala RC1-ljudklipp</string>
+    <string name="rc_lab_b">Lokalt ljudklipp B</string>
+    <string name="rc_lab_changed">Valet eller inställningarna har ändrats. Tryck för att börja om.</string>
+    <string name="rc_lab_count">RC1-upptäcktsradio. Antal spår: %1$d.</string>
+    <string name="rc_lab_discovery">RC1 Upptäck</string>
+    <string name="rc_lab_dsp">Stäng av övertoning, equalizer, normalisering, överhoppning av tystnad, blandad uppspelning och upprepning.</string>
+    <string name="rc_lab_empty">Inga spår hittades. Prova en annan artist.</string>
+    <string name="rc_lab_error">Det gick inte att förbereda de lokala ljudklippen.</string>
+    <string name="rc_lab_generating">Skapar RC1-upptäcktsradio utan Gemini…</string>
+    <string name="rc_lab_local">Spela två lokala ljudklipp</string>
+    <string name="rc_lab_radio">Skapa RC1-upptäcktsradio</string>
+    <string name="rc_lab_seed">Spela först en låt från YouTube Music online för att skapa radion.</string>
+    <string name="rc_lab_title">RC1-labb</string>
+    <string name="rc_lab_wait">Lokala ljudklipp A → B: låt det första spela klart utan att röra reglagen.</string>
+    <string name="rc_leave_unchanged">Avsluta utan ändringar</string>
+    <plurals name="library_item_count">
+        <item quantity="one">%d objekt</item>
+        <item quantity="other">%d objekt</item>
+    </plurals>
+    <string name="playback_interrupted">Uppspelningen avbröts</string>
+    <string name="queue_no_upcoming">Inga fler låtar i kön</string>
+    <string name="insights_no_history_in_period">Ingen lyssningshistorik för den här perioden.</string>
+    <string name="library_downloads_empty_hint">När du är online öppnar du menyn för en låt som kan laddas ner och väljer %1$s.</string>
+
+    <string name="settings_account">Konto</string>
+    <string name="settings_privacy">Integritet</string>
+    <string name="settings_sync_backup">Synk och säkerhetskopiering</string>
+    <string name="sync_backup_local_title">Lokal säkerhetskopia (fungerar utan konto)</string>
+    <string name="library_new">Ny</string>
+    <plurals name="library_downloads_summary">
+        <item quantity="one">%1$d låt · %2$s offline</item>
+        <item quantity="many">%1$d låtar · %2$s offline</item>
+        <item quantity="other">%1$d låtar · %2$s offline</item>
+    </plurals>
+    <plurals name="library_liked_count">
+        <item quantity="one">Fäst · %1$d låt</item>
+        <item quantity="many">Fästa · %1$d låtar</item>
+        <item quantity="other">Fästa · %1$d låtar</item>
+    </plurals>
+    <string name="podcasts_discover">Upptäck</string>
+    <string name="podcasts_details">Detaljer</string>
+    <string name="podcasts_more_in_progress">%1$d till pågår</string>
 </resources>

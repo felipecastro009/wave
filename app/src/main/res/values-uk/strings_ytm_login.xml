@@ -7,4 +7,6 @@
     <string name="ytm_sign_out">Вийти</string>
     <string name="ytm_signed_in">Сесія активна на цьому пристрої</string>
     <string name="ytm_signed_out">Анонімний режим</string>
+    <string name="account_logout_title">Вийти з YouTube Music?</string>
+    <string name="account_logout_body">Wave припинить синхронізувати цей обліковий запис на цьому пристрої. Ви зможете ввійти знову.</string>
 </resources>

@@ -1,4 +1,34 @@
 <resources>
+    <string name="ai_status_configure">Set up</string>
+    <string name="ai_status_configured">Configured</string>
+    <string name="audio_sources_badge_requires_key">Requires key</string>
+    <string name="badge_live">Live</string>
+    <string name="badge_mix">Mix</string>
+    <string name="dock_tap_retry">輕觸以重試</string>
+    <string name="insights_clear_history_confirm">Delete history</string>
+    <string name="insights_clear_history_message">This removes local listening history, your taste profile and insights. This can’t be undone.</string>
+    <string name="insights_clear_history_title">Delete listening history?</string>
+    <string name="insights_explore_music">Explore music</string>
+    <string name="library_bring_collection_body">Sign in to sync your playlists or create a local playlist on this device.</string>
+    <string name="library_bring_collection_title">Bring your collection to Wave</string>
+    <string name="library_connect_account">Connect account</string>
+    <string name="library_create_local">Create local</string>
+    <string name="library_local_formats">FLAC · OPUS · MP3</string>
+    <string name="paste_link">Paste link</string>
+    <string name="player_sound_pill">Sound</string>
+    <string name="queue_save_playlist">Save as playlist</string>
+    <string name="queue_save_playlist_title">Save queue as playlist</string>
+    <string name="queue_up_next_title">Up next</string>
+    <string name="read_more">Read more</string>
+    <string name="search_genres_title">Genres</string>
+    <string name="search_moods_title">Moods</string>
+    <string name="settings_dynamic_colors">Dynamic colors</string>
+    <string name="settings_dynamic_colors_desc">Extract a palette from the cover across the app</string>
+    <string name="state_offline_body">Connect to the internet or listen to your downloads.</string>
+    <string name="state_offline_title">You’re offline</string>
+    <string name="state_open_downloads">Open Downloads</string>
+    <string name="state_skip">Skip</string>
+    <string name="state_track_unavailable_body">This track can’t be played right now.</string>
     <string name="nav_home">首頁</string>
     <string name="nav_search">搜尋</string>
     <string name="nav_library">媒體庫</string>
@@ -214,10 +244,10 @@
     <string name="onboarding_feat_home_desc">自由排序或隱藏各個區塊，讓喜愛的電台隨時待命。</string>
     <string name="onboarding_feat_podcasts_title">Podcast、即時待播清單與本機播放清單</string>
     <string name="onboarding_feat_podcasts_desc">從暫停處接著聽單集、調整播放速度，並井然有序地管理媒體庫。</string>
-    <string name="onboarding_eyebrow_setup">02 · 初始設定</string>
+    <string name="onboarding_eyebrow_setup">初始設定</string>
     <string name="onboarding_setup_title">打造屬於你的氛圍。</string>
     <string name="onboarding_setup_body">選擇你喜歡的視覺風格與語言，之後隨時都能在設定中調整。</string>
-    <string name="onboarding_eyebrow_account">03 · YOUTUBE MUSIC 帳戶</string>
+    <string name="onboarding_eyebrow_account">YOUTUBE MUSIC 帳戶</string>
     <string name="onboarding_account_title">連結你的 Google 帳戶。</string>
     <string name="onboarding_account_body">登入即可同步你的 YouTube Music 播放清單、喜歡的歌曲、收聽紀錄、電台與追蹤的 Podcast。此步驟完全選用，不登入也能直接瀏覽。</string>
     <string name="onboarding_connect_google">連結 Google 帳戶</string>
@@ -333,8 +363,8 @@
     <string name="done">完成</string>
     <string name="offline_download_all">全部離線下載</string>
     <string name="offline_all_downloaded">所有歌曲皆可離線播放</string>
-    <string name="settings_crossfade">淡入淡出</string>
-    <string name="settings_crossfade_desc">歌曲之間平滑銜接音量</string>
+    <string name="settings_crossfade">音量轉場</string>
+    <string name="settings_crossfade_desc">曲目結束時音量漸弱，下一首開始時音量漸強。</string>
     <string name="settings_offline_only">離線模式</string>
     <string name="settings_offline_only_desc">僅播放已下載的歌曲，不消耗行動數據</string>
     <string name="library_offline_only_banner">離線模式已開啟 · 僅播放已下載歌曲</string>
@@ -445,6 +475,7 @@
     <string name="sync_status_waiting">等待連接</string>
     <string name="sync_status_pending">待定更改</string>
     <string name="sync_status_expired">會話已過期</string>
+    <string name="sync_status_reauth_required">請重新登入以同步</string>
     <string name="sync_status_partial">部分失效</string>
     <string name="sync_status_conflict">偵測到衝突</string>
     <string name="sync_now">立即同步</string>
@@ -498,7 +529,7 @@
     <string name="sync_preview_ready_title">您的圖書館已準備好同步</string>
     <string name="sync_preview_activate">啟用同步</string>
     <string name="sync_preview_keep_local">保持圖書館本地化</string>
-    <string name="onboarding_eyebrow_sync">04 · 庫同步</string>
+    <string name="onboarding_eyebrow_sync">庫同步</string>
     <string name="onboarding_sync_title">同步您的資料庫</string>
     <string name="onboarding_sync_body">在 Wave 和 YouTube Music 之間更新您的歌曲、播放清單、專輯和藝術家。</string>
     <string name="onboarding_sync_auto">自動同步</string>
@@ -654,4 +685,58 @@
     <string name="audio_info_reason">原因</string>
     <string name="audio_reason_no_lossless">在已查詢的音源中找不到無損版本。</string>
     <string name="audio_reason_provider">某個音源失敗或回傳了存取錯誤。</string>
+    <string name="audio_info_source_only">輸入格式。尚未驗證實際音訊輸出。</string>
+    <item type="string" name="onboarding_save_preferences">@string/scrobbling_save</item>
+    <string name="catalog_notice_offline">目前離線</string>
+    <string name="catalog_notice_offline_mode">離線模式已開啟</string>
+    <string name="catalog_notice_podcast_empty">目前沒有可顯示的節目</string>
+    <string name="catalog_notice_podcast_error">無法載入節目</string>
+    <string name="catalog_notice_podcast_offline">連上網路即可載入新節目。先前儲存的單集仍可能顯示在這裡。</string>
+    <string name="catalog_notice_podcast_retry">請稍後重新載入 Podcast 資訊提供來源。</string>
+    <string name="catalog_notice_search_error">暫時無法搜尋</string>
+    <string name="catalog_notice_search_offline">連上網路即可搜尋線上曲庫。已儲存的音樂仍在媒體庫中。</string>
+    <string name="catalog_notice_search_retry">無法載入線上搜尋結果，請稍後再試。</string>
+    <string name="rc_continue_without_sync">不同步並繼續</string>
+    <string name="rc_lab_a">本機樣本 A</string>
+    <string name="rc_lab_album">RC1 本機音訊樣本</string>
+    <string name="rc_lab_b">本機樣本 B</string>
+    <string name="rc_lab_changed">所選內容或設定已變更。輕觸即可重新開始。</string>
+    <string name="rc_lab_count">RC1 探索電台：共 %1$d 首歌曲。</string>
+    <string name="rc_lab_discovery">RC1 探索</string>
+    <string name="rc_lab_dsp">請關閉交叉淡化、等化器、音量標準化、略過靜音、隨機播放和重複播放。</string>
+    <string name="rc_lab_empty">找不到歌曲。請試試其他藝人。</string>
+    <string name="rc_lab_error">無法準備本機音訊樣本。</string>
+    <string name="rc_lab_generating">正在產生 RC1 探索電台，不使用 Gemini…</string>
+    <string name="rc_lab_local">播放兩段本機音訊樣本</string>
+    <string name="rc_lab_radio">產生 RC1 探索電台</string>
+    <string name="rc_lab_seed">產生電台前，請先在線上播放一首 YouTube Music 歌曲。</string>
+    <string name="rc_lab_title">RC1 實驗室</string>
+    <string name="rc_lab_wait">本機樣本 A → B：請讓第一個樣本播放完畢，期間不要操作播放控制項。</string>
+    <string name="rc_leave_unchanged">不變更並離開</string>
+    <plurals name="library_item_count">
+        <item quantity="other">%d 個項目</item>
+    </plurals>
+    <string name="playback_interrupted">播放已中斷</string>
+    <string name="queue_no_upcoming">佇列中沒有後續曲目</string>
+    <string name="insights_no_history_in_period">這段期間沒有聆聽記錄。</string>
+    <string name="library_downloads_empty_hint">連上網路後，開啟可下載曲目的選單，接著選擇%1$s。</string>
+
+    <string name="settings_account">帳戶</string>
+    <string name="settings_privacy">隱私權</string>
+    <string name="settings_sync_backup">同步與備份</string>
+    <string name="sync_backup_local_title">本機備份（無需帳戶即可使用）</string>
+    <string name="library_new">新增</string>
+    <plurals name="library_downloads_summary">
+        <item quantity="one">%1$d 首歌曲 · %2$s 離線</item>
+        <item quantity="many">%1$d 首歌曲 · %2$s 離線</item>
+        <item quantity="other">%1$d 首歌曲 · %2$s 離線</item>
+    </plurals>
+    <plurals name="library_liked_count">
+        <item quantity="one">已釘選 · %1$d 首歌曲</item>
+        <item quantity="many">已釘選 · %1$d 首歌曲</item>
+        <item quantity="other">已釘選 · %1$d 首歌曲</item>
+    </plurals>
+    <string name="podcasts_discover">探索</string>
+    <string name="podcasts_details">詳細資訊</string>
+    <string name="podcasts_more_in_progress">另有 %1$d 個進行中</string>
 </resources>

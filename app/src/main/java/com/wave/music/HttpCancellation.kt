@@ -1,6 +1,5 @@
 package com.wave.music
 
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.Call
 import okhttp3.Callback
@@ -16,17 +15,36 @@ internal data class HttpTextResult(
     val retryAfterMs: Long? = null
 )
 
+internal class SyncSingleDispatch {
+    private val started = java.util.concurrent.atomic.AtomicBoolean()
+    fun acquire(): Boolean = started.compareAndSet(false, true)
+}
+
+internal class SyncRequestLease(
+    val check: () -> Unit,
+    private val enqueue: (Call, Boolean, () -> Unit) -> Unit,
+    val complete: (Call) -> Unit,
+    val mutating: Boolean = false
+) {
+    fun mutation(): SyncRequestLease = SyncRequestLease(check, enqueue, complete, mutating = true)
+    fun submit(call: Call, begin: () -> Unit) = enqueue(call, mutating, begin)
+}
+
 /**
- * Executes a read-only request with a real cancellation link: cancelling the coroutine cancels the
+ * Executes a request with a real cancellation link: cancelling the coroutine cancels the
  * OkHttp Call, which also aborts a body read in progress. The response is always closed, including
  * when it arrives after cancellation.
  */
-internal suspend fun OkHttpClient.executeTextCancellable(request: Request): HttpTextResult =
+internal suspend fun OkHttpClient.executeTextCancellable(request: Request, lease: SyncRequestLease? = null): HttpTextResult =
     suspendCancellableCoroutine { continuation ->
-        val call = newCall(request)
+        val guarded = if (lease?.mutating == true) {
+            request.newBuilder().tag(SyncSingleDispatch::class.java, SyncSingleDispatch()).build()
+        } else request
+        val call = newCall(guarded)
         continuation.invokeOnCancellation { call.cancel() }
-        call.enqueue(object : Callback {
+        val callback = object : Callback {
             override fun onFailure(call: Call, e: IOException) {
+                lease?.complete?.invoke(call)
                 if (continuation.isActive) continuation.resumeWithException(e)
             }
 
@@ -39,7 +57,14 @@ internal suspend fun OkHttpClient.executeTextCancellable(request: Request): Http
                     }
                 } catch (e: Exception) {
                     if (continuation.isActive) continuation.resumeWithException(e)
+                } finally {
+                    lease?.complete?.invoke(call)
                 }
             }
-        })
+        }
+        try {
+            if (lease == null) call.enqueue(callback) else lease.submit(call) { call.enqueue(callback) }
+        } catch (e: Exception) {
+            if (continuation.isActive) continuation.resumeWithException(e)
+        }
     }

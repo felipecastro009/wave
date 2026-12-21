@@ -7,4 +7,6 @@
     <string name="ytm_sign_out">সাইন আউট</string>
     <string name="ytm_signed_in">এই ডিভাইসে সেশন সক্রিয়</string>
     <string name="ytm_signed_out">অ্যানোনিমাস মোড</string>
+    <string name="account_logout_title">YouTube Music থেকে সাইন আউট করবেন?</string>
+    <string name="account_logout_body">Wave এই ডিভাইসে এই অ্যাকাউন্ট সিঙ্ক করা বন্ধ করবে। আপনি আবার সাইন ইন করতে পারবেন।</string>
 </resources>

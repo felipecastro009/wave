@@ -1,4 +1,34 @@
 <resources>
+    <string name="ai_status_configure">Set up</string>
+    <string name="ai_status_configured">Configured</string>
+    <string name="audio_sources_badge_requires_key">Requires key</string>
+    <string name="badge_live">Live</string>
+    <string name="badge_mix">Mix</string>
+    <string name="dock_tap_retry">Tekrar denemek için dokunun</string>
+    <string name="insights_clear_history_confirm">Delete history</string>
+    <string name="insights_clear_history_message">This removes local listening history, your taste profile and insights. This can’t be undone.</string>
+    <string name="insights_clear_history_title">Delete listening history?</string>
+    <string name="insights_explore_music">Explore music</string>
+    <string name="library_bring_collection_body">Sign in to sync your playlists or create a local playlist on this device.</string>
+    <string name="library_bring_collection_title">Bring your collection to Wave</string>
+    <string name="library_connect_account">Connect account</string>
+    <string name="library_create_local">Create local</string>
+    <string name="library_local_formats">FLAC · OPUS · MP3</string>
+    <string name="paste_link">Paste link</string>
+    <string name="player_sound_pill">Sound</string>
+    <string name="queue_save_playlist">Save as playlist</string>
+    <string name="queue_save_playlist_title">Save queue as playlist</string>
+    <string name="queue_up_next_title">Up next</string>
+    <string name="read_more">Read more</string>
+    <string name="search_genres_title">Genres</string>
+    <string name="search_moods_title">Moods</string>
+    <string name="settings_dynamic_colors">Dynamic colors</string>
+    <string name="settings_dynamic_colors_desc">Extract a palette from the cover across the app</string>
+    <string name="state_offline_body">Connect to the internet or listen to your downloads.</string>
+    <string name="state_offline_title">You’re offline</string>
+    <string name="state_open_downloads">Open Downloads</string>
+    <string name="state_skip">Skip</string>
+    <string name="state_track_unavailable_body">This track can’t be played right now.</string>
     <string name="nav_home">Ana Sayfa</string>
     <string name="nav_search">Ara</string>
     <string name="nav_library">Kitaplık</string>
@@ -216,10 +246,10 @@
     <string name="onboarding_feat_home_desc">Bölümleri yeniden sırala veya gizle; favori radyoların hep bıraktığın yerde kalsın.</string>
     <string name="onboarding_feat_podcasts_title">Podcast’ler, canlı sıra ve yerel çalma listeleri</string>
     <string name="onboarding_feat_podcasts_desc">Bölümlere kaldığın yerden devam et, oynatma hızını ayarla ve kitaplığını düzenle.</string>
-    <string name="onboarding_eyebrow_setup">02 · İLK KURULUM</string>
+    <string name="onboarding_eyebrow_setup">İLK KURULUM</string>
     <string name="onboarding_setup_title">Kendine göre kişiselleştir.</string>
     <string name="onboarding_setup_body">Görsel atmosferini ve dilini seç. Bunları istediğin zaman Ayarlar’dan değiştirebilirsin.</string>
-    <string name="onboarding_eyebrow_account">03 · YOUTUBE MUSIC HESABI</string>
+    <string name="onboarding_eyebrow_account">YOUTUBE MUSIC HESABI</string>
     <string name="onboarding_account_title">Google hesabını bağla.</string>
     <string name="onboarding_account_body">YouTube Music çalma listelerini, beğendiğin şarkıları, dinleme geçmişini, radyolarını ve takip ettiğin podcast’leri senkronize etmek için giriş yap. Tamamen isteğe bağlı — hesap olmadan da keşfedebilirsin.</string>
     <string name="onboarding_connect_google">Google hesabını bağla</string>
@@ -337,8 +367,8 @@
     <string name="done">Bitti</string>
     <string name="offline_download_all">Tümünü çevrimdışı indir</string>
     <string name="offline_all_downloaded">Tüm parçalar çevrimdışı kullanılabilir</string>
-    <string name="settings_crossfade">Çapraz geçiş</string>
-    <string name="settings_crossfade_desc">Parçalar arasında yumuşak ses geçişi</string>
+    <string name="settings_crossfade">Ses düzeyi geçişi</string>
+    <string name="settings_crossfade_desc">Parçanın sonunda ses azalır, sonraki parçanın başında artar.</string>
     <string name="settings_offline_only">Çevrimdışı mod</string>
     <string name="settings_offline_only_desc">Veri kullanmadan yalnızca indirilen parçaları çal</string>
     <string name="library_offline_only_banner">Çevrimdışı mod açık · Yalnızca indirilen parçalar çalınıyor</string>
@@ -451,6 +481,7 @@
     <string name="sync_status_waiting">Bağlantı bekleniyor</string>
     <string name="sync_status_pending">Bekleyen değişiklikler</string>
     <string name="sync_status_expired">Oturumun süresi doldu</string>
+    <string name="sync_status_reauth_required">Senkronize etmek için tekrar oturum açın</string>
     <string name="sync_status_partial">Kısmi arıza</string>
     <string name="sync_status_conflict">Çakışma algılandı</string>
     <string name="sync_now">Şimdi senkronize et</string>
@@ -504,7 +535,7 @@
     <string name="sync_preview_ready_title">Kitaplığınız senkronize edilmeye hazır</string>
     <string name="sync_preview_activate">Senkronizasyonu etkinleştir</string>
     <string name="sync_preview_keep_local">Kütüphaneyi yerel tutun</string>
-    <string name="onboarding_eyebrow_sync">04 · KÜTÜPHANE SENKRONİZASYONU</string>
+    <string name="onboarding_eyebrow_sync">KÜTÜPHANE SENKRONİZASYONU</string>
     <string name="onboarding_sync_title">Kitaplığınızı senkronize edin</string>
     <string name="onboarding_sync_body">Wave ve YouTube Music arasında şarkılarınızı, çalma listelerinizi, albümlerinizi ve sanatçılarınızı güncel tutun.</string>
     <string name="onboarding_sync_auto">Otomatik senkronizasyon</string>
@@ -660,4 +691,59 @@
     <string name="audio_info_reason">Neden</string>
     <string name="audio_reason_no_lossless">Sorgulanan kaynaklarda kayıpsız sürüm bulunamadı.</string>
     <string name="audio_reason_provider">Bir kaynak başarısız oldu veya erişim hatası döndürdü.</string>
+    <string name="audio_info_source_only">Giriş biçimi. Fiziksel ses çıkışı doğrulanmadı.</string>
+    <item type="string" name="onboarding_save_preferences">@string/scrobbling_save</item>
+    <string name="catalog_notice_offline">Çevrimdışısınız</string>
+    <string name="catalog_notice_offline_mode">Çevrimdışı mod açık</string>
+    <string name="catalog_notice_podcast_empty">Henüz gösterilecek program yok</string>
+    <string name="catalog_notice_podcast_error">Programlar yüklenemedi</string>
+    <string name="catalog_notice_podcast_offline">Yeni programları yüklemek için internete bağlanın. Daha önce kaydedilen bölümler burada görünmeye devam edebilir.</string>
+    <string name="catalog_notice_podcast_retry">Podcast akışını biraz sonra yeniden yüklemeyi deneyin.</string>
+    <string name="catalog_notice_search_error">Arama geçici olarak kullanılamıyor</string>
+    <string name="catalog_notice_search_offline">Çevrimiçi katalogda arama yapmak için internete bağlanın. Kayıtlı müzikleriniz hâlâ kitaplığınızda.</string>
+    <string name="catalog_notice_search_retry">Çevrimiçi sonuçlar yüklenemedi. Biraz sonra tekrar deneyin.</string>
+    <string name="rc_continue_without_sync">Senkronize etmeden devam et</string>
+    <string name="rc_lab_a">Yerel ses örneği A</string>
+    <string name="rc_lab_album">RC1 yerel ses örnekleri</string>
+    <string name="rc_lab_b">Yerel ses örneği B</string>
+    <string name="rc_lab_changed">Seçim veya ayarlar değişti. Baştan başlamak için dokunun.</string>
+    <string name="rc_lab_count">RC1 Keşif radyosu. Parça sayısı: %1$d.</string>
+    <string name="rc_lab_discovery">RC1 Keşif</string>
+    <string name="rc_lab_dsp">Çapraz geçişi, ekolayzırı, ses normalleştirmeyi, sessizliği atlamayı, karışık çalmayı ve tekrarı kapatın.</string>
+    <string name="rc_lab_empty">Parça bulunamadı. Başka bir sanatçı deneyin.</string>
+    <string name="rc_lab_error">Yerel ses örnekleri hazırlanamadı.</string>
+    <string name="rc_lab_generating">Gemini kullanılmadan RC1 Keşif oluşturuluyor…</string>
+    <string name="rc_lab_local">İki yerel ses örneğini çal</string>
+    <string name="rc_lab_radio">RC1 Keşif radyosu oluştur</string>
+    <string name="rc_lab_seed">Bu radyoyu oluşturmadan önce YouTube Music kataloğundan çevrimiçi bir parça çalın.</string>
+    <string name="rc_lab_title">RC1 Laboratuvarı</string>
+    <string name="rc_lab_wait">Yerel örnekler A → B: denetimlere dokunmadan ilk örneğin bitmesini bekleyin.</string>
+    <string name="rc_leave_unchanged">Değişiklik yapmadan çık</string>
+    <plurals name="library_item_count">
+        <item quantity="one">%d öğe</item>
+        <item quantity="other">%d öğe</item>
+    </plurals>
+    <string name="playback_interrupted">Oynatma kesintiye uğradı</string>
+    <string name="queue_no_upcoming">Sırada başka parça yok</string>
+    <string name="insights_no_history_in_period">Bu dönemde dinleme geçmişi yok.</string>
+    <string name="library_downloads_empty_hint">Çevrimiçiyken indirilebilen bir parçanın menüsünü açıp %1$s seçeneğini seç.</string>
+
+    <string name="settings_account">Hesap</string>
+    <string name="settings_privacy">Gizlilik</string>
+    <string name="settings_sync_backup">Eşitleme ve yedekleme</string>
+    <string name="sync_backup_local_title">Yerel yedek (hesap olmadan da çalışır)</string>
+    <string name="library_new">Yeni</string>
+    <plurals name="library_downloads_summary">
+        <item quantity="one">%1$d parça · %2$s çevrimdışı</item>
+        <item quantity="many">%1$d parça · %2$s çevrimdışı</item>
+        <item quantity="other">%1$d parça · %2$s çevrimdışı</item>
+    </plurals>
+    <plurals name="library_liked_count">
+        <item quantity="one">Sabitlendi · %1$d parça</item>
+        <item quantity="many">Sabitlendi · %1$d parça</item>
+        <item quantity="other">Sabitlendi · %1$d parça</item>
+    </plurals>
+    <string name="podcasts_discover">Keşfet</string>
+    <string name="podcasts_details">Ayrıntılar</string>
+    <string name="podcasts_more_in_progress">%1$d daha devam ediyor</string>
 </resources>

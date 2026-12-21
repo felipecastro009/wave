@@ -1,4 +1,34 @@
 <resources>
+    <string name="ai_status_configure">Set up</string>
+    <string name="ai_status_configured">Configured</string>
+    <string name="audio_sources_badge_requires_key">Requires key</string>
+    <string name="badge_live">Live</string>
+    <string name="badge_mix">Mix</string>
+    <string name="dock_tap_retry">Nhấn để thử lại</string>
+    <string name="insights_clear_history_confirm">Delete history</string>
+    <string name="insights_clear_history_message">This removes local listening history, your taste profile and insights. This can’t be undone.</string>
+    <string name="insights_clear_history_title">Delete listening history?</string>
+    <string name="insights_explore_music">Explore music</string>
+    <string name="library_bring_collection_body">Sign in to sync your playlists or create a local playlist on this device.</string>
+    <string name="library_bring_collection_title">Bring your collection to Wave</string>
+    <string name="library_connect_account">Connect account</string>
+    <string name="library_create_local">Create local</string>
+    <string name="library_local_formats">FLAC · OPUS · MP3</string>
+    <string name="paste_link">Paste link</string>
+    <string name="player_sound_pill">Sound</string>
+    <string name="queue_save_playlist">Save as playlist</string>
+    <string name="queue_save_playlist_title">Save queue as playlist</string>
+    <string name="queue_up_next_title">Up next</string>
+    <string name="read_more">Read more</string>
+    <string name="search_genres_title">Genres</string>
+    <string name="search_moods_title">Moods</string>
+    <string name="settings_dynamic_colors">Dynamic colors</string>
+    <string name="settings_dynamic_colors_desc">Extract a palette from the cover across the app</string>
+    <string name="state_offline_body">Connect to the internet or listen to your downloads.</string>
+    <string name="state_offline_title">You’re offline</string>
+    <string name="state_open_downloads">Open Downloads</string>
+    <string name="state_skip">Skip</string>
+    <string name="state_track_unavailable_body">This track can’t be played right now.</string>
     <string name="nav_home">Trang chủ</string>
     <string name="nav_search">Tìm kiếm</string>
     <string name="nav_library">Thư viện</string>
@@ -214,10 +244,10 @@
     <string name="onboarding_feat_home_desc">Sắp xếp lại hoặc ẩn các mục và giữ những đài phát yêu thích ngay nơi bạn dễ tìm thấy nhất.</string>
     <string name="onboarding_feat_podcasts_title">Podcast, danh sách chờ trực tiếp &amp; danh sách phát cục bộ</string>
     <string name="onboarding_feat_podcasts_desc">Nghe tiếp các tập từ vị trí tạm dừng, tùy chỉnh tốc độ phát và sắp xếp thư viện gọn gàng.</string>
-    <string name="onboarding_eyebrow_setup">02 · THIẾT LẬP BAN ĐẦU</string>
+    <string name="onboarding_eyebrow_setup">THIẾT LẬP BAN ĐẦU</string>
     <string name="onboarding_setup_title">Biến ứng dụng thành của riêng bạn.</string>
     <string name="onboarding_setup_body">Chọn phong cách hiển thị và ngôn ngữ của bạn. Bạn có thể thay đổi bất cứ lúc nào trong Cài đặt.</string>
-    <string name="onboarding_eyebrow_account">03 · TÀI KHOẢN YOUTUBE MUSIC</string>
+    <string name="onboarding_eyebrow_account">TÀI KHOẢN YOUTUBE MUSIC</string>
     <string name="onboarding_account_title">Kết nối tài khoản Google của bạn.</string>
     <string name="onboarding_account_body">Đăng nhập để đồng bộ danh sách phát YouTube Music, bài hát đã thích, lịch sử nghe, đài phát và podcast đã theo dõi. Hoàn toàn tùy chọn — bạn vẫn có thể khám phá mà không cần tài khoản.</string>
     <string name="onboarding_connect_google">Kết nối tài khoản Google</string>
@@ -333,8 +363,8 @@
     <string name="done">Xong</string>
     <string name="offline_download_all">Tải tất cả để nghe ngoại tuyến</string>
     <string name="offline_all_downloaded">Tất cả bài hát đều đã sẵn sàng ngoại tuyến</string>
-    <string name="settings_crossfade">Chuyển bài mượt</string>
-    <string name="settings_crossfade_desc">Chuyển tiếp âm lượng êm ái giữa các bài hát</string>
+    <string name="settings_crossfade">Chuyển tiếp âm lượng</string>
+    <string name="settings_crossfade_desc">Âm lượng giảm dần ở cuối bản nhạc và tăng dần ở đầu bản tiếp theo.</string>
     <string name="settings_offline_only">Chế độ ngoại tuyến</string>
     <string name="settings_offline_only_desc">Chỉ phát các bài hát đã tải xuống mà không dùng dữ liệu</string>
     <string name="library_offline_only_banner">Đang bật chế độ ngoại tuyến · Chỉ phát bài hát đã tải xuống</string>
@@ -445,6 +475,7 @@
     <string name="sync_status_waiting">Đang chờ kết nối</string>
     <string name="sync_status_pending">Những thay đổi đang chờ xử lý</string>
     <string name="sync_status_expired">Phiên đã hết hạn</string>
+    <string name="sync_status_reauth_required">Đăng nhập lại để đồng bộ hóa</string>
     <string name="sync_status_partial">Lỗi một phần</string>
     <string name="sync_status_conflict">Đã phát hiện xung đột</string>
     <string name="sync_now">Đồng bộ hóa ngay bây giờ</string>
@@ -498,7 +529,7 @@
     <string name="sync_preview_ready_title">Thư viện của bạn đã sẵn sàng để đồng bộ hóa</string>
     <string name="sync_preview_activate">Bật đồng bộ hóa</string>
     <string name="sync_preview_keep_local">Giữ thư viện ở địa phương</string>
-    <string name="onboarding_eyebrow_sync">04 · ĐỒNG BỘ THƯ VIỆN</string>
+    <string name="onboarding_eyebrow_sync">ĐỒNG BỘ THƯ VIỆN</string>
     <string name="onboarding_sync_title">Đồng bộ hóa thư viện của bạn</string>
     <string name="onboarding_sync_body">Luôn cập nhật các bài hát, danh sách phát, album và nghệ sĩ của bạn giữa Wave và YouTube Music.</string>
     <string name="onboarding_sync_auto">Tự động đồng bộ hóa</string>
@@ -654,4 +685,58 @@
     <string name="audio_info_reason">Lý do</string>
     <string name="audio_reason_no_lossless">Không tìm thấy phiên bản không mất dữ liệu trong các nguồn đã kiểm tra.</string>
     <string name="audio_reason_provider">Một nguồn đã thất bại hoặc trả về lỗi truy cập.</string>
+    <string name="audio_info_source_only">Định dạng đầu vào. Chưa xác minh đầu ra âm thanh thực tế.</string>
+    <item type="string" name="onboarding_save_preferences">@string/scrobbling_save</item>
+    <string name="catalog_notice_offline">Bạn đang ngoại tuyến</string>
+    <string name="catalog_notice_offline_mode">Chế độ ngoại tuyến đang bật</string>
+    <string name="catalog_notice_podcast_empty">Chưa có chương trình để hiển thị</string>
+    <string name="catalog_notice_podcast_error">Không thể tải chương trình</string>
+    <string name="catalog_notice_podcast_offline">Hãy kết nối mạng để tải chương trình mới. Các tập đã lưu vẫn có thể xuất hiện tại đây.</string>
+    <string name="catalog_notice_podcast_retry">Hãy thử tải lại nguồn cấp podcast sau ít phút.</string>
+    <string name="catalog_notice_search_error">Tạm thời không thể tìm kiếm</string>
+    <string name="catalog_notice_search_offline">Hãy kết nối mạng để tìm trong danh mục trực tuyến. Nhạc đã lưu vẫn có trong thư viện.</string>
+    <string name="catalog_notice_search_retry">Không thể tải kết quả trực tuyến. Hãy thử lại sau ít phút.</string>
+    <string name="rc_continue_without_sync">Tiếp tục mà không đồng bộ</string>
+    <string name="rc_lab_a">Đoạn âm thanh mẫu A trên thiết bị</string>
+    <string name="rc_lab_album">Các đoạn âm thanh mẫu RC1 trên thiết bị</string>
+    <string name="rc_lab_b">Đoạn âm thanh mẫu B trên thiết bị</string>
+    <string name="rc_lab_changed">Lựa chọn hoặc cài đặt đã thay đổi. Nhấn để bắt đầu lại.</string>
+    <string name="rc_lab_count">Đài Khám phá RC1. Số bài hát: %1$d.</string>
+    <string name="rc_lab_discovery">Khám phá RC1</string>
+    <string name="rc_lab_dsp">Tắt chuyển tiếp mờ dần, bộ chỉnh âm, chuẩn hóa âm lượng, bỏ qua khoảng lặng, trộn bài và lặp lại.</string>
+    <string name="rc_lab_empty">Không tìm thấy bài hát. Hãy thử nghệ sĩ khác.</string>
+    <string name="rc_lab_error">Không thể chuẩn bị các đoạn âm thanh trên thiết bị.</string>
+    <string name="rc_lab_generating">Đang tạo Khám phá RC1 mà không dùng Gemini…</string>
+    <string name="rc_lab_local">Phát hai đoạn âm thanh trên thiết bị</string>
+    <string name="rc_lab_radio">Tạo đài Khám phá RC1</string>
+    <string name="rc_lab_seed">Hãy phát trực tuyến một bài hát trên YouTube Music trước khi tạo đài này.</string>
+    <string name="rc_lab_title">Phòng thử nghiệm RC1</string>
+    <string name="rc_lab_wait">Hai đoạn âm thanh A → B: hãy để đoạn đầu phát hết mà không chạm vào các nút điều khiển.</string>
+    <string name="rc_leave_unchanged">Thoát mà không thay đổi</string>
+    <plurals name="library_item_count">
+        <item quantity="other">%d mục</item>
+    </plurals>
+    <string name="playback_interrupted">Quá trình phát bị gián đoạn</string>
+    <string name="queue_no_upcoming">Không có bài hát tiếp theo trong hàng đợi</string>
+    <string name="insights_no_history_in_period">Không có lịch sử nghe trong khoảng thời gian này.</string>
+    <string name="library_downloads_empty_hint">Khi có kết nối mạng, mở trình đơn của bài hát có thể tải xuống rồi chọn %1$s.</string>
+
+    <string name="settings_account">Tài khoản</string>
+    <string name="settings_privacy">Quyền riêng tư</string>
+    <string name="settings_sync_backup">Đồng bộ &amp; sao lưu</string>
+    <string name="sync_backup_local_title">Sao lưu cục bộ (hoạt động không cần tài khoản)</string>
+    <string name="library_new">Mới</string>
+    <plurals name="library_downloads_summary">
+        <item quantity="one">%1$d bài hát · %2$s ngoại tuyến</item>
+        <item quantity="many">%1$d bài hát · %2$s ngoại tuyến</item>
+        <item quantity="other">%1$d bài hát · %2$s ngoại tuyến</item>
+    </plurals>
+    <plurals name="library_liked_count">
+        <item quantity="one">Đã ghim · %1$d bài hát</item>
+        <item quantity="many">Đã ghim · %1$d bài hát</item>
+        <item quantity="other">Đã ghim · %1$d bài hát</item>
+    </plurals>
+    <string name="podcasts_discover">Khám phá</string>
+    <string name="podcasts_details">Chi tiết</string>
+    <string name="podcasts_more_in_progress">Đang xử lý thêm %1$d</string>
 </resources>

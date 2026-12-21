@@ -1,4 +1,34 @@
 <resources>
+    <string name="ai_status_configure">Set up</string>
+    <string name="ai_status_configured">Configured</string>
+    <string name="audio_sources_badge_requires_key">Requires key</string>
+    <string name="badge_live">Live</string>
+    <string name="badge_mix">Mix</string>
+    <string name="dock_tap_retry">タップして再試行</string>
+    <string name="insights_clear_history_confirm">Delete history</string>
+    <string name="insights_clear_history_message">This removes local listening history, your taste profile and insights. This can’t be undone.</string>
+    <string name="insights_clear_history_title">Delete listening history?</string>
+    <string name="insights_explore_music">Explore music</string>
+    <string name="library_bring_collection_body">Sign in to sync your playlists or create a local playlist on this device.</string>
+    <string name="library_bring_collection_title">Bring your collection to Wave</string>
+    <string name="library_connect_account">Connect account</string>
+    <string name="library_create_local">Create local</string>
+    <string name="library_local_formats">FLAC · OPUS · MP3</string>
+    <string name="paste_link">Paste link</string>
+    <string name="player_sound_pill">Sound</string>
+    <string name="queue_save_playlist">Save as playlist</string>
+    <string name="queue_save_playlist_title">Save queue as playlist</string>
+    <string name="queue_up_next_title">Up next</string>
+    <string name="read_more">Read more</string>
+    <string name="search_genres_title">Genres</string>
+    <string name="search_moods_title">Moods</string>
+    <string name="settings_dynamic_colors">Dynamic colors</string>
+    <string name="settings_dynamic_colors_desc">Extract a palette from the cover across the app</string>
+    <string name="state_offline_body">Connect to the internet or listen to your downloads.</string>
+    <string name="state_offline_title">You’re offline</string>
+    <string name="state_open_downloads">Open Downloads</string>
+    <string name="state_skip">Skip</string>
+    <string name="state_track_unavailable_body">This track can’t be played right now.</string>
     <string name="nav_home">ホーム</string>
     <string name="nav_search">検索</string>
     <string name="nav_library">ライブラリ</string>
@@ -214,10 +244,10 @@
     <string name="onboarding_feat_home_desc">セクションの並び替えや非表示を自由に設定し、お気に入りのラジオにすぐアクセスできます。</string>
     <string name="onboarding_feat_podcasts_title">ポッドキャスト、ライブキュー＆ローカルプレイリスト</string>
     <string name="onboarding_feat_podcasts_desc">止めた位置からエピソードを再開し、再生速度の調整やライブラリの整理も思いのまま。</string>
-    <string name="onboarding_eyebrow_setup">02 · 初期設定</string>
+    <string name="onboarding_eyebrow_setup">初期設定</string>
     <string name="onboarding_setup_title">あなた好みの空間に。</string>
     <string name="onboarding_setup_body">外観の雰囲気と言語を選びましょう。後からいつでも設定で変更できます。</string>
-    <string name="onboarding_eyebrow_account">03 · YOUTUBE MUSIC アカウント</string>
+    <string name="onboarding_eyebrow_account">YOUTUBE MUSIC アカウント</string>
     <string name="onboarding_account_title">Googleアカウントを連携。</string>
     <string name="onboarding_account_body">ログインすると、YouTube Musicのプレイリスト、高評価した曲、再生履歴、ラジオ、フォロー中のポッドキャストを同期できます。アカウントなしでも利用可能です。</string>
     <string name="onboarding_connect_google">Googleアカウントを連携</string>
@@ -333,8 +363,8 @@
     <string name="done">完了</string>
     <string name="offline_download_all">すべてオフライン保存</string>
     <string name="offline_all_downloaded">すべての曲がオフライン再生可能です</string>
-    <string name="settings_crossfade">クロスフェード</string>
-    <string name="settings_crossfade_desc">曲と曲の間を滑らかにつなぐ</string>
+    <string name="settings_crossfade">音量の移行</string>
+    <string name="settings_crossfade_desc">曲の終わりに音量が下がり、次の曲の始まりに上がります。</string>
     <string name="settings_offline_only">オフラインモード</string>
     <string name="settings_offline_only_desc">通信を使わずダウンロード済みの曲のみ再生</string>
     <string name="library_offline_only_banner">オフラインモードがオン · ダウンロード済みの曲のみ再生</string>
@@ -445,6 +475,7 @@
     <string name="sync_status_waiting">接続を待っています</string>
     <string name="sync_status_pending">保留中の変更</string>
     <string name="sync_status_expired">セッションが期限切れになりました</string>
+    <string name="sync_status_reauth_required">同期するにはもう一度ログインしてください</string>
     <string name="sync_status_partial">部分的な故障</string>
     <string name="sync_status_conflict">競合が検出されました</string>
     <string name="sync_now">今すぐ同期する</string>
@@ -498,7 +529,7 @@
     <string name="sync_preview_ready_title">ライブラリを同期する準備ができました</string>
     <string name="sync_preview_activate">同期を有効にする</string>
     <string name="sync_preview_keep_local">ライブラリをローカルに保つ</string>
-    <string name="onboarding_eyebrow_sync">04・ライブラリ同期</string>
+    <string name="onboarding_eyebrow_sync">ライブラリ同期</string>
     <string name="onboarding_sync_title">ライブラリを同期する</string>
     <string name="onboarding_sync_body">Wave と YouTube Music の間で曲、プレイリスト、アルバム、アーティストを常に最新の状態に保ちます。</string>
     <string name="onboarding_sync_auto">自動同期</string>
@@ -654,4 +685,58 @@
     <string name="audio_info_reason">理由</string>
     <string name="audio_reason_no_lossless">確認したソースにロスレス版が見つかりませんでした。</string>
     <string name="audio_reason_provider">ソースが失敗したか、アクセスエラーを返しました。</string>
+    <string name="audio_info_source_only">入力形式です。実際の音声出力は未確認です。</string>
+    <item type="string" name="onboarding_save_preferences">@string/scrobbling_save</item>
+    <string name="catalog_notice_offline">オフラインです</string>
+    <string name="catalog_notice_offline_mode">オフラインモードがオンです</string>
+    <string name="catalog_notice_podcast_empty">表示する番組はまだありません</string>
+    <string name="catalog_notice_podcast_error">番組を読み込めませんでした</string>
+    <string name="catalog_notice_podcast_offline">新しい番組を読み込むには、インターネットに接続してください。保存済みのエピソードは引き続きここに表示される場合があります。</string>
+    <string name="catalog_notice_podcast_retry">しばらくしてから、ポッドキャストのフィードをもう一度読み込んでください。</string>
+    <string name="catalog_notice_search_error">現在、検索を利用できません</string>
+    <string name="catalog_notice_search_offline">オンラインカタログを検索するには、インターネットに接続してください。保存した音楽は引き続きライブラリにあります。</string>
+    <string name="catalog_notice_search_retry">オンラインの検索結果を読み込めませんでした。しばらくしてからもう一度お試しください。</string>
+    <string name="rc_continue_without_sync">同期せずに続ける</string>
+    <string name="rc_lab_a">ローカルサンプル A</string>
+    <string name="rc_lab_album">RC1 のローカルサンプル</string>
+    <string name="rc_lab_b">ローカルサンプル B</string>
+    <string name="rc_lab_changed">選択内容または設定が変わりました。タップして最初からやり直してください。</string>
+    <string name="rc_lab_count">RC1 ディスカバリーラジオ：%1$d 曲</string>
+    <string name="rc_lab_discovery">RC1 ディスカバリー</string>
+    <string name="rc_lab_dsp">クロスフェード、イコライザー、音量の正規化、無音部分のスキップ、シャッフル、リピートをオフにしてください。</string>
+    <string name="rc_lab_empty">曲が見つかりませんでした。別のアーティストをお試しください。</string>
+    <string name="rc_lab_error">端末内のサンプルを準備できませんでした。</string>
+    <string name="rc_lab_generating">Gemini を使わずに RC1 ディスカバリーを作成中…</string>
+    <string name="rc_lab_local">端末内のサンプルを2つ再生</string>
+    <string name="rc_lab_radio">RC1 ディスカバリーラジオを作成</string>
+    <string name="rc_lab_seed">ラジオを作成する前に、オンラインで YouTube Music の曲を再生してください。</string>
+    <string name="rc_lab_title">RC1 ラボ</string>
+    <string name="rc_lab_wait">端末内のサンプル A → B：操作せずに最初のサンプルが終わるまでお待ちください。</string>
+    <string name="rc_leave_unchanged">変更せずに終了</string>
+    <plurals name="library_item_count">
+        <item quantity="other">%d 件</item>
+    </plurals>
+    <string name="playback_interrupted">再生が中断されました</string>
+    <string name="queue_no_upcoming">キューに次の曲がありません</string>
+    <string name="insights_no_history_in_period">この期間の再生履歴はありません。</string>
+    <string name="library_downloads_empty_hint">オンラインでダウンロード可能な曲のメニューを開き、%1$sを選択してください。</string>
+
+    <string name="settings_account">アカウント</string>
+    <string name="settings_privacy">プライバシー</string>
+    <string name="settings_sync_backup">同期とバックアップ</string>
+    <string name="sync_backup_local_title">ローカルバックアップ（アカウントなしで動作）</string>
+    <string name="library_new">新規</string>
+    <plurals name="library_downloads_summary">
+        <item quantity="one">%1$d 曲 · %2$s オフライン</item>
+        <item quantity="many">%1$d 曲 · %2$s オフライン</item>
+        <item quantity="other">%1$d 曲 · %2$s オフライン</item>
+    </plurals>
+    <plurals name="library_liked_count">
+        <item quantity="one">固定 · %1$d 曲</item>
+        <item quantity="many">固定 · %1$d 曲</item>
+        <item quantity="other">固定 · %1$d 曲</item>
+    </plurals>
+    <string name="podcasts_discover">見つける</string>
+    <string name="podcasts_details">詳細</string>
+    <string name="podcasts_more_in_progress">他 %1$d 件進行中</string>
 </resources>

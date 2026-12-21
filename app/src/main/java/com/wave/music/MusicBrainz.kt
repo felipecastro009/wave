@@ -25,6 +25,7 @@ fun interface MusicBrainzTransport {
 internal val HttpsTransport = MusicBrainzTransport { url, userAgent ->
     require(url.startsWith("$MB_BASE_URL/")) { "Destino não permitido" }
     withContext(Dispatchers.IO) {
+        WaveOfflineNetwork.requireOnline("metadata")
         val connection = URL(url).openConnection() as HttpURLConnection
         try {
             connection.connectTimeout = MB_TIMEOUT_MS

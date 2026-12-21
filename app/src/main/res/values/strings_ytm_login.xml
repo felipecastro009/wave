@@ -9,4 +9,6 @@
     <string name="ytm_sign_out">Sign out</string>
     <string name="ytm_signed_in">Session active on this device</string>
     <string name="ytm_signed_out">Anonymous mode</string>
+    <string name="account_logout_title">Sign out of YouTube Music?</string>
+    <string name="account_logout_body">Wave will stop syncing this account on this device. You can sign in again.</string>
 </resources>

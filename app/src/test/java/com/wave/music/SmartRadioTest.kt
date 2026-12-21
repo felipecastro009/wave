@@ -1,0 +1,64 @@
+package com.wave.music
+
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SmartRadioTest {
+    private fun ytmTrack(id: String, artist: String, available: Boolean = true, podcast: Boolean = false): Track {
+        val record = Record(id = "rec-$id", name = "Album $id", artist = artist, genre = "Pop", art = ArtKey.Focus)
+        return Track(
+            id = "$YTM_PREFIX$id",
+            title = "Track $id",
+            record = record,
+            seconds = 180,
+            artists = listOf(artist),
+            available = available,
+            isPodcast = podcast
+        )
+    }
+
+    @Test fun discoveryRatiosIncreaseFromFavoritesToDiscovery() {
+        val fav = RadioGenerator.discoveryRatioFor(RadioGenerator.RadioMode.Favorites)
+        val single = RadioGenerator.discoveryRatioFor(RadioGenerator.RadioMode.TrackSeed)
+        val multi = RadioGenerator.discoveryRatioFor(RadioGenerator.RadioMode.MultiSeed)
+        val discovery = RadioGenerator.discoveryRatioFor(RadioGenerator.RadioMode.Discovery)
+        assertTrue(fav < single)
+        assertTrue(single < multi)
+        assertTrue(multi < discovery)
+    }
+
+    @Test fun eligibleSeedsFilterOutUnavailablePodcastsAndNonYtmAndLimitCount() {
+        val local = ytmTrack("loc", "Artist A").copy(id = "local:1")
+        val podcast = ytmTrack("pod", "Host", podcast = true)
+        val unavailable = ytmTrack("unavail", "Artist B", available = false)
+        val valid = (1..7).map { ytmTrack("v$it", "Artist $it") }
+        val result = RadioGenerator.eligibleSeeds(
+            candidates = listOf(local, podcast, unavailable, valid[0]) + valid,
+            limit = 5
+        )
+        assertEquals(5, result.size)
+        assertEquals(valid.take(5).map(Track::id), result.map(Track::id))
+    }
+
+    @Test fun excludedArtistKeysAreFilteredFromGeneratedRadio() = runBlocking {
+        val seed = ytmTrack("seed", "Seed Artist")
+        val blocked = ytmTrack("b1", "Blocked Artist")
+        val allowed = ytmTrack("a1", "Allowed Artist")
+        val repo = object : CatalogRepository by Catalog {
+            override suspend fun recommendations(trackId: String): List<Track> = listOf(blocked, allowed)
+        }
+        val insights = UserTasteProfile.compute(emptyList(), currentHourBucket = 0)
+        val generated = RadioGenerator.generate(
+            seeds = listOf(seed),
+            mode = RadioGenerator.RadioMode.TrackSeed,
+            youtube = repo,
+            insights = insights,
+            excludedArtistKeys = setOf("blocked artist")
+        )
+        assertFalse(generated.any { it.id == blocked.id })
+        assertTrue(generated.any { it.id == allowed.id })
+    }
+}

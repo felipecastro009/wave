@@ -1,4 +1,38 @@
 <resources>
+    <string name="settings_dynamic_colors">Dynamic colors</string>
+    <string name="settings_dynamic_colors_desc">Extract a palette from the cover across the app</string>
+    <string name="ai_status_configured">Configured</string>
+    <string name="ai_status_configure">Set up</string>
+    <string name="audio_sources_badge_requires_key">Requires key</string>
+    <string name="insights_explore_music">Explore music</string>
+    <string name="insights_clear_history_title">Delete listening history?</string>
+    <string name="insights_clear_history_message">This removes local listening history, your taste profile and insights. This can’t be undone.</string>
+    <string name="insights_clear_history_confirm">Delete history</string>
+
+    <string name="paste_link">Paste link</string>
+    <string name="badge_mix">Mix</string>
+    <string name="badge_live">Live</string>
+    <string name="read_more">Read more</string>
+    <string name="library_local_formats">FLAC · OPUS · MP3</string>
+    <string name="library_bring_collection_title">Bring your collection to Wave</string>
+    <string name="library_bring_collection_body">Sign in to sync your playlists or create a local playlist on this device.</string>
+    <string name="library_connect_account">Connect account</string>
+    <string name="library_create_local">Create local</string>
+    <string name="search_moods_title">Moods</string>
+    <string name="search_genres_title">Genres</string>
+
+    <string name="queue_save_playlist">Save as playlist</string>
+    <string name="queue_save_playlist_title">Save queue as playlist</string>
+    <string name="queue_up_next_title">Up next</string>
+    <string name="player_sound_pill">Sound</string>
+
+    <string name="dock_tap_retry">Tap to try again</string>
+    <string name="state_offline_title">You’re offline</string>
+    <string name="state_offline_body">Connect to the internet or listen to your downloads.</string>
+    <string name="state_open_downloads">Open Downloads</string>
+    <string name="state_track_unavailable_body">This track can’t be played right now.</string>
+    <string name="state_skip">Skip</string>
+
     <string name="nav_home">Home</string>
     <string name="nav_search">Search</string>
     <string name="nav_library">Library</string>
@@ -142,6 +176,8 @@
     <string name="unknown_artist">Unknown artist</string>
     <string name="track_unavailable">%1$s · Unavailable</string>
     <string name="reconnecting">Reconnecting…</string>
+    <string name="playback_interrupted">Playback interrupted</string>
+    <string name="queue_no_upcoming">No tracks queued next</string>
     <string name="state_unavailable">Unavailable</string>
     <string name="state_playing">Playing</string>
     <string name="state_paused">Paused</string>
@@ -209,7 +245,7 @@
     <string name="onboarding_next">Continue</string>
     <string name="onboarding_finish">Start listening</string>
     <string name="onboarding_continue_without_account">Continue without account</string>
-    <string name="onboarding_eyebrow_welcome" translatable="false">01 · WAVE</string>
+    <string name="onboarding_eyebrow_welcome" translatable="false">WAVE</string>
     <string name="onboarding_welcome_title">Music, front and center.</string>
     <string name="onboarding_welcome_body">Wave is a calm, native client for YouTube Music and Podcasts — designed to keep your listening focused, tactile, and distraction-free.</string>
     <string name="onboarding_feat_playback_title">Synced audio &amp; video</string>
@@ -218,10 +254,10 @@
     <string name="onboarding_feat_home_desc">Reorder or hide shelves and keep your favorite radios right where you left them.</string>
     <string name="onboarding_feat_podcasts_title">Podcasts, live queue &amp; local playlists</string>
     <string name="onboarding_feat_podcasts_desc">Pick up episodes where you paused, tune playback speed, and organize your library.</string>
-    <string name="onboarding_eyebrow_setup">02 · FIRST SETUP</string>
+    <string name="onboarding_eyebrow_setup">FIRST SETUP</string>
     <string name="onboarding_setup_title">Make it feel like yours.</string>
     <string name="onboarding_setup_body">Choose your visual atmosphere and language. You can change these anytime in Settings.</string>
-    <string name="onboarding_eyebrow_account">03 · YOUTUBE MUSIC ACCOUNT</string>
+    <string name="onboarding_eyebrow_account">YOUTUBE MUSIC ACCOUNT</string>
     <string name="onboarding_account_title">Connect your Google account.</string>
     <string name="onboarding_account_body">Sign in to sync your YouTube Music playlists, liked songs, listening history, radios, and followed podcasts. Totally optional — you can browse without an account too.</string>
     <string name="onboarding_connect_google">Connect Google account</string>
@@ -339,8 +375,8 @@
     <string name="done">Done</string>
     <string name="offline_download_all">Download all offline</string>
     <string name="offline_all_downloaded">All tracks available offline</string>
-    <string name="settings_crossfade">Crossfade</string>
-    <string name="settings_crossfade_desc">Smooth volume transition between tracks</string>
+    <string name="settings_crossfade">Volume transition</string>
+    <string name="settings_crossfade_desc">Volume fades down at the end of a track and up at the start of the next.</string>
     <string name="settings_offline_only">Offline mode</string>
     <string name="settings_offline_only_desc">Play only downloaded tracks without using data</string>
     <string name="library_offline_only_banner">Offline mode is on · Playing downloaded tracks only</string>
@@ -433,6 +469,7 @@
     <string name="insights_total_time">Listening time</string>
     <string name="insights_tracks_played">Tracks played</string>
     <string name="insights_unique_artists">Unique artists</string>
+    <string name="insights_no_history_in_period">No listening history in this period.</string>
     <string name="insights_peak_hour">Peak hour</string>
     <string name="insights_activity_by_hour">Activity by hour</string>
     <string name="insights_top_artists">Top artists</string>
@@ -447,6 +484,7 @@
     <string name="search_in_library">Search library</string>
     <string name="close_library_search">Close library search</string>
     <string name="create_or_import_playlist">Create or import playlist</string>
+    <string name="library_downloads_empty_hint">When online, open the menu of an eligible track and choose %1$s.</string>
     <string name="library_empty_downloads_real">No music downloaded on this device</string>
     <string name="podcast_excerpt_play_hint">Playing a moment starts this episode and replaces the current playback.</string>
 
@@ -458,6 +496,7 @@
     <string name="sync_status_waiting">Waiting for connection</string>
     <string name="sync_status_pending">Pending changes</string>
     <string name="sync_status_expired">Session expired</string>
+    <string name="sync_status_reauth_required">Sign in again to sync</string>
     <string name="sync_status_partial">Partial failure</string>
     <string name="sync_status_conflict">Conflict detected</string>
     <string name="sync_now">Sync now</string>
@@ -511,7 +550,7 @@
     <string name="sync_preview_ready_title">Your library is ready to sync</string>
     <string name="sync_preview_activate">Enable sync</string>
     <string name="sync_preview_keep_local">Keep library local</string>
-    <string name="onboarding_eyebrow_sync">04 · LIBRARY SYNC</string>
+    <string name="onboarding_eyebrow_sync">LIBRARY SYNC</string>
     <string name="onboarding_sync_title">Sync your library</string>
     <string name="onboarding_sync_body">Keep your songs, playlists, albums and artists updated between Wave and YouTube Music.</string>
     <string name="onboarding_sync_auto">Automatic sync</string>
@@ -569,6 +608,8 @@
     <string name="audio_quality_tier_standard">Standard</string>
     <string name="audio_quality_tier_unknown">Unknown</string>
     <string name="muzo_title">Muzo Data</string>
+    <string name="audio_sources_qobuz" translatable="false">Qobuz</string>
+    <string name="audio_sources_qobuz_desc" translatable="false">FLAC · Hi-Res · Lossless</string>
     <string name="muzo_subtitle">Use your own API key to access the audio formats available in your account. Availability varies by track.</string>
     <string name="muzo_api_key">API key</string>
     <string name="muzo_show">Show</string>
@@ -622,7 +663,7 @@
     <string name="settings_ytm_quality_help_high">Finds the highest bitrate available to the current account.</string>
     <string name="settings_ytm_quality_help_normal">Prefers streams up to about 135 kbps.</string>
     <string name="settings_ytm_quality_help_saver">Prefers the lowest bitrate available, from about 40 kbps.</string>
-    <string name="settings_ytm_quality_scope">Applies only to [[YTM]]. The general preferred quality is configured in Quality &amp; sources.</string>
+    <string name="settings_ytm_quality_scope">Applies only to YouTube Music. The general preferred quality is configured in Quality &amp; sources.</string>
     <plurals name="audio_sources_local_count">
         <item quantity="one">%1$d file found</item>
         <item quantity="other">%1$d files found</item>
@@ -667,4 +708,112 @@
     <string name="muzo_state_disabled">disabled</string>
     <string name="muzo_state_credits_allowed">authorized</string>
     <string name="muzo_state_credits_blocked">blocked</string>
+    <string name="audio_info_source_only">Input format. Physical output is not verified.</string>
+    <string name="onboarding_save_preferences">Save preferences</string>
+    <string name="rc_continue_without_sync">Continue without syncing</string>
+    <string name="rc_leave_unchanged">Leave without changes</string>
+    <string name="rc_lab_title">RC1 Lab</string>
+    <string name="rc_lab_local">Play two local samples</string>
+    <string name="rc_lab_radio">Generate RC1 Discovery radio</string>
+    <string name="rc_lab_dsp">Turn off crossfade, equalizer, normalization, skip silence, shuffle and repeat.</string>
+    <string name="rc_lab_error">Could not prepare the local samples.</string>
+    <string name="rc_lab_changed">Selection or settings changed. Tap to start again.</string>
+    <string name="rc_lab_wait">Local samples A → B: let the first one finish without touching the controls.</string>
+    <string name="rc_lab_seed">Play an online YouTube Music track before generating this radio.</string>
+    <string name="rc_lab_generating">Generating RC1 Discovery without Gemini…</string>
+    <string name="rc_lab_discovery">RC1 Discovery</string>
+    <string name="rc_lab_count">RC1 Discovery radio: %1$d tracks.</string>
+    <string name="rc_lab_empty">No tracks returned. Try another artist.</string>
+    <string name="rc_lab_album">RC1 local samples</string>
+    <string name="rc_lab_a">Local sample A</string>
+    <string name="rc_lab_b">Local sample B</string>
+    <string name="catalog_notice_offline">You are offline</string>
+    <string name="catalog_notice_search_offline">Connect to search the online catalog. Saved music is still in your library.</string>
+    <string name="catalog_notice_podcast_offline">Connect to load new shows. Previously saved episodes can still appear here.</string>
+    <string name="catalog_notice_search_error">Search temporarily unavailable</string>
+    <string name="catalog_notice_search_retry">Could not load online results. Try again in a moment.</string>
+    <string name="catalog_notice_podcast_error">Could not load shows</string>
+    <string name="catalog_notice_podcast_retry">Try loading the podcast feed again in a moment.</string>
+    <string name="catalog_notice_podcast_empty">No shows to display yet</string>
+    <string name="catalog_notice_offline_mode">Offline mode is on</string>
+    <plurals name="library_item_count">
+        <item quantity="one">%d item</item>
+        <item quantity="other">%d items</item>
+    </plurals>
+
+    <string name="settings_account">Account</string>
+    <string name="settings_privacy">Privacy</string>
+    <string name="settings_sync_backup">Sync &amp; backup</string>
+    <string name="sync_backup_local_title">Local backup (works without an account)</string>
+    <string name="library_new">New</string>
+    <plurals name="library_downloads_summary">
+        <item quantity="one">%1$d track · %2$s offline</item>
+        <item quantity="other">%1$d tracks · %2$s offline</item>
+    </plurals>
+    <plurals name="library_liked_count">
+        <item quantity="one">Pinned · %1$d track</item>
+        <item quantity="other">Pinned · %1$d tracks</item>
+    </plurals>
+    <string name="podcasts_discover">Discover</string>
+    <string name="podcasts_details">Details</string>
+    <string name="podcasts_more_in_progress">%1$d more in progress</string>
+    <string name="search_browse_podcasts_desc">Shows &amp; episodes</string>
+    <string name="search_browse_lyrics_desc">Find a song by line</string>
+    <string name="artist_latest_release">Latest release</string>
+    <string name="artist_favorites_section">Your favorites</string>
+    <string name="artist_play_all">Play all</string>
+    <string name="artist_download_popular">Download popular</string>
+    <string name="artist_exclude">Avoid in recommendations</string>
+    <string name="artist_include">Allow in recommendations</string>
+    <string name="artist_excluded_notice">Hidden from autoplay and discovery</string>
+    <string name="artist_included_notice">Restored to recommendations</string>
+    <string name="artist_release_single">Single</string>
+    <string name="artist_release_ep">EP</string>
+    <string name="artist_release_album">Album</string>
+    <string name="lyric_phrase_title">Search by lyrics</string>
+    <string name="lyric_phrase_hint">Type a line you remember…</string>
+    <string name="lyric_phrase_empty">Type at least 3 characters of a verse or chorus to search.</string>
+    <string name="lyric_phrase_no_results">No matching lyrics found</string>
+    <string name="download_health_title">Download health</string>
+    <string name="download_health_summary_ok">All %1$d offline files look healthy.</string>
+    <string name="download_health_summary_issues">%1$d missing or damaged out of %2$d downloads.</string>
+    <string name="download_health_empty">No offline downloads yet.</string>
+    <string name="download_health_missing">Missing file</string>
+    <string name="download_health_corrupt">Empty or unreadable</string>
+    <string name="download_health_remove_broken">Remove broken</string>
+    <string name="download_health_repair">Re-download</string>
+    <string name="download_health_rescan">Check again</string>
+    <string name="download_health_orphans">%1$d unused partial file(s) found</string>
+    <string name="download_health_clean_orphans">Clean unused</string>
+    <string name="download_health_size_mismatch">Size mismatch</string>
+    <string name="live_lyrics_island_title">Live lyrics in notification</string>
+    <string name="live_lyrics_island_desc">Shows the current synced line in the media notification and compatible Dynamic/Atomic islands (ColorOS/OriginOS/HyperOS).</string>
+    <string name="selection_count">%1$d selected</string>
+    <string name="selection_play_next">Play next</string>
+    <string name="selection_add_queue">Queue</string>
+    <string name="selection_add_playlist">Playlist</string>
+    <string name="selection_favorite">Favorite</string>
+    <string name="selection_download">Download</string>
+    <string name="selection_clear">Clear</string>
+    <string name="smart_radio_title">Radio</string>
+    <string name="smart_radio_subtitle">Endless queues tuned to your taste and chosen seeds.</string>
+    <string name="smart_radio_mode_favorites">Favorites</string>
+    <string name="smart_radio_mode_favorites_desc">Mostly familiar vibes from tracks you already like</string>
+    <string name="smart_radio_mode_discovery">Discovery</string>
+    <string name="smart_radio_mode_discovery_desc">Heavy on new artists and tracks outside your rotation</string>
+    <string name="smart_radio_mode_track_seed">Single seed</string>
+    <string name="smart_radio_mode_track_seed_desc">Build a balanced station around one track</string>
+    <string name="smart_radio_mode_multi_seed">Seed mix</string>
+    <string name="smart_radio_mode_multi_seed_desc">Blend up to 5 tracks into one shared radio</string>
+    <string name="smart_radio_seeds_header">Pick seeds (%1$d/%2$d)</string>
+    <string name="smart_radio_seeds_single_header">Pick 1 seed track</string>
+    <string name="smart_radio_start">Start radio</string>
+    <string name="smart_radio_generating">Tuning station…</string>
+    <string name="smart_radio_need_seed">Play or like at least one YouTube Music track first.</string>
+    <string name="smart_radio_offline">Connect to the internet to generate a radio station.</string>
+    <string name="smart_radio_empty">Couldn\'t generate tracks for these seeds right now.</string>
+    <string name="smart_radio_source_favorites">Favorites Radio</string>
+    <string name="smart_radio_source_discovery">Discovery Radio</string>
+    <string name="smart_radio_source_track">Track Radio</string>
+    <string name="smart_radio_source_mix">Seed Mix Radio</string>
 </resources>

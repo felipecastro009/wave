@@ -1,25 +1,36 @@
 package com.wave.music
 
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -28,7 +39,7 @@ import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.test.platform.app.InstrumentationRegistry
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -59,7 +70,74 @@ class FloatingNavigationTest {
         compose.onNodeWithTag("floating-navigation").performTouchInput {
             swipe(Offset(width * .875f, centerY), Offset(width * .125f, centerY))
         }
-        compose.runOnIdle { assertEquals(3, selected.intValue) }
+        compose.runOnIdle { assertEquals(2, selected.intValue) }
+    }
+
+    @Test fun allLocalesKeepThreeReachableTabsAndPhysicalDragOrder() {
+        val tag = mutableStateOf("en")
+        val selected = mutableIntStateOf(0)
+        val activity = compose.activity
+        val model = compose.runOnUiThread { visualFixtureModel(activity) }
+        val panel = mutableStateOf(0f)
+        compose.runOnUiThread {
+            model.play(AdversarialCatalog.tracks)
+            model.toggle()
+        }
+        val contexts = AppLanguages.languages.keys.associateWith { code ->
+            val locale = Locale.forLanguageTag(code)
+            activity.createConfigurationContext(Configuration(activity.resources.configuration).apply {
+                setLocale(locale)
+                setLayoutDirection(locale)
+            })
+        }
+        compose.setContent {
+            val context = contexts.getValue(tag.value)
+            val config = context.resources.configuration
+            val direction = if (config.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL)
+                LayoutDirection.Rtl else LayoutDirection.Ltr
+            key(tag.value) {
+                CompositionLocalProvider(
+                    LocalContext provides context, LocalConfiguration provides config,
+                    LocalLayoutDirection provides direction,
+                    LocalDensity provides Density(LocalDensity.current.density, 1.3f)
+                ) {
+                    WaveTheme {
+                        Column(Modifier.requiredWidth(320.dp)) {
+                            val playback = model.playback.collectAsState().value
+                            if (playback.hasStarted) {
+                                MiniPlayer(model, playback, Neutral, {}, Modifier, panel, false,
+                                    {}, {}, {}, {}, false, standalonePill = true)
+                            }
+                            FloatingNavigation(selected.intValue, Neutral) { selected.intValue = it }
+                        }
+                    }
+                }
+            }
+        }
+        for ((code, context) in contexts) {
+            compose.runOnIdle { tag.value = code; selected.intValue = 0 }
+            compose.waitForIdle()
+            val tabs = listOf(R.string.nav_home, R.string.nav_search, R.string.nav_library).map {
+                compose.onNodeWithContentDescription(context.getString(it)).assertIsDisplayed()
+            }
+            val bounds = tabs.map { it.fetchSemanticsNode().boundsInRoot }
+            val rtl = code in setOf("ar", "he", "fa", "ur")
+            val cover = compose.onNodeWithTag("orbital-artwork", true).fetchSemanticsNode().boundsInRoot
+            val controls = compose.onNodeWithTag("orbital-capsule", true).fetchSemanticsNode().boundsInRoot
+            val slider = compose.onNodeWithTag("mini-progress", true).fetchSemanticsNode().boundsInRoot
+            assertTrue(code, if (rtl) controls.right <= cover.left else cover.right <= controls.left)
+            assertTrue(code, slider.top >= controls.bottom - 1f && slider.bottom <= bounds.first().top + 1f)
+            assertTrue(code, bounds.zipWithNext().all { (a, b) ->
+                if (rtl) a.left >= b.right - 1f else a.right <= b.left + 1f
+            })
+            tabs[1].performClick().assertIsSelected()
+            compose.onNodeWithTag("floating-navigation").performTouchInput {
+                swipe(center, Offset(width * (if (rtl) .1f else .9f), centerY))
+            }
+            compose.runOnIdle { assertEquals(code, 2, selected.intValue) }
+            tabs[2].assertIsSelected()
+            compose.onNodeWithText(context.getString(R.string.nav_library)).assertIsDisplayed()
+        }
     }
 
     private fun assertNavigationWidth(fontScale: Float) {
@@ -75,7 +153,7 @@ class FloatingNavigationTest {
         waitForNavigation()
         val nav = compose.onNodeWithTag("floating-navigation")
         val width = nav.fetchSemanticsNode().boundsInRoot.width / compose.density.density
-        assertTrue(width in 287.5f..360.5f)
+        assertTrue(width in 231.5f..232.5f)
     }
 
     private fun waitForNavigation() {
@@ -94,12 +172,11 @@ class FloatingNavigationTest {
             }
         }
         waitForNavigation()
-        compose.onNodeWithText(compose.activity.getString(R.string.nav_library)).performClick().assertIsSelected()
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.nav_library)).performClick().assertIsSelected()
         compose.waitForIdle()
-        val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val screenshot = checkNotNull(instrumentation.uiAutomation.takeScreenshot())
+        val screenshot = compose.onNodeWithTag("floating-navigation").captureToImage().asAndroidBitmap()
         try {
-            instrumentation.targetContext.openFileOutput("v6-navigation-light.png", Context.MODE_PRIVATE).use {
+            compose.activity.openFileOutput("v6-navigation-light.png", Context.MODE_PRIVATE).use {
                 check(screenshot.compress(Bitmap.CompressFormat.PNG, 100, it))
             }
         } finally {

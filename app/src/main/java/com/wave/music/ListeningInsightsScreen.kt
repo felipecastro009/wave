@@ -1,10 +1,14 @@
 package com.wave.music
 
 import android.content.Intent
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -15,10 +19,15 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -28,6 +37,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
+internal fun ListeningInsightsSnapshot.peakHourDisplayRange(): String? {
+    if (playsByHourBucket.getOrElse(peakHourBucket) { 0 } <= 0) return null
+    fun hour(offset: Int) = ((peakHourBucket * 3 + offset) % 24).toString().padStart(2, '0') + "h"
+    return "${hour(0)}–${hour(3)}"
+}
+
+internal fun insightBucketBarRatio(count: Int, maxCount: Int): Float =
+    if (count <= 0) 0f else (count.toFloat() / maxCount.coerceAtLeast(1)).coerceIn(0.08f, 1f)
+
 /**
  * Editorial Listening Insights screen powered strictly by local Room `play_events` telemetry.
  * Styled natively in Wave's Warm Obsidian / Mistura palette with tabular numerals (`tnum`).
@@ -35,6 +53,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 @Composable
 internal fun ListeningInsightsScreen(
     model: MusicModel,
+    openExplore: () -> Unit = {},
     back: () -> Unit
 ) {
     val insights by model.listeningInsights.collectAsStateWithLifecycle()
@@ -61,67 +80,98 @@ internal fun ListeningInsightsScreen(
     val muted = Neutral.ink.copy(alpha = 0.62f)
     val accent = Neutral.accent
     val exportSubject = stringResource(R.string.insights_export_subject)
+    var confirmClear by remember { mutableStateOf(false) }
 
     val totalMinutes = (insights.totalListeningMs / 60_000L).toInt()
     val hours = totalMinutes / 60
     val mins = totalMinutes % 60
     val totalFormatted = if (hours > 0) "${hours}h ${mins}m" else "${mins}m"
-    val peakHourLabel = "${(insights.peakHourBucket * 3).toString().padStart(2, '0')}h–${((insights.peakHourBucket * 3 + 3) % 24).toString().padStart(2, '0')}h"
+    val peakHourLabel = insights.peakHourDisplayRange()
     val bucketLabels = listOf("00h", "03h", "06h", "09h", "12h", "15h", "18h", "21h")
     val maxBucket = insights.playsByHourBucket.maxOrNull()?.coerceAtLeast(1) ?: 1
 
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
+    Column(
+        Modifier.fillMaxSize()
             .background(surface)
-            .statusBarsPadding(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 120.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .statusBarsPadding()
     ) {
+        ContentTopBar(stringResource(R.string.listening_insights_title), Neutral, back)
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().weight(1f),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 120.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
         item {
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                IconButton(onClick = back) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back), tint = ink)
-                }
-                Text(
-                    stringResource(R.string.listening_insights_title),
-                    color = ink,
-                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold)
-                )
-            }
-        }
-
-        item {
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            val periods = listOf(
+                InsightPeriod.Week to R.string.insights_period_week,
+                InsightPeriod.Month to R.string.insights_period_month,
+                InsightPeriod.HalfYear to R.string.insights_period_half_year,
+                InsightPeriod.Year to R.string.insights_period_year,
+                InsightPeriod.All to R.string.insights_period_all
+            )
+            LazyRow(
+                Modifier.fillMaxWidth().horizontalEdgeFade(),
+                contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                listOf(
-                    InsightPeriod.Week to R.string.insights_period_week,
-                    InsightPeriod.Month to R.string.insights_period_month,
-                    InsightPeriod.HalfYear to R.string.insights_period_half_year,
-                    InsightPeriod.Year to R.string.insights_period_year,
-                    InsightPeriod.All to R.string.insights_period_all
-                ).forEach { (candidate, label) ->
+                items(periods, key = { it.first.name }) { (candidate, label) ->
                     FilterChip(
                         selected = period == candidate,
                         onClick = { model.setInsightPeriod(candidate) },
-                        label = { Text(stringResource(label)) },
+                        label = { Text(stringResource(label), maxLines = 1) },
                         colors = FilterChipDefaults.filterChipColors(
                             containerColor = Neutral.container,
                             labelColor = Neutral.ink,
-                            selectedContainerColor = Neutral.accent,
-                            selectedLabelColor = Neutral.onAccent
+                            selectedContainerColor = Neutral.accentSoft,
+                            selectedLabelColor = Neutral.accentText
                         )
                     )
                 }
             }
         }
 
+        if (totalMinutes == 0) {
+            item("insights-empty") {
+                val cardShape = RoundedCornerShape(22.dp)
+                Column(
+                    Modifier.fillMaxWidth().clip(cardShape).background(cardBg)
+                        .border(1.dp, Neutral.borderSubtle, cardShape)
+                        .padding(20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Canvas(
+                        Modifier.fillMaxWidth().height(96.dp).clip(RoundedCornerShape(16.dp))
+                            .background(Neutral.surfaceLow).padding(16.dp)
+                    ) {
+                        val bars = listOf(.22f, .42f, .34f, .66f, .48f, .84f, .58f, .38f)
+                        val gap = size.width * .035f
+                        val barWidth = (size.width - gap * (bars.size - 1)) / bars.size
+                        bars.forEachIndexed { i, ratio ->
+                            val h = size.height * ratio
+                            drawRoundRect(
+                                color = if (i == 5) accent.copy(alpha = .55f) else ink.copy(alpha = .16f),
+                                topLeft = Offset(i * (barWidth + gap), size.height - h),
+                                size = Size(barWidth, h),
+                                cornerRadius = CornerRadius(barWidth * .30f, barWidth * .30f)
+                            )
+                        }
+                    }
+                    Text(
+                        stringResource(R.string.insights_no_history_in_period),
+                        color = ink,
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                    Button(
+                        onClick = openExplore,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        shape = RoundedCornerShape(999.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Neutral.accent, contentColor = Neutral.onAccent)
+                    ) { Text(stringResource(R.string.insights_explore_music), fontWeight = FontWeight.SemiBold) }
+                }
+            }
+        } else {
         // Summary metrics grid
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -156,7 +206,7 @@ internal fun ListeningInsightsScreen(
                 )
                 InsightMetricCard(
                     label = stringResource(R.string.insights_peak_hour),
-                    value = peakHourLabel,
+                    value = peakHourLabel ?: "—",
                     cardBg = cardBg,
                     ink = ink,
                     muted = muted,
@@ -201,7 +251,10 @@ internal fun ListeningInsightsScreen(
                     color = ink,
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
                 )
-                Row(
+                if (peakHourLabel == null) {
+                    Text(stringResource(R.string.insights_no_history_in_period), color = muted,
+                        style = MaterialTheme.typography.bodyMedium)
+                } else Row(
                     Modifier
                         .fillMaxWidth()
                         .height(108.dp),
@@ -210,14 +263,14 @@ internal fun ListeningInsightsScreen(
                 ) {
                     for (i in 0 until 8) {
                         val count = insights.playsByHourBucket.getOrElse(i) { 0 }
-                        val ratio = (count.toFloat() / maxBucket.toFloat()).coerceIn(0.08f, 1f)
+                        val ratio = insightBucketBarRatio(count, maxBucket)
                         val isPeak = i == insights.peakHourBucket && count > 0
                         Column(
                             Modifier.weight(1f),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Bottom
                         ) {
-                            Box(
+                            if (ratio > 0f) Box(
                                 Modifier
                                     .fillMaxWidth(0.72f)
                                     .height((78f * ratio).dp)
@@ -239,6 +292,7 @@ internal fun ListeningInsightsScreen(
             }
         }
 
+        }
         if (insights.topArtists.isNotEmpty()) {
             item {
                 Text(
@@ -360,13 +414,39 @@ internal fun ListeningInsightsScreen(
                     Text(stringResource(R.string.insights_export_json))
                 }
                 OutlinedButton(
-                    onClick = { model.clearTasteProfile() },
+                    onClick = { confirmClear = true },
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) {
                     Icon(Icons.Default.DeleteOutline, null, Modifier.size(18.dp))
                 }
             }
         }
+    }
+    }
+    if (confirmClear) {
+        AlertDialog(
+            onDismissRequest = { confirmClear = false },
+            containerColor = Neutral.container,
+            titleContentColor = Neutral.ink,
+            textContentColor = Neutral.ink,
+            icon = { Icon(Icons.Default.DeleteOutline, null, tint = stateError) },
+            title = { Text(stringResource(R.string.insights_clear_history_title), fontWeight = FontWeight.SemiBold) },
+            text = { Text(stringResource(R.string.insights_clear_history_message)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmClear = false
+                        model.clearTasteProfile()
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) { Text(stringResource(R.string.insights_clear_history_confirm), color = stateError) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmClear = false }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.cancel), color = NeutralMuted)
+                }
+            }
+        )
     }
 }
 

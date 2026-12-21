@@ -1,4 +1,34 @@
 <resources>
+    <string name="ai_status_configure">Set up</string>
+    <string name="ai_status_configured">Configured</string>
+    <string name="audio_sources_badge_requires_key">Requires key</string>
+    <string name="badge_live">Live</string>
+    <string name="badge_mix">Mix</string>
+    <string name="dock_tap_retry">Πατήστε για νέα προσπάθεια</string>
+    <string name="insights_clear_history_confirm">Delete history</string>
+    <string name="insights_clear_history_message">This removes local listening history, your taste profile and insights. This can’t be undone.</string>
+    <string name="insights_clear_history_title">Delete listening history?</string>
+    <string name="insights_explore_music">Explore music</string>
+    <string name="library_bring_collection_body">Sign in to sync your playlists or create a local playlist on this device.</string>
+    <string name="library_bring_collection_title">Bring your collection to Wave</string>
+    <string name="library_connect_account">Connect account</string>
+    <string name="library_create_local">Create local</string>
+    <string name="library_local_formats">FLAC · OPUS · MP3</string>
+    <string name="paste_link">Paste link</string>
+    <string name="player_sound_pill">Sound</string>
+    <string name="queue_save_playlist">Save as playlist</string>
+    <string name="queue_save_playlist_title">Save queue as playlist</string>
+    <string name="queue_up_next_title">Up next</string>
+    <string name="read_more">Read more</string>
+    <string name="search_genres_title">Genres</string>
+    <string name="search_moods_title">Moods</string>
+    <string name="settings_dynamic_colors">Dynamic colors</string>
+    <string name="settings_dynamic_colors_desc">Extract a palette from the cover across the app</string>
+    <string name="state_offline_body">Connect to the internet or listen to your downloads.</string>
+    <string name="state_offline_title">You’re offline</string>
+    <string name="state_open_downloads">Open Downloads</string>
+    <string name="state_skip">Skip</string>
+    <string name="state_track_unavailable_body">This track can’t be played right now.</string>
     <string name="nav_home">Αρχική</string>
     <string name="nav_search">Αναζήτηση</string>
     <string name="nav_library">Βιβλιοθήκη</string>
@@ -216,10 +246,10 @@
     <string name="onboarding_feat_home_desc">Αναδιατάξτε ή αποκρύψτε ενότητες και κρατήστε τους αγαπημένους σας σταθμούς ακριβώς εκεί που τους αφήσατε.</string>
     <string name="onboarding_feat_podcasts_title">Podcasts, ζωντανή ουρά &amp; τοπικές playlists</string>
     <string name="onboarding_feat_podcasts_desc">Συνεχίστε επεισόδια από εκεί που σταματήσατε, ρυθμίστε την ταχύτητα αναπαραγωγής και οργανώστε τη βιβλιοθήκη σας.</string>
-    <string name="onboarding_eyebrow_setup">02 · ΑΡΧΙΚΗ ΡΥΘΜΙΣΗ</string>
+    <string name="onboarding_eyebrow_setup">ΑΡΧΙΚΗ ΡΥΘΜΙΣΗ</string>
     <string name="onboarding_setup_title">Κάντε το δικό σας.</string>
     <string name="onboarding_setup_body">Επιλέξτε την οπτική ατμόσφαιρα και τη γλώσσα σας. Μπορείτε να τα αλλάξετε οποιαδήποτε στιγμή στις Ρυθμίσεις.</string>
-    <string name="onboarding_eyebrow_account">03 · ΛΟΓΑΡΙΑΣΜΟΣ YOUTUBE MUSIC</string>
+    <string name="onboarding_eyebrow_account">ΛΟΓΑΡΙΑΣΜΟΣ YOUTUBE MUSIC</string>
     <string name="onboarding_account_title">Συνδέστε τον λογαριασμό σας Google.</string>
     <string name="onboarding_account_body">Συνδεθείτε για να συγχρονίσετε τις playlists σας στο YouTube Music, τα αγαπημένα τραγούδια, το ιστορικό ακρόασης, τους σταθμούς και τα podcasts που ακολουθείτε. Εντελώς προαιρετικό — μπορείτε να περιηγηθείτε και χωρίς λογαριασμό.</string>
     <string name="onboarding_connect_google">Σύνδεση λογαριασμού Google</string>
@@ -337,8 +367,8 @@
     <string name="done">Τέλος</string>
     <string name="offline_download_all">Λήψη όλων εκτός σύνδεσης</string>
     <string name="offline_all_downloaded">Όλα τα κομμάτια είναι διαθέσιμα εκτός σύνδεσης</string>
-    <string name="settings_crossfade">Crossfade</string>
-    <string name="settings_crossfade_desc">Ομαλή μετάβαση έντασης μεταξύ κομματιών</string>
+    <string name="settings_crossfade">Μετάβαση έντασης</string>
+    <string name="settings_crossfade_desc">Η ένταση μειώνεται στο τέλος του κομματιού και αυξάνεται στην αρχή του επόμενου.</string>
     <string name="settings_offline_only">Λειτουργία εκτός σύνδεσης</string>
     <string name="settings_offline_only_desc">Αναπαραγωγή μόνο ληφθέντων κομματιών χωρίς χρήση δεδομένων</string>
     <string name="library_offline_only_banner">Η λειτουργία εκτός σύνδεσης είναι ενεργή · Αναπαραγωγή μόνο ληφθέντων κομματιών</string>
@@ -451,6 +481,7 @@
     <string name="sync_status_waiting">Αναμονή για σύνδεση</string>
     <string name="sync_status_pending">Εκκρεμείς αλλαγές</string>
     <string name="sync_status_expired">Η συνεδρία έληξε</string>
+    <string name="sync_status_reauth_required">Συνδεθείτε ξανά για συγχρονισμό</string>
     <string name="sync_status_partial">Μερική αποτυχία</string>
     <string name="sync_status_conflict">Εντοπίστηκε σύγκρουση</string>
     <string name="sync_now">Συγχρονισμός τώρα</string>
@@ -504,7 +535,7 @@
     <string name="sync_preview_ready_title">Η βιβλιοθήκη σας είναι έτοιμη για συγχρονισμό</string>
     <string name="sync_preview_activate">Ενεργοποίηση συγχρονισμού</string>
     <string name="sync_preview_keep_local">Διατηρήστε τη βιβλιοθήκη τοπική</string>
-    <string name="onboarding_eyebrow_sync">04 · ΣΥΓΧΡΟΝΙΣΜΟΣ ΒΙΒΛΙΟΘΗΚΩΝ</string>
+    <string name="onboarding_eyebrow_sync">ΣΥΓΧΡΟΝΙΣΜΟΣ ΒΙΒΛΙΟΘΗΚΩΝ</string>
     <string name="onboarding_sync_title">Συγχρονίστε τη βιβλιοθήκη σας</string>
     <string name="onboarding_sync_body">Διατηρήστε τα τραγούδια, τα playlist, τα άλμπουμ και τους καλλιτέχνες σας ενημερωμένα μεταξύ του Wave και του YouTube Music.</string>
     <string name="onboarding_sync_auto">Αυτόματος συγχρονισμός</string>
@@ -660,4 +691,59 @@
     <string name="audio_info_reason">Αιτιολογία</string>
     <string name="audio_reason_no_lossless">Δεν βρέθηκε έκδοση χωρίς απώλειες στις πηγές που αναζητήθηκαν.</string>
     <string name="audio_reason_provider">Μια πηγή απέτυχε ή επέστρεψε σφάλμα πρόσβασης.</string>
+    <string name="audio_info_source_only">Μορφή εισόδου. Η πραγματική έξοδος ήχου δεν έχει επαληθευτεί.</string>
+    <item type="string" name="onboarding_save_preferences">@string/scrobbling_save</item>
+    <string name="catalog_notice_offline">Είστε εκτός σύνδεσης</string>
+    <string name="catalog_notice_offline_mode">Η λειτουργία εκτός σύνδεσης είναι ενεργή</string>
+    <string name="catalog_notice_podcast_empty">Δεν υπάρχουν ακόμη εκπομπές για εμφάνιση</string>
+    <string name="catalog_notice_podcast_error">Δεν ήταν δυνατή η φόρτωση των εκπομπών</string>
+    <string name="catalog_notice_podcast_offline">Συνδεθείτε για να φορτώσετε νέες εκπομπές. Τα αποθηκευμένα επεισόδια ενδέχεται να εξακολουθούν να εμφανίζονται εδώ.</string>
+    <string name="catalog_notice_podcast_retry">Δοκιμάστε να φορτώσετε ξανά τη ροή podcast σε λίγο.</string>
+    <string name="catalog_notice_search_error">Η αναζήτηση δεν είναι προσωρινά διαθέσιμη</string>
+    <string name="catalog_notice_search_offline">Συνδεθείτε για αναζήτηση στον διαδικτυακό κατάλογο. Η αποθηκευμένη μουσική παραμένει στη βιβλιοθήκη σας.</string>
+    <string name="catalog_notice_search_retry">Δεν ήταν δυνατή η φόρτωση των αποτελεσμάτων από το διαδίκτυο. Δοκιμάστε ξανά σε λίγο.</string>
+    <string name="rc_continue_without_sync">Συνέχεια χωρίς συγχρονισμό</string>
+    <string name="rc_lab_a">Τοπικό δείγμα A</string>
+    <string name="rc_lab_album">Τοπικά δείγματα RC1</string>
+    <string name="rc_lab_b">Τοπικό δείγμα B</string>
+    <string name="rc_lab_changed">Η επιλογή ή οι ρυθμίσεις άλλαξαν. Πατήστε για να ξεκινήσετε ξανά.</string>
+    <string name="rc_lab_count">Ραδιόφωνο «Ανακαλύψεις RC1». Αριθμός κομματιών: %1$d.</string>
+    <string name="rc_lab_discovery">Ανακαλύψεις RC1</string>
+    <string name="rc_lab_dsp">Απενεργοποιήστε την ομαλή μετάβαση, τον ισοσταθμιστή, την κανονικοποίηση, την παράλειψη σιωπής, την τυχαία σειρά και την επανάληψη.</string>
+    <string name="rc_lab_empty">Δεν βρέθηκαν κομμάτια. Δοκιμάστε άλλον καλλιτέχνη.</string>
+    <string name="rc_lab_error">Δεν ήταν δυνατή η προετοιμασία των τοπικών δειγμάτων.</string>
+    <string name="rc_lab_generating">Δημιουργία των «Ανακαλύψεων RC1» χωρίς Gemini…</string>
+    <string name="rc_lab_local">Αναπαραγωγή δύο τοπικών δειγμάτων</string>
+    <string name="rc_lab_radio">Δημιουργία ραδιοφώνου «Ανακαλύψεις RC1»</string>
+    <string name="rc_lab_seed">Πριν δημιουργήσετε το ραδιόφωνο, παίξτε ένα κομμάτι από το YouTube Music με σύνδεση στο διαδίκτυο.</string>
+    <string name="rc_lab_title">Εργαστήριο RC1</string>
+    <string name="rc_lab_wait">Τοπικά δείγματα A → B: αφήστε το πρώτο να τελειώσει χωρίς να αγγίξετε τα χειριστήρια.</string>
+    <string name="rc_leave_unchanged">Έξοδος χωρίς αλλαγές</string>
+    <plurals name="library_item_count">
+        <item quantity="one">%d στοιχείο</item>
+        <item quantity="other">%d στοιχεία</item>
+    </plurals>
+    <string name="playback_interrupted">Η αναπαραγωγή διακόπηκε</string>
+    <string name="queue_no_upcoming">Δεν υπάρχουν άλλα κομμάτια στην ουρά</string>
+    <string name="insights_no_history_in_period">Δεν υπάρχει ιστορικό ακρόασης για αυτή την περίοδο.</string>
+    <string name="library_downloads_empty_hint">Όταν είσαι συνδεδεμένος στο διαδίκτυο, άνοιξε το μενού ενός κομματιού που επιτρέπει λήψη και επίλεξε %1$s.</string>
+
+    <string name="settings_account">Λογαριασμός</string>
+    <string name="settings_privacy">Απόρρητο</string>
+    <string name="settings_sync_backup">Συγχρονισμός &amp; αντίγραφα</string>
+    <string name="sync_backup_local_title">Τοπικό αντίγραφο (λειτουργεί χωρίς λογαριασμό)</string>
+    <string name="library_new">Νέο</string>
+    <plurals name="library_downloads_summary">
+        <item quantity="one">%1$d κομμάτι · %2$s εκτός σύνδεσης</item>
+        <item quantity="many">%1$d κομμάτια · %2$s εκτός σύνδεσης</item>
+        <item quantity="other">%1$d κομμάτια · %2$s εκτός σύνδεσης</item>
+    </plurals>
+    <plurals name="library_liked_count">
+        <item quantity="one">Καρφωμένο · %1$d κομμάτι</item>
+        <item quantity="many">Καρφωμένα · %1$d κομμάτια</item>
+        <item quantity="other">Καρφωμένα · %1$d κομμάτια</item>
+    </plurals>
+    <string name="podcasts_discover">Ανακάλυψη</string>
+    <string name="podcasts_details">Λεπτομέρειες</string>
+    <string name="podcasts_more_in_progress">%1$d ακόμα σε εξέλιξη</string>
 </resources>

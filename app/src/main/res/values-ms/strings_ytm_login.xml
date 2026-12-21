@@ -7,4 +7,6 @@
     <string name="ytm_sign_out">Log keluar</string>
     <string name="ytm_signed_in">Sesi aktif pada peranti ini</string>
     <string name="ytm_signed_out">Mod tanpa nama</string>
+    <string name="account_logout_title">Log keluar daripada YouTube Music?</string>
+    <string name="account_logout_body">Wave akan berhenti menyegerakkan akaun ini pada peranti ini. Anda boleh log masuk semula.</string>
 </resources>

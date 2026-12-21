@@ -9,14 +9,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MiniBubbleRtlTest {
-    private val widths = listOf(320f, 360f, 390f, 411f, 480f)
+    private val widths = listOf(320f, 327f, 328f, 360f, 390f, 411f, 480f)
     private val fontScales = listOf(0.9f, 1.0f, 1.3f, 1.5f, 2.0f)
     private val horizontalPadding = 32f
     private val bubble = 56f
     private val gap = 8f
-    private val navigationWidth = 240f
-    private val miniHeight = 92f
-    private val navigationHeight = 48f
+    private val navigationWidth = 232f
+    private val miniHeight = FloatingTokens.miniInitialHeight.value
+    private val navigationHeight = 56f
     private val miniRadius = 20f
     private val miniCover = 48f
     private val miniCoverInset = 10f

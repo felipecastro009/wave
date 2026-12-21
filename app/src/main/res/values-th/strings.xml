@@ -1,4 +1,34 @@
 <resources>
+    <string name="ai_status_configure">Set up</string>
+    <string name="ai_status_configured">Configured</string>
+    <string name="audio_sources_badge_requires_key">Requires key</string>
+    <string name="badge_live">Live</string>
+    <string name="badge_mix">Mix</string>
+    <string name="dock_tap_retry">แตะเพื่อลองอีกครั้ง</string>
+    <string name="insights_clear_history_confirm">Delete history</string>
+    <string name="insights_clear_history_message">This removes local listening history, your taste profile and insights. This can’t be undone.</string>
+    <string name="insights_clear_history_title">Delete listening history?</string>
+    <string name="insights_explore_music">Explore music</string>
+    <string name="library_bring_collection_body">Sign in to sync your playlists or create a local playlist on this device.</string>
+    <string name="library_bring_collection_title">Bring your collection to Wave</string>
+    <string name="library_connect_account">Connect account</string>
+    <string name="library_create_local">Create local</string>
+    <string name="library_local_formats">FLAC · OPUS · MP3</string>
+    <string name="paste_link">Paste link</string>
+    <string name="player_sound_pill">Sound</string>
+    <string name="queue_save_playlist">Save as playlist</string>
+    <string name="queue_save_playlist_title">Save queue as playlist</string>
+    <string name="queue_up_next_title">Up next</string>
+    <string name="read_more">Read more</string>
+    <string name="search_genres_title">Genres</string>
+    <string name="search_moods_title">Moods</string>
+    <string name="settings_dynamic_colors">Dynamic colors</string>
+    <string name="settings_dynamic_colors_desc">Extract a palette from the cover across the app</string>
+    <string name="state_offline_body">Connect to the internet or listen to your downloads.</string>
+    <string name="state_offline_title">You’re offline</string>
+    <string name="state_open_downloads">Open Downloads</string>
+    <string name="state_skip">Skip</string>
+    <string name="state_track_unavailable_body">This track can’t be played right now.</string>
     <string name="nav_home">หน้าหลัก</string>
     <string name="nav_search">ค้นหา</string>
     <string name="nav_library">คลังเพลง</string>
@@ -214,10 +244,10 @@
     <string name="onboarding_feat_home_desc">จัดเรียงหรือซ่อนหมวดหมู่ และเก็บสถานีวิทยุโปรดไว้ในที่ที่หยิบฟังได้ทันที</string>
     <string name="onboarding_feat_podcasts_title">พอดแคสต์ คิวสด และเพลย์ลิสต์ในเครื่อง</string>
     <string name="onboarding_feat_podcasts_desc">ฟังตอนที่ค้างไว้ต่อ ปรับความเร็วในการเล่น และจัดระเบียบคลังเพลงของคุณ</string>
-    <string name="onboarding_eyebrow_setup">02 · ตั้งค่าเริ่มต้น</string>
+    <string name="onboarding_eyebrow_setup">ตั้งค่าเริ่มต้น</string>
     <string name="onboarding_setup_title">ปรับแต่งให้เป็นสไตล์คุณ</string>
     <string name="onboarding_setup_body">เลือกบรรยากาศหน้าตาและภาษาที่ต้องการ คุณสามารถเปลี่ยนได้ทุกเมื่อในการตั้งค่า</string>
-    <string name="onboarding_eyebrow_account">03 · บัญชี YOUTUBE MUSIC</string>
+    <string name="onboarding_eyebrow_account">บัญชี YOUTUBE MUSIC</string>
     <string name="onboarding_account_title">เชื่อมต่อบัญชี Google ของคุณ</string>
     <string name="onboarding_account_body">ลงชื่อเข้าใช้เพื่อซิงก์เพลย์ลิสต์ YouTube Music เพลงที่ถูกใจ ประวัติการฟัง สถานีวิทยุ และพอดแคสต์ที่ติดตาม ไม่บังคับ คุณสามารถเลือกดูได้โดยไม่ต้องใช้บัญชี</string>
     <string name="onboarding_connect_google">เชื่อมต่อบัญชี Google</string>
@@ -333,8 +363,8 @@
     <string name="done">เสร็จสิ้น</string>
     <string name="offline_download_all">ดาวน์โหลดทั้งหมดแบบออฟไลน์</string>
     <string name="offline_all_downloaded">เพลงทั้งหมดพร้อมฟังแบบออฟไลน์แล้ว</string>
-    <string name="settings_crossfade">ครอสเฟด</string>
-    <string name="settings_crossfade_desc">เปลี่ยนผ่านระดับเสียงระหว่างเพลงอย่างนุ่มนวล</string>
+    <string name="settings_crossfade">การเปลี่ยนระดับเสียง</string>
+    <string name="settings_crossfade_desc">เสียงจะค่อย ๆ เบาลงเมื่อเพลงจบ และดังขึ้นเมื่อเพลงถัดไปเริ่ม</string>
     <string name="settings_offline_only">โหมดออฟไลน์</string>
     <string name="settings_offline_only_desc">เล่นเฉพาะเพลงที่ดาวน์โหลดไว้โดยไม่ใช้อินเทอร์เน็ต</string>
     <string name="library_offline_only_banner">โหมดออฟไลน์เปิดอยู่ · กำลังเล่นเฉพาะเพลงที่ดาวน์โหลดไว้</string>
@@ -445,6 +475,7 @@
     <string name="sync_status_waiting">กำลังรอการเชื่อมต่อ</string>
     <string name="sync_status_pending">รอดำเนินการเปลี่ยนแปลง</string>
     <string name="sync_status_expired">เซสชั่นหมดอายุแล้ว</string>
+    <string name="sync_status_reauth_required">ลงชื่อเข้าใช้อีกครั้งเพื่อซิงค์</string>
     <string name="sync_status_partial">ความล้มเหลวบางส่วน</string>
     <string name="sync_status_conflict">ตรวจพบข้อขัดแย้ง</string>
     <string name="sync_now">ซิงค์เลย</string>
@@ -498,7 +529,7 @@
     <string name="sync_preview_ready_title">ห้องสมุดของคุณพร้อมที่จะซิงค์แล้ว</string>
     <string name="sync_preview_activate">เปิดใช้งานการซิงค์</string>
     <string name="sync_preview_keep_local">ให้ห้องสมุดอยู่ในท้องถิ่น</string>
-    <string name="onboarding_eyebrow_sync">04 · ไลบรารีซิงค์</string>
+    <string name="onboarding_eyebrow_sync">ไลบรารีซิงค์</string>
     <string name="onboarding_sync_title">ซิงค์ห้องสมุดของคุณ</string>
     <string name="onboarding_sync_body">อัปเดตเพลง เพลย์ลิสต์ อัลบั้ม และศิลปินของคุณระหว่าง Wave และ YouTube Music</string>
     <string name="onboarding_sync_auto">ซิงค์อัตโนมัติ</string>
@@ -654,4 +685,58 @@
     <string name="audio_info_reason">เหตุผล</string>
     <string name="audio_reason_no_lossless">ไม่พบเวอร์ชันแบบไม่สูญเสียในแหล่งที่ตรวจสอบ</string>
     <string name="audio_reason_provider">แหล่งเสียงล้มเหลวหรือส่งข้อผิดพลาดการเข้าถึง</string>
+    <string name="audio_info_source_only">รูปแบบอินพุต ยังไม่ได้ตรวจสอบเอาต์พุตเสียงจริง</string>
+    <item type="string" name="onboarding_save_preferences">@string/scrobbling_save</item>
+    <string name="catalog_notice_offline">คุณออฟไลน์อยู่</string>
+    <string name="catalog_notice_offline_mode">โหมดออฟไลน์เปิดอยู่</string>
+    <string name="catalog_notice_podcast_empty">ยังไม่มีรายการให้แสดง</string>
+    <string name="catalog_notice_podcast_error">โหลดรายการไม่สำเร็จ</string>
+    <string name="catalog_notice_podcast_offline">เชื่อมต่ออินเทอร์เน็ตเพื่อโหลดรายการใหม่ ตอนที่เคยบันทึกไว้อาจยังแสดงที่นี่</string>
+    <string name="catalog_notice_podcast_retry">โปรดลองโหลดฟีดพอดแคสต์อีกครั้งในอีกสักครู่</string>
+    <string name="catalog_notice_search_error">ไม่สามารถค้นหาได้ชั่วคราว</string>
+    <string name="catalog_notice_search_offline">เชื่อมต่ออินเทอร์เน็ตเพื่อค้นหาในแคตตาล็อกออนไลน์ เพลงที่บันทึกไว้ยังอยู่ในคลังเพลง</string>
+    <string name="catalog_notice_search_retry">โหลดผลการค้นหาออนไลน์ไม่สำเร็จ โปรดลองอีกครั้งในอีกสักครู่</string>
+    <string name="rc_continue_without_sync">ดำเนินการต่อโดยไม่ซิงค์</string>
+    <string name="rc_lab_a">ตัวอย่างเสียงในเครื่อง A</string>
+    <string name="rc_lab_album">ตัวอย่างเสียงในเครื่อง RC1</string>
+    <string name="rc_lab_b">ตัวอย่างเสียงในเครื่อง B</string>
+    <string name="rc_lab_changed">รายการที่เลือกหรือการตั้งค่าเปลี่ยนไป แตะเพื่อเริ่มใหม่</string>
+    <string name="rc_lab_count">วิทยุค้นพบ RC1: %1$d เพลง</string>
+    <string name="rc_lab_discovery">ค้นพบ RC1</string>
+    <string name="rc_lab_dsp">ปิดครอสเฟด อีควอไลเซอร์ การปรับความดังให้เท่ากัน การข้ามช่วงเงียบ การสุ่มเพลง และการเล่นซ้ำ</string>
+    <string name="rc_lab_empty">ไม่พบเพลง ลองเลือกศิลปินอื่น</string>
+    <string name="rc_lab_error">เตรียมตัวอย่างเสียงในเครื่องไม่สำเร็จ</string>
+    <string name="rc_lab_generating">กำลังสร้างวิทยุค้นพบ RC1 โดยไม่ใช้ Gemini…</string>
+    <string name="rc_lab_local">เล่นตัวอย่างเสียงในเครื่องสองตัวอย่าง</string>
+    <string name="rc_lab_radio">สร้างวิทยุค้นพบ RC1</string>
+    <string name="rc_lab_seed">เล่นเพลงจาก YouTube Music ขณะออนไลน์ก่อนสร้างวิทยุนี้</string>
+    <string name="rc_lab_title">ห้องทดลอง RC1</string>
+    <string name="rc_lab_wait">ตัวอย่างในเครื่อง A → B: ปล่อยให้ตัวอย่างแรกเล่นจนจบโดยไม่แตะตัวควบคุม</string>
+    <string name="rc_leave_unchanged">ออกโดยไม่เปลี่ยนแปลง</string>
+    <plurals name="library_item_count">
+        <item quantity="other">%d รายการ</item>
+    </plurals>
+    <string name="playback_interrupted">การเล่นหยุดชะงัก</string>
+    <string name="queue_no_upcoming">ไม่มีเพลงถัดไปในคิว</string>
+    <string name="insights_no_history_in_period">ไม่มีประวัติการฟังในช่วงเวลานี้</string>
+    <string name="library_downloads_empty_hint">เมื่อออนไลน์ ให้เปิดเมนูของเพลงที่ดาวน์โหลดได้แล้วเลือก %1$s</string>
+
+    <string name="settings_account">บัญชี</string>
+    <string name="settings_privacy">ความเป็นส่วนตัว</string>
+    <string name="settings_sync_backup">ซิงก์และสำรองข้อมูล</string>
+    <string name="sync_backup_local_title">สำรองข้อมูลในเครื่อง (ใช้งานได้โดยไม่ต้องมีบัญชี)</string>
+    <string name="library_new">ใหม่</string>
+    <plurals name="library_downloads_summary">
+        <item quantity="one">%1$d แทร็ก · %2$s ออฟไลน์</item>
+        <item quantity="many">%1$d แทร็ก · %2$s ออฟไลน์</item>
+        <item quantity="other">%1$d แทร็ก · %2$s ออฟไลน์</item>
+    </plurals>
+    <plurals name="library_liked_count">
+        <item quantity="one">ปักหมุด · %1$d แทร็ก</item>
+        <item quantity="many">ปักหมุด · %1$d แทร็ก</item>
+        <item quantity="other">ปักหมุด · %1$d แทร็ก</item>
+    </plurals>
+    <string name="podcasts_discover">ค้นพบ</string>
+    <string name="podcasts_details">รายละเอียด</string>
+    <string name="podcasts_more_in_progress">กำลังดำเนินการอีก %1$d รายการ</string>
 </resources>

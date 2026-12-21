@@ -23,7 +23,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
-internal enum class SyncPhase { SYNCED, SYNCING, WAITING_CONNECTION, PENDING, SESSION_EXPIRED, PARTIAL_FAILURE, CONFLICT }
+internal enum class SyncPhase { SYNCED, SYNCING, WAITING_CONNECTION, PENDING, SESSION_EXPIRED, REAUTH_REQUIRED, PARTIAL_FAILURE, CONFLICT }
 
 internal data class SyncStatus(
     val phase: SyncPhase,
@@ -35,6 +35,7 @@ internal data class SyncStatus(
 private class SyncPermanent(message: String) : IOException(message)
 private class SyncConflict : IOException("conflict")
 private class SyncTemporary(message: String) : IOException(message)
+private class SyncUnknownResult : IOException(SYNC_RESULT_UNKNOWN)
 
 /**
  * Durable, account-scoped outbox worker. Every network mutation is first written to Room, so a
@@ -47,14 +48,27 @@ internal class SyncController(
     private val dao: SyncDao,
     private val accountScope: StateFlow<String>,
     private val signedIn: StateFlow<Boolean>,
-    private val autoSyncEnabled: () -> Boolean = { true },
-    private val cookie: () -> String?,
-    private val historyEnabled: () -> Boolean,
+    private val autoSyncEnabled: (String) -> Boolean = { true },
+    private val session: YouTubeMusicSession?,
+    private val historyEnabled: (String) -> Boolean,
     private val now: () -> Long = { System.currentTimeMillis() },
     private val onRemoteLibraryChanged: () -> Unit = {},
-    private val onWakeRequested: () -> Unit = {}
+    private val onWakeRequested: () -> Unit = {},
+    private val networkAllowed: () -> Boolean = { !WaveOfflineNetwork.enabled },
+    private val syncHttp: okhttp3.OkHttpClient = AUTH_HTTP
 ) {
-    private val syncClient by lazy { InnerTubeClient(AUTH_HTTP, region = { YtClientIdentity.catalogRegion() }) }
+    private val syncClient by lazy {
+        val singleDispatch = syncHttp.newBuilder()
+            .retryOnConnectionFailure(false)
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .addNetworkInterceptor { chain ->
+                val request = chain.request()
+                if (request.tag(SyncSingleDispatch::class.java)?.acquire() == false) throw SyncUnknownResult()
+                chain.proceed(request)
+            }.build()
+        InnerTubeClient(singleDispatch, region = { YtClientIdentity.catalogRegion() })
+    }
     private val wake = Channel<Unit>(Channel.CONFLATED)
     private val _running = MutableStateFlow(false)
     private val _lastSuccess = MutableStateFlow(0L)
@@ -71,11 +85,16 @@ internal class SyncController(
         .map { rows -> rows.filter { it.lastError == CONFLICT } }
         .stateIn(scope, SharingStarted.Eagerly, emptyList())
 
+    private val authorizationStatus = combine(signedIn, session?.syncAuthorized ?: MutableStateFlow(false)) { signed, authorized ->
+        signed to authorized
+    }
+
     val status: StateFlow<SyncStatus> = combine(
-        pendingCount, signedIn, _running, _lastSuccess, _lastError
-    ) { pending, signed, running, last, error ->
+        pendingCount, authorizationStatus, _running, _lastSuccess, _lastError
+    ) { pending, (signed, authorized), running, last, error ->
         val phase = when {
             !signed -> SyncPhase.WAITING_CONNECTION
+            !authorized -> SyncPhase.REAUTH_REQUIRED
             pending > 0 && running -> SyncPhase.SYNCING
             error == CONFLICT || error == "TRUNCATED" -> SyncPhase.CONFLICT
             error == "SESSION_EXPIRED" -> SyncPhase.SESSION_EXPIRED
@@ -93,6 +112,7 @@ internal class SyncController(
                 val meta = dao.meta(account)
                 _lastSuccess.value = meta?.lastSuccessAtMs ?: 0L
                 _lastError.value = meta?.lastError
+                wake.trySend(Unit)
             }
         }
         scope.launch { signedIn.collect { wake.trySend(Unit) } }
@@ -120,53 +140,49 @@ internal class SyncController(
         return enqueueLikeId(track.id.removePrefix(YTM_PREFIX), liked)
     }
 
-    suspend fun enqueueLikeId(videoId: String, liked: Boolean): Boolean {
-        if (!signedIn.value || videoId.isBlank()) return false
-        val account = accountScope.value
-        val target = videoId
-        dao.cancelPending(account, SyncKind.LIKE, target)
-        dao.insertOutbox(SyncOutboxRow(
-            accountScope = account, kind = SyncKind.LIKE, targetId = target,
-            value = liked.toString(), createdAtMs = now()
-        ))
-        wake()
-        return true
-    }
+    private fun grant(): SyncSessionGrant? = session?.syncAuthorization()
 
-    suspend fun enqueueAlbum(albumId: String, liked: Boolean): Boolean {
-        if (!signedIn.value || albumId.isBlank()) return false
-        val account = accountScope.value
-        dao.cancelPending(account, SyncKind.ALBUM, albumId)
-        dao.insertOutbox(SyncOutboxRow(
-            accountScope = account, kind = SyncKind.ALBUM, targetId = albumId,
-            value = liked.toString(), createdAtMs = now()
-        ))
-        wake()
-        return true
-    }
+    private fun valid(expected: SyncSessionGrant): Boolean = grant() === expected
 
-    suspend fun enqueueArtist(channelId: String, follow: Boolean): Boolean {
-        if (!signedIn.value || !channelId.startsWith("UC")) return false
-        val account = accountScope.value
-        dao.cancelPending(account, SyncKind.ARTIST, channelId)
+    private fun owns(expected: SyncSessionGrant, link: PlaylistSyncRow): Boolean =
+        valid(expected) && expected.accountScope == link.accountScope
+
+    suspend fun enqueueLikeId(videoId: String, liked: Boolean, expected: SyncSessionGrant? = grant()): Boolean =
+        videoId.isNotBlank() && enqueueIntent(SyncKind.LIKE, videoId, liked, expected)
+
+    suspend fun enqueueAlbum(albumId: String, liked: Boolean, expected: SyncSessionGrant? = grant()): Boolean =
+        albumId.isNotBlank() && enqueueIntent(SyncKind.ALBUM, albumId, liked, expected)
+
+    suspend fun enqueueArtist(channelId: String, follow: Boolean, expected: SyncSessionGrant? = grant()): Boolean =
+        channelId.startsWith("UC") && enqueueIntent(SyncKind.ARTIST, channelId, follow, expected)
+
+    private suspend fun enqueueIntent(kind: String, target: String, value: Boolean, auth: SyncSessionGrant?): Boolean {
+        if (auth == null || !valid(auth)) return false
+        dao.cancelPending(auth.accountScope, kind, target)
+        if (!valid(auth)) return false
         dao.insertOutbox(SyncOutboxRow(
-            accountScope = account, kind = SyncKind.ARTIST, targetId = channelId,
-            value = follow.toString(), createdAtMs = now()
+            accountScope = auth.accountScope, kind = kind, targetId = target,
+            value = value.toString(), createdAtMs = now()
         ))
         wake()
         return true
     }
 
     suspend fun cancelPendingHistory() {
-        dao.cancelKind(accountScope.value, SyncKind.HISTORY)
+        val auth = grant() ?: return
+        dao.cancelKind(auth.accountScope, SyncKind.HISTORY)
     }
 
-    suspend fun enqueueHistory(outcome: ListeningSessionOutcome): Boolean {
-        if (!autoSyncEnabled() || !historyEnabled() || !signedIn.value) return false
+    suspend fun enqueueHistory(outcome: ListeningSessionOutcome, auth: SyncSessionGrant): Boolean =
+        processMutex.withLock { enqueueHistoryLocked(outcome, auth) }
+
+    private suspend fun enqueueHistoryLocked(outcome: ListeningSessionOutcome, auth: SyncSessionGrant): Boolean {
+        if (!recoverAbandonedClaimsLocked(auth)) return false
+        val account = auth.accountScope
+        if (!autoSyncEnabled(account) || !historyEnabled(account)) return false
         if (!SyncHistoryPolicy.eligible(outcome, syncEnabled = true)) return false
-        val account = accountScope.value
         val entry = outcome.entryId
-        if (dao.pendingFor(account, SyncKind.HISTORY, entry) != null) return false
+        if (dao.hasSafetyHold(account, 0, entry) || dao.pendingFor(account, SyncKind.HISTORY, entry) != null || !valid(auth)) return false
         dao.insertOutbox(SyncOutboxRow(
             accountScope = account, kind = SyncKind.HISTORY, targetId = entry,
             value = outcome.track.id.removePrefix(YTM_PREFIX), createdAtMs = now()
@@ -175,84 +191,81 @@ internal class SyncController(
         return true
     }
 
-    /** Links a local playlist for automatic private publication when sync is globally enabled. */
+    /** Links an unowned local playlist for automatic private publication when sync is enabled. */
     suspend fun ensureLocalPlaylistLinked(localPlaylistId: Long): Boolean {
-        if (!signedIn.value || !autoSyncEnabled()) return false
-        val account = accountScope.value
+        val auth = grant() ?: return false
+        return ensureLocalPlaylistLinked(localPlaylistId, auth)
+    }
+
+    private suspend fun ensureLocalPlaylistLinked(localPlaylistId: Long, auth: SyncSessionGrant): Boolean {
+        if (!valid(auth) || !autoSyncEnabled(auth.accountScope)) return false
         val localPlaylist = dao.playlist(localPlaylistId) ?: return false
         val existing = dao.link(localPlaylistId)
+        if (!valid(auth)) return false
         if (existing == null) {
-            dao.putLink(PlaylistSyncRow(
+            // A different account may have created an owner since the previous read.
+            dao.putNewLink(PlaylistSyncRow(
                 localPlaylistId = localPlaylistId,
                 remotePlaylistId = null,
-                accountScope = account,
+                accountScope = auth.accountScope,
                 ownership = PlaylistOwnership.LOCAL,
                 baseName = localPlaylist.name,
                 baseLocal = "[]",
                 baseRemote = "[]",
                 syncEnabled = true
             ))
-        } else if (!existing.syncEnabled ||
-            existing.ownership == PlaylistOwnership.SAVED ||
-            existing.ownership == PlaylistOwnership.READ_ONLY
-        ) {
-            return false
         }
-        return enqueuePlaylistSync(localPlaylistId)
+        val bound = dao.link(localPlaylistId) ?: return false
+        return enqueuePlaylistSync(auth, bound)
     }
 
     suspend fun reconcileLocalPlaylists() {
-        if (!signedIn.value || !autoSyncEnabled()) return
+        val auth = grant() ?: return
+        if (!autoSyncEnabled(auth.accountScope)) return
         for (playlist in dao.allPlaylists()) {
+            if (!valid(auth)) return
             val link = dao.link(playlist.id)
-            if (link == null) {
-                ensureLocalPlaylistLinked(playlist.id)
-            } else if (link.syncEnabled &&
-                (link.ownership == PlaylistOwnership.LOCAL || link.ownership == PlaylistOwnership.OWNED)
-            ) {
-                enqueuePlaylistSync(playlist.id)
-            }
+            if (link == null) ensureLocalPlaylistLinked(playlist.id, auth)
+            else if (owns(auth, link)) enqueuePlaylistSync(auth, link)
         }
     }
 
     suspend fun syncPlaylist(localPlaylistId: Long, force: String? = null): Boolean {
-        if (!signedIn.value || !autoSyncEnabled()) return false
+        val auth = grant() ?: return false
         val link = dao.link(localPlaylistId) ?: return false
-        if (!link.syncEnabled) return false
-        val account = accountScope.value
-        dao.clearPlaylistSync(account, localPlaylistId)
-        dao.insertOutbox(SyncOutboxRow(
-            accountScope = account,
-            kind = SyncKind.PLAYLIST_SYNC,
-            targetId = localPlaylistId.toString(),
-            localPlaylistId = localPlaylistId,
-            remotePlaylistId = link.remotePlaylistId,
-            value = force,
-            createdAtMs = now()
-        ))
-        wake()
-        return true
+        return enqueuePlaylistSync(auth, link, force)
     }
 
     suspend fun localPlaylistChanged(localPlaylistId: Long) {
-        if (!signedIn.value) return
+        val auth = grant() ?: return
         val link = dao.link(localPlaylistId)
-        if (link == null) {
-            if (autoSyncEnabled()) ensureLocalPlaylistLinked(localPlaylistId)
-            return
-        }
-        if (!link.syncEnabled) return
-        enqueuePlaylistSync(localPlaylistId)
+        if (link == null) ensureLocalPlaylistLinked(localPlaylistId, auth)
+        else enqueuePlaylistSync(auth, link)
     }
 
-    private suspend fun enqueuePlaylistSync(localPlaylistId: Long): Boolean {
-        val account = accountScope.value
-        dao.cancelPlaylistSync(account, localPlaylistId)
+    private suspend fun enqueuePlaylistSync(
+        auth: SyncSessionGrant,
+        link: PlaylistSyncRow,
+        force: String? = null
+    ): Boolean = processMutex.withLock { enqueuePlaylistSyncLocked(auth, link, force) }
+
+    private suspend fun enqueuePlaylistSyncLocked(
+        auth: SyncSessionGrant,
+        link: PlaylistSyncRow,
+        force: String?
+    ): Boolean {
+        if (!recoverAbandonedClaimsLocked(auth) || !owns(auth, link) || !autoSyncEnabled(auth.accountScope) || !link.syncEnabled ||
+            link.ownership !in setOf(PlaylistOwnership.LOCAL, PlaylistOwnership.OWNED)) return false
+        if (dao.hasSafetyHold(auth.accountScope, link.localPlaylistId, "")) return false
+        dao.cancelPlaylistSync(auth.accountScope, link.localPlaylistId)
+        if (!owns(auth, link)) return false
         dao.insertOutbox(SyncOutboxRow(
-            accountScope = account,
+            accountScope = auth.accountScope,
             kind = SyncKind.PLAYLIST_SYNC,
-            targetId = localPlaylistId.toString(),
-            localPlaylistId = localPlaylistId,
+            targetId = link.localPlaylistId.toString(),
+            localPlaylistId = link.localPlaylistId,
+            remotePlaylistId = link.remotePlaylistId,
+            value = force,
             createdAtMs = now()
         ))
         wake()
@@ -265,74 +278,97 @@ internal class SyncController(
         localPlaylistChanged(localPlaylistId)
     }
 
-    suspend fun deleteLocalPlaylist(localPlaylistId: Long, deleteRemote: Boolean) {
+    suspend fun deleteLocalPlaylist(localPlaylistId: Long, deleteRemote: Boolean) =
+        processMutex.withLock { deleteLocalPlaylistLocked(localPlaylistId, deleteRemote) }
+
+    private suspend fun deleteLocalPlaylistLocked(localPlaylistId: Long, deleteRemote: Boolean) {
+        val auth = grant()
+        if (auth != null && !recoverAbandonedClaimsLocked(auth)) return
         val link = dao.link(localPlaylistId)
-        val account = accountScope.value
-        if (deleteRemote && autoSyncEnabled() &&
-            link?.ownership == PlaylistOwnership.OWNED &&
-            !link.remotePlaylistId.isNullOrBlank() && signedIn.value
-        ) {
-            dao.cancelPending(account, SyncKind.PLAYLIST_SYNC, localPlaylistId.toString())
+        // Another account cannot remove the link or its local backing playlist.
+        if (link != null && (auth == null || !owns(auth, link))) return
+        if (deleteRemote) {
+            if (auth == null || link == null || !autoSyncEnabled(auth.accountScope) ||
+                link.ownership != PlaylistOwnership.OWNED || link.remotePlaylistId.isNullOrBlank()) return
+            if (dao.hasSafetyHold(auth.accountScope, localPlaylistId, "")) return
+            dao.cancelPlaylistSync(auth.accountScope, localPlaylistId)
+            if (!owns(auth, link)) return
             dao.insertOutbox(SyncOutboxRow(
-                accountScope = account,
+                accountScope = auth.accountScope,
                 kind = SyncKind.PLAYLIST_DELETE,
                 targetId = localPlaylistId.toString(),
                 localPlaylistId = localPlaylistId,
                 remotePlaylistId = link.remotePlaylistId,
                 createdAtMs = now()
             ))
+            // Keep the ownership proof until authorized remote deletion completes.
+        } else if (link != null) {
+            dao.deleteOwnedLink(localPlaylistId, link.accountScope)
         }
-        dao.deleteLink(localPlaylistId)
         dao.clearEntryLinks(localPlaylistId)
         dao.deletePlaylist(localPlaylistId)
         wake()
     }
 
-    suspend fun unlinkPlaylist(localPlaylistId: Long) {
-        dao.cancelPending(accountScope.value, SyncKind.PLAYLIST_SYNC, localPlaylistId.toString())
-        val link = dao.link(localPlaylistId)
-        if (link != null) {
-            val name = dao.playlist(localPlaylistId)?.name ?: link.baseName
-            // Keep a disabled tombstone so a later global re-enable never republishes this playlist.
-            dao.putLink(link.copy(
-                remotePlaylistId = null,
-                ownership = PlaylistOwnership.LOCAL,
-                baseName = name,
-                baseLocal = "[]",
-                baseRemote = "[]",
-                syncEnabled = false,
-                lastError = null
-            ))
-        }
+    suspend fun unlinkPlaylist(localPlaylistId: Long) = processMutex.withLock { unlinkPlaylistLocked(localPlaylistId) }
+
+    private suspend fun unlinkPlaylistLocked(localPlaylistId: Long) {
+        val auth = grant() ?: return
+        if (!recoverAbandonedClaimsLocked(auth) || dao.hasSafetyHold(auth.accountScope, localPlaylistId, "")) return
+        val link = dao.link(localPlaylistId) ?: return
+        if (!owns(auth, link)) return
+        val name = dao.playlist(localPlaylistId)?.name ?: link.baseName
+        dao.cancelPlaylistSync(auth.accountScope, localPlaylistId)
+        if (!owns(auth, link)) return
+        // Keep a disabled, owned tombstone so auto-sync cannot republish this playlist.
+        dao.putLink(link.copy(
+            remotePlaylistId = null,
+            ownership = PlaylistOwnership.LOCAL,
+            baseName = name,
+            baseLocal = "[]",
+            baseRemote = "[]",
+            syncEnabled = false,
+            lastError = null
+        ))
         dao.clearEntryLinks(localPlaylistId)
         wake()
     }
 
     suspend fun retryFailed() {
-        val account = accountScope.value
-        dao.retryAll(account, now())
+        val auth = grant() ?: return
+        dao.retryAll(auth.accountScope, now())
         wake()
     }
 
     suspend fun resolveConflict(localPlaylistId: Long, choice: String) {
-        val account = accountScope.value
+        val auth = grant() ?: return
         val link = dao.link(localPlaylistId) ?: return
-        val clean = link.copy(lastError = null)
+        if (!owns(auth, link) || !autoSyncEnabled(auth.accountScope) ||
+            !link.syncEnabled || link.ownership != PlaylistOwnership.OWNED) return
+        if (dao.hasSafetyHold(auth.accountScope, localPlaylistId, "")) return
         when (choice) {
             "both" -> {
-                keepBoth(localPlaylistId, link)
-                return
+                try {
+                    processMutex.withLock {
+                        if (recoverAbandonedClaimsLocked(auth) && !dao.hasSafetyHold(auth.accountScope, localPlaylistId, "")) {
+                            keepBoth(localPlaylistId, link, auth)
+                        }
+                    }
+                } catch (_: SyncAuthorizationChanged) {
+                    // An account or its permission changed. Keep the original local and remote link.
+                }
             }
-            "local" -> dao.putLink(clean)
-            "remote" -> dao.putLink(clean)
-            else -> return
+            "local", "remote" -> enqueuePlaylistSync(auth, link, choice)
         }
-        syncPlaylist(localPlaylistId, force = choice)
     }
 
-    private suspend fun keepBoth(localPlaylistId: Long, link: PlaylistSyncRow) {
-        val remote = link.remotePlaylistId?.let { id -> currentRemote().read(id) } ?: return
+    private suspend fun keepBoth(localPlaylistId: Long, link: PlaylistSyncRow, auth: SyncSessionGrant) {
+        val confirmed = dao.link(localPlaylistId) ?: return
+        if (confirmed != link || !owns(auth, link)) return
+        val client = currentRemote(auth)
+        val remote = link.remotePlaylistId?.let { id -> client.read(id) } ?: return
         val oldName = dao.playlist(localPlaylistId)?.name ?: link.baseName.orEmpty()
+        client.requireActive()
         val importedName = "${remote.title?.takeIf(String::isNotBlank) ?: oldName} (YouTube)"
         val newLocalId = dao.insertPlaylist(LocalPlaylist(name = importedName))
         val newSnaps = ArrayList<SyncLocalSnapshot>()
@@ -353,40 +389,94 @@ internal class SyncController(
             lastError = null
         ))
         // The original local playlist keeps the user's local edits and becomes a local-only copy.
-        dao.deleteLink(localPlaylistId)
+        dao.deleteOwnedLink(localPlaylistId, auth.accountScope)
         dao.clearEntryLinks(localPlaylistId)
-        val account = accountScope.value
-        dao.clearPlaylistSync(account, localPlaylistId)
+        dao.clearPlaylistSync(auth.accountScope, localPlaylistId)
         wake()
     }
 
-    private fun currentRemote(): SyncRemote = SyncRemote(syncClient, cookie() ?: throw SyncExpired())
+    private fun permits(auth: SyncSessionGrant, history: Boolean = false): Boolean =
+        valid(auth) && networkAllowed() && autoSyncEnabled(auth.accountScope) &&
+            (!history || historyEnabled(auth.accountScope))
+
+    private fun currentRemote(
+        auth: SyncSessionGrant,
+        history: Boolean = false,
+        claimMutation: () -> Unit = {}
+    ): SyncRemote {
+        val owner = session ?: throw SyncAuthorizationChanged()
+        val check = { if (!permits(auth, history)) throw SyncAuthorizationChanged() }
+        check()
+        val lease = SyncRequestLease(check, { call, mutating, begin ->
+            owner.dispatchSync(auth, call) {
+                check()
+                if (mutating) claimMutation()
+                begin()
+            }
+        }, owner::completeSync)
+        return SyncRemote(syncClient, auth, lease)
+    }
+
+    /**
+     * Only called with processMutex held, also held by every foreground/WorkManager drainer
+     * while its request is in flight. A durable INFLIGHT row observed here is abandoned:
+     * hard process death cannot prove whether its authenticated mutation reached the service.
+     * Keep the row, its attempt and its link; never reconstruct or replay automatically.
+     */
+    private suspend fun recoverAbandonedClaimsLocked(auth: SyncSessionGrant): Boolean {
+        if (!valid(auth)) return false
+        for (row in dao.abandonedClaims(auth.accountScope)) {
+            if (!valid(auth)) return false
+            if (row.accountScope == auth.accountScope) holdClaim(row, SYNC_RESULT_UNKNOWN)
+        }
+        return valid(auth)
+    }
 
     private suspend fun processNext(): Boolean = processMutex.withLock { processNextLocked() }
 
     private suspend fun processNextLocked(): Boolean {
-        if (!signedIn.value || !autoSyncEnabled()) return false
-        val account = accountScope.value
-        val row = dao.nextDue(account, now()) ?: return false
-        if (row.kind == SyncKind.HISTORY && !historyEnabled()) {
-            dao.deleteOutbox(row.id)
+        val auth = grant() ?: return false
+        if (!recoverAbandonedClaimsLocked(auth) || !permits(auth)) return false
+        val account = auth.accountScope
+        val row = selectOwnedSyncRow(auth, { permits(auth) }) { dao.nextDue(it, now()) } ?: return false
+        val history = row.kind == SyncKind.HISTORY
+        if (needsHoldAfterUncertainMutation(row.kind) && dao.hasSafetyHold(account, row.localPlaylistId, row.targetId)) {
+            holdClaim(row, SYNC_RESULT_UNKNOWN)
             return true
         }
+        if (history && !historyEnabled(account)) {
+            if (valid(auth)) dao.deleteOutbox(row.id)
+            return true
+        }
+        val mutationStarted = java.util.concurrent.atomic.AtomicBoolean()
         val inflight = row.copy(state = SyncState.INFLIGHT, attempt = row.attempt + 1, nextAttemptAtMs = 0L, lastError = null)
-        dao.updateOutbox(inflight)
         _running.value = true
         try {
-            val remote = currentRemote()
+            dao.updateOutbox(inflight)
+            val remote = currentRemote(auth, history) { mutationStarted.set(true) }
             execute(inflight, remote)
+            remote.requireActive()
             dao.deleteOutbox(inflight.id)
             recordSuccess(account)
-            if (inflight.kind == SyncKind.PLAYLIST_SYNC || inflight.kind == SyncKind.PLAYLIST_DELETE) {
+            if (valid(auth) && (inflight.kind == SyncKind.PLAYLIST_SYNC || inflight.kind == SyncKind.PLAYLIST_DELETE)) {
                 onRemoteLibraryChanged()
             }
             return true
         } catch (e: CancellationException) {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                suspendClaim(row, inflight, mutationStarted.get())
+            }
             throw e
         } catch (e: Exception) {
+            if (e is SyncAuthorizationChanged || !permits(auth, history)) {
+                suspendClaim(row, inflight, mutationStarted.get())
+                return false
+            }
+            if (e is SyncUnknownResult || (mutationStarted.get() && needsHoldAfterUncertainMutation(row.kind) &&
+                e !is SyncPermanent && e !is SyncConflict)) {
+                holdClaim(inflight, SYNC_RESULT_UNKNOWN)
+                return true
+            }
             recordFailure(inflight, account, e)
             return true
         } finally {
@@ -394,11 +484,27 @@ internal class SyncController(
         }
     }
 
+    private suspend fun suspendClaim(row: SyncOutboxRow, inflight: SyncOutboxRow, mutationStarted: Boolean) {
+        // A read alone cannot have applied a mutation. Once mutation dispatch starts, preserve
+        // evidence and never replay it automatically or via bulk retry after authorization loss.
+        if (mutationStarted) holdClaim(inflight, SYNC_AUTHORIZATION_INTERRUPTED)
+        else dao.updateOutbox(row)
+    }
+
+    private suspend fun holdClaim(row: SyncOutboxRow, reason: String) {
+        dao.updateOutbox(row.copy(state = SyncState.CONFLICT, lastError = reason))
+        val meta = dao.meta(row.accountScope) ?: SyncMetaRow(row.accountScope)
+        dao.putMeta(meta.copy(lastError = reason))
+        if (grant()?.accountScope == row.accountScope) _lastError.value = reason
+    }
+
     private suspend fun recordSuccess(account: String) {
         val meta = dao.meta(account) ?: SyncMetaRow(account)
         dao.putMeta(meta.copy(lastSuccessAtMs = now(), lastError = null))
-        _lastSuccess.value = now()
-        _lastError.value = null
+        if (grant()?.accountScope == account) {
+            _lastSuccess.value = now()
+            _lastError.value = null
+        }
     }
 
     private suspend fun recordFailure(row: SyncOutboxRow, account: String, failure: Exception) {
@@ -433,11 +539,11 @@ internal class SyncController(
         )
         dao.updateOutbox(updated)
         if (conflict && row.localPlaylistId > 0) {
-            dao.link(row.localPlaylistId)?.let { link -> dao.putLink(link.copy(lastError = CONFLICT)) }
+            dao.link(row.localPlaylistId)?.takeIf { it.accountScope == account }?.let { link -> dao.putLink(link.copy(lastError = CONFLICT)) }
         }
         val meta = dao.meta(account) ?: SyncMetaRow(account)
         dao.putMeta(meta.copy(lastError = if (conflict) CONFLICT else event))
-        _lastError.value = event
+        if (grant()?.accountScope == account) _lastError.value = event
     }
 
     private suspend fun execute(row: SyncOutboxRow, remote: SyncRemote) {
@@ -448,12 +554,16 @@ internal class SyncController(
             SyncKind.HISTORY -> remote.history(row.value.orEmpty())
             SyncKind.PLAYLIST_DELETE -> {
                 val remoteId = row.remotePlaylistId ?: throw SyncPermanent("Remote playlist missing")
+                val link = dao.link(row.localPlaylistId) ?: throw SyncPermanent(OWNERSHIP_UNVERIFIED)
+                if (!canDeleteSyncPlaylist(row, link)) throw SyncPermanent(OWNERSHIP_UNVERIFIED)
+                remote.requireActive()
                 try {
                     remote.delete(remoteId)
                 } catch (e: SyncHttpException) {
                     if (e.statusCode != 404 && e.statusCode != 410) throw e
                 }
-                dao.deleteLink(row.localPlaylistId)
+                remote.requireActive()
+                dao.deleteOwnedLink(row.localPlaylistId, row.accountScope)
             }
             SyncKind.PLAYLIST_SYNC -> syncPlaylistNow(row, remote)
             else -> throw SyncPermanent("Unknown sync kind")
@@ -463,6 +573,8 @@ internal class SyncController(
     private suspend fun syncPlaylistNow(row: SyncOutboxRow, remote: SyncRemote) {
         val localId = row.localPlaylistId
         val link = dao.link(localId) ?: throw SyncPermanent("Playlist link missing")
+        if (!ownsSyncPlaylist(row, link)) throw SyncPermanent(OWNERSHIP_UNVERIFIED)
+        remote.requireActive()
         val localPlaylist = dao.playlist(localId) ?: return
         val localEntries = dao.readEntries(localId)
         val localSnaps = localEntries.map { entry ->
@@ -476,14 +588,16 @@ internal class SyncController(
         var remoteId = link.remotePlaylistId
         var updatedLink = link
         if (remoteId == null) {
-            val found = if (row.attempt > 1) remote.findPlaylistIdsByTitle(localPlaylist.name) else emptyList()
-            if (found.size > 1) throw SyncConflict()
-            remoteId = found.singleOrNull() ?: remote.create(localPlaylist.name)
+            // A title does not prove identity or ownership. An earlier create without a durable
+            // returned id requires reconciliation, not a second create or title-based adoption.
+            if (row.attempt > 1) throw SyncUnknownResult()
+            remoteId = remote.create(localPlaylist.name)
             updatedLink = updatedLink.copy(
                 remotePlaylistId = remoteId,
                 baseName = updatedLink.baseName ?: localPlaylist.name,
                 ownership = if (updatedLink.ownership == PlaylistOwnership.LOCAL) PlaylistOwnership.OWNED else updatedLink.ownership
             )
+            remote.requireActive()
             dao.putLink(updatedLink)
         }
 
@@ -510,10 +624,12 @@ internal class SyncController(
                     pull.entries.map { it.videoId to it.setVideoId }
                 pull = confirmed
             }
+            remote.requireActive()
             pullPlaylist(localId, localPlaylist, localEntries, pull, updatedLink, authoritative)
             return
         }
         if (!localChanged && !remoteChanged) {
+            remote.requireActive()
             persistSynced(localId, localPlaylist.name, current, localSnaps, updatedLink, remoteId, dao.entryLinks(localId))
             return
         }
@@ -588,6 +704,7 @@ internal class SyncController(
             }
         }
         if (finalLinks.size != localSnaps.size) throw SyncTemporary("Playlist mapping incomplete")
+        remote.requireActive()
         persistSynced(localId, name, after, localSnaps, link, remoteId, finalLinks)
     }
 
@@ -675,6 +792,7 @@ internal class SyncController(
     companion object {
         private val processMutex = Mutex()
         private const val CONFLICT = "CONFLICT"
+        private const val OWNERSHIP_UNVERIFIED = "PLAYLIST_OWNERSHIP_UNVERIFIED"
         private const val MAX_ATTEMPTS = 10
     }
 }

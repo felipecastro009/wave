@@ -85,6 +85,9 @@ class MusicModel @JvmOverloads constructor(
 ) : AndroidViewModel(application), PlaybackController {
     // Library and playback stay on the simulated catalog; Buscar, Home releases and real detail pages consult MusicBrainz (debug pilot).
     private val simulatedFixture = catalog === AdversarialCatalog
+    internal val playbackResolver: WavePlaybackResolver =
+        if (!simulatedFixture && BuildConfig.REAL_PLAYBACK) WavePlaybackResolver.getOrCreate(application)
+        else WavePlaybackResolver(application, ytmEnabled = !simulatedFixture)
     val remote: CatalogRepository? = if (simulatedFixture) null else remoteSearchSource()
     // Session memory cache: real records seen (titles for detail pages) and successful detail results; failures are retried.
     val remoteRecords = androidx.compose.runtime.mutableStateMapOf<String, Record>()
@@ -167,12 +170,12 @@ class MusicModel @JvmOverloads constructor(
             val freshFeed = f.await()
             val account = a.await()
             if (generation != remoteGeneration) return@coroutineScope
-            if (freshFeed.shelves.isNotEmpty() || forceRefresh) _podcastsFeed.value = freshFeed
+            if (freshFeed.shelves.isNotEmpty() || _podcastsFeed.value.shelves.isEmpty() || (forceRefresh && !freshFeed.loadFailed)) _podcastsFeed.value = freshFeed
             _accountPodcasts.value = account
         }
     }
-    private val _market = MutableStateFlow(homePreferences.getString("market", "BR").orEmpty())
-    val market = _market.asStateFlow()
+    private val _market get() = playbackResolver.marketFlow
+    val market get() = playbackResolver.market
     // False until the user (or the welcome flow) stores a region; the welcome flow then suggests one from the system country.
     val marketChosen: Boolean get() = homePreferences.contains("market")
     private val _rhythms = MutableStateFlow(homePreferences.getStringSet("rhythms", emptySet()).orEmpty().toSet())
@@ -189,17 +192,21 @@ class MusicModel @JvmOverloads constructor(
         _themeMode.value = mode
     }
 
-    private val _audioQuality = MutableStateFlow(
-        runCatching { AudioQuality.valueOf(homePreferences.getString("audio_quality", AudioQuality.High.name).orEmpty()) }
-            .getOrDefault(AudioQuality.High)
-    )
-    val audioQuality = _audioQuality.asStateFlow()
+    private val _dynamicColorsEnabled = MutableStateFlow(homePreferences.getBoolean("dynamic_colors", true))
+    val dynamicColorsEnabled = _dynamicColorsEnabled.asStateFlow()
+
+    fun setDynamicColorsEnabled(enabled: Boolean) {
+        if (enabled == _dynamicColorsEnabled.value) return
+        homePreferences.edit().putBoolean("dynamic_colors", enabled).apply()
+        _dynamicColorsEnabled.value = enabled
+    }
+
+    private val _audioQuality get() = playbackResolver.audioQuality
+    val audioQuality get() = playbackResolver.audioQuality
 
     fun setAudioQuality(quality: AudioQuality) {
-        if (quality == _audioQuality.value) return
-        homePreferences.edit().putString("audio_quality", quality.name).apply()
-        _audioQuality.value = quality
-        prefetchInvalidator?.invoke()
+        if (!playbackResolver.updateAudioQuality(quality)) return
+        audioResolutionChanged()
     }
 
     private val _skipSilence = MutableStateFlow(homePreferences.getBoolean("skip_silence", false))
@@ -246,17 +253,17 @@ class MusicModel @JvmOverloads constructor(
         (engine as? TransportPlaybackEngine)?.crossfadeSeconds = clamped
     }
 
-    private val _offlineOnlyMode = MutableStateFlow(homePreferences.getBoolean("offline_only_mode", false))
-    val offlineOnlyMode = _offlineOnlyMode.asStateFlow()
+    private val _offlineOnlyMode get() = playbackResolver.offlineOnlyMode
+    val offlineOnlyMode get() = playbackResolver.offlineOnlyMode
 
     fun setOfflineOnlyMode(enabled: Boolean) {
-        if (enabled == _offlineOnlyMode.value) return
-        homePreferences.edit().putBoolean("offline_only_mode", enabled).apply()
-        _offlineOnlyMode.value = enabled
-        prefetchInvalidator?.invoke()
+        if (!playbackResolver.updateOfflineOnlyMode(enabled)) return
+        audioResolutionChanged()
+        if (!enabled) syncController.wake()
     }
 
 
+    private var audioInfoOperation: Long? = null
     private val _currentAudioInfo = MutableStateFlow<AudioStreamInfo?>(null)
     internal val currentAudioInfo = _currentAudioInfo.asStateFlow()
 
@@ -312,13 +319,11 @@ class MusicModel @JvmOverloads constructor(
             podcastSummaryCache.clear()
             failedPodcastSummaries.clear()
         }
-        ytm?.clearCache()
+        playbackResolver.ytm?.clearCache()
     }
 
     fun setMarket(value: String) {
-        if (value == _market.value) return
-        homePreferences.edit().putString("market", value).apply()
-        _market.value = value
+        if (!playbackResolver.updateMarket(value)) return
         lastHomeFeed = RemoteHomeFeed()
         lastAccountHistory = emptyList()
         lastBasedOnTracks = emptyList()
@@ -754,119 +759,25 @@ class MusicModel @JvmOverloads constructor(
         }
     }
 
-    // Debug-only Google session (DEC-RAES-017); null when the login flag is off (always in release).
-    val ytmSession: YouTubeMusicSession? = if (!simulatedFixture && youTubeMusicLogin) YouTubeMusicSession(KeystoreSessionStore(application.noBackupFilesDir), ::clearWebSession, deferLoad = true) else null
-    // YouTube Music provider (debug flag YTM_PILOT, anonymous unless signed in); null keeps the simulated catalog.
-    // Screens see only the CatalogRepository contract; the concrete provider stays here for stream resolution.
-    private val ytm = if (simulatedFixture) null else youTubeMusicSource(
-        session = { ytmSession?.cookie() },
-        scope = { currentRemoteScope() },
-        region = { _market.value }
-    )
     private fun currentRemoteScope(): String =
         "${ytmSession?.cacheScope ?: "anonymous"}|${_market.value}|${java.util.Locale.getDefault().toLanguageTag()}"
-    private val newPipeAudioFallback by lazy {
-        if (ytm == null) null else NewPipeAudioFallback(NewPipeExtractorProvider())
-    }
-    val remoteSessionScope = combine(
-        ytmSession?.cacheScopeFlow ?: MutableStateFlow("anonymous"),
-        _market
-    ) { scope, market -> "$scope|$market|${java.util.Locale.getDefault().toLanguageTag()}" }
-        .stateIn(
-            viewModelScope,
-            SharingStarted.Eagerly,
-            "${ytmSession?.cacheScope ?: "anonymous"}|${_market.value}|${java.util.Locale.getDefault().toLanguageTag()}"
-        )
-    val youtube: CatalogRepository? = ytm
-    private val offlineDownloads = OfflineDownloadManager(application)
-    internal val audioSourceSettings = AudioSourceSettingsStore(application)
-    private val localAudioIndex = LocalAudioIndexRepository(application)
-    internal val localAudioIndexCount = localAudioIndex.entryCount
-    internal val localAudioIndexLastScannedAtMs = localAudioIndex.lastIndexedAtMs
-    internal val localAudioIndexLoaded = localAudioIndex.indexLoaded
-    internal val muzoData = MuzoDataManager(AndroidMuzoCredentialStore(application.noBackupFilesDir))
-    internal val audioSourceRegistry = AudioSourceRegistry(
-        listOf(
-            DownloadsAudioSource(offlineDownloads),
-            LocalFilesAudioSource(localAudioIndex),
-            YouTubeMusicAudioSource(ytm, newPipeAudioFallback),
-            MuzoDataAudioSource(muzoData)
-        )
-    )
-    internal val audioSourceResolver = AudioSourceResolver(audioSourceRegistry)
-    private val resolvedAudioByTrack = object : LinkedHashMap<String, ResolvedAudioSource>(16, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ResolvedAudioSource>?): Boolean = size > 32
-    }
-    private data class PrefetchSeed(val source: ResolvedAudioSource, val identity: String)
-    private val prefetchedAudioByTrack = object : LinkedHashMap<String, PrefetchSeed>(8, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, PrefetchSeed>?): Boolean = size > 8
-    }
-    private val pendingRecoveredAudio = object : LinkedHashMap<String, ResolvedAudioSource>(8, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ResolvedAudioSource>?): Boolean = size > 8
-    }
-    // Real Media3 engine only when the debug flag is on; it plays downloaded local files first,
-    // then "ytm:" tracks from the provider, and other tracks from filesDir/audio/<track id>.
-    private val transport = if (!simulatedFixture && BuildConfig.REAL_PLAYBACK) Media3Transport(application) else null
-    val realPlayback = transport != null
-    private fun rememberResolvedAudio(trackId: String, resolved: ResolvedAudioSource) {
-        synchronized(resolvedAudioByTrack) { resolvedAudioByTrack[trackId] = resolved }
-    }
-
-    private fun resolvedAudioFor(trackId: String, uri: String? = null): ResolvedAudioSource? =
-        synchronized(resolvedAudioByTrack) {
-            resolvedAudioByTrack[trackId]?.takeIf { uri == null || it.uri == uri }
-        }
-
-    private fun clearPrefetchedAudio() {
-        synchronized(prefetchedAudioByTrack) { prefetchedAudioByTrack.clear() }
-    }
-
-    private fun rememberPrefetchedAudio(trackId: String, resolved: ResolvedAudioSource) {
-        synchronized(prefetchedAudioByTrack) {
-            prefetchedAudioByTrack[trackId] = PrefetchSeed(resolved, prefetchContextIdentity())
-        }
-    }
-
-    private fun takePrefetchedAudio(trackId: String): ResolvedAudioSource? {
-        val currentIdentity = prefetchContextIdentity()
-        val seed = synchronized(prefetchedAudioByTrack) { prefetchedAudioByTrack.remove(trackId) } ?: return null
-        return seed.source.takeIf { seed.identity == currentIdentity }
-    }
-
-    private fun prefetchedAudioExpiry(trackId: String): Long? =
-        synchronized(prefetchedAudioByTrack) { prefetchedAudioByTrack[trackId]?.source?.expiresAtMs }
-
-    /** Everything that changes the meaning of a prefetched candidate; network policy is rechecked at use. */
-    private fun prefetchContextIdentity(): String =
-        "${audioSourceSettings.settings.value.cacheIdentity()}|${localAudioIndex.lastIndexedAtMs.value}|" +
-            "${offlineDownloads.downloadedIds.value.hashCode()}|${muzoData.cacheTag()}|${_audioQuality.value.name}|" +
-            "${remoteSessionScope.value}|${_market.value}|${_offlineOnlyMode.value}"
-
-    private fun isOnWifi(): Boolean = runCatching {
-        val manager = getApplication<Application>().getSystemService(ConnectivityManager::class.java)
-        val capabilities = manager?.getNetworkCapabilities(manager.activeNetwork) ?: return false
-        capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
-            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
-    }.getOrDefault(false)
-
-    private fun audioResolveContext(
-        allowPaidSources: Boolean = false,
-        allowPaidNetworkCalls: Boolean = allowPaidSources,
-        allowNewPipeFallback: Boolean = false,
-        forceNewPipeFallback: Boolean = false
-    ): AudioSourceResolveContext = AudioSourceResolveContext(
-        settings = audioSourceSettings.settings.value,
-        offlineOnly = _offlineOnlyMode.value,
-        onWifi = isOnWifi(),
-        youtubeQuality = _audioQuality.value,
-        cacheScope = "${currentRemoteScope()}|${if (ytmSession?.signedIn?.value == true) "signed" else "anon"}|${muzoData.cacheTag()}",
-        allowPaidSources = allowPaidSources,
-        allowPaidNetworkCalls = allowPaidNetworkCalls,
-        allowPaidCredits = muzoData.isCreditConsentGranted(),
-        allowPaidLosslessPromotion = muzoData.isLosslessPromotionConsentGranted(),
-        allowNewPipeFallback = allowNewPipeFallback,
-        forceNewPipeFallback = forceNewPipeFallback
-    )
+    val ytmSession: YouTubeMusicSession? get() = playbackResolver.ytmSession
+    val remoteSessionScope get() = playbackResolver.remoteSessionScope
+    val youtube: CatalogRepository? get() = playbackResolver.ytm
+    private val offlineDownloads get() = playbackResolver.offlineDownloads
+    private val localAudioIndex get() = playbackResolver.localAudioIndex
+    internal val audioSourceSettings get() = playbackResolver.audioSourceSettings
+    internal val localAudioIndexCount get() = playbackResolver.localAudioIndex.entryCount
+    internal val localAudioIndexLastScannedAtMs get() = playbackResolver.localAudioIndex.lastIndexedAtMs
+    internal val localAudioIndexLoaded get() = playbackResolver.localAudioIndex.indexLoaded
+    internal val muzoData get() = playbackResolver.muzoData
+    internal val audioSourceRegistry get() = playbackResolver.audioSourceRegistry
+    internal val audioSourceResolver get() = playbackResolver.audioSourceResolver
+    // Real playback is owned by the process/service-scoped runtime so it survives the UI model.
+    private val runtime: WavePlaybackRuntime? =
+        if (!simulatedFixture && BuildConfig.REAL_PLAYBACK) WavePlaybackRuntime.getOrCreate(application, catalog) else null
+    private val transport: Media3Transport? get() = runtime?.transport
+    val realPlayback: Boolean = runtime != null
 
     private fun publishResolvedAudioInfo(track: Track, resolved: ResolvedAudioSource) {
         _currentAudioInfo.value = AudioStreamInfo(
@@ -884,84 +795,14 @@ class MusicModel @JvmOverloads constructor(
         )
     }
 
-    private suspend fun resolvePlaybackSource(
+    private fun onCurrentAudioUriLoaded(
         track: Track,
-        allowPaidSources: Boolean = false,
-        allowNewPipeFallback: Boolean = false
-    ): AudioResolution {
-        val seed = if (allowPaidSources) takePrefetchedAudio(track.id) else null
-        val resolution = audioSourceResolver.resolveDetailed(
-            track,
-            audioResolveContext(allowPaidSources, allowPaidSources, allowNewPipeFallback),
-            prefetched = seed
-        )
-        if (resolution.source != null) {
-            rememberResolvedAudio(track.id, resolution.source)
-        } else {
-            synchronized(resolvedAudioByTrack) { resolvedAudioByTrack.remove(track.id) }
-        }
-        return resolution
-    }
-
-    private suspend fun resolvePlaybackUri(track: Track, publishInfo: Boolean, forPrefetch: Boolean = false): String? {
-        val resolution = resolvePlaybackSource(
-            track,
-            allowPaidSources = !forPrefetch,
-            allowNewPipeFallback = !forPrefetch
-        )
-        val resolved = resolution.source
-        if (forPrefetch && resolved != null) rememberPrefetchedAudio(track.id, resolved)
-        if (resolved != null) {
-            if (publishInfo) publishResolvedAudioInfo(track, resolved)
-            return resolved.uri
-        }
-        // Bundled/sample local files outside MediaStore keep the pre-source behavior as a last resort.
-        if (!track.id.startsWith(YTM_PREFIX)) {
-            val fallback = resolveLocalAudioUri(getApplication<android.app.Application>().filesDir, track.id)
-            if (fallback != null) {
-                if (publishInfo) {
-                    _currentAudioInfo.value = AudioStreamInfo(
-                        codec = "LOCAL",
-                        bitrateKbps = 0,
-                        isOffline = true,
-                        trackId = track.id,
-                        provider = AudioSourceId.LocalFiles.key
-                    )
-                }
-                return fallback
-            }
-        }
-        if (publishInfo) publishAudioResolutionFailure(track, resolution.issue)
-        return null
-    }
-
-    private fun publishAudioResolutionFailure(track: Track, issue: AudioResolutionReason?) {
-        _currentAudioInfo.value = AudioStreamInfo(
-            codec = "",
-            bitrateKbps = 0,
-            trackId = track.id,
-            qualityPreference = audioSourceSettings.settings.value.quality,
-            resolutionIssue = issue ?: AudioResolutionReason.NoCompatibleSource
-        )
-    }
-
-    private fun providerForUri(uri: String): AudioSourceId? = when {
-        uri.startsWith("content://", ignoreCase = true) -> AudioSourceId.LocalFiles
-        uri.startsWith("file://", ignoreCase = true) -> if (uri.contains("/audio/dl_")) {
-            AudioSourceId.Downloads
-        } else {
-            AudioSourceId.LocalFiles
-        }
-        // An HTTPS URL alone does not identify the provider: Muzo, YouTube and future
-        // sources all use HTTPS. The resolved source map is the authority.
-        else -> null
-    }
-
-    private fun onCurrentAudioUriLoaded(track: Track, uri: String) {
-        val recovered = synchronized(pendingRecoveredAudio) { pendingRecoveredAudio.remove(uri) }
-        val resolved = recovered ?: resolvedAudioFor(track.id, uri)
-        if (recovered != null) rememberResolvedAudio(track.id, recovered)
-        val provider = resolved?.provider ?: providerForUri(uri)
+        uri: String,
+        operation: Long,
+        resolved: ResolvedAudioSource?
+    ) {
+        audioInfoOperation = operation
+        val provider = resolved?.provider ?: playbackResolver.providerForUri(uri)
         activeAudioTrackId = track.id
         activeAudioProvider = provider
         if (provider == null || provider != AudioSourceId.YouTubeMusic) {
@@ -969,60 +810,25 @@ class MusicModel @JvmOverloads constructor(
         }
         listeningSession.onAudioProvider(track.id, provider == AudioSourceId.YouTubeMusic, System.currentTimeMillis())
         if (resolved != null) publishResolvedAudioInfo(track, resolved)
-        else if (_currentAudioInfo.value?.trackId != track.id) _currentAudioInfo.value = null
-    }
-
-    private fun audioResolutionChanged() {
-        audioSourceResolver.invalidate()
-        clearPrefetchedAudio()
-        synchronized(pendingRecoveredAudio) { pendingRecoveredAudio.clear() }
-        prefetchInvalidator?.invoke()
-    }
-
-    private fun invalidateRejectedUri(track: Track, uri: String) {
-        audioSourceResolver.rejectUri(uri)
-        synchronized(prefetchedAudioByTrack) {
-            val iterator = prefetchedAudioByTrack.entries.iterator()
-            while (iterator.hasNext()) {
-                val entry = iterator.next()
-                if (entry.key == track.id || entry.value.source.uri == uri) iterator.remove()
-            }
-        }
-        synchronized(resolvedAudioByTrack) {
-            if (resolvedAudioByTrack[track.id]?.uri == uri) resolvedAudioByTrack.remove(track.id)
-        }
-        synchronized(pendingRecoveredAudio) {
-            pendingRecoveredAudio.entries.removeAll { it.value.uri == uri }
-        }
-    }
-
-    internal fun onMuzoConnectionChanged() = audioResolutionChanged()
-
-    internal suspend fun setMuzoCreditConsent(granted: Boolean): Boolean {
-        val changed = muzoData.setCreditConsent(granted)
-        if (changed) onMuzoConnectionChanged()
-        return changed
-    }
-
-    internal suspend fun setMuzoLosslessPromotionConsent(granted: Boolean): Boolean {
-        val changed = muzoData.setLosslessPromotionConsent(granted)
-        if (changed) onMuzoConnectionChanged()
-        return changed
-    }
-
-    private val downloadAudioSource = YouTubeMusicAudioSource(ytm)
-    private suspend fun resolveDownloadSource(track: Track): ResolvedAudioSource? =
-        if (!track.id.startsWith(YTM_PREFIX)) null else downloadAudioSource.resolve(
-            AudioSourceRequest(
-                track = track,
-                qualityPreference = PlaybackQualityPreference.High,
-                youtubeQuality = _audioQuality.value,
-                allowNetwork = true,
-                onWifi = true,
-                allowFallback = true,
-                losslessOnlyOnWifi = false
-            )
+        else _currentAudioInfo.value = AudioStreamInfo(
+            codec = "", bitrateKbps = 0, trackId = track.id, provider = provider?.key,
+            isOffline = provider == AudioSourceId.LocalFiles || provider == AudioSourceId.Downloads,
+            qualityPreference = audioSourceSettings.settings.value.quality
         )
+    }
+
+    private fun audioResolutionChanged() = playbackResolver.audioResolutionChanged()
+
+    internal fun onMuzoConnectionChanged() = playbackResolver.onMuzoConnectionChanged()
+
+    internal suspend fun setMuzoCreditConsent(granted: Boolean): Boolean =
+        playbackResolver.setMuzoCreditConsent(granted)
+
+    internal suspend fun setMuzoLosslessPromotionConsent(granted: Boolean): Boolean =
+        playbackResolver.setMuzoLosslessPromotionConsent(granted)
+
+    private suspend fun resolveDownloadSource(track: Track): ResolvedAudioSource? =
+        playbackResolver.resolveDownloadSource(track)
 
     internal fun setAudioSourceOrder(order: List<AudioSourceId>) {
         audioSourceSettings.setOrder(order)
@@ -1059,99 +865,77 @@ class MusicModel @JvmOverloads constructor(
         audioSourceSettings.setShowQualityInfo(enabled)
     }
 
-    private var prefetchInvalidator: (() -> Unit)? = null
-    private val engine: PlaybackController = SimulatedPlaybackEngine(viewModelScope, catalog, startEmpty = realPlayback).let { queue ->
-        transport?.let { t ->
-            t.setSkipSilence(_skipSilence.value)
-            t.setAudioEffects(_equalizerPreset.value, _normalizeLoudness.value)
-            t.onAudioFormatChanged = { live ->
-                if (live != null) {
-                    val prev = _currentAudioInfo.value
-                    _currentAudioInfo.value = AudioStreamInfo(
-                        codec = live.codec.ifBlank { prev?.codec.orEmpty() },
-                        bitrateKbps = if (live.bitrateKbps > 0) live.bitrateKbps else (prev?.bitrateKbps ?: 0),
-                        isOffline = live.isOffline,
-                        trackId = prev?.trackId,
-                        provider = prev?.provider,
-                        format = live.format?.takeIf { it.isNotBlank() } ?: prev?.format,
-                        sampleRateHz = if (live.sampleRateHz > 0) live.sampleRateHz else (prev?.sampleRateHz ?: 0),
-                        bitDepth = if (live.bitDepth > 0) live.bitDepth else (prev?.bitDepth ?: 0),
-                        matchKind = prev?.matchKind,
-                        qualityPreference = prev?.qualityPreference ?: audioSourceSettings.settings.value.quality,
-                        fallbackReason = prev?.fallbackReason,
-                        resolutionIssue = null
-                    )
-                }
+    private val runtimeUiHooks = object : WavePlaybackUiHooks {
+        override fun onAudioSelectionChanged() {
+            audioInfoOperation = null
+            _currentAudioInfo.value = null
+        }
+
+        override fun onCurrentAudioOperation(
+            track: Track,
+            uri: String,
+            operation: Long,
+            resolved: ResolvedAudioSource?
+        ) = onCurrentAudioUriLoaded(track, uri, operation, resolved)
+
+        override fun onAudioResolutionFailed(track: Track, issue: AudioResolutionReason?) {
+            _currentAudioInfo.value = AudioStreamInfo(
+                codec = "",
+                bitrateKbps = 0,
+                trackId = track.id,
+                qualityPreference = audioSourceSettings.settings.value.quality,
+                resolutionIssue = issue ?: AudioResolutionReason.NoCompatibleSource
+            )
+        }
+
+        override fun onNormalizationChanged(operation: Long, requested: Boolean, gain: Float) {
+            val previous = _currentAudioInfo.value
+            if (operation == audioInfoOperation && previous != null &&
+                (previous.normalizationRequested != requested || previous.normalizationGain != gain)
+            ) {
+                _currentAudioInfo.value = previous.copy(
+                    normalizationRequested = requested,
+                    normalizationGain = gain
+                )
             }
-            TransportPlaybackEngine(viewModelScope, queue, t) { track -> resolvePlaybackUri(track, publishInfo = true) }.also { engine ->
-                engine.crossfadeSeconds = _crossfadeSeconds.value
-                engine.prefetchUriFor = { track -> resolvePlaybackUri(track, publishInfo = false, forPrefetch = true) }
-                engine.prefetchIdentity = { prefetchContextIdentity() }
-                engine.prefetchExpiryFor = { track -> prefetchedAudioExpiry(track.id) }
-                // Always let the active resolver validate the current network/quality/order policy.
-                // The prefetched candidate is handed to it as a seed (see resolvePlaybackSource).
-                engine.canReusePrefetched = { false }
-                engine.onCurrentUriLoaded = { track, uri -> onCurrentAudioUriLoaded(track, uri) }
-                engine.onUriRejected = { track, uri -> invalidateRejectedUri(track, uri) }
-                // 403/410 on a remote stream (e.g. a seek rejected by the client that issued the URL): re-resolve once,
-                // skipping that client, so the ladder falls through to the seek-safe anonymous visionOS / ANDROID_VR path.
-                // Re-check local/offline first: recovery must not become a remote path in offline mode.
-                engine.recoverUri = { track, failedUri, attempt ->
-                    val failedSource = resolvedAudioFor(track.id, failedUri)
-                    debugLog {
-                        "recover request id=${track.id.hashCode()} attempt=$attempt " +
-                            "provider=${failedSource?.provider?.key} origin=${failedSource?.streamOrigin} " +
-                            "codec=${failedSource?.codec} cache=bypass"
-                    }
-                    val newPipeFailed = failedSource?.streamOrigin == AudioStreamOrigin.NewPipe ||
-                        NewPipeUrlRegistry.contains(failedUri)
-                    if (!newPipeFailed && failedSource?.provider != AudioSourceId.MuzoData &&
-                        failedUri.startsWith("https://", ignoreCase = true)
-                    ) {
-                        googleVideoClient(failedUri)?.let { client ->
-                            RejectedStreamClients.reject(track.id.removePrefix(YTM_PREFIX), client)
-                        }
-                    }
-                    // Recovery/URL rotation may use a cached Muzo URL, but must never create a new
-                    // paid network lookup (seek, timeout, retry or transport URL swap). Attempt 1
-                    // is native-only; attempt 2 uses NewPipe as the last resort instead of rotating
-                    // once more through a native client whose range behavior already failed.
-                    val recovered = audioSourceResolver.resolve(
-                        track,
-                        audioResolveContext(
-                            allowPaidSources = true,
-                            allowPaidNetworkCalls = false,
-                            allowNewPipeFallback = attempt >= 2,
-                            forceNewPipeFallback = forceNewPipeOnFinalAttempt(
-                                attempt,
-                                t.failureHttpStatus,
-                                failedSource?.streamOrigin
-                            )
-                        ),
-                        excludeUri = failedUri
-                    )
-                    if (recovered != null) {
-                        debugLog {
-                            "recover resolution id=${track.id.hashCode()} attempt=$attempt " +
-                                "provider=${recovered.provider.key} origin=${recovered.streamOrigin} " +
-                                "codec=${recovered.codec} format=${recovered.format?.label} result=ok"
-                        }
-                        synchronized(pendingRecoveredAudio) { pendingRecoveredAudio[recovered.uri] = recovered }
-                        recovered.uri
-                    } else {
-                        debugLog {
-                            "recover resolution id=${track.id.hashCode()} attempt=$attempt result=none"
-                        }
-                        null
-                    }
-                }
-                prefetchInvalidator = {
-                    clearPrefetchedAudio()
-                    engine.invalidatePrefetch()
-                }
+        }
+
+        override fun onAudioFormatChanged(operation: Long, info: AudioStreamInfo) {
+            val previous = _currentAudioInfo.value
+            if (operation == audioInfoOperation && previous != null) {
+                _currentAudioInfo.value = mergeAudioInputFormat(previous, info)
             }
-        } ?: queue
+        }
+
+        override fun onPlayingFromChanged(label: String?, route: String?) {
+            _playingFrom.value = PlayingFrom.of(label, route)
+        }
+
+        override fun autoplayFilters(): Pair<Set<String>, Set<String>> =
+            dislikedTrackIds.value to sessionEarlySkippedIds.value
+
+        override fun excludedArtistKeys(): Set<String> = excludedArtistKeys.value
+
+        override fun onToggleCurrentLike(): Boolean {
+            val state = playback.value
+            if (!state.hasStarted) return false
+            save(libraryKey(LibraryKind.Track, state.track.id), state.track)
+            return true
+        }
+
+        override fun onPlayTrackById(trackId: String): Boolean {
+            viewModelScope.launch {
+                val pool = (offlineTracks.value + savedTracks.value + listeningHistory.value + catalog.tracks)
+                    .distinctBy(Track::id)
+                val target = pool.firstOrNull { it.id == trackId } ?: return@launch
+                play(pool, target)
+            }
+            return true
+        }
     }
+
+    private val engine: PlaybackController =
+        runtime?.engine ?: SimulatedPlaybackEngine(viewModelScope, catalog, startEmpty = false)
 
     private val _sleepTimerSeconds = MutableStateFlow<Int?>(null)
     val sleepTimerSeconds = _sleepTimerSeconds.asStateFlow()
@@ -1166,34 +950,14 @@ class MusicModel @JvmOverloads constructor(
     private var resumeSeekJob: Job? = null
 
     init {
-        if (transport != null) {
-            PlaybackServiceBridge.onSkipNext = { next() }
-            PlaybackServiceBridge.onSkipPrevious = { previous() }
-            PlaybackServiceBridge.onSetPlaying = { wantPlay ->
-                if (playback.value.playing != wantPlay) toggle()
-            }
-            PlaybackServiceBridge.onToggleLike = {
-                val t = playback.value.track
-                if (playback.value.hasStarted) save(libraryKey(LibraryKind.Track, t.id), t)
-            }
-            PlaybackServiceBridge.onSeekBySeconds = { seekBySeconds(it) }
-            PlaybackServiceBridge.onPlayTrackById = { trackId ->
-                viewModelScope.launch {
-                    val pool = (offlineTracks.value + savedTracks.value + listeningHistory.value + catalog.tracks)
-                        .distinctBy(Track::id)
-                    val target = pool.firstOrNull { it.id == trackId } ?: return@launch
-                    play(pool, target)
-                }
-            }
-        }
-        if (realPlayback) viewModelScope.launch {
-            engine.keepAutoplayFilled(
-                offlineOnly = offlineOnlyMode,
-                dislikedIds = { dislikedTrackIds.value },
-                earlySkippedIds = { sessionEarlySkippedIds.value }
-            ) { trackId ->
-                ytm?.recommendations(trackId).orEmpty()
-            }
+        if (runtime != null) {
+            runtime.attach(runtimeUiHooks)
+            runtime.applySettings(
+                skipSilence = _skipSilence.value,
+                equalizerPreset = _equalizerPreset.value,
+                normalizeLoudness = _normalizeLoudness.value,
+                crossfadeSeconds = _crossfadeSeconds.value,
+            )
         }
         viewModelScope.launch {
             var lastSavedMs = 0L
@@ -1276,13 +1040,17 @@ class MusicModel @JvmOverloads constructor(
     }
 
     fun seekBySeconds(deltaSeconds: Int) {
+        val transportEngine = engine as? TransportPlaybackEngine
+        if (transportEngine != null) {
+            transportEngine.relativeSeekFraction(deltaSeconds)?.let(::seek)
+            return
+        }
         val state = playback.value
         if (!state.hasStarted) return
-        val realDuration = transport?.durationMs?.takeIf { it > 0L }
-        val durationMs = realDuration ?: (state.track.seconds.coerceAtLeast(1) * 1_000L)
-        val currentMs = if (realDuration != null) transport.positionMs else (progress.value * durationMs).toLong()
-        val targetMs = (currentMs + deltaSeconds * 1_000L).coerceIn(0L, durationMs)
-        seek((targetMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f))
+        val duration = state.track.seconds.coerceAtLeast(1) * 1_000L
+        val position = (progress.value * duration).toLong()
+        val target = (position + deltaSeconds * 1_000L).coerceIn(0L, duration)
+        seek(target.toFloat() / duration.toFloat())
     }
 
     fun playPodcastEpisode(episodes: List<Track>, episode: Track) {
@@ -1290,13 +1058,14 @@ class MusicModel @JvmOverloads constructor(
         val target = normalized.firstOrNull { it.id == episode.id } ?: episode.copy(isPodcast = true)
         val savedFrac = podcastStore.savedFraction(target.id)
         play(normalized, target)
-        transport?.setSpeed(_playbackSpeed.value)
+        val activeTransport = transport
+        activeTransport?.setSpeed(_playbackSpeed.value)
         resumeSeekJob?.cancel()
         if (savedFrac != null && savedFrac in 0.02f..0.94f) {
             resumeSeekJob = viewModelScope.launch {
-                if (transport != null) {
+                if (activeTransport != null) {
                     repeat(30) {
-                        if (transport.durationMs > 0L) {
+                        if (activeTransport.durationMs > 0L) {
                             seek(savedFrac)
                             return@launch
                         }
@@ -1327,7 +1096,9 @@ class MusicModel @JvmOverloads constructor(
     }
 
     private fun invalidateRemoteSession() {
-        prefetchInvalidator?.invoke()
+        playbackResolver.invalidateRemoteSession()
+        audioInfoOperation = null
+        _currentAudioInfo.value = null
         remoteGeneration++
         profileJob?.cancel()
         profileJob = null
@@ -1361,7 +1132,7 @@ class MusicModel @JvmOverloads constructor(
         _trending.value = null
         _aiDiscoveryTracks.value = emptyList()
         aiDiscoverySeedKey = null
-        ytm?.clearCache()
+        playbackResolver.ytm?.clearCache()
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             homeFeedCache.clear()
         }
@@ -1378,18 +1149,24 @@ class MusicModel @JvmOverloads constructor(
     }
 
     override fun onCleared() {
+        ytmSession?.onScopeChanged = null
         profileJob?.cancel()
         sleepTimerJob?.cancel()
         resumeSeekJob?.cancel()
-        PlaybackServiceBridge.onToggleLike = null
-        PlaybackServiceBridge.onSeekBySeconds = null
-        PlaybackServiceBridge.onPlayTrackById = null
-        transport?.release()
+        if (runtime != null) {
+            // Keep the runtime engine, queue, recovery and service callbacks alive in the
+            // background; only stop forwarding state updates to this UI instance.
+            runtime.detachUi(runtimeUiHooks)
+        } else {
+            playbackResolver.dispose()
+        }
     }
     override val playback get() = engine.playback
     override val progress get() = engine.progress
     override fun foreground(active: Boolean) {
-        engine.foreground(active)
+        // The process runtime keeps the playback clock alive in the background (checkpoint,
+        // recovery position and auto-advance); only the simulated engine follows UI lifecycle.
+        engine.foreground(runtime != null || active)
         if (!active) {
             trendingJob?.cancel()
             trendingJob = null
@@ -1400,20 +1177,24 @@ class MusicModel @JvmOverloads constructor(
     // Source of the current playback; calls that do not name one (play, playEntries) leave it unknown.
     private val _playingFrom = MutableStateFlow<PlayingFrom?>(null)
     internal val playingFrom = _playingFrom.asStateFlow()
+    private fun setPlayingFrom(source: PlayingFrom?) {
+        _playingFrom.value = source
+        runtime?.updatePlayingFrom(source?.label, source?.route)
+    }
     internal fun playFrom(source: PlayingFrom?, tracks: List<Track>, track: Track? = null) {
         play(tracks, track)
-        _playingFrom.value = source
+        setPlayingFrom(source)
     }
     internal fun playEntriesFrom(source: PlayingFrom?, entries: List<TrackEntry>, entryId: String? = null) {
         playEntries(entries, entryId)
-        _playingFrom.value = source
+        setPlayingFrom(source)
     }
     override fun play(tracks: List<Track>, track: Track?) {
-        _playingFrom.value = null
+        setPlayingFrom(null)
         engine.play(tracks, track)
     }
     override fun playEntries(entries: List<TrackEntry>, entryId: String?) {
-        _playingFrom.value = null
+        setPlayingFrom(null)
         engine.playEntries(entries, entryId)
     }
     override fun playQueued(entryId: String) = engine.playQueued(entryId)
@@ -1481,6 +1262,7 @@ class MusicModel @JvmOverloads constructor(
     override fun seek(fraction: Float) {
         sponsorSkipController.onUserSeek()
         engine.seek(fraction)
+        runtime?.saveCheckpointNowFromUi()
     }
     override fun shuffle() = engine.shuffle()
     override fun repeat() = engine.repeat()
@@ -1542,26 +1324,29 @@ class MusicModel @JvmOverloads constructor(
     }
 
     private suspend fun reconcileLocalFavorites() {
-        if (!realPlayback || ytmSession?.signedIn?.value != true) return
+        if (!realPlayback) return
+        val session = ytmSession ?: return
+        val auth = session.syncAuthorization() ?: return
         val localIds = library.favoriteIds().first()
         val artistIds = _accountArtists.value.associate {
             it.artist.trim().lowercase() to it.id
         }
         for (key in localIds) {
+            if (session.syncAuthorization() !== auth) return
             when {
                 key.startsWith("track:") -> {
                     val raw = key.removePrefix("track:").removePrefix(YTM_PREFIX)
-                    if (raw.isNotBlank()) syncController.enqueueLikeId(raw, true)
+                    if (raw.isNotBlank()) syncController.enqueueLikeId(raw, true, auth)
                 }
                 key.startsWith("album:") -> {
                     val raw = key.removePrefix("album:")
                     if (raw.startsWith("MPRE") || raw.startsWith("OLAK5uy_")) {
-                        syncController.enqueueAlbum(raw, true)
+                        syncController.enqueueAlbum(raw, true, auth)
                     }
                 }
                 key.startsWith("artist:") -> {
                     val name = key.removePrefix("artist:").trim().lowercase()
-                    artistIds[name]?.let { channel -> syncController.enqueueArtist(channel, true) }
+                    artistIds[name]?.let { channel -> syncController.enqueueArtist(channel, true, auth) }
                 }
             }
         }
@@ -1575,9 +1360,10 @@ class MusicModel @JvmOverloads constructor(
         dao = syncDao,
         accountScope = ytmSession?.cacheScopeFlow ?: MutableStateFlow("anonymous"),
         signedIn = ytmSession?.signedIn ?: MutableStateFlow(false),
-        autoSyncEnabled = { _syncAutoEnabled.value },
-        cookie = { ytmSession?.cookie() },
-        historyEnabled = { _syncHistoryEnabled.value },
+        autoSyncEnabled = { account -> SyncPreferences.autoDecision(homePreferences, account) == true },
+        networkAllowed = { !_offlineOnlyMode.value },
+        session = ytmSession,
+        historyEnabled = { account -> SyncPreferences.historyEnabled(homePreferences, account) },
         onRemoteLibraryChanged = { viewModelScope.launch { ensureAccountLibraryLoaded(forceRefresh = true) } },
         onWakeRequested = {
             if (_syncAutoEnabled.value) SyncDrainWorker.requestOneShot(getApplication<Application>())
@@ -1600,7 +1386,7 @@ class MusicModel @JvmOverloads constructor(
             else library.removeFavorite(key)
         },
         rateRemote = { track, liked -> syncController.enqueueLike(track, liked) },
-        fetchRemotePage = { cursor -> ytm?.accountLikedSongsPage(cursor) ?: CatalogResult.Empty },
+        fetchRemotePage = { cursor -> playbackResolver.ytm?.accountLikedSongsPage(cursor) ?: CatalogResult.Empty },
         accountActive = { realPlayback && ytmSession?.signedIn?.value == true },
         accountGeneration = { remoteGeneration },
         onWarning = {
@@ -1674,12 +1460,55 @@ class MusicModel @JvmOverloads constructor(
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val dislikedTrackIds = library.dislikedTrackIds().map { it.toSet() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+    private val _excludedArtistKeys = MutableStateFlow(
+        homePreferences.getStringSet("excluded_artists", emptySet()).orEmpty().toSet()
+    )
+    val excludedArtistKeys = _excludedArtistKeys.asStateFlow()
+
+    internal fun artistExclusionKey(name: String): String = name.trim().lowercase(java.util.Locale.ROOT)
+
+    fun isArtistExcluded(name: String): Boolean =
+        artistExclusionKey(name).let { it.isNotBlank() && it in _excludedArtistKeys.value }
+
+    fun toggleExcludedArtist(name: String): Boolean {
+        val key = artistExclusionKey(name)
+        if (key.isBlank()) return false
+        val nowExcluded = key !in _excludedArtistKeys.value
+        _excludedArtistKeys.update { if (nowExcluded) it + key else it - key }
+        homePreferences.edit().putStringSet("excluded_artists", _excludedArtistKeys.value).apply()
+        runtime?.updateAutoplayFilters(dislikedTrackIds.value, sessionEarlySkippedIds.value, _excludedArtistKeys.value)
+        return nowExcluded
+    }
+
+    private val _liveLyricsNotification = MutableStateFlow(
+        homePreferences.getBoolean("live_lyrics_notification", false)
+    )
+    val liveLyricsNotification = _liveLyricsNotification.asStateFlow()
+
+    fun setLiveLyricsNotification(enabled: Boolean) {
+        if (enabled == _liveLyricsNotification.value) return
+        homePreferences.edit().putBoolean("live_lyrics_notification", enabled).apply()
+        _liveLyricsNotification.value = enabled
+        PlaybackServiceBridge.liveLyricsEnabled.value = enabled
+        if (!enabled) PlaybackServiceBridge.liveLyricLine.value = null
+    }
+
+    internal suspend fun auditOfflineDownloads(): DownloadHealthReport =
+        offlineDownloads.auditHealth()
+
+    internal suspend fun cleanOrphanDownloadParts(): Int =
+        offlineDownloads.cleanOrphanParts()
+
+    internal fun removeOfflineDownload(trackId: String) {
+        offlineDownloads.remove(trackId)
+        audioResolutionChanged()
+    }
     private val _sessionEarlySkippedIds = MutableStateFlow<Set<String>>(emptySet())
     val sessionEarlySkippedIds = _sessionEarlySkippedIds.asStateFlow()
     private val _privateSession = MutableStateFlow(false)
     val privateSession = _privateSession.asStateFlow()
     private val listeningSession = ListeningSessionTracker()
-    private var listeningAccountScope: String? = null
+    private var listeningAuthorization: SyncSessionGrant? = null
     private var listeningHistoryEnabledAtStart = false
     @Volatile private var activeAudioTrackId: String? = null
     @Volatile private var activeAudioProvider: AudioSourceId? = null
@@ -1687,12 +1516,12 @@ class MusicModel @JvmOverloads constructor(
 
     fun setPrivateSession(enabled: Boolean) {
         _privateSession.value = enabled
+        runtime?.updatePrivateSession(enabled)
         if (enabled) {
             // Only the entry currently on screen belongs to this interval. A stale pending song
             // left behind by a podcast switch is not retroactively marked.
             val state = playback.value
-            val key = "${state.queueGeneration}:${state.entryId}"
-            if (state.hasStarted && !state.track.isPodcast && key == listeningSession.entryId) {
+            if (state.matchesActiveListeningSong(listeningSession.entryId)) {
                 listeningSession.onPrivateModeChanged(true)
             }
         }
@@ -1754,83 +1583,7 @@ class MusicModel @JvmOverloads constructor(
         }
     }
 
-    private data class PlaybackSnapshot(
-        val queue: List<Track>,
-        val index: Int,
-        val fraction: Float,
-        val label: String?,
-        val route: String?
-    )
-
-    private val playbackStatePrefs = application.getSharedPreferences("playback_state", 0)
-    private val playbackSnapshotChannel = kotlinx.coroutines.channels.Channel<PlaybackSnapshot>(
-        kotlinx.coroutines.channels.Channel.CONFLATED
-    )
-
-    private fun savePlaybackSnapshot(state: Playback, fraction: Float) {
-        if (!state.hasStarted || state.queue.isEmpty() || simulatedFixture) return
-        val windowStart = (state.index - 5).coerceAtLeast(0)
-        val windowEnd = (state.index + 20).coerceAtMost(state.queue.size)
-        val source = _playingFrom.value
-        // Capture immutable references and primitives on the caller; JSON building and the
-        // preferences write happen on one ordered IO writer, never on the composition frame.
-        playbackSnapshotChannel.trySend(
-            PlaybackSnapshot(
-                queue = state.queue.subList(windowStart, windowEnd).toList(),
-                index = state.index - windowStart,
-                fraction = fraction.coerceIn(0f, 0.99f),
-                label = source?.label,
-                route = source?.route
-            )
-        )
-    }
-
-    private fun writePlaybackSnapshot(snapshot: PlaybackSnapshot) {
-        if (snapshot.queue.isEmpty()) return
-        val arr = org.json.JSONArray()
-        snapshot.queue.forEach { track ->
-            arr.put(org.json.JSONObject(track.librarySnapshot()).put("isPodcast", track.isPodcast))
-        }
-        val payload = org.json.JSONObject()
-            .put("index", snapshot.index)
-            .put("fraction", snapshot.fraction.toDouble())
-            .put("queue", arr)
-        snapshot.label?.let { payload.put("fromLabel", it) }
-        snapshot.route?.let { payload.put("fromRoute", it) }
-        playbackStatePrefs.edit().putString("last", payload.toString()).commit()
-    }
-
-    private fun restoreLastPlayback() {
-        if (!realPlayback || simulatedFixture) return
-        val raw = playbackStatePrefs.getString("last", null) ?: return
-        runCatching {
-            val obj = org.json.JSONObject(raw)
-            val arr = obj.optJSONArray("queue") ?: return
-            val tracks = buildList {
-                for (i in 0 until arr.length()) {
-                    val item = arr.optJSONObject(i) ?: continue
-                    val isPod = item.optBoolean("isPodcast", false)
-                    add(libraryTrack(item.toString()).copy(isPodcast = isPod))
-                }
-            }
-            if (tracks.isEmpty()) return
-            val idx = obj.optInt("index", 0).coerceIn(0, tracks.lastIndex)
-            val frac = obj.optDouble("fraction", 0.0).toFloat().coerceIn(0f, 0.99f)
-            val fromLabel = obj.optString("fromLabel", "").takeIf(String::isNotBlank)
-            val fromRoute = obj.optString("fromRoute", "").takeIf(String::isNotBlank)
-            if (fromLabel != null) _playingFrom.value = PlayingFrom.of(fromLabel, fromRoute)
-            when (val eng = engine) {
-                is TransportPlaybackEngine -> eng.restorePaused(tracks, idx, frac)
-                is SimulatedPlaybackEngine -> eng.restorePaused(tracks, idx, frac)
-            }
-        }
-    }
-
     init {
-        restoreLastPlayback()
-        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-            for (snapshot in playbackSnapshotChannel) writePlaybackSnapshot(snapshot)
-        }
         viewModelScope.launch {
             playback.collect { state ->
                 val active = state.hasStarted
@@ -1840,20 +1593,6 @@ class MusicModel @JvmOverloads constructor(
                     artist = if (active) state.track.artistLabel else null,
                     playing = active && state.playing
                 )
-            }
-        }
-        if (realPlayback && !simulatedFixture) viewModelScope.launch {
-            var lastSavedTrackId: String? = null
-            var lastSavedAtMs = 0L
-            playback.combine(progress) { state, fraction -> state to fraction }.collect { (state, fraction) ->
-                if (!state.hasStarted || state.queue.isEmpty()) return@collect
-                val now = System.currentTimeMillis()
-                val trackChanged = state.track.id != lastSavedTrackId
-                if (trackChanged || !state.playing || now - lastSavedAtMs >= 5_000L) {
-                    lastSavedTrackId = state.track.id
-                    lastSavedAtMs = now
-                    savePlaybackSnapshot(state, fraction)
-                }
             }
         }
         if (transport != null && !simulatedFixture) viewModelScope.launch {
@@ -1903,10 +1642,9 @@ class MusicModel @JvmOverloads constructor(
                         library.prunePlayEvents()
                     }
                 }
-                if (listeningHistoryEnabledAtStart && !listeningSessionUsedNonYoutubeAudio &&
-                    ytmSession?.signedIn?.value == true &&
-                    listeningAccountScope == ytmSession?.cacheScope) {
-                    syncController.enqueueHistory(outcome)
+                val auth = listeningAuthorization
+                if (listeningHistoryEnabledAtStart && !listeningSessionUsedNonYoutubeAudio && auth != null) {
+                    syncController.enqueueHistory(outcome, auth)
                 }
             }
 
@@ -1922,7 +1660,7 @@ class MusicModel @JvmOverloads constructor(
                 if (key != listeningSession.entryId) {
                     flushActiveSession(now)
                     listeningSession.begin(key, state.track, now, _privateSession.value)
-                    listeningAccountScope = ytmSession?.cacheScope
+                    listeningAuthorization = ytmSession?.syncAuthorization()
                     listeningHistoryEnabledAtStart = _syncHistoryEnabled.value
                     listeningSessionUsedNonYoutubeAudio = activeAudioTrackId == state.track.id &&
                         activeAudioProvider != null && activeAudioProvider != AudioSourceId.YouTubeMusic
@@ -1935,11 +1673,19 @@ class MusicModel @JvmOverloads constructor(
 
     init {
         // Rotate the model's remote state before any owner can observe the new session scope.
-        ytmSession?.onScopeChanged = { invalidateRemoteSession() }
+        ytmSession?.onScopeChanged = {
+            listeningSession.onPrivateModeChanged(true)
+            when (val eng = engine) {
+                is TransportPlaybackEngine -> eng.resetForAccountChange()
+                is SimulatedPlaybackEngine -> eng.resetForAccountChange()
+            }
+            setPlayingFrom(null)
+            invalidateRemoteSession()
+        }
         // Keep the encrypted session read off the construction/UI path. Until it resolves the model
         // is anonymous, so no private request can be made with a stale or wrong cookie.
-        ytmSession?.let { session ->
-            viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) { session.loadDeferred() }
+        viewModelScope.launch {
+            ytmSession?.loadDeferred()
         }
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) { offlineDownloads.ensureLoaded() }
     }
@@ -1971,19 +1717,20 @@ class MusicModel @JvmOverloads constructor(
             return
         }
         val willSave = id !in saved.value
+        val auth = ytmSession?.syncAuthorization()
         viewModelScope.launch {
             library.toggleFavorite(LibraryFavorite(id, track?.librarySnapshot()))
-            if (realPlayback && ytmSession?.signedIn?.value == true) {
+            if (realPlayback && auth != null) {
                 when {
                     id.startsWith("album:") -> {
                         val remote = remoteId ?: id.removePrefix("album:").takeIf {
                             it.startsWith("MPRE") || it.startsWith("OLAK5uy_")
                         }
-                        if (remote != null) syncController.enqueueAlbum(remote, willSave)
+                        if (remote != null) syncController.enqueueAlbum(remote, willSave, auth)
                     }
                     id.startsWith("artist:") -> {
                         val remote = remoteId ?: id.removePrefix("artist:").takeIf { it.startsWith("UC") }
-                        if (remote != null) syncController.enqueueArtist(remote, willSave)
+                        if (remote != null) syncController.enqueueArtist(remote, willSave, auth)
                     }
                 }
             }
@@ -2032,11 +1779,12 @@ class MusicModel @JvmOverloads constructor(
         }
     }
 
-    fun createPlaylist(name: String, track: Track) {
-        if (name.isBlank()) return
+    fun createPlaylist(name: String, track: Track) = createPlaylist(name, listOf(track))
+
+    fun createPlaylist(name: String, tracks: List<Track>) {
+        if (name.isBlank() || tracks.isEmpty()) return
         viewModelScope.launch {
-            val id = library.insertPlaylist(LocalPlaylist(name = name.trim()))
-            library.addEntry(LocalPlaylistEntry(playlistId = id, snapshot = track.librarySnapshot()))
+            val id = library.createPlaylistWithTracks(name.trim(), tracks.map { it.librarySnapshot() })
             if (_syncAutoEnabled.value && ytmSession?.signedIn?.value == true) {
                 syncController.ensureLocalPlaylistLinked(id)
             }
@@ -2046,12 +1794,13 @@ class MusicModel @JvmOverloads constructor(
     // SponsorBlock: fetch privacy-preserving segment hashes for the current YouTube track and skip them.
     // The user's own seek starts a 1.5 s cooldown so a deliberate scrub back is not immediately skipped again.
     init {
-        if (transport != null && !simulatedFixture) {
+        val sponsorTransport = transport
+        if (sponsorTransport != null && !simulatedFixture) {
             SponsorSkipCoordinator(
                 enabled = _sponsorBlockEnabled,
                 playback = playback,
-                positionMs = { transport.positionMs },
-                seekTo = { transport.seekTo(it) },
+                positionMs = { sponsorTransport.positionMs },
+                seekTo = { sponsorTransport.seekTo(it) },
                 controller = sponsorSkipController
             ).start(viewModelScope)
         }
@@ -2076,21 +1825,103 @@ class MusicModel @JvmOverloads constructor(
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UserTasteProfile.compute(emptyList()))
 
-    internal fun startSmartRadio(seeds: List<Track>, mode: RadioGenerator.RadioMode, sourceLabel: String) {
-        val yt = youtube ?: return
+    private val _rcLabStatus = MutableStateFlow("")
+    internal val rcLabStatus = _rcLabStatus.asStateFlow()
+
+    init {
+        if (runtime != null) {
+            runtime.updatePrivateSession(_privateSession.value)
+            viewModelScope.launch {
+                combine(dislikedTrackIds, sessionEarlySkippedIds) { disliked, skipped -> disliked to skipped }
+                    .collect { (disliked, skipped) -> runtime.updateAutoplayFilters(disliked, skipped) }
+            }
+        }
+    }
+    private var rcLabJob: Job? = null
+
+    private fun rcLabText(id: Int, vararg args: Any): String =
+        AppLanguages.wrap(getApplication<Application>()).getString(id, *args)
+
+    internal fun startRcAudioSample() {
+        if (!BuildConfig.RC_PRIVATE) return
+        fun eligible(): Boolean = crossfadeSeconds.value == 0 && !normalizeLoudness.value &&
+            !skipSilence.value && equalizerPreset.value == EqualizerPreset.Off &&
+            !playback.value.shuffled && playback.value.repeat == RepeatMode.Off
+        if (!eligible()) {
+            _rcLabStatus.value = rcLabText(R.string.rc_lab_dsp)
+            return
+        }
+        rcLabJob?.cancel()
+        val selection = rcSelectionIdentity()
+        rcLabJob = viewModelScope.launch {
+            val app = getApplication<Application>()
+            val fixtures = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { rcLocalAudioFixtures(app) }.getOrNull()
+            }
+            when {
+                fixtures == null -> _rcLabStatus.value = rcLabText(R.string.rc_lab_error)
+                selection != rcSelectionIdentity() || !eligible() ->
+                    _rcLabStatus.value = rcLabText(R.string.rc_lab_changed)
+                else -> {
+                    QaLocalTimeline.install(app, fixtures.first)
+                    playFrom(PlayingFrom(rcLabText(R.string.rc_lab_title)), fixtures.second, fixtures.second.first())
+                    _rcLabStatus.value = rcLabText(R.string.rc_lab_wait)
+                }
+            }
+        }
+    }
+
+    internal fun startRcDiscoverySample() {
+        if (!BuildConfig.RC_PRIVATE) return
+        val current = playback.value
+        val seed = current.queue.getOrNull(current.index)
+        if (seed == null || !seed.id.startsWith(YTM_PREFIX) || seed.isPodcast || !seed.available || offlineOnlyMode.value) {
+            _rcLabStatus.value = rcLabText(R.string.rc_lab_seed)
+            return
+        }
+        _rcLabStatus.value = rcLabText(R.string.rc_lab_generating)
+        startSmartRadio(listOf(seed), RadioGenerator.RadioMode.Discovery, rcLabText(R.string.rc_lab_discovery),
+            recordingNovelty = true, onComplete = { count ->
+                _rcLabStatus.value = if (count > 0) rcLabText(R.string.rc_lab_count, count)
+                    else rcLabText(R.string.rc_lab_empty)
+            })
+    }
+
+    private fun rcSelectionIdentity(): Triple<Long, List<String>, Int> = playback.value.let {
+        Triple(it.queueGeneration, it.entryIds, it.index)
+    }
+
+    internal fun startSmartRadio(
+        seeds: List<Track>, mode: RadioGenerator.RadioMode, sourceLabel: String,
+        recordingNovelty: Boolean = false, onComplete: ((Int) -> Unit)? = null
+    ) {
+        val yt = youtube ?: run { onComplete?.invoke(0); return }
+        val selected = rcSelectionIdentity()
         viewModelScope.launch {
+            val seen = if (recordingNovelty) {
+                UserTasteProfile.compute(library.observePlayEvents(10_000).first(),
+                    dislikedTrackIds = dislikedTrackIds.value,
+                    currentHourBucket = hourBucketAt(System.currentTimeMillis()))
+            } else listeningInsights.value
             val generated = RadioGenerator.generate(
                 seeds = seeds,
                 mode = mode,
                 youtube = yt,
-                insights = listeningInsights.value,
+                insights = seen,
                 existingQueue = playback.value.queue,
-                dislikedIds = dislikedTrackIds.value
+                dislikedIds = dislikedTrackIds.value,
+                earlySkippedIds = sessionEarlySkippedIds.value,
+                excludedArtistKeys = excludedArtistKeys.value,
+                recordingNoveltyOptIn = recordingNovelty
             )
-            if (generated.isNotEmpty()) {
-                _playingFrom.value = PlayingFrom(sourceLabel)
-                play(generated, generated.first())
+            if (recordingNovelty && selected != rcSelectionIdentity()) {
+                onComplete?.invoke(0)
+                return@launch
             }
+            if (generated.isNotEmpty()) {
+                playFrom(PlayingFrom(sourceLabel), generated, generated.first())
+            }
+            onComplete?.invoke(generated.size)
         }
     }
 
@@ -2173,7 +2004,7 @@ class MusicModel @JvmOverloads constructor(
     ): List<Track> {
         val total = payload.tracks.size
         val matched = mutableListOf<Track>()
-        val source = ytm
+        val source = playbackResolver.ytm
         payload.tracks.forEachIndexed { index, ref ->
             val found = if (source != null) {
                 val matchQuery = TrackMatchingEngine.MatchQuery(title = ref.title, artist = ref.artist)

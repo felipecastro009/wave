@@ -7,4 +7,6 @@
     <string name="ytm_sign_out">Cerrar sesión</string>
     <string name="ytm_signed_in">Sesión activa en este dispositivo</string>
     <string name="ytm_signed_out">Modo anónimo</string>
+    <string name="account_logout_title">¿Cerrar sesión en YouTube Music?</string>
+    <string name="account_logout_body">Wave dejará de sincronizar esta cuenta en este dispositivo. Puedes volver a iniciar sesión.</string>
 </resources>

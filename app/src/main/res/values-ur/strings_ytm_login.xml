@@ -7,4 +7,6 @@
     <string name="ytm_sign_out">سائن آؤٹ کریں</string>
     <string name="ytm_signed_in">اس آلے پر سیشن فعال ہے</string>
     <string name="ytm_signed_out">گمنام موڈ</string>
+    <string name="account_logout_title">کیا YouTube Music سے سائن آؤٹ کریں؟</string>
+    <string name="account_logout_body">Wave اس آلے پر اس اکاؤنٹ کی مطابقت پذیری روک دے گا۔ آپ دوبارہ سائن ان کر سکتے ہیں۔</string>
 </resources>

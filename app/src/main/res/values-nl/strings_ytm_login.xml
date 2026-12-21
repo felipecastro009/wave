@@ -7,4 +7,6 @@
     <string name="ytm_sign_out">Uitloggen</string>
     <string name="ytm_signed_in">Sessie actief op dit apparaat</string>
     <string name="ytm_signed_out">Anonieme modus</string>
+    <string name="account_logout_title">Uitloggen bij YouTube Music?</string>
+    <string name="account_logout_body">Wave stopt met het synchroniseren van dit account op dit apparaat. Je kunt opnieuw inloggen.</string>
 </resources>

@@ -18,6 +18,7 @@ class AudioSourceSettingsTest {
                     AudioSourceId.Downloads,
                     AudioSourceId.LocalFiles,
                     AudioSourceId.YouTubeMusic,
+                    AudioSourceId.Qobuz,
                     AudioSourceId.MuzoData
                 ),
                 store.settings.value.order
@@ -30,6 +31,7 @@ class AudioSourceSettingsTest {
             store.setShowQualityInfo(false)
             assertTrue(store.setEnabled(AudioSourceId.Downloads, false))
             assertTrue(store.setEnabled(AudioSourceId.LocalFiles, false))
+            assertTrue(store.setEnabled(AudioSourceId.Qobuz, false))
             assertFalse(store.setEnabled(AudioSourceId.YouTubeMusic, false))
 
             val reopened = AudioSourceSettingsStore(context, prefsName)
@@ -39,6 +41,7 @@ class AudioSourceSettingsTest {
                     AudioSourceId.YouTubeMusic,
                     AudioSourceId.LocalFiles,
                     AudioSourceId.Downloads,
+                    AudioSourceId.Qobuz,
                     AudioSourceId.MuzoData
                 ),
                 persisted.order

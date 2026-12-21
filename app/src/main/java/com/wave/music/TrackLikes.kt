@@ -168,7 +168,7 @@ internal class TrackLikesManager(
                             return@withLock
                         }
                     }
-                    if (_pending.value[key] != target) return@withLock
+                    if (_pending.value[key] != target || generation != accountGeneration()) return@withLock
                     if (remoteCapable && accountActive() && remoteNow != target) {
                         val ok = try {
                             rateRemote(track, target)
@@ -190,7 +190,7 @@ internal class TrackLikesManager(
                             return@withLock
                         }
                         setRemoteLiked(track, target)
-                        if (_pending.value[key] != target) return@withLock
+                        if (_pending.value[key] != target || generation != accountGeneration()) return@withLock
                     }
                     if (_pending.value[key] == target) _pending.update { it - key }
                 } finally {

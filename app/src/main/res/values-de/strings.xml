@@ -1,4 +1,34 @@
 <resources>
+    <string name="ai_status_configure">Set up</string>
+    <string name="ai_status_configured">Configured</string>
+    <string name="audio_sources_badge_requires_key">Requires key</string>
+    <string name="badge_live">Live</string>
+    <string name="badge_mix">Mix</string>
+    <string name="dock_tap_retry">Zum Wiederholen tippen</string>
+    <string name="insights_clear_history_confirm">Delete history</string>
+    <string name="insights_clear_history_message">This removes local listening history, your taste profile and insights. This can’t be undone.</string>
+    <string name="insights_clear_history_title">Delete listening history?</string>
+    <string name="insights_explore_music">Explore music</string>
+    <string name="library_bring_collection_body">Sign in to sync your playlists or create a local playlist on this device.</string>
+    <string name="library_bring_collection_title">Bring your collection to Wave</string>
+    <string name="library_connect_account">Connect account</string>
+    <string name="library_create_local">Create local</string>
+    <string name="library_local_formats">FLAC · OPUS · MP3</string>
+    <string name="paste_link">Paste link</string>
+    <string name="player_sound_pill">Sound</string>
+    <string name="queue_save_playlist">Save as playlist</string>
+    <string name="queue_save_playlist_title">Save queue as playlist</string>
+    <string name="queue_up_next_title">Up next</string>
+    <string name="read_more">Read more</string>
+    <string name="search_genres_title">Genres</string>
+    <string name="search_moods_title">Moods</string>
+    <string name="settings_dynamic_colors">Dynamic colors</string>
+    <string name="settings_dynamic_colors_desc">Extract a palette from the cover across the app</string>
+    <string name="state_offline_body">Connect to the internet or listen to your downloads.</string>
+    <string name="state_offline_title">You’re offline</string>
+    <string name="state_open_downloads">Open Downloads</string>
+    <string name="state_skip">Skip</string>
+    <string name="state_track_unavailable_body">This track can’t be played right now.</string>
     <string name="nav_home">Start</string>
     <string name="nav_search">Suchen</string>
     <string name="nav_library">Mediathek</string>
@@ -216,10 +246,10 @@
     <string name="onboarding_feat_home_desc">Sortiere oder blende Bereiche aus und behalte deine Radios fest an ihrem Platz.</string>
     <string name="onboarding_feat_podcasts_title">Podcasts, Warteschlange &amp; lokale Playlists</string>
     <string name="onboarding_feat_podcasts_desc">Höre Folgen genau dort weiter, wo du pausiert hast, passe das Tempo an und ordne deine Mediathek.</string>
-    <string name="onboarding_eyebrow_setup">02 · ERSTE EINSTELLUNGEN</string>
+    <string name="onboarding_eyebrow_setup">ERSTE EINSTELLUNGEN</string>
     <string name="onboarding_setup_title">Mach die App zu deiner.</string>
     <string name="onboarding_setup_body">Wähle jetzt dein Design und deine Sprache. Du kannst beides jederzeit in den Einstellungen ändern.</string>
-    <string name="onboarding_eyebrow_account">03 · YOUTUBE-MUSIC-KONTO</string>
+    <string name="onboarding_eyebrow_account">YOUTUBE-MUSIC-KONTO</string>
     <string name="onboarding_account_title">Verbinde dein Google-Konto.</string>
     <string name="onboarding_account_body">Melde dich an, um Playlists, Lieblingssongs, Verlauf, persönliche Radios und Podcasts aus YouTube Music zu synchronisieren. Optional — die Nutzung geht auch ohne Konto.</string>
     <string name="onboarding_connect_google">Google-Konto verbinden</string>
@@ -337,8 +367,8 @@
     <string name="done">Fertig</string>
     <string name="offline_download_all">Alle offline herunterladen</string>
     <string name="offline_all_downloaded">Alle Titel offline verfügbar</string>
-    <string name="settings_crossfade">Crossfade</string>
-    <string name="settings_crossfade_desc">Sanfter Lautstärkeübergang zwischen Titeln</string>
+    <string name="settings_crossfade">Lautstärkeübergang</string>
+    <string name="settings_crossfade_desc">Am Ende eines Titels wird der Ton leiser, am Anfang des nächsten lauter.</string>
     <string name="settings_offline_only">Offline-Modus</string>
     <string name="settings_offline_only_desc">Nur heruntergeladene Titel ohne Datenverbrauch abspielen</string>
     <string name="library_offline_only_banner">Offline-Modus aktiv · Nur heruntergeladene Titel werden abgespielt</string>
@@ -451,6 +481,7 @@
     <string name="sync_status_waiting">Warten auf Verbindung</string>
     <string name="sync_status_pending">Ausstehende Änderungen</string>
     <string name="sync_status_expired">Sitzung abgelaufen</string>
+    <string name="sync_status_reauth_required">Zum Synchronisieren erneut anmelden</string>
     <string name="sync_status_partial">Teilweiser Misserfolg</string>
     <string name="sync_status_conflict">Konflikt erkannt</string>
     <string name="sync_now">Jetzt synchronisieren</string>
@@ -504,7 +535,7 @@
     <string name="sync_preview_ready_title">Ihre Bibliothek ist zur Synchronisierung bereit</string>
     <string name="sync_preview_activate">Synchronisierung aktivieren</string>
     <string name="sync_preview_keep_local">Halten Sie die Bibliothek lokal</string>
-    <string name="onboarding_eyebrow_sync">04 · BIBLIOTHEKSSYNC</string>
+    <string name="onboarding_eyebrow_sync">BIBLIOTHEKSSYNC</string>
     <string name="onboarding_sync_title">Synchronisieren Sie Ihre Bibliothek</string>
     <string name="onboarding_sync_body">Halten Sie Ihre Songs, Playlists, Alben und Künstler zwischen Wave und YouTube Music auf dem neuesten Stand.</string>
     <string name="onboarding_sync_auto">Automatische Synchronisierung</string>
@@ -660,4 +691,59 @@
     <string name="audio_info_reason">Anlass</string>
     <string name="audio_reason_no_lossless">In den konsultierten Quellen wurde keine verlustfreie Version gefunden.</string>
     <string name="audio_reason_provider">Eine Quelle ist ausgefallen oder hat einen Zugriffsfehler zurückgegeben.</string>
+    <string name="audio_info_source_only">Eingangsformat. Die tatsächliche Audioausgabe wurde nicht geprüft.</string>
+    <item type="string" name="onboarding_save_preferences">@string/scrobbling_save</item>
+    <string name="catalog_notice_offline">Du bist offline</string>
+    <string name="catalog_notice_offline_mode">Der Offline-Modus ist aktiviert</string>
+    <string name="catalog_notice_podcast_empty">Noch keine Sendungen vorhanden</string>
+    <string name="catalog_notice_podcast_error">Sendungen konnten nicht geladen werden</string>
+    <string name="catalog_notice_podcast_offline">Stelle eine Verbindung her, um neue Sendungen zu laden. Gespeicherte Folgen können hier weiterhin erscheinen.</string>
+    <string name="catalog_notice_podcast_retry">Versuche gleich noch einmal, den Podcast-Feed zu laden.</string>
+    <string name="catalog_notice_search_error">Suche vorübergehend nicht verfügbar</string>
+    <string name="catalog_notice_search_offline">Stelle eine Verbindung her, um den Onlinekatalog zu durchsuchen. Deine gespeicherte Musik bleibt in der Mediathek.</string>
+    <string name="catalog_notice_search_retry">Online-Ergebnisse konnten nicht geladen werden. Versuche es gleich noch einmal.</string>
+    <string name="rc_continue_without_sync">Ohne Synchronisierung fortfahren</string>
+    <string name="rc_lab_a">Lokale Hörprobe A</string>
+    <string name="rc_lab_album">Lokale RC1-Hörproben</string>
+    <string name="rc_lab_b">Lokale Hörprobe B</string>
+    <string name="rc_lab_changed">Die Auswahl oder die Einstellungen haben sich geändert. Tippe, um neu zu starten.</string>
+    <string name="rc_lab_count">RC1-Entdeckerradio. Anzahl der Titel: %1$d.</string>
+    <string name="rc_lab_discovery">RC1-Entdeckungen</string>
+    <string name="rc_lab_dsp">Schalte Überblenden, Equalizer, Normalisierung, Überspringen von Stille, Zufallswiedergabe und Wiederholung aus.</string>
+    <string name="rc_lab_empty">Keine Titel gefunden. Versuche es mit einem anderen Interpreten.</string>
+    <string name="rc_lab_error">Die lokalen Hörproben konnten nicht vorbereitet werden.</string>
+    <string name="rc_lab_generating">RC1-Entdeckerradio wird ohne Gemini erstellt…</string>
+    <string name="rc_lab_local">Zwei lokale Hörproben abspielen</string>
+    <string name="rc_lab_radio">RC1-Entdeckerradio erstellen</string>
+    <string name="rc_lab_seed">Spiele zuerst online einen Titel aus YouTube Music ab, um das Radio zu erstellen.</string>
+    <string name="rc_lab_title">RC1-Labor</string>
+    <string name="rc_lab_wait">Lokale Hörproben A → B: Lass die erste bis zum Ende laufen, ohne die Bedienelemente anzutippen.</string>
+    <string name="rc_leave_unchanged">Ohne Änderungen verlassen</string>
+    <plurals name="library_item_count">
+        <item quantity="one">%d Eintrag</item>
+        <item quantity="other">%d Einträge</item>
+    </plurals>
+    <string name="playback_interrupted">Wiedergabe unterbrochen</string>
+    <string name="queue_no_upcoming">Keine weiteren Titel in der Warteschlange</string>
+    <string name="insights_no_history_in_period">Für diesen Zeitraum gibt es keinen Hörverlauf.</string>
+    <string name="library_downloads_empty_hint">Öffne online das Menü eines Titels, der sich herunterladen lässt, und wähle %1$s.</string>
+
+    <string name="settings_account">Konto</string>
+    <string name="settings_privacy">Privatsphäre</string>
+    <string name="settings_sync_backup">Sync &amp; Backup</string>
+    <string name="sync_backup_local_title">Lokales Backup (funktioniert auch ohne Konto)</string>
+    <string name="library_new">Neu</string>
+    <plurals name="library_downloads_summary">
+        <item quantity="one">%1$d Titel · %2$s offline</item>
+        <item quantity="many">%1$d Titel · %2$s offline</item>
+        <item quantity="other">%1$d Titel · %2$s offline</item>
+    </plurals>
+    <plurals name="library_liked_count">
+        <item quantity="one">Angepinnt · %1$d Titel</item>
+        <item quantity="many">Angepinnt · %1$d Titel</item>
+        <item quantity="other">Angepinnt · %1$d Titel</item>
+    </plurals>
+    <string name="podcasts_discover">Entdecken</string>
+    <string name="podcasts_details">Details</string>
+    <string name="podcasts_more_in_progress">%1$d weitere in Arbeit</string>
 </resources>

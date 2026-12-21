@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -174,20 +175,35 @@ internal fun AudioSourcesScreen(
                 )
             }
             item("quality") {
-                SettingsSection(stringResource(R.string.audio_sources_quality), index = "01") {
+                SettingsSection(stringResource(R.string.audio_sources_quality)) {
                     Column(Modifier.padding(vertical = 6.dp)) {
-                        FlowRow(
-                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)
+                                .clip(CircleShape).background(Neutral.surfaceMid).padding(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             PlaybackQualityPreference.entries.forEach { option ->
-                                WaveChip(
-                                    label = stringResource(qualityLabelRes(option)),
-                                    selected = quality == option,
-                                    onClick = { model.setPlaybackQualityPreference(option) },
-                                    labelWrap = true
-                                )
+                                val selected = quality == option
+                                Box(
+                                    Modifier.weight(1f).heightIn(min = 48.dp)
+                                        .clip(CircleShape)
+                                        .background(if (selected) Neutral.accent else Color.Transparent)
+                                        .clickable(role = androidx.compose.ui.semantics.Role.RadioButton) {
+                                            model.setPlaybackQualityPreference(option)
+                                        }
+                                        .padding(horizontal = 6.dp, vertical = 6.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        stringResource(qualityLabelRes(option)),
+                                        color = if (selected) Neutral.onAccent else Neutral.inkSecondary,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                        maxLines = 2,
+                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
                         }
                         Text(
@@ -200,7 +216,7 @@ internal fun AudioSourcesScreen(
                 }
             }
             item("order") {
-                SettingsSection(stringResource(R.string.audio_sources_order), index = "02") {
+                SettingsSection(stringResource(R.string.audio_sources_order)) {
                     Column {
                         Text(
                             orderHelp,
@@ -215,7 +231,7 @@ internal fun AudioSourcesScreen(
                                 val reorderLabel = stringResource(R.string.reorder_item, titleForSource(id))
                                 val moveUpLabel = stringResource(R.string.move_up)
                                 val moveDownLabel = stringResource(R.string.move_down)
-                                val hasDetails = id != AudioSourceId.Downloads
+                                val hasDetails = id != AudioSourceId.Downloads && id != AudioSourceId.Qobuz
                                 val openDetails: (() -> Unit)? = when (id) {
                                     AudioSourceId.LocalFiles -> openLocalFiles
                                     AudioSourceId.YouTubeMusic -> openYouTubeMusicSource
@@ -252,6 +268,10 @@ internal fun AudioSourcesScreen(
                                             if (signedIn) R.string.audio_sources_youtube_signed_in
                                             else R.string.audio_sources_youtube_signed_out
                                         )
+                                        summaryAccent = false
+                                    }
+                                    AudioSourceId.Qobuz -> {
+                                        summary = stringResource(R.string.audio_sources_qobuz_desc)
                                         summaryAccent = false
                                     }
                                     AudioSourceId.MuzoData -> {
@@ -386,6 +406,27 @@ internal fun AudioSourcesScreen(
                                                     maxLines = 2,
                                                     overflow = TextOverflow.Ellipsis
                                                 )
+                                                val badgeRes = when (id) {
+                                                    AudioSourceId.Qobuz -> R.string.audio_quality_tier_hires
+                                                    AudioSourceId.MuzoData -> if (!muzoState.configured) R.string.audio_sources_badge_requires_key else null
+                                                    else -> null
+                                                }
+                                                if (badgeRes != null) {
+                                                    val badgeBg = if (id == AudioSourceId.Qobuz) stateSuccessSoft else stateWarningSoft
+                                                    val badgeFg = if (id == AudioSourceId.Qobuz) stateSuccess else stateWarning
+                                                    Box(
+                                                        Modifier.padding(start = 6.dp).clip(CircleShape)
+                                                            .background(badgeBg)
+                                                            .padding(horizontal = 7.dp, vertical = 2.dp)
+                                                    ) {
+                                                        Text(
+                                                            stringResource(badgeRes),
+                                                            color = badgeFg,
+                                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                                            maxLines = 1
+                                                        )
+                                                    }
+                                                }
                                                 if (hasDetails) {
                                                     SettingsChevron(NeutralMuted)
                                                 }
@@ -421,7 +462,7 @@ internal fun AudioSourcesScreen(
                 }
             }
             item("preferences") {
-                SettingsSection(stringResource(R.string.audio_sources_preferences), index = "03") {
+                SettingsSection(stringResource(R.string.audio_sources_preferences)) {
                     Column {
                         AudioPreferenceRow(
                             title = stringResource(R.string.audio_sources_lossless_wifi),
@@ -458,6 +499,7 @@ private fun titleForSource(id: AudioSourceId): String = when (id) {
     AudioSourceId.Downloads -> stringResource(R.string.audio_sources_downloads)
     AudioSourceId.LocalFiles -> stringResource(R.string.local_files_title)
     AudioSourceId.YouTubeMusic -> stringResource(R.string.audio_sources_youtube)
+    AudioSourceId.Qobuz -> stringResource(R.string.audio_sources_qobuz)
     AudioSourceId.MuzoData -> stringResource(R.string.muzo_title)
     else -> id.key
 }
@@ -504,7 +546,7 @@ internal fun AudioInfoDialog(info: AudioStreamInfo, onDismiss: () -> Unit) {
     val tierRes = if (info.resolutionIssue != null) {
         R.string.state_unavailable
     } else when (AudioQualityVerifier.classify(info)) {
-        AudioQualityClass.HiRes -> R.string.audio_quality_tier_hires
+        AudioQualityClass.HiRes -> R.string.audio_quality_tier_lossless
         AudioQualityClass.Lossless -> R.string.audio_quality_tier_lossless
         AudioQualityClass.High -> R.string.audio_quality_tier_high
         AudioQualityClass.Standard -> R.string.audio_quality_tier_standard
@@ -514,6 +556,7 @@ internal fun AudioInfoDialog(info: AudioStreamInfo, onDismiss: () -> Unit) {
         AudioSourceId.Downloads.key -> R.string.audio_sources_downloads
         AudioSourceId.LocalFiles.key -> R.string.local_files_title
         AudioSourceId.YouTubeMusic.key -> R.string.audio_sources_youtube
+        AudioSourceId.Qobuz.key -> R.string.audio_sources_qobuz
         AudioSourceId.MuzoData.key -> R.string.muzo_title
         else -> null
     }
@@ -531,9 +574,16 @@ internal fun AudioInfoDialog(info: AudioStreamInfo, onDismiss: () -> Unit) {
     if (info.bitDepth > 0) fields += stringResource(R.string.audio_info_bit_depth) to "${info.bitDepth}-bit"
     if (info.sampleRateHz > 0) fields += stringResource(R.string.audio_info_sample_rate) to
         String.format(Locale.US, "%.1f kHz", info.sampleRateHz / 1000f).replace(".0", "")
-    if (info.bitrateKbps > 0) fields += stringResource(R.string.audio_info_bitrate) to "${info.bitrateKbps} kbps"
+    if (info.bitrateKbps > 0) fields += stringResource(R.string.audio_info_bitrate) to
+        "${if (info.inputDetected) "" else "~"}${info.bitrateKbps} kbps"
     matchRes?.let { fields += stringResource(R.string.audio_info_match) to stringResource(it) }
     fields += stringResource(R.string.audio_sources_quality) to stringResource(audioPreferenceRes(info.qualityPreference))
+    info.normalizationGain?.let { gain ->
+        val value = if (!info.normalizationRequested) stringResource(R.string.settings_off)
+        else if (gain == 1f) "0 dB"
+        else String.format(currentLocale, "%+.1f dB", 20 * kotlin.math.log10(gain.toDouble()))
+        fields += stringResource(R.string.settings_normalize_volume) to value
+    }
     val reason = info.fallbackReason ?: info.resolutionIssue
     if (reason != null) {
         fields += stringResource(R.string.audio_info_reason) to stringResource(audioReasonRes(reason))
@@ -563,6 +613,7 @@ internal fun AudioInfoDialog(info: AudioStreamInfo, onDismiss: () -> Unit) {
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(stringResource(R.string.audio_info_source_only), style = MaterialTheme.typography.bodySmall)
                 fields.forEach { (label, value) ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(

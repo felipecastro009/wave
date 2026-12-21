@@ -11,7 +11,7 @@ internal class SyncHttpException(
     message: String
 ) : IOException(message)
 
-internal suspend fun InnerTubeClient.accountPages(id: String, cookie: String): List<JsonObject> {
+internal suspend fun InnerTubeClient.accountPages(id: String, cookie: String, syncLease: SyncRequestLease? = null): List<JsonObject> {
     val pages = mutableListOf<JsonObject>()
     val seen = mutableSetOf<String>()
     var token: String? = null
@@ -19,7 +19,7 @@ internal suspend fun InnerTubeClient.accountPages(id: String, cookie: String): L
         val body = buildJsonObject {
             if (token == null) put("browseId", id) else put("continuation", token)
         }
-        val page = post("browse", body, anonymous = false, cookieOverride = cookie)
+        val page = post("browse", body, anonymous = false, cookieOverride = cookie, syncLease = syncLease)
         checkSyncResponse(page)
         if (page["contents"] == null && page["continuationContents"] == null &&
             page.findFirst("appendContinuationItemsAction") == null) throw IOException("Unknown page format")

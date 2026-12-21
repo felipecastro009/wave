@@ -75,6 +75,7 @@ import kotlin.math.roundToInt
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -85,6 +86,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clipToBounds
 import kotlinx.coroutines.CancellationException
@@ -105,6 +107,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -261,8 +264,9 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             val themeMode by music.themeMode.collectAsStateWithLifecycle()
+            val dynamicColorsEnabled by music.dynamicColorsEnabled.collectAsStateWithLifecycle()
             var showLaunchEntrance by remember { mutableStateOf(entranceMode != null) }
-            WaveTheme(themeMode) {
+            WaveTheme(themeMode, dynamicColorsEnabled) {
                 Surface(color = Neutral.surface, contentColor = Neutral.ink) {
                     CompositionLocalProvider(LocalRealPlayback provides music.realPlayback) {
                         Box(Modifier.fillMaxSize()) {
@@ -305,16 +309,16 @@ class MainActivity : ComponentActivity() {
 /** Destinations that live inside the selected tab's catalog navigation graph. */
 private val TAB_SCOPED_FAMILIES = setOf(
     "record", "artist", "popular", "mb-record", "mb-artist", "local-playlist",
-    "ytm-playlist", "ytm-album", "ytm-artist", "ytm-podcast", "podcast-episode",
+    "ytm-playlist", "ytm-album", "ytm-artist", "podcasts", "ytm-podcast", "podcast-episode",
     "track-detail", "personal-mix", "station", "genre"
 )
 
 internal fun tabScopedDestination(destination: String, selectedTab: Int): String =
     if (destination.substringBefore('/') in TAB_SCOPED_FAMILIES) "catalog/$selectedTab/$destination" else destination
 
-private val tabs = listOf(R.string.nav_home, R.string.nav_podcasts, R.string.nav_search, R.string.nav_library)
-private val tabIconsOutlined = listOf(Icons.Outlined.Home, Icons.Outlined.Podcasts, Icons.Outlined.Search, Icons.Outlined.LibraryMusic)
-private val tabIconsSelected = listOf(Icons.Rounded.Home, Icons.Rounded.Podcasts, Icons.Rounded.Search, Icons.Rounded.LibraryMusic)
+private val tabs = listOf(R.string.nav_home, R.string.nav_search, R.string.nav_library)
+private val tabIconsOutlined = listOf(Icons.Outlined.Home, Icons.Outlined.Search, Icons.Outlined.LibraryMusic)
+private val tabIconsSelected = listOf(Icons.Rounded.Home, Icons.Rounded.Search, Icons.Rounded.LibraryMusic)
 
 @Composable
 private fun MusicApp(model: MusicModel, window: Window, fixture: String?, continuityMode: ContinuityMode, debugStartRoute: String? = null) {
@@ -385,6 +389,32 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
     }
     val playerTones = tones(paletteRecord, FloatingTokens.missingArtwork)
     val mediaLoaded = playback.hasStarted || (PlaybackProbe.enabled && track != null)
+    val liveLyricsEnabled by model.liveLyricsNotification.collectAsStateWithLifecycle()
+    LaunchedEffect(liveLyricsEnabled) {
+        PlaybackServiceBridge.liveLyricsEnabled.value = liveLyricsEnabled
+        if (!liveLyricsEnabled) PlaybackServiceBridge.liveLyricLine.value = null
+    }
+    LaunchedEffect(liveLyricsEnabled, track?.id, playback.playing) {
+        if (!liveLyricsEnabled || track == null || track.isPodcast || !playback.playing || !model.realPlayback) {
+            PlaybackServiceBridge.liveLyricLine.value = null
+            return@LaunchedEffect
+        }
+        val fetched = MultiProviderLyrics.fetchBest(track) {
+            if (track.id.startsWith(YTM_PREFIX)) model.youtube?.ytmLyrics(track.id) else null
+        }
+        val synced = (fetched.lyrics as? Lyrics.Synced)?.lines
+        if (synced.isNullOrEmpty()) {
+            PlaybackServiceBridge.liveLyricLine.value = null
+            return@LaunchedEffect
+        }
+        val durationMs = ((model.realDurationSeconds.value.takeIf { it > 0 } ?: track.seconds).takeIf { it > 0 } ?: 180) * 1000L
+        while (true) {
+            val posMs = (model.progress.value * durationMs).toLong()
+            val idx = activeLyricLine(synced, posMs)
+            PlaybackServiceBridge.liveLyricLine.value = synced.getOrNull(idx)?.text
+            kotlinx.coroutines.delay(500L)
+        }
+    }
     // The player's internal queue is an overlay, not a NavHost route; mirror its visibility so the
     // status-bar tone follows the queue's top even for that path.
     var queueOverlayVisible by remember { mutableStateOf(false) }
@@ -413,7 +443,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
     val publishEditorialPhoto: (Boolean) -> Unit = { editorialPhotoVisible = it }
     val isRealDetail = route in listOf("mb-record/{id}", "mb-artist/{id}", "ytm-artist/{id}", "ytm-album/{id}", "ytm-playlist/{id}", "ytm-podcast/{id}", "podcast-episode/{id}", "track-detail/{kind}/{id}", "local-playlist/{id}")
     val isRootTab = route?.startsWith("tab/") == true || route == "settings" || route == "onboarding" ||
-        route == "listening-insights" || route == "local-files" || route == "audio-sources" || route == "muzo-data" || route == "sound-transitions" || route == "youtube-music-source" || route == "scrobbling"
+        route == "listening-insights" || route == "local-files" || route == "download-health" || route == "lyric-phrase-search" || route == "smart-radio" || route == "audio-sources" || route == "muzo-data" || route == "sound-transitions" || route == "youtube-music-source" || route == "scrobbling"
     val fallbackFrame = tones(detailRecord, if (isRealDetail) FloatingTokens.missingArtwork else Neutral)
     val rawFrame = when {
         route == "lyrics" -> playerTones
@@ -427,8 +457,19 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                 if (MotionSystem.reducedMotion()) snap() else tween(frameDuration)
             val frameSurface by animateColorAsState(rawFrame.surface, frameSpec, label = "frame-surface")
             val frameContainer by animateColorAsState(rawFrame.container, frameSpec, label = "frame-container")
+            val frameInk by animateColorAsState(rawFrame.ink, frameSpec, label = "frame-ink")
             val frameAccent by animateColorAsState(rawFrame.accent, frameSpec, label = "frame-accent")
-            Tones(frameSurface, frameContainer, readableOn(frameContainer), frameAccent, readableOn(frameAccent))
+            val frameOnAccent by animateColorAsState(rawFrame.onAccent, frameSpec, label = "frame-on-accent")
+            val frameMid by animateColorAsState(rawFrame.surfaceMid, frameSpec, label = "frame-mid")
+            val frameHigh by animateColorAsState(rawFrame.surfaceHigh, frameSpec, label = "frame-high")
+            val frameSecondary by animateColorAsState(rawFrame.inkSecondary, frameSpec, label = "frame-secondary")
+            val frameMuted by animateColorAsState(rawFrame.inkMuted, frameSpec, label = "frame-muted")
+            val frameAccentSoft by animateColorAsState(rawFrame.accentSoft, frameSpec, label = "frame-accent-soft")
+            val frameAccentText by animateColorAsState(rawFrame.accentText, frameSpec, label = "frame-accent-text")
+            Tones(
+                frameSurface, frameContainer, frameInk, frameAccent, frameOnAccent,
+                frameMid, frameHigh, frameSecondary, frameMuted, frameAccentSoft, frameAccentText
+            )
         }
     val hasDetailContext = detailRecord != null || editorialTones != null
     val density = LocalDensity.current
@@ -502,7 +543,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                     playerMix = artistBarsMixState.value
                 )
                 route == "lyrics" -> frame.container
-                else -> lerp(frame.surface, NeutralDark.surface, p)
+                else -> lerp(frame.surface, playerTones.surface, p)
             }
         }
     }
@@ -510,26 +551,34 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
         route == "listening-insights" || route == "local-files" || route == "audio-sources" || route == "muzo-data" || route == "sound-transitions" || route == "youtube-music-source" || route == "scrobbling"
     val systemInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout)
     val (statusInset, navigationInset) = continuityInsets(systemInsets, lifted)
+    var footerWidth by remember { mutableIntStateOf(0) }
     var footerHeight by remember { mutableIntStateOf(0) }
     val lowerTint = contextualEdge(frame.surface, playerTones.container, mediaLoaded && !hasDetailContext)
     val bottomColorState = remember(pState, lowerTint, playerTones) {
         derivedStateOf { lerp(lowerTint, playerTones.surface, pState.value) }
     }
     val request = FloatingVisibilityRequest(selected, mediaLoaded, imeVisible, pState)
-    // Scrolling down collapses the mini player into a bubble; reversing the direction reopens it.
+    // Restored exact pre-4e3c09c scroll-driven mini-player <-> scalloped bubble controller.
     var miniCollapsed by remember { mutableStateOf(false) }
     var miniReopenInstant by remember { mutableStateOf(false) }
-    // One spring-driven progress (0 = mini player, 1 = bubble); a mid-flight reversal continues from the current value.
     val miniProgress = remember { androidx.compose.animation.core.Animatable(0f) }
-    val miniHeightPx = remember { mutableIntStateOf(with(density) { (FloatingTokens.miniInset + FloatingTokens.miniArtworkSize + 34.dp).roundToPx() }) }
+    val miniHeightPx = remember(density) { mutableIntStateOf(with(density) { FloatingTokens.miniInitialHeight.roundToPx() }) }
     val navigationHeightPx = remember { mutableIntStateOf(0) }
     val navigationWidthPx = remember { mutableIntStateOf(0) }
     val latestP by rememberUpdatedState(pState)
+    var compactFooter by remember { mutableStateOf(false) }
     LaunchedEffect(miniCollapsed) {
         val target = if (miniCollapsed) 1f else 0f
         if (MotionSystem.reducedMotion() || miniReopenInstant || latestP.value > 0f) miniProgress.snapTo(target)
-        else if (miniCollapsed) miniProgress.animateTo(1f, tween((MiniMorphDurationMs * (1f - miniProgress.value)).toInt().coerceAtLeast(1), easing = LinearEasing))
-        else miniProgress.animateTo(0f, tween((MiniReopenDurationMs * miniProgress.value).toInt().coerceAtLeast(1), easing = MiniReopenEasing))
+        else if (miniCollapsed) miniProgress.animateTo(
+            1f,
+            tween((MiniMorphDurationMs * (1f - miniProgress.value)).toInt().coerceAtLeast(1), easing = LinearEasing)
+        )
+        else miniProgress.animateTo(
+            0f,
+            tween((MiniReopenDurationMs * miniProgress.value).toInt().coerceAtLeast(1), easing = MiniReopenEasing)
+        )
+        compactFooter = miniCollapsed
     }
     val touchExploration = rememberTouchExploration()
     val collapseEnabledProvider = rememberUpdatedState {
@@ -559,21 +608,16 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
     }
     AppScaffold(window, topColorState, bottomColorState, liftVertical = lifted, request = request) { floating ->
         val footerExpected = floating.hasFooter
-        val collapsedFooterHeight = if (navigationHeightPx.intValue > 0) {
-            with(density) { navigationHeightPx.intValue.toDp() } + navigationInset
-        } else {
-            with(density) { footerHeight.toDp() }
-        }
-        val targetFooterPadding = when {
+        // Only change list insets at rest. Mid-gesture reversals keep the last settled inset.
+        val bottomVeilHeight = when {
             !footerExpected -> 0.dp
-            miniCollapsed && floating.miniPlayer -> collapsedFooterHeight
+            compactFooter && floating.miniPlayer -> {
+                val nav = with(density) { navigationHeightPx.intValue.toDp() } + 12.dp
+                if (miniBubblePlacement(with(density) { footerWidth.toDp() }, density.fontScale) == MiniBubblePlacement.BesideNavigation)
+                    nav else nav + MiniBubbleSize + MiniSlotGap
+            }
             else -> with(density) { footerHeight.toDp() }
         }
-        val footerPadding by animateDpAsState(
-            targetValue = targetFooterPadding,
-            animationSpec = if (MotionSystem.reducedMotion()) snap() else tween(220, easing = MotionSystem.easeOut),
-            label = "footer-padding"
-        )
         val protectionProvider = remember(floating.navigationOpacity) {
             { floating.navigationOpacity.value }
         }
@@ -585,20 +629,22 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
         }
         val continuity = SurfaceContinuity(
             continuityModeForFrame, statusInset, navigationInset,
-            footerPadding, frame.surface, lowerTint, hero = artistHero, keyboard = imeVisible,
+            bottomVeilHeight, frame.surface, lowerTint, hero = artistHero, keyboard = imeVisible,
             miniPlayer = floating.miniPlayer,
             floatingProtection = 1f, glassSupported = supportsFloatingGlass(),
-            floatingProtectionProvider = protectionProvider
+            floatingProtectionProvider = protectionProvider,
+            bottomVeilHeight = bottomVeilHeight
         )
         CompositionLocalProvider(
             LocalSurfaceContinuity provides continuity,
             LocalDecorativeMotionAllowed provides decorativeMotionAllowed
         ) {
-        BoxWithConstraints(Modifier.fillMaxSize().clipToBounds().nestedScroll(miniScrollConnection)) {
+        BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
+            val layoutWidth = maxWidth
             val viewport = with(density) { Size(maxWidth.toPx(), maxHeight.toPx()) }
             val playerArtDecodePx = remember { artworkRequestSize(viewport.width) }
-            val layoutWidth = maxWidth
             val travel = (viewport.height * .78f).coerceAtLeast(1f)
+            val playerReducedMotion = MotionSystem.reducedMotion()
             var rootOffset by remember { mutableStateOf(Offset.Zero) }
             var miniPrimary by remember { mutableStateOf<Rect?>(null) }
             var expandedPrimary by remember { mutableStateOf<Rect?>(null) }
@@ -673,28 +719,57 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                 }
             }
             val artworkSharedState = remember(pState) {
-                derivedStateOf { pState.value > 0f && pState.value < 1f && miniCover != null && fullCover != null }
+                derivedStateOf {
+                    playerArtworkOwner(pState.value, hasMiniCover = miniCover != null) == PlayerArtworkOwner.Shared
+                }
             }
+            val dockContext = if (isRootTab) Neutral else frame
+            val navContext = unifiedDockNavigationContext(dockContext, playerTones, isRootTab, floating.miniPlayer)
+            val dockSurface = unifiedDockSurface(dockContext, playerTones, isRootTab, floating.miniPlayer)
+            val controlBase = lerp(dockSurface, dockContext.ink, if (dockContext.surface.luminance() > .5f) .06f else .10f)
+            val miniTones = Tones(
+                surface = dockSurface,
+                container = controlBase,
+                ink = dockContext.ink,
+                accent = playerTones.accent,
+                onAccent = playerTones.onAccent,
+                surfaceMid = dockContext.surfaceMid,
+                surfaceHigh = dockContext.surfaceHigh,
+                inkSecondary = dockContext.inkSecondary,
+                inkMuted = dockContext.inkMuted,
+                accentSoft = dockContext.accentSoft,
+                accentText = dockContext.accentText
+            )
             val sharedControl = false
             val emphasizedEnter = remember { CubicBezierEasing(0.23f, 1f, 0.32f, 1f) }
             val emphasizedExit = remember { CubicBezierEasing(0.23f, 1f, 0.32f, 1f) }
             val targetAccent = remember(playerTones, mediaLoaded, isAppLightTheme) { screenAccent(playerTones, mediaLoaded) }
             val screenAccentColor by animateColorAsState(targetAccent, MotionSystem.tweenSpec(MotionSystem.color), label = "acento da tela")
-            Box(Modifier.fillMaxSize().onGloballyPositioned { rootOffset = it.positionInRoot() }) {
+            val screenTones = remember(screenAccentColor, isAppLightTheme, isHighContrast) {
+                screenTonesFor(Neutral, screenAccentColor)
+            }
+            Box(Modifier.fillMaxSize().nestedScroll(miniScrollConnection).onGloballyPositioned { rootOffset = it.positionInRoot() }) {
                 Box(Modifier.fillMaxSize().then(
                     if (playerContentHidden) Modifier.clearAndSetSemantics { hideFromAccessibility() } else Modifier
                 )) {
                     CompositionLocalProvider(
                         LocalScreenAccent provides screenAccentColor,
+                        LocalScreenTones provides screenTones,
                         LocalEditorialPhoto provides publishEditorialPhoto
                     ) {
-                    SharedTransitionLayout(Modifier.fillMaxSize()) {
+                    SharedTransitionLayout(
+                        Modifier.fillMaxSize().graphicsLayer {
+                            val scale = playerBackdropScale(pState.value, playerReducedMotion)
+                            scaleX = scale
+                            scaleY = scale
+                        }
+                    ) {
                         val transition = this
                         val showOnboardingOnStart = remember {
                             fixture == null && !PlaybackProbe.enabled && !OnboardingPrefs.isCompleted(activity)
                         }
                         fun isOverlayRoute(r: String) = r == "queue" || r == "lyrics"
-                        fun isUtilitySheetRoute(r: String) = r == "settings" || r == "ytm-login" || r == "onboarding" || r == "listening-insights" || r == "local-files" || r == "audio-sources" || r == "muzo-data" || r == "sound-transitions" || r == "youtube-music-source" || r == "scrobbling"
+                        fun isUtilitySheetRoute(r: String) = r == "settings" || r == "ytm-login" || r == "onboarding" || r == "listening-insights" || r == "local-files" || r == "audio-sources" || r == "muzo-data" || r == "sound-transitions" || r == "youtube-music-source" || r == "scrobbling" || r == "smart-radio" || r == "lyric-phrase-search" || r == "download-health" || r.endsWith("/podcasts")
                         NavHost(
                             nav, startDestination = when {
                                 debugStartRoute != null -> debugStartRoute
@@ -952,6 +1027,26 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                             val marketLabel = market.takeIf(String::isNotEmpty)
                                                 ?.let { java.util.Locale.Builder().setRegion(it).build().getDisplayCountry(locale) }
                                             val radioSource = PlayingFrom(stringResource(R.string.radio))
+                                            val offlineOnly by model.offlineOnlyMode.collectAsStateWithLifecycle()
+                                            val downloaded by model.downloaded.collectAsStateWithLifecycle()
+                                            val podcastProgress by model.podcastStore.inProgress.collectAsStateWithLifecycle()
+                                            val currentPlaybackTrack = if (mediaLoaded) playback.queue.getOrNull(playback.index) else null
+                                            val activePodcastResume = remember(
+                                                podcastProgress, currentPlaybackTrack?.id,
+                                                currentPlaybackTrack?.isPodcast, history, offlineOnly, downloaded
+                                            ) {
+                                                val podcastContext = when {
+                                                    currentPlaybackTrack != null -> currentPlaybackTrack.isPodcast
+                                                    else -> history.firstOrNull()?.isPodcast == true
+                                                }
+                                                if (!podcastContext) null
+                                                else podcastEditorialResume(
+                                                    podcastProgress,
+                                                    currentPlaybackTrack?.id,
+                                                    offlineOnly,
+                                                    downloaded
+                                                )
+                                            }
                                             Home(open, { model.play(model.catalog.tracksFor(it)) },
                                                 sections = if (model.realPlayback) listOf(HomeSection.Tracks, HomeSection.Releases, HomeSection.Mixes, HomeSection.Artists)
                                                     else listOf(HomeSection.Recent, HomeSection.Releases, HomeSection.Mixes, HomeSection.Artists),
@@ -1070,7 +1165,13 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                                 hiddenHomeModules = hiddenHomeModules,
                                                 onMoveHomeModule = model::moveHomeModule,
                                                 onToggleHomeModule = model::toggleHomeModule,
-                                                onResetHomeLayout = model::resetHomeLayout)
+                                                onResetHomeLayout = model::resetHomeLayout,
+                                                podcastResume = activePodcastResume,
+                                                onResumePodcast = { ep -> model.play(listOf(ep)) },
+                                                onOpenPodcastEpisode = { ep ->
+                                                    model.detailTracks[ep.id] = ep
+                                                    open("podcast-episode/${android.net.Uri.encode(ep.id)}")
+                                                })
                                             homeSheetTrack?.let { sheetTrack ->
                                                 val sheetTones = tones(sheetTrack.record.takeIf { it.artworkUrl != null })
                                                 TrackActionsSheet(
@@ -1083,12 +1184,14 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                                 )
                                             }
                                         }
-                                        1 -> PodcastsScreen(model, playback, open)
-                                        2 -> Search(model, playback, saved, open)
-                                        3 -> Library(model, playback, saved, open)
+                                        1 -> Search(model, playback, saved, open)
+                                        2 -> Library(model, playback, saved, open)
                                     }
                                 }
                                 }
+                            }
+                            composable("catalog/$tab/podcasts") {
+                                PodcastsScreen(model, playback, open, back = back)
                             }
                             for (kind in listOf("record", "artist")) composable("catalog/$tab/$kind/{id}") { screen ->
                                 val record = model.catalog.records.firstOrNull { it.id == screen.arguments?.getString("id") }
@@ -1216,6 +1319,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                 val session = model.ytmSession
                                 val market by model.market.collectAsStateWithLifecycle()
                                 val themeMode by model.themeMode.collectAsStateWithLifecycle()
+                                val dynamicColorsEnabled by model.dynamicColorsEnabled.collectAsStateWithLifecycle()
                                 val geminiConfigured by model.geminiConfigured.collectAsStateWithLifecycle()
                                 val sponsorBlockEnabled by model.sponsorBlockEnabled.collectAsStateWithLifecycle()
                                 AppLanguages.Settings(
@@ -1228,6 +1332,8 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                     selectMarket = model::setMarket,
                                     themeMode = themeMode,
                                     selectTheme = model::setThemeMode,
+                                    dynamicColorsEnabled = dynamicColorsEnabled,
+                                    setDynamicColorsEnabled = model::setDynamicColorsEnabled,
                                     sponsorBlockEnabled = sponsorBlockEnabled,
                                     setSponsorBlockEnabled = model::setSponsorBlockEnabled,
                                     openListeningInsights = { open("listening-insights") },
@@ -1268,6 +1374,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                     marketChosen = model.marketChosen,
                                     selectMarket = model::setMarket,
                                     onConnectGoogle = { open("ytm-login") },
+                                    revisiting = OnboardingPrefs.isCompleted(activity),
                                     initialAutoSync = initialAutoSync,
                                     initialHistory = initialHistory,
                                     onSaveSyncPreferences = model::setSyncPreferences,
@@ -1282,8 +1389,11 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                 )
                             }
                             composable("ytm-login") { model.ytmSession?.let { YouTubeMusicLogin(it, back) } }
-                            composable("listening-insights") { ListeningInsightsScreen(model, back) }
+                            composable("listening-insights") { ListeningInsightsScreen(model, openExplore = { open("tab/1") }, back = back) }
                             composable("local-files") { LocalFilesScreen(model, back) }
+                            composable("download-health") { DownloadHealthScreen(model, back) }
+                            composable("lyric-phrase-search") { LyricPhraseSearchScreen(model, playback, saved, open, back) }
+                            composable("smart-radio") { SmartRadioScreen(model, playback, back) }
                             composable("audio-sources") { AudioSourcesScreen(
                                 model = model,
                                 back = backTo("settings"),
@@ -1322,102 +1432,119 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                     ) {
                     Column(
                         Modifier.fillMaxWidth().padding(bottom = navigationInset)
-                            // Keeps the content padding steady while the mini player is collapsed, so scrolling never jumps.
-                            .onSizeChanged { if (!miniCollapsed && miniProgress.value == 0f) footerHeight = it.height }
+                            // Keeps content padding steady while collapsed so scrolling never jumps.
+                            .onSizeChanged {
+                                footerWidth = it.width
+                                if (!miniCollapsed && miniProgress.value == 0f) footerHeight = it.height
+                            }
                     ) {
-                    val bubbleBeside = miniBubblePlacement(layoutWidth, density.fontScale) == MiniBubblePlacement.BesideNavigation
-                    val footerDirection = LocalLayoutDirection.current
-                    val openFromBubble = {
-                        miniReopenInstant = true
-                        miniScrollTracker.state = MiniScrollState()
-                        miniCollapsed = false
-                        moveTo(true)
-                    }
-                    Box(Modifier.fillMaxWidth()) {
-                    Column(Modifier.fillMaxWidth()) {
-                    if (floating.miniPlayer) Spacer(Modifier.fillMaxWidth().layout { measurable, constraints ->
-                        val placeable = measurable.measure(Constraints.fixed(constraints.maxWidth, 0))
-                        val height = if (bubbleBeside) {
-                            // Beside navigation keeps the slot constant; avoid reading progress in this
-                            // per-frame layout path so the footer row is not invalidated while scrubbing.
-                            (miniHeightPx.intValue.toFloat() + MiniSlotGap.toPx()).roundToInt()
-                        } else {
-                            miniSlotHeight(miniProgress.value, miniHeightPx.intValue.toFloat(),
-                                8.dp.toPx(), MiniBubbleSize.toPx(), false).roundToInt()
+                        val bubbleBeside = miniBubblePlacement(layoutWidth, density.fontScale) == MiniBubblePlacement.BesideNavigation
+                        val footerDirection = LocalLayoutDirection.current
+                        val openFromBubble = {
+                            miniReopenInstant = true
+                            miniScrollTracker.state = MiniScrollState()
+                            miniCollapsed = false
+                            moveTo(true)
                         }
-                        layout(placeable.width, height) {}
-                    })
-                    val visibleTab = floating.tab ?: lastVisibleTab
-                    ControlsInteractiveHost(floating.controlsInteractive) { interactive ->
-                    val semantics = if (interactive && floating.tab != null) Modifier else
-                        Modifier.clearAndSetSemantics { hideFromAccessibility() }
-                    val reducedFooterMotion = MotionSystem.reducedMotion()
-                    Row(
-                        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
-                            .graphicsLayer {
-                                alpha = floating.navigationOpacity.value
-                                if (!reducedFooterMotion) {
-                                    val navEased = MotionSystem.easeOut.transform(pState.value.coerceIn(0f, 1f))
-                                    translationY = navEased * 40.dp.toPx()
+                        Box(Modifier.fillMaxWidth()) {
+                            Column(Modifier.fillMaxWidth()) {
+                                if (floating.miniPlayer) Spacer(Modifier.fillMaxWidth().layout { measurable, constraints ->
+                                    val placeable = measurable.measure(Constraints.fixed(constraints.maxWidth, 0))
+                                    val height = if (bubbleBeside) {
+                                        (miniHeightPx.intValue.toFloat() + MiniSlotGap.toPx()).roundToInt()
+                                    } else {
+                                        miniSlotHeight(miniProgress.value, miniHeightPx.intValue.toFloat(),
+                                            8.dp.toPx(), MiniBubbleSize.toPx(), false).roundToInt()
+                                    }
+                                    layout(placeable.width, height) {}
+                                })
+                                val visibleTab = floating.tab ?: lastVisibleTab
+                                ControlsInteractiveHost(floating.controlsInteractive) { interactive ->
+                                    val semantics = if (interactive && floating.tab != null) Modifier else
+                                        Modifier.clearAndSetSemantics { hideFromAccessibility() }
+                                    val reducedFooterMotion = MotionSystem.reducedMotion()
+                                    Row(
+                                        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
+                                            .graphicsLayer {
+                                                alpha = floating.navigationOpacity.value * playerMiniChromeAlpha(pState.value)
+                                                if (!reducedFooterMotion) {
+                                                    val navEased = MotionSystem.easeOut.transform(pState.value.coerceIn(0f, 1f))
+                                                    translationY = navEased * 40.dp.toPx()
+                                                }
+                                            }
+                                            .then(semantics)
+                                            .onSizeChanged { navigationHeightPx.intValue = it.height },
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Box(
+                                            Modifier.weight(1f).graphicsLayer {
+                                                if (floating.miniPlayer && bubbleBeside) {
+                                                    translationX = miniNavigationShift(
+                                                        miniProgress.value,
+                                                        MiniBubbleSize.toPx(),
+                                                        MiniBubbleGap.toPx(),
+                                                        beside = true,
+                                                        layoutDirection = footerDirection
+                                                    )
+                                                }
+                                            },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            FloatingNavigation(
+                                                visibleTab, dockContext,
+                                                if (navContext === playerTones) playerTones else null,
+                                                navContext === playerTones,
+                                                enabled = interactive && floating.tab != null,
+                                                modifier = Modifier.onSizeChanged { navigationWidthPx.intValue = it.width }
+                                            ) { tab ->
+                                                if (interactive && floating.tab != null) {
+                                                    if (tab != visibleTab) selectTab(tab)
+                                                    else nav.popBackStack("tab/$tab", inclusive = false)
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
                             }
-                            .then(semantics)
-                            .onSizeChanged { navigationHeightPx.intValue = it.height },
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            Modifier.weight(1f).graphicsLayer {
-                                if (floating.miniPlayer && bubbleBeside) {
-                                    translationX = miniNavigationShift(
-                                        miniProgress.value,
-                                        MiniBubbleSize.toPx(),
-                                        MiniBubbleGap.toPx(),
-                                        beside = true,
-                                        layoutDirection = footerDirection
-                                    )
-                                }
-                            },
-                            contentAlignment = Alignment.Center
-                        ) {
-                        FloatingNavigation(
-                            visibleTab, Neutral,
-                            playerTones,
-                            mediaLoaded,
-                            enabled = interactive && floating.tab != null,
-                            activeLabelCollapse = { if (floating.miniPlayer && bubbleBeside) miniLabelHidden(miniProgress.value) else 0f },
-                            modifier = Modifier.onSizeChanged { navigationWidthPx.intValue = it.width }
-                        ) { tab ->
-                            if (interactive && floating.tab != null) {
-                                if (tab != visibleTab) selectTab(tab)
-                                else nav.popBackStack("tab/$tab", inclusive = false)
+                            if (floating.miniPlayer && playback.queue.isNotEmpty()) {
+                                val ringFraction = model.progress.collectAsStateWithLifecycle()
+                                val navWidthPx = navigationWidthPx.intValue.takeIf { it > 0 }
+                                    ?: with(LocalDensity.current) { 232.dp.roundToPx() }
+                                MiniPlayerMorph(
+                                    progress = miniProgress.asState(),
+                                    collapsed = miniCollapsed,
+                                    beside = bubbleBeside,
+                                    navigationHeight = navigationHeightPx.asIntState(),
+                                    miniHeight = miniHeightPx,
+                                    navigationWidthPx = navWidthPx,
+                                    shell = { shellInteractive ->
+                                        MiniPlayerShell(
+                                            miniProgress.asState(), playback, miniTones,
+                                            ringFraction, openFromBubble, shellInteractive
+                                        )
+                                    },
+                                    cover = { MiniMorphCover(playback, miniTones) },
+                                    ring = { MiniProgressRing(miniTones, ringFraction) },
+                                    mini = { coverHidden ->
+                                        MiniPlayer(
+                                            model = model,
+                                            playback = playback,
+                                            colors = miniTones,
+                                            expand = { moveTo(true) },
+                                            modifier = gesture,
+                                            progress = pState,
+                                            sharedArtwork = artworkSharedState.value || coverHidden,
+                                            panelBounds = { miniBounds = it },
+                                            coverBounds = { miniCover = it },
+                                            titleBounds = { miniTitle = it },
+                                            primaryBounds = { miniPrimary = it },
+                                            sharedPrimary = sharedControl,
+                                            standalonePill = true
+                                        )
+                                    }
+                                )
                             }
                         }
-                        }
-                    }
-                    }
-                    }
-                    if (floating.miniPlayer) {
-                        val ringFraction = model.progress.collectAsStateWithLifecycle()
-                        val navWidthPx = navigationWidthPx.intValue.takeIf { it > 0 }
-                            ?: with(LocalDensity.current) { 240.dp.roundToPx() }
-                        MiniPlayerMorph(
-                            progress = miniProgress.asState(), collapsed = miniCollapsed, beside = bubbleBeside,
-                            navigationHeight = navigationHeightPx.asIntState(), miniHeight = miniHeightPx,
-                            navigationWidthPx = navWidthPx,
-                            shell = { interactive ->
-                                MiniPlayerShell(miniProgress.asState(), playback, playerTones, ringFraction, openFromBubble, interactive)
-                            },
-                            cover = { MiniMorphCover(playback, playerTones) },
-                            ring = { MiniProgressRing(playerTones, ringFraction) },
-                            mini = { coverHidden ->
-                                MiniPlayer(model, playback, playerTones,
-                                    { moveTo(true) }, gesture, pState, artworkSharedState.value || coverHidden,
-                                    { miniBounds = it }, { miniCover = it }, { miniTitle = it },
-                                    { miniPrimary = it }, sharedControl)
-                            }
-                        )
-                    }
-                    }
                     }
                     }
                 }
@@ -1457,8 +1584,10 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                             val p = pState.value
                             val from = miniCover
                             val to = fullCover
-                            if (from != null && to != null) {
-                                val artwork = interpolateBounds(from, to, p)
+                            if (from != null) {
+                                // The full target is measured after the overlay mounts. Hold at the mini bounds
+                                // for that first layout instead of exposing the full-screen cover underneath.
+                                val artwork = interpolateBounds(from, to ?: from, p)
                                 val w = artwork.width.roundToInt().coerceAtLeast(1)
                                 val h = artwork.height.roundToInt().coerceAtLeast(1)
                                 val placeable = measurable.measure(Constraints.fixed(w, h))
@@ -1483,8 +1612,12 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                             val radius = FloatingTokens.miniRadius * (1f - p)
                             drawRoundRect(
                                 brush = Brush.verticalGradient(listOf(
-                                    lerp(FloatingTokens.miniTop(playerTones), playerTones.surface, p),
-                                    lerp(miniPlayerBase(playerTones), playerTones.surface, p)
+                                    lerp(FloatingTokens.miniTop(miniTones), playerTones.surface, p),
+                                    lerp(
+                                        miniPlayerBase(miniTones),
+                                        lerp(playerTones.surface, playerTones.accentSoft, .25f),
+                                        p
+                                    )
                                 )),
                                 topLeft = panel.topLeft,
                                 size = panel.size,
@@ -1501,7 +1634,10 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                 sharedArtLayout
                                     .graphicsLayer {
                                         clip = true
-                                        shape = RoundedCornerShape(FloatingTokens.miniArtworkRadius * (1f - pState.value))
+                                        val p = pState.value
+                                        val radius = FloatingTokens.miniArtworkRadius + (24.dp - FloatingTokens.miniArtworkRadius) * p
+                                        shape = RoundedCornerShape(radius)
+                                        shadowElevation = 12.dp.toPx() * p
                                     }
                                     .then(gesture)
                                     .testTag("player-shared-cover")
@@ -1514,22 +1650,6 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                 ) { (art, url) ->
                                     PlaybackArtwork(art, Modifier.fillMaxSize(), 0.dp, playerTones, url, decodePx = playerArtDecodePx)
                                 }
-                                // The player's fixed bottom melt is suspended while shared; the same
-                                // gradient travels in the art box and grows in from 0 to its full strength.
-                                Box(
-                                    Modifier.fillMaxWidth()
-                                        .fillMaxHeight(0.54f)
-                                        .align(Alignment.BottomCenter)
-                                        .graphicsLayer { alpha = pState.value }
-                                        .background(
-                                            Brush.verticalGradient(
-                                                0f to Color.Transparent,
-                                                0.42f to playerTones.surface.copy(alpha = .46f),
-                                                0.78f to playerTones.surface.copy(alpha = .92f),
-                                                1f to playerTones.surface
-                                            )
-                                        )
-                                )
                             }
                         }
                     }
@@ -1556,11 +1676,15 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                     if (inset > 0.dp) {
                         val scrimHeight = inset + 22.dp
                         val alpha = 1f - artistBarsMixState.value
-                        val scrimBase = Color.Black
+                        val scrimBase = if (isAppLightTheme) {
+                            editorialTones?.surface ?: NeutralLight.surface
+                        } else Color.Black
+                        val topAlpha = if (isAppLightTheme) .66f else .73f
+                        val midAlpha = if (isAppLightTheme) .36f else .56f
                         Box(Modifier.fillMaxWidth().height(scrimHeight).background(
                             Brush.verticalGradient(
-                                0f to scrimBase.copy(alpha = .73f * alpha),
-                                (inset.value / scrimHeight.value) to scrimBase.copy(alpha = .56f * alpha),
+                                0f to scrimBase.copy(alpha = topAlpha * alpha),
+                                (inset.value / scrimHeight.value) to scrimBase.copy(alpha = midAlpha * alpha),
                                 1f to Color.Transparent
                             )
                         ))
@@ -1572,9 +1696,15 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
 }
 }
 
-internal fun artistBarTopColor(photoVisible: Boolean, editorialSurface: Color, playerMix: Float): Color =
-    if (photoVisible && playerMix <= 0f) Color.Black
-    else lerp(editorialSurface, NeutralDark.surface, playerMix)
+internal fun artistBarTopColor(
+    photoVisible: Boolean,
+    editorialSurface: Color,
+    playerMix: Float,
+    light: Boolean = isAppLightTheme
+): Color = when {
+    photoVisible && playerMix <= 0f && !light -> Color.Black
+    else -> lerp(editorialSurface, NeutralDark.surface, playerMix)
+}
 
 internal fun LayoutCoordinates.boundsInRoot(): Rect =
     Rect(positionInRoot(), Size(size.width.toFloat(), size.height.toFloat()))
@@ -1663,8 +1793,462 @@ internal fun FloatingNavigation(
     val selectedInk = navColors.selectedInk
     val continuity = LocalSurfaceContinuity.current
     val pillShape = RoundedCornerShape(RadiusTokens.pill)
+    val labels = tabs.map { stringResource(it) }
+    val reduced = MotionSystem.reducedMotion()
+    val outerPad = 4.dp
+    val slotHeight = 48.dp
+    val labelRoom = 80.dp
+    val safeSelected = selected.coerceIn(0, labels.lastIndex)
+    var dragIndex by remember { mutableStateOf<Int?>(null) }
+    val isDragging = dragIndex != null
+    val activeIndex = dragIndex ?: safeSelected
+    val latestSelected by rememberUpdatedState(safeSelected)
+    val latestOnSelect by rememberUpdatedState(onSelect)
+    val highContrast = isHighContrast
+    val position = animateFloatAsState(
+        activeIndex.toFloat(), if (reduced) snap() else tween(275, easing = MotionSystem.easeOut),
+        label = "nav-position"
+    )
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val dragScale by animateFloatAsState(
+        if (isDragging && !reduced) 1.05f else 1f,
+        MotionSystem.spatialSpec(),
+        label = "nav-drag-scale"
+    )
+    val pillRingAlpha by animateFloatAsState(
+        if (isDragging) .24f else 0f,
+        MotionSystem.tweenSpec(160),
+        label = "nav-pill-ring"
+    )
+    Row(
+        modifier
+            .testTag("floating-navigation")
+            .width(slotHeight * labels.size + labelRoom + outerPad * 2)
+            .clip(pillShape)
+            .tonalTranslucency(
+                lerp(surface, ink, .02f), surface,
+                continuity.navigationOpacity, tonalVeil = !continuity.floatingGlass, pill = true
+            )
+            .border(
+                0.75.dp,
+                Brush.verticalGradient(listOf(ink.copy(alpha = .11f), ink.copy(alpha = .04f))),
+                pillShape
+            )
+            .pointerInput(enabled, rtl, labels.size) {
+                fun tabIndexAt(x: Float): Int {
+                    val local = (if (rtl) size.width - x else x) - outerPad.toPx()
+                    val extra = (size.width - 2 * outerPad.toPx() - labels.size * slotHeight.toPx()).coerceAtLeast(0f)
+                    val active = dragIndex ?: latestSelected
+                    return labels.indices.firstOrNull { i ->
+                        local < (i + 1) * slotHeight.toPx() + (if (i >= active) extra else 0f)
+                    } ?: labels.lastIndex
+                }
+                if (!enabled) return@pointerInput
+                detectHorizontalDragGestures(
+                    onDragStart = { start ->
+                        dragIndex = tabIndexAt(start.x)
+                    },
+                    onDragEnd = {
+                        val target = dragIndex ?: latestSelected
+                        dragIndex = null
+                        if (target != latestSelected) latestOnSelect(target)
+                    },
+                    onDragCancel = {
+                        dragIndex = null
+                    },
+                    onHorizontalDrag = { change, _ ->
+                        change.consume()
+                        val idx = tabIndexAt(change.position.x)
+                        if (idx != dragIndex) {
+                            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                            dragIndex = idx
+                        }
+                    }
+                )
+            }
+            .padding(outerPad)
+            .height(slotHeight)
+            .selectableGroup()
+            .drawBehind {
+                val step = slotHeight.toPx()
+                val width = size.width - (labels.size - 1) * step
+                val x = (if (rtl) labels.lastIndex - position.value else position.value) * step
+                val radius = CornerRadius(size.height / 2f)
+                val origin = Offset(x, 0f)
+                val bounds = Size(width, size.height)
+                drawRoundRect(lerp(selection, selectedInk, pillRingAlpha * .4f), origin, bounds, radius)
+                if (highContrast || pillRingAlpha > .01f) {
+                    drawRoundRect(if (highContrast) ink else selectedInk.copy(alpha = pillRingAlpha),
+                        origin, bounds, radius, style = androidx.compose.ui.graphics.drawscope.Stroke(
+                            (if (highContrast) 2.dp else 1.dp).toPx()))
+                }
+            },
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        labels.forEachIndexed { index, label ->
+            val isSelected = index == activeIndex
+            val tint = if (isSelected) selectedInk else ink.copy(alpha = if (highContrast) 1f else .66f)
+            val expansion by animateFloatAsState(
+                if (isSelected) 1f else 0f,
+                if (reduced) snap() else tween(275, easing = MotionSystem.easeOut),
+                label = "nav-space-$index"
+            )
+            Row(
+                Modifier
+                    .width(slotHeight + labelRoom * expansion)
+                    .fillMaxHeight()
+                    .graphicsLayer {
+                        scaleX = if (isSelected) dragScale else 1f
+                        scaleY = scaleX
+                    }
+                    .clip(pillShape)
+                    .selectable(index == safeSelected, enabled = enabled, role = Role.Tab, onClick = {
+                        if (index != safeSelected) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                        onSelect(index)
+                    })
+                    .semantics { contentDescription = label }
+                    .padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                Icon(
+                    if (isSelected) tabIconsSelected[index] else tabIconsOutlined[index],
+                    null, Modifier.size(21.dp), tint
+                )
+                if (expansion > 0f) {
+                    Spacer(Modifier.width(5.dp * expansion))
+                    Text(
+                        label,
+                        modifier = Modifier.graphicsLayer {
+                            alpha = ((expansion - .60f) / .40f).coerceIn(0f, 1f) * (1f - activeLabelCollapse())
+                        },
+                        color = tint,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        ).capFontScale(),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    }
+}
+
+internal val UnifiedDockShapeDp = 24.dp
+internal val UnifiedDockTabPillDp = 18.dp
+internal val UnifiedDockMiniArtworkDp = 40.dp
+internal val UnifiedDockMiniArtworkRadius = 10.dp
+internal val UnifiedDockMiniRowHeight = 50.dp
+internal val UnifiedDockWaveHeight = 28.dp
+internal val UnifiedDockTabsHeight = 48.dp
+internal val UnifiedDockMiniHeight = 78.dp
+internal val UnifiedDockHorizontalMargin = 16.dp
+internal val UnifiedDockBottomMargin = 6.dp
+internal val UnifiedDockMaxWidth = 520.dp
+
+internal data class UnifiedDockGeometry(
+    val hasTrack: Boolean,
+    val miniHeight: Dp,
+    val dividerHeight: Dp,
+    val tabsHeight: Dp,
+    val gap: Dp,
+    val horizontalMargin: Dp,
+    val bottomMargin: Dp,
+    val maxWidth: Dp,
+    val radius: Dp
+) {
+    val totalHeight: Dp get() = miniHeight + dividerHeight + tabsHeight + gap
+}
+
+/** Fixed Option A geometry: mini player + wave + divider + tabs, or only the tabs row without media. */
+internal fun unifiedDockGeometry(hasTrack: Boolean): UnifiedDockGeometry = UnifiedDockGeometry(
+    hasTrack = hasTrack,
+    miniHeight = if (hasTrack) UnifiedDockMiniHeight else 0.dp,
+    dividerHeight = if (hasTrack) 1.dp else 0.dp,
+    tabsHeight = UnifiedDockTabsHeight,
+    gap = 0.dp,
+    horizontalMargin = UnifiedDockHorizontalMargin,
+    bottomMargin = UnifiedDockBottomMargin,
+    maxWidth = UnifiedDockMaxWidth,
+    radius = UnifiedDockShapeDp
+)
+
+/** Dock surface follows the active page context; root tabs only take a 6% now-playing tint when dynamic colors are on. */
+internal fun unifiedDockSurface(
+    context: Tones,
+    music: Tones,
+    rootContext: Boolean,
+    hasTrack: Boolean,
+    dynamicColors: Boolean = dynamicColorsActive
+): Color = if (rootContext && dynamicColors && hasTrack) {
+    lerp(context.surfaceHigh, music.accent, .06f)
+} else context.surfaceHigh
+
+/** Active-tab pigment follows the playing cover on root tabs, instead of staying brand blue. */
+internal fun unifiedDockNavigationContext(
+    context: Tones,
+    music: Tones,
+    rootContext: Boolean,
+    hasTrack: Boolean,
+    dynamicColors: Boolean = dynamicColorsActive
+): Tones = if (rootContext && dynamicColors && hasTrack) music else context
+
+internal data class UnifiedDockPlayColors(val background: Color, val tint: Color, val retry: Boolean)
+
+internal fun unifiedDockPlayColors(failed: Boolean, music: Tones, light: Boolean = isAppLightTheme): UnifiedDockPlayColors =
+    if (failed) UnifiedDockPlayColors(
+        background = if (light) Color(0xFFFDECEB) else Color(0xFF411B1B),
+        tint = if (light) Color(0xFFB3261E) else Color(0xFFF2B8B5),
+        retry = true
+    ) else UnifiedDockPlayColors(
+        background = FloatingTokens.primaryControl(music),
+        tint = music.onAccent,
+        retry = false
+    )
+
+/** Beside navigation keeps the slot constant; the unified dock never reserves a bubble slot. */
+private fun unifiedDockShift(direction: LayoutDirection, bubblePx: Float, gapPx: Float): Float =
+    miniNavigationShift(0f, bubblePx, gapPx, beside = false, layoutDirection = direction)
+
+/**
+ * Fixed continuous bottom capsule (Option A): mini player + progress wave + divider + four tabs.
+ * The dock never collapses into a bubble while scrolling.
+ */
+/**
+ * Option E: two lightweight floating pills — a slim Mini-Player (~58 dp) above a compact
+ * icon-only 3-tab navigation pill (52 dp). While scrolling down, the Mini-Player morphs via
+ * [MiniPlayerMorph] into the classic 56 dp scalloped cover bubble beside the navigation pill.
+ */
+@Composable
+private fun SplitMorphDock(
+    model: MusicModel,
+    playback: Playback,
+    context: Tones,
+    music: Tones,
+    rootContext: Boolean,
+    visibleTab: Int,
+    hasTrack: Boolean,
+    collapsed: Boolean,
+    morphProgress: State<Float>,
+    interactive: Boolean,
+    pState: State<Float>,
+    onSelectTab: (Int) -> Unit,
+    onOpenPlayer: () -> Unit,
+    gesture: Modifier,
+    artworkShared: Boolean,
+    onPanelBounds: (Rect) -> Unit,
+    onCoverBounds: (Rect) -> Unit,
+    onTitleBounds: (Rect) -> Unit,
+    onPrimaryBounds: (Rect) -> Unit,
+    sharedControl: Boolean,
+    navigationWidthPx: Int,
+    navigationModifier: Modifier = Modifier
+) {
+    val density = LocalDensity.current
+    val direction = LocalLayoutDirection.current
+    val navHeightPx = remember(density) { mutableIntStateOf(with(density) { 56.dp.roundToPx() }) }
+    val miniHeightPx = remember(density) { mutableIntStateOf(with(density) { FloatingTokens.miniInitialHeight.roundToPx() }) }
+    val navContext = unifiedDockNavigationContext(context, music, rootContext, hasTrack)
+    val dockSurface = unifiedDockSurface(context, music, rootContext, hasTrack)
+    val controlBase = lerp(dockSurface, context.ink, if (context.surface.luminance() > .5f) .06f else .10f)
+    val miniTones = Tones(
+        surface = dockSurface,
+        container = controlBase,
+        ink = context.ink,
+        accent = music.accent,
+        onAccent = music.onAccent,
+        surfaceMid = context.surfaceMid,
+        surfaceHigh = context.surfaceHigh,
+        inkSecondary = context.inkSecondary,
+        inkMuted = context.inkMuted,
+        accentSoft = context.accentSoft,
+        accentText = context.accentText
+    )
+    val playFraction = model.progress.collectAsStateWithLifecycle()
+    val fontScale = LocalConfiguration.current.fontScale
+    BoxWithConstraints(
+        Modifier.fillMaxWidth().padding(bottom = UnifiedDockBottomMargin)
+            .testTag("unified-bottom-dock"),
+        contentAlignment = Alignment.BottomCenter
+    ) {
+        val beside = miniBubblePlacement(maxWidth, fontScale) == MiniBubblePlacement.BesideNavigation
+        val bubblePx = with(density) { MiniBubbleSize.toPx() }
+        val gapPx = with(density) { MiniBubbleGap.toPx() }
+        val navShift = remember(direction, bubblePx, gapPx, beside, morphProgress, hasTrack) {
+            derivedStateOf {
+                if (!hasTrack || !beside) 0f
+                else miniNavigationShift(morphProgress.value, bubblePx, gapPx, beside = true, layoutDirection = direction)
+            }
+        }
+        if (hasTrack && playback.queue.isNotEmpty()) {
+            MiniPlayerMorph(
+                progress = morphProgress,
+                collapsed = collapsed,
+                beside = beside,
+                navigationHeight = navHeightPx,
+                miniHeight = miniHeightPx,
+                modifier = Modifier.align(Alignment.BottomCenter),
+                navigationWidthPx = navigationWidthPx,
+                shell = { shellInteractive ->
+                    MiniPlayerShell(
+                        progress = morphProgress,
+                        playback = playback,
+                        colors = miniTones,
+                        fraction = playFraction,
+                        onOpen = onOpenPlayer,
+                        interactive = interactive && shellInteractive
+                    )
+                },
+                cover = { MiniMorphCover(playback, miniTones) },
+                ring = { MiniProgressRing(miniTones, playFraction) },
+                mini = { coverHidden ->
+                    MiniPlayer(
+                        model = model,
+                        playback = playback,
+                        colors = miniTones,
+                        expand = onOpenPlayer,
+                        modifier = gesture,
+                        progress = pState,
+                        sharedArtwork = artworkShared || coverHidden,
+                        panelBounds = onPanelBounds,
+                        coverBounds = onCoverBounds,
+                        titleBounds = onTitleBounds,
+                        primaryBounds = onPrimaryBounds,
+                        sharedPrimary = sharedControl,
+                        standalonePill = true
+                    )
+                }
+            )
+        }
+        FloatingNavigation(
+            selected = visibleTab,
+            context = context,
+            music = if (navContext === music) music else null,
+            loaded = navContext === music,
+            enabled = interactive,
+            modifier = navigationModifier
+                .onSizeChanged { navHeightPx.intValue = it.height }
+                .graphicsLayer { translationX = navShift.value },
+            onSelect = onSelectTab
+        )
+    }
+}
+
+@Composable
+private fun UnifiedBottomDock(
+    model: MusicModel,
+    playback: Playback,
+    context: Tones,
+    music: Tones,
+    rootContext: Boolean,
+    visibleTab: Int,
+    hasTrack: Boolean,
+    interactive: Boolean,
+    navigationOpacity: State<Float>,
+    pState: State<Float>,
+    onSelectTab: (Int) -> Unit,
+    onOpenPlayer: () -> Unit,
+    gesture: Modifier,
+    artworkShared: Boolean,
+    onPanelBounds: (Rect) -> Unit,
+    onCoverBounds: (Rect) -> Unit,
+    onTitleBounds: (Rect) -> Unit,
+    onPrimaryBounds: (Rect) -> Unit,
+    sharedControl: Boolean,
+    navigationWidthPx: Int,
+    navigationModifier: Modifier = Modifier
+) {
+    val shape = RoundedCornerShape(UnifiedDockShapeDp)
+    val geometry = unifiedDockGeometry(hasTrack)
+    val continuity = LocalSurfaceContinuity.current
+    val reduced = MotionSystem.reducedMotion()
+    val dockSurface = unifiedDockSurface(context, music, rootContext, hasTrack)
+    val borderColor = if (context.surface.luminance() < .5f) Color.White.copy(alpha = .14f)
+        else context.ink.copy(alpha = .08f)
+    val direction = LocalLayoutDirection.current
+    val contentShift = unifiedDockShift(direction, with(LocalDensity.current) { 56.dp.toPx() }, with(LocalDensity.current) { 8.dp.toPx() })
+    Box(
+        Modifier.fillMaxWidth().padding(horizontal = geometry.horizontalMargin).padding(bottom = geometry.bottomMargin)
+            .testTag("unified-bottom-dock"),
+        contentAlignment = Alignment.BottomCenter
+    ) {
+        Column(
+            Modifier.fillMaxWidth().widthIn(max = geometry.maxWidth)
+                .shadow(8.dp, shape)
+                .clip(shape)
+                .tonalTranslucency(dockSurface, dockSurface,
+                    if (continuity.enabled) MiniTranslucency else 1f, tonalVeil = !continuity.floatingGlass)
+                .border(1.dp, borderColor, shape)
+        ) {
+            AnimatedVisibility(
+                visible = hasTrack,
+                enter = if (reduced) fadeIn(snap())
+                    else fadeIn(tween(280)) + expandVertically(MotionSystem.spatialSpec()),
+                exit = if (reduced) fadeOut(snap())
+                    else fadeOut(tween(150)) + shrinkVertically(MotionSystem.spatialSpec())
+            ) {
+                if (playback.queue.isNotEmpty()) {
+                    val controlBase = lerp(dockSurface, context.ink, if (context.surface.luminance() > .5f) .06f else .10f)
+                    val dockTones = Tones(
+                        surface = dockSurface,
+                        container = controlBase,
+                        ink = context.ink,
+                        accent = music.accent,
+                        onAccent = music.onAccent,
+                        surfaceMid = context.surfaceMid,
+                        surfaceHigh = context.surfaceHigh,
+                        inkSecondary = context.inkSecondary,
+                        inkMuted = context.inkMuted,
+                        accentSoft = context.accentSoft,
+                        accentText = context.accentText
+                    )
+                    MiniPlayer(
+                        model = model,
+                        playback = playback,
+                        colors = dockTones,
+                        expand = onOpenPlayer,
+                        modifier = gesture,
+                        progress = pState,
+                        sharedArtwork = artworkShared,
+                        panelBounds = onPanelBounds,
+                        coverBounds = onCoverBounds,
+                        titleBounds = onTitleBounds,
+                        primaryBounds = onPrimaryBounds,
+                        sharedPrimary = sharedControl
+                    )
+                    Box(
+                        Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(geometry.dividerHeight)
+                            .background(context.borderSubtle)
+                    )
+                }
+            }
+            UnifiedNavigationRow(
+                selected = visibleTab,
+                context = unifiedDockNavigationContext(context, music, rootContext, hasTrack),
+                enabled = interactive,
+                navigationWidthPx = navigationWidthPx,
+                modifier = navigationModifier.graphicsLayer { translationX = contentShift },
+                onSelect = onSelectTab
+            )
+        }
+    }
+}
+
+@Composable
+private fun UnifiedNavigationRow(
+    selected: Int,
+    context: Tones,
+    enabled: Boolean,
+    navigationWidthPx: Int,
+    modifier: Modifier = Modifier,
+    onSelect: (Int) -> Unit
+) {
+    val haptics = LocalHapticFeedback.current
     val density = LocalDensity.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val reduced = MotionSystem.reducedMotion()
     val labels = tabs.map { stringResource(it) }
     var dragIndex by remember { mutableStateOf<Int?>(null) }
     val isDragging = dragIndex != null
@@ -1672,138 +2256,107 @@ internal fun FloatingNavigation(
     val latestSelected by rememberUpdatedState(selected)
     val latestOnSelect by rememberUpdatedState(onSelect)
     val scope = rememberCoroutineScope()
-    val reduced = MotionSystem.reducedMotion()
-    val outerPad = 4.dp
-    val slotHeight = 52.dp
-    val preferredSlotWidth = 58.dp
-    val preferredCapsuleWidth = preferredSlotWidth * labels.size + outerPad * 2
+    val pillShape = RoundedCornerShape(UnifiedDockTabPillDp)
     BoxWithConstraints(
-        modifier.layout { measurable, constraints ->
-            val width = preferredCapsuleWidth.coerceAtMost(constraints.maxWidth.toDp())
-                .roundToPx().coerceAtLeast(constraints.minWidth)
-            val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
-            layout(placeable.width, placeable.height) { placeable.place(0, 0) }
-        }.testTag("floating-navigation")
-            .clip(pillShape)
-            .tonalTranslucency(lerp(surface, ink, .02f), surface, continuity.navigationOpacity, tonalVeil = !continuity.floatingGlass, pill = true)
-            .border(
-                0.75.dp,
-                Brush.verticalGradient(listOf(ink.copy(alpha = .11f), ink.copy(alpha = .04f))),
-                pillShape
-            )
-            .padding(outerPad).selectableGroup()
+        modifier.fillMaxWidth().height(UnifiedDockTabsHeight).padding(horizontal = 4.dp, vertical = 4.dp)
+            .testTag("floating-navigation").selectableGroup()
     ) {
         val slotWidth = maxWidth / labels.size
-        val starts = List(labels.size + 1) { idx -> slotWidth * idx }
-        val indicatorSize = slotHeight.coerceAtMost(slotWidth)
-        val indicatorInsetX = (slotWidth - indicatorSize) / 2f
-        val pillOffsetAnim = remember {
-            androidx.compose.animation.core.Animatable(with(density) { starts[selected].toPx() })
+        val starts = List(labels.size + 1) { index -> slotWidth * index }
+        val safeSelected = selected.coerceIn(0, labels.lastIndex)
+        val pillOffset = remember {
+            androidx.compose.animation.core.Animatable(with(density) { starts[safeSelected].toPx() })
         }
-        LaunchedEffect(selected, slotWidth, isDragging) {
+        LaunchedEffect(safeSelected, slotWidth, isDragging, navigationWidthPx) {
             if (!isDragging) {
-                val targetPx = with(density) { starts[selected].toPx() }
-                if (reduced) pillOffsetAnim.snapTo(targetPx)
-                else pillOffsetAnim.animateTo(targetPx, MotionSystem.spatialSpec())
+                val target = with(density) { starts[safeSelected].toPx() }
+                if (reduced) pillOffset.snapTo(target)
+                else pillOffset.animateTo(target, MotionSystem.spatialSpec())
             }
         }
-        val dragScale by animateFloatAsState(
-            if (isDragging && !reduced) 1.06f else 1f,
-            MotionSystem.spatialSpec(),
-            label = "nav-drag-scale"
-        )
-        val pillFill by animateColorAsState(
-            if (isDragging) lerp(selection, selectedInk, .10f) else selection,
-            MotionSystem.tweenSpec(160),
-            label = "nav-pill-fill"
-        )
-        val pillRingAlpha by animateFloatAsState(
-            if (isDragging) .24f else 0f,
-            MotionSystem.tweenSpec(160),
-            label = "nav-pill-ring"
-        )
-        Box(Modifier.fillMaxWidth().height(slotHeight).pointerInput(enabled, rtl, slotWidth, reduced) {
-            if (!enabled) return@pointerInput
-            val slotPx = with(density) { slotWidth.toPx() }
-            fun updateDrag(position: Float, haptic: Boolean) {
-                val fromStart = (if (rtl) size.width - position else position).coerceIn(0f, size.width.toFloat())
-                val index = (fromStart / slotPx).toInt().coerceIn(0, labels.lastIndex)
-                if (haptic && index != dragIndex) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                dragIndex = index
-                val clamped = (fromStart - slotPx / 2f).coerceIn(0f, (size.width - slotPx).coerceAtLeast(0f))
-                scope.launch { pillOffsetAnim.snapTo(clamped) }
-            }
-            fun settleTo(targetIndex: Int) {
-                val targetPx = with(density) { starts[targetIndex].toPx() }
-                scope.launch {
-                    if (reduced) pillOffsetAnim.snapTo(targetPx)
-                    else pillOffsetAnim.animateTo(targetPx, MotionSystem.spatialSpec())
+        Box(
+            Modifier.fillMaxSize().pointerInput(enabled, rtl, slotWidth, reduced) {
+                if (!enabled) return@pointerInput
+                val slotPx = with(density) { slotWidth.toPx() }
+                fun updateDrag(position: Float, haptic: Boolean) {
+                    val fromStart = (if (rtl) size.width - position else position).coerceIn(0f, size.width.toFloat())
+                    val index = (fromStart / slotPx).toInt().coerceIn(0, labels.lastIndex)
+                    if (haptic && index != dragIndex) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                    dragIndex = index
+                    val clamped = (fromStart - slotPx / 2f).coerceIn(0f, (size.width - slotPx).coerceAtLeast(0f))
+                    scope.launch { pillOffset.snapTo(clamped) }
                 }
-            }
-            detectHorizontalDragGestures(
-                onDragStart = { updateDrag(it.x, haptic = false) },
-                onDragEnd = {
-                    val target = dragIndex ?: latestSelected
-                    dragIndex = null
-                    if (target != latestSelected) latestOnSelect(target)
-                    settleTo(target)
-                },
-                onDragCancel = {
-                    dragIndex = null
-                    settleTo(latestSelected)
-                },
-                onHorizontalDrag = { change, _ ->
-                    change.consume()
-                    updateDrag(change.position.x, haptic = true)
+                fun settleTo(targetIndex: Int) {
+                    val targetPx = with(density) { starts[targetIndex].toPx() }
+                    scope.launch {
+                        if (reduced) pillOffset.snapTo(targetPx)
+                        else pillOffset.animateTo(targetPx, MotionSystem.spatialSpec())
+                    }
                 }
-            )
-        }) {
+                detectHorizontalDragGestures(
+                    onDragStart = { updateDrag(it.x, haptic = false) },
+                    onDragEnd = {
+                        val target = dragIndex ?: latestSelected
+                        dragIndex = null
+                        if (target != latestSelected) latestOnSelect(target)
+                        settleTo(target)
+                    },
+                    onDragCancel = {
+                        dragIndex = null
+                        settleTo(latestSelected)
+                    },
+                    onHorizontalDrag = { change, _ ->
+                        change.consume()
+                        updateDrag(change.position.x, haptic = true)
+                    }
+                )
+            }
+        ) {
             Box(Modifier.matchParentSize(), contentAlignment = Alignment.CenterStart) {
                 Box(
-                    Modifier.offset { IntOffset((pillOffsetAnim.value + indicatorInsetX.toPx()).roundToInt(), 0) }
-                        .size(indicatorSize)
-                        .graphicsLayer {
-                            scaleX = dragScale
-                            scaleY = dragScale
-                        }
-                        .background(pillFill, pillShape)
-                        .then(
-                            when {
-                                isHighContrast -> Modifier.border(1.5.dp, ink, pillShape)
-                                pillRingAlpha > .01f -> Modifier.border(1.dp, selectedInk.copy(alpha = pillRingAlpha), pillShape)
-                                else -> Modifier
-                            }
-                        )
+                    Modifier.offset { IntOffset(pillOffset.value.roundToInt(), 0) }
+                        .width(slotWidth)
+                        .fillMaxHeight()
+                        .padding(horizontal = 2.dp)
+                        .clip(pillShape)
+                        .background(context.accentSoft, pillShape)
+                        .then(if (isHighContrast) Modifier.border(1.5.dp, context.ink, pillShape) else Modifier)
                 )
             }
             Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                 labels.forEachIndexed { index, label ->
                     val isSelected = index == activeIndex
-                    val tint = if (isSelected) selectedInk else ink.copy(alpha = if (isHighContrast) 1f else .64f)
-                    val tabScale by animateFloatAsState(
-                        if (isDragging && isSelected && !reduced) 1.08f else 1f,
-                        MotionSystem.spatialSpec(),
-                        label = "nav-tab-scale-$index"
-                    )
+                    val tint = if (isSelected) context.accentText else context.inkSecondary
                     Box(
                         Modifier.weight(1f).fillMaxHeight().clip(pillShape)
                             .selectable(index == selected, enabled = enabled, role = Role.Tab, onClick = {
                                 if (index != selected) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                                 onSelect(index)
-                            })
-                            .semantics { contentDescription = label }
-                            .graphicsLayer {
-                                scaleX = tabScale
-                                scaleY = tabScale
-                            },
+                            }),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            if (isSelected) tabIconsSelected[index] else tabIconsOutlined[index],
-                            null,
-                            Modifier.size(24.dp),
-                            tint
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                            modifier = Modifier.padding(horizontal = 8.dp)
+                        ) {
+                            Icon(
+                                if (isSelected) tabIconsSelected[index] else tabIconsOutlined[index],
+                                null,
+                                Modifier.size(18.dp),
+                                tint
+                            )
+                            Text(
+                                label,
+                                color = tint,
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontSize = 12.sp,
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
+                                ).capFontScale(),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
             }

@@ -24,6 +24,7 @@ internal suspend fun PlaybackController.keepAutoplayFilled(
     offlineOnly: StateFlow<Boolean>,
     dislikedIds: () -> Set<String> = { emptySet() },
     earlySkippedIds: () -> Set<String> = { emptySet() },
+    excludedArtistKeys: () -> Set<String> = { emptySet() },
     recommendations: suspend (String) -> List<Track>
 ) {
     combine(playback, offlineOnly) { state, offline -> state.autoplaySeed(offline) }
@@ -41,6 +42,7 @@ internal suspend fun PlaybackController.keepAutoplayFilled(
                     seedTrack = current.track,
                     dislikedIds = dislikedIds(),
                     earlySkippedIds = earlySkippedIds(),
+                    excludedArtistKeys = excludedArtistKeys(),
                     recentHistory = current.history.asReversed(),
                     limit = SIMILAR_BATCH
                 )

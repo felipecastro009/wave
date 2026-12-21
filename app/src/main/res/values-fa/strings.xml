@@ -1,4 +1,34 @@
 <resources>
+    <string name="ai_status_configure">Set up</string>
+    <string name="ai_status_configured">Configured</string>
+    <string name="audio_sources_badge_requires_key">Requires key</string>
+    <string name="badge_live">Live</string>
+    <string name="badge_mix">Mix</string>
+    <string name="dock_tap_retry">برای تلاش دوباره ضربه بزنید</string>
+    <string name="insights_clear_history_confirm">Delete history</string>
+    <string name="insights_clear_history_message">This removes local listening history, your taste profile and insights. This can’t be undone.</string>
+    <string name="insights_clear_history_title">Delete listening history?</string>
+    <string name="insights_explore_music">Explore music</string>
+    <string name="library_bring_collection_body">Sign in to sync your playlists or create a local playlist on this device.</string>
+    <string name="library_bring_collection_title">Bring your collection to Wave</string>
+    <string name="library_connect_account">Connect account</string>
+    <string name="library_create_local">Create local</string>
+    <string name="library_local_formats">FLAC · OPUS · MP3</string>
+    <string name="paste_link">Paste link</string>
+    <string name="player_sound_pill">Sound</string>
+    <string name="queue_save_playlist">Save as playlist</string>
+    <string name="queue_save_playlist_title">Save queue as playlist</string>
+    <string name="queue_up_next_title">Up next</string>
+    <string name="read_more">Read more</string>
+    <string name="search_genres_title">Genres</string>
+    <string name="search_moods_title">Moods</string>
+    <string name="settings_dynamic_colors">Dynamic colors</string>
+    <string name="settings_dynamic_colors_desc">Extract a palette from the cover across the app</string>
+    <string name="state_offline_body">Connect to the internet or listen to your downloads.</string>
+    <string name="state_offline_title">You’re offline</string>
+    <string name="state_open_downloads">Open Downloads</string>
+    <string name="state_skip">Skip</string>
+    <string name="state_track_unavailable_body">This track can’t be played right now.</string>
     <string name="nav_home">خانه</string>
     <string name="nav_search">جستجو</string>
     <string name="nav_library">کتابخانه</string>
@@ -216,10 +246,10 @@
     <string name="onboarding_feat_home_desc">بخش‌ها را جابه‌جا یا پنهان کنید و رادیوهای محبوب خود را همیشه در دسترس نگه دارید.</string>
     <string name="onboarding_feat_podcasts_title">پادکست‌ها، صف زنده و پلی‌لیست‌های محلی</string>
     <string name="onboarding_feat_podcasts_desc">اپیزودها را از جایی که متوقف کردید ادامه دهید، سرعت پخش را تنظیم کنید و کتابخانه خود را مرتب کنید.</string>
-    <string name="onboarding_eyebrow_setup">02 · تنظیم اولیه</string>
+    <string name="onboarding_eyebrow_setup">تنظیم اولیه</string>
     <string name="onboarding_setup_title">آن را به سبک خودتان دربیاورید.</string>
     <string name="onboarding_setup_body">فضای بصری و زبان برنامه را انتخاب کنید. هر زمان بخواهید می‌توانید آن‌ها را در تنظیمات تغییر دهید.</string>
-    <string name="onboarding_eyebrow_account">03 · حساب YOUTUBE MUSIC</string>
+    <string name="onboarding_eyebrow_account">حساب YOUTUBE MUSIC</string>
     <string name="onboarding_account_title">حساب Google خود را متصل کنید.</string>
     <string name="onboarding_account_body">برای همگام‌سازی پلی‌لیست‌های YouTube Music، آهنگ‌های پسندیده، تاریخچه شنیدن، رادیوها و پادکست‌های دنبال‌شده وارد شوید. کاملاً اختیاری است — می‌توانید بدون حساب هم مرور کنید.</string>
     <string name="onboarding_connect_google">اتصال حساب Google</string>
@@ -337,8 +367,8 @@
     <string name="done">انجام شد</string>
     <string name="offline_download_all">دانلود همه برای پخش آفلاین</string>
     <string name="offline_all_downloaded">همه قطعات به‌صورت آفلاین در دسترس‌اند</string>
-    <string name="settings_crossfade">محو متقاطع</string>
-    <string name="settings_crossfade_desc">انتقال نرم صدا میان قطعات</string>
+    <string name="settings_crossfade">گذار بلندی صدا</string>
+    <string name="settings_crossfade_desc">صدا در پایان قطعه کم و در آغاز قطعه بعدی زیاد می‌شود.</string>
     <string name="settings_offline_only">حالت آفلاین</string>
     <string name="settings_offline_only_desc">پخش تنها قطعات دانلودشده بدون مصرف اینترنت</string>
     <string name="library_offline_only_banner">حالت آفلاین روشن است · فقط قطعات دانلودشده پخش می‌شوند</string>
@@ -451,6 +481,7 @@
     <string name="sync_status_waiting">در انتظار اتصال</string>
     <string name="sync_status_pending">تغییرات در انتظار</string>
     <string name="sync_status_expired">جلسه منقضی شد</string>
+    <string name="sync_status_reauth_required">برای همگام‌سازی دوباره وارد شوید</string>
     <string name="sync_status_partial">شکست جزئی</string>
     <string name="sync_status_conflict">درگیری شناسایی شد</string>
     <string name="sync_now">اکنون همگام سازی کنید</string>
@@ -504,7 +535,7 @@
     <string name="sync_preview_ready_title">کتابخانه شما آماده همگام سازی است</string>
     <string name="sync_preview_activate">همگام سازی را فعال کنید</string>
     <string name="sync_preview_keep_local">کتابخانه را محلی نگه دارید</string>
-    <string name="onboarding_eyebrow_sync">04 · همگام سازی کتابخانه</string>
+    <string name="onboarding_eyebrow_sync">همگام سازی کتابخانه</string>
     <string name="onboarding_sync_title">کتابخانه خود را همگام کنید</string>
     <string name="onboarding_sync_body">آهنگ‌ها، فهرست‌های پخش، آلبوم‌ها و هنرمندان خود را بین Wave و YouTube Music به‌روز نگه دارید.</string>
     <string name="onboarding_sync_auto">همگام سازی خودکار</string>
@@ -660,4 +691,59 @@
     <string name="audio_info_reason">دلایل</string>
     <string name="audio_reason_no_lossless">هیچ نسخه بدون افت کیفیتی در منابع مورد بررسی یافت نشد.</string>
     <string name="audio_reason_provider">یک منبع دچار نقص شد یا خطای دسترسی را نشان داد.</string>
+    <string name="audio_info_source_only">قالب ورودی. خروجی فیزیکی صدا تأیید نشده است.</string>
+    <item type="string" name="onboarding_save_preferences">@string/scrobbling_save</item>
+    <string name="catalog_notice_offline">به اینترنت وصل نیستید</string>
+    <string name="catalog_notice_offline_mode">حالت آفلاین روشن است</string>
+    <string name="catalog_notice_podcast_empty">هنوز برنامه‌ای برای نمایش وجود ندارد</string>
+    <string name="catalog_notice_podcast_error">بارگیری برنامه‌ها ممکن نشد</string>
+    <string name="catalog_notice_podcast_offline">برای بارگیری برنامه‌های جدید به اینترنت وصل شوید. قسمت‌هایی که قبلاً ذخیره کرده‌اید همچنان ممکن است اینجا نمایش داده شوند.</string>
+    <string name="catalog_notice_podcast_retry">کمی بعد دوباره فهرست پادکست‌ها را بارگیری کنید.</string>
+    <string name="catalog_notice_search_error">جست‌وجو موقتاً در دسترس نیست</string>
+    <string name="catalog_notice_search_offline">برای جست‌وجو در فهرست آنلاین به اینترنت وصل شوید. موسیقی ذخیره‌شده همچنان در کتابخانهٔ شماست.</string>
+    <string name="catalog_notice_search_retry">بارگیری نتایج آنلاین ممکن نشد. کمی بعد دوباره تلاش کنید.</string>
+    <string name="rc_continue_without_sync">ادامه بدون همگام‌سازی</string>
+    <string name="rc_lab_a">نمونهٔ محلی A</string>
+    <string name="rc_lab_album">نمونه‌های محلی RC1</string>
+    <string name="rc_lab_b">نمونهٔ محلی B</string>
+    <string name="rc_lab_changed">انتخاب یا تنظیمات تغییر کرد. برای شروع دوباره ضربه بزنید.</string>
+    <string name="rc_lab_count">رادیوی کشف RC1. تعداد قطعه‌ها: %1$d.</string>
+    <string name="rc_lab_discovery">کشف RC1</string>
+    <string name="rc_lab_dsp">محو تدریجی بین قطعه‌ها، اکولایزر، یکسان‌سازی بلندی صدا، رد کردن سکوت، پخش تصادفی و تکرار را خاموش کنید.</string>
+    <string name="rc_lab_empty">قطعه‌ای پیدا نشد. هنرمند دیگری را امتحان کنید.</string>
+    <string name="rc_lab_error">آماده‌سازی نمونه‌های محلی ممکن نشد.</string>
+    <string name="rc_lab_generating">در حال ساخت رادیوی کشف RC1 بدون Gemini…</string>
+    <string name="rc_lab_local">پخش دو نمونهٔ محلی</string>
+    <string name="rc_lab_radio">ساخت رادیوی کشف RC1</string>
+    <string name="rc_lab_seed">پیش از ساخت رادیو، یک قطعه از YouTube Music را آنلاین پخش کنید.</string>
+    <string name="rc_lab_title">آزمایشگاه RC1</string>
+    <string name="rc_lab_wait">نمونه‌های محلی A و سپس B: بدون لمس کنترل‌ها اجازه دهید نمونهٔ اول تا پایان پخش شود.</string>
+    <string name="rc_leave_unchanged">خروج بدون تغییر</string>
+    <plurals name="library_item_count">
+        <item quantity="one">%d مورد</item>
+        <item quantity="other">%d مورد</item>
+    </plurals>
+    <string name="playback_interrupted">پخش قطع شد</string>
+    <string name="queue_no_upcoming">قطعهٔ دیگری در صف نیست</string>
+    <string name="insights_no_history_in_period">در این بازه سابقهٔ شنیداری وجود ندارد.</string>
+    <string name="library_downloads_empty_hint">وقتی به اینترنت وصل هستید، منوی قطعه‌ای را که امکان دانلود دارد باز کنید و %1$s را انتخاب کنید.</string>
+
+    <string name="settings_account">حساب</string>
+    <string name="settings_privacy">حریم خصوصی</string>
+    <string name="settings_sync_backup">همگام‌سازی و پشتیبان‌گیری</string>
+    <string name="sync_backup_local_title">پشتیبان محلی (بدون حساب هم کار می‌کند)</string>
+    <string name="library_new">جدید</string>
+    <plurals name="library_downloads_summary">
+        <item quantity="one">%1$d قطعه · %2$s آفلاین</item>
+        <item quantity="many">%1$d قطعه · %2$s آفلاین</item>
+        <item quantity="other">%1$d قطعه · %2$s آفلاین</item>
+    </plurals>
+    <plurals name="library_liked_count">
+        <item quantity="one">سنجاق‌شده · %1$d قطعه</item>
+        <item quantity="many">سنجاق‌شده · %1$d قطعه</item>
+        <item quantity="other">سنجاق‌شده · %1$d قطعه</item>
+    </plurals>
+    <string name="podcasts_discover">کشف کنید</string>
+    <string name="podcasts_details">جزئیات</string>
+    <string name="podcasts_more_in_progress">%1$d مورد دیگر در حال انجام</string>
 </resources>

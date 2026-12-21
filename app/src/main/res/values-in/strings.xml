@@ -1,4 +1,34 @@
 <resources>
+    <string name="ai_status_configure">Set up</string>
+    <string name="ai_status_configured">Configured</string>
+    <string name="audio_sources_badge_requires_key">Requires key</string>
+    <string name="badge_live">Live</string>
+    <string name="badge_mix">Mix</string>
+    <string name="dock_tap_retry">Ketuk untuk mencoba lagi</string>
+    <string name="insights_clear_history_confirm">Delete history</string>
+    <string name="insights_clear_history_message">This removes local listening history, your taste profile and insights. This can’t be undone.</string>
+    <string name="insights_clear_history_title">Delete listening history?</string>
+    <string name="insights_explore_music">Explore music</string>
+    <string name="library_bring_collection_body">Sign in to sync your playlists or create a local playlist on this device.</string>
+    <string name="library_bring_collection_title">Bring your collection to Wave</string>
+    <string name="library_connect_account">Connect account</string>
+    <string name="library_create_local">Create local</string>
+    <string name="library_local_formats">FLAC · OPUS · MP3</string>
+    <string name="paste_link">Paste link</string>
+    <string name="player_sound_pill">Sound</string>
+    <string name="queue_save_playlist">Save as playlist</string>
+    <string name="queue_save_playlist_title">Save queue as playlist</string>
+    <string name="queue_up_next_title">Up next</string>
+    <string name="read_more">Read more</string>
+    <string name="search_genres_title">Genres</string>
+    <string name="search_moods_title">Moods</string>
+    <string name="settings_dynamic_colors">Dynamic colors</string>
+    <string name="settings_dynamic_colors_desc">Extract a palette from the cover across the app</string>
+    <string name="state_offline_body">Connect to the internet or listen to your downloads.</string>
+    <string name="state_offline_title">You’re offline</string>
+    <string name="state_open_downloads">Open Downloads</string>
+    <string name="state_skip">Skip</string>
+    <string name="state_track_unavailable_body">This track can’t be played right now.</string>
     <string name="nav_home">Beranda</string>
     <string name="nav_search">Cari</string>
     <string name="nav_library">Koleksi</string>
@@ -214,10 +244,10 @@
     <string name="onboarding_feat_home_desc">Atur ulang atau sembunyikan bagian, dan simpan radio favorit tepat di tempat Anda meninggalkannya.</string>
     <string name="onboarding_feat_podcasts_title">Podcast, antrean langsung &amp; playlist lokal</string>
     <string name="onboarding_feat_podcasts_desc">Lanjutkan episode dari titik terakhir, atur kecepatan putar, dan kelola koleksi Anda.</string>
-    <string name="onboarding_eyebrow_setup">02 · PENGATURAN AWAL</string>
+    <string name="onboarding_eyebrow_setup">PENGATURAN AWAL</string>
     <string name="onboarding_setup_title">Sesuaikan dengan gaya Anda.</string>
     <string name="onboarding_setup_body">Pilih tampilan visual dan bahasa Anda. Anda dapat mengubahnya kapan saja di Pengaturan.</string>
-    <string name="onboarding_eyebrow_account">03 · AKUN YOUTUBE MUSIC</string>
+    <string name="onboarding_eyebrow_account">AKUN YOUTUBE MUSIC</string>
     <string name="onboarding_account_title">Hubungkan akun Google Anda.</string>
     <string name="onboarding_account_body">Masuk untuk menyinkronkan playlist YouTube Music, lagu yang disukai, riwayat putar, radio, dan podcast yang diikuti. Sepenuhnya opsional — Anda tetap bisa menjelajah tanpa akun.</string>
     <string name="onboarding_connect_google">Hubungkan akun Google</string>
@@ -333,8 +363,8 @@
     <string name="done">Selesai</string>
     <string name="offline_download_all">Unduh semua untuk offline</string>
     <string name="offline_all_downloaded">Semua lagu tersedia secara offline</string>
-    <string name="settings_crossfade">Crossfade</string>
-    <string name="settings_crossfade_desc">Transisi volume yang mulus antar lagu</string>
+    <string name="settings_crossfade">Transisi volume</string>
+    <string name="settings_crossfade_desc">Volume mengecil di akhir trek, lalu membesar di awal trek berikutnya.</string>
     <string name="settings_offline_only">Mode offline</string>
     <string name="settings_offline_only_desc">Putar hanya lagu yang diunduh tanpa menggunakan data</string>
     <string name="library_offline_only_banner">Mode offline aktif · Hanya memutar lagu yang diunduh</string>
@@ -445,6 +475,7 @@
     <string name="sync_status_waiting">Menunggu koneksi</string>
     <string name="sync_status_pending">Perubahan yang tertunda</string>
     <string name="sync_status_expired">Sesi berakhir</string>
+    <string name="sync_status_reauth_required">Masuk kembali untuk menyinkronkan</string>
     <string name="sync_status_partial">Kegagalan sebagian</string>
     <string name="sync_status_conflict">Konflik terdeteksi</string>
     <string name="sync_now">Sinkronkan sekarang</string>
@@ -498,7 +529,7 @@
     <string name="sync_preview_ready_title">Perpustakaan Anda siap disinkronkan</string>
     <string name="sync_preview_activate">Aktifkan sinkronisasi</string>
     <string name="sync_preview_keep_local">Jaga agar perpustakaan tetap lokal</string>
-    <string name="onboarding_eyebrow_sync">04 · SINKRONISASI PERPUSTAKAAN</string>
+    <string name="onboarding_eyebrow_sync">SINKRONISASI PERPUSTAKAAN</string>
     <string name="onboarding_sync_title">Sinkronkan perpustakaan Anda</string>
     <string name="onboarding_sync_body">Selalu perbarui lagu, playlist, album, dan artis Anda antara Wave dan YouTube Music.</string>
     <string name="onboarding_sync_auto">Sinkronisasi otomatis</string>
@@ -654,4 +685,58 @@
     <string name="audio_info_reason">Alasan</string>
     <string name="audio_reason_no_lossless">Tidak ditemukan versi tanpa kehilangan kualitas di sumber-sumber yang dirujuk.</string>
     <string name="audio_reason_provider">Sumber gagal atau menampilkan kesalahan akses.</string>
+    <string name="audio_info_source_only">Format masukan. Keluaran audio fisik belum diverifikasi.</string>
+    <item type="string" name="onboarding_save_preferences">@string/scrobbling_save</item>
+    <string name="catalog_notice_offline">Anda sedang offline</string>
+    <string name="catalog_notice_offline_mode">Mode offline aktif</string>
+    <string name="catalog_notice_podcast_empty">Belum ada acara untuk ditampilkan</string>
+    <string name="catalog_notice_podcast_error">Acara tidak dapat dimuat</string>
+    <string name="catalog_notice_podcast_offline">Hubungkan ke internet untuk memuat acara baru. Episode yang pernah disimpan masih dapat muncul di sini.</string>
+    <string name="catalog_notice_podcast_retry">Coba muat kembali feed podcast sebentar lagi.</string>
+    <string name="catalog_notice_search_error">Pencarian tidak tersedia untuk sementara</string>
+    <string name="catalog_notice_search_offline">Hubungkan ke internet untuk mencari di katalog online. Musik yang tersimpan tetap ada di koleksi Anda.</string>
+    <string name="catalog_notice_search_retry">Hasil online tidak dapat dimuat. Coba lagi sebentar lagi.</string>
+    <string name="rc_continue_without_sync">Lanjutkan tanpa sinkronisasi</string>
+    <string name="rc_lab_a">Sampel lokal A</string>
+    <string name="rc_lab_album">Sampel lokal RC1</string>
+    <string name="rc_lab_b">Sampel lokal B</string>
+    <string name="rc_lab_changed">Pilihan atau setelan berubah. Ketuk untuk memulai lagi.</string>
+    <string name="rc_lab_count">Radio Penemuan RC1. Jumlah lagu: %1$d.</string>
+    <string name="rc_lab_discovery">Penemuan RC1</string>
+    <string name="rc_lab_dsp">Nonaktifkan crossfade, ekualiser, normalisasi, lewati jeda hening, putar acak, dan ulangi.</string>
+    <string name="rc_lab_empty">Tidak ada lagu yang ditemukan. Coba artis lain.</string>
+    <string name="rc_lab_error">Sampel lokal tidak dapat disiapkan.</string>
+    <string name="rc_lab_generating">Membuat Penemuan RC1 tanpa Gemini…</string>
+    <string name="rc_lab_local">Putar dua sampel lokal</string>
+    <string name="rc_lab_radio">Buat radio Penemuan RC1</string>
+    <string name="rc_lab_seed">Putar lagu dari YouTube Music saat online sebelum membuat radio ini.</string>
+    <string name="rc_lab_title">Lab RC1</string>
+    <string name="rc_lab_wait">Sampel lokal A → B: biarkan sampel pertama selesai tanpa menyentuh kontrol.</string>
+    <string name="rc_leave_unchanged">Keluar tanpa mengubah apa pun</string>
+    <plurals name="library_item_count">
+        <item quantity="other">%d item</item>
+    </plurals>
+    <string name="playback_interrupted">Pemutaran terhenti</string>
+    <string name="queue_no_upcoming">Tidak ada lagu berikutnya dalam antrean</string>
+    <string name="insights_no_history_in_period">Tidak ada riwayat mendengarkan pada periode ini.</string>
+    <string name="library_downloads_empty_hint">Saat online, buka menu lagu yang dapat diunduh, lalu pilih %1$s.</string>
+
+    <string name="settings_account">Akun</string>
+    <string name="settings_privacy">Privasi</string>
+    <string name="settings_sync_backup">Sinkronisasi &amp; cadangan</string>
+    <string name="sync_backup_local_title">Cadangan lokal (berfungsi tanpa akun)</string>
+    <string name="library_new">Baru</string>
+    <plurals name="library_downloads_summary">
+        <item quantity="one">%1$d lagu · %2$s offline</item>
+        <item quantity="many">%1$d lagu · %2$s offline</item>
+        <item quantity="other">%1$d lagu · %2$s offline</item>
+    </plurals>
+    <plurals name="library_liked_count">
+        <item quantity="one">Disematkan · %1$d lagu</item>
+        <item quantity="many">Disematkan · %1$d lagu</item>
+        <item quantity="other">Disematkan · %1$d lagu</item>
+    </plurals>
+    <string name="podcasts_discover">Jelajahi</string>
+    <string name="podcasts_details">Detail</string>
+    <string name="podcasts_more_in_progress">%1$d lainnya sedang berjalan</string>
 </resources>

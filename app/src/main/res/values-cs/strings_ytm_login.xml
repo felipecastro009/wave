@@ -7,4 +7,6 @@
     <string name="ytm_sign_out">Odhlásit se</string>
     <string name="ytm_signed_in">Relace je na tomto zařízení aktivní</string>
     <string name="ytm_signed_out">Anonymní režim</string>
+    <string name="account_logout_title">Odhlásit se z YouTube Music?</string>
+    <string name="account_logout_body">Wave přestane synchronizovat tento účet na tomto zařízení. Můžete se znovu přihlásit.</string>
 </resources>

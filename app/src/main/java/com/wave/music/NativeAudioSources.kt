@@ -126,7 +126,11 @@ internal class YouTubeMusicAudioSource(
     override suspend fun resolve(request: AudioSourceRequest): ResolvedAudioSource? {
         val source = provider ?: return null
         if (!request.track.id.startsWith(YTM_PREFIX)) return null
-        val format = if (request.forceNewPipeFallback) null else source.streamFormat(request.track, request.youtubeQuality)
+        val format = if (request.forceNewPipeFallback) null else source.streamFormat(
+            request.track,
+            request.youtubeQuality,
+            excludeUri = request.excludeUri,
+        )
         if (format != null) {
             val mime = format.mimeType.lowercase(Locale.ROOT)
             val fileFormat = when {

@@ -1,7 +1,5 @@
 package com.wave.music
 
-import android.content.Context
-import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
@@ -15,8 +13,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
-import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -25,7 +23,7 @@ class CompactLayoutTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
     @Test fun orbitalKeepsArtworkAndActionsAt320DpWithLargeText() {
-        val model = ViewModelProvider(compose.activity)[MusicModel::class.java]
+        val model = compose.runOnUiThread { visualFixtureModel(compose.activity) }
         val density = compose.activity.resources.displayMetrics.density
         val playerProgress = mutableStateOf(0f)
         compose.setContent {
@@ -41,16 +39,18 @@ class CompactLayoutTest {
         val cover = compose.onNodeWithTag("orbital-artwork", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val area = compose.onNodeWithTag("orbital-capsule", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         assertTrue(cover.right < area.left)
-        compose.onNodeWithContentDescription("Reproduzir").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Próxima faixa").assertIsDisplayed()
-        val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val bitmap = checkNotNull(instrumentation.uiAutomation.takeScreenshot())
-        try {
-            instrumentation.targetContext.openFileOutput("v8-compact-320.png", Context.MODE_PRIVATE).use {
-                check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it))
-            }
-        } finally {
-            bitmap.recycle()
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.play)).assertIsDisplayed()
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.next_track)).assertIsDisplayed()
+    }
+}
+
+internal fun visualFixtureModel(activity: ComponentActivity): MusicModel {
+    val factory = object : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T {
+            require(modelClass == MusicModel::class.java)
+            return MusicModel(activity.application, AdversarialCatalog) as T
         }
     }
+    return ViewModelProvider(activity, factory)[MusicModel::class.java]
 }
