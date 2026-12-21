@@ -3,11 +3,14 @@ package com.wave.music
 import android.text.format.DateUtils
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.automirrored.outlined.QueueMusic
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -74,7 +77,8 @@ internal fun PodcastEditorialHeading(
 
 @Composable
 internal fun PodcastEditorialLead(
-    track: Track, progress: PodcastProgress? = null, onDetails: (() -> Unit)? = null, onPlay: () -> Unit
+    track: Track, progress: PodcastProgress? = null, onDetails: (() -> Unit)? = null,
+    onQueue: (() -> Unit)? = null, onPlay: () -> Unit
 ) {
     val resume = progress?.takeIf { it.fraction.isFinite() && it.fraction > 0f && it.fraction < 1f }
     val remaining = resume?.takeIf { it.durationSeconds > 0 }?.let {
@@ -91,7 +95,8 @@ internal fun PodcastEditorialLead(
     PodcastEditorialCard(
         title = track.title, byline = show, detail = detail,
         artwork = track.artwork, artworkUrl = track.record.artworkUrl,
-        progress = resume?.fraction, resultsLead = false, onAction = onPlay, onDetails = onDetails
+        progress = resume?.fraction, resultsLead = false, onAction = onPlay, onDetails = onDetails,
+        onQueue = onQueue, durationBadge = track.durationLabel.takeIf { track.seconds > 0 }
     )
 }
 
@@ -107,11 +112,13 @@ internal fun PodcastEditorialShowLead(show: Record, onOpen: () -> Unit) {
 @Composable
 private fun PodcastEditorialCard(
     title: String, byline: String?, detail: String?, artwork: ArtKey?, artworkUrl: String?,
-    progress: Float?, resultsLead: Boolean, onAction: () -> Unit, onDetails: (() -> Unit)? = null
+    progress: Float?, resultsLead: Boolean, onAction: () -> Unit, onDetails: (() -> Unit)? = null,
+    onQueue: (() -> Unit)? = null, durationBadge: String? = null
 ) {
     val coverTones = tones(Record("podcast-editorial", title, byline.orEmpty(), "Podcast", artwork ?: ArtKey.Focus, artworkUrl), Neutral)
     val accent = coverTones.accent
     val tinted = lerp(Neutral.container, accent, .08f)
+    val cardStart = lerp(tinted, accent, .16f)
     val frame = RoundedCornerShape(24.dp)
     val actionLabel = stringResource(when {
         resultsLead -> R.string.open_collection
@@ -121,14 +128,32 @@ private fun PodcastEditorialCard(
     val playLabel = if (progress == null && !resultsLead) stringResource(R.string.play_item, title) else actionLabel
     BoxWithConstraints(
         Modifier.padding(horizontal = 24.dp, vertical = 7.dp).fillMaxWidth().clip(frame)
-            .background(Brush.linearGradient(listOf(tinted, Neutral.container)))
+            .background(Brush.linearGradient(listOf(cardStart, Neutral.container)))
     ) {
-        // Quiet, original editorial treatment; no animated layers or new artwork requests.
+        // Cover-tinted editorial treatment; no animated layers or new artwork requests.
         Canvas(Modifier.matchParentSize()) {
             val origin = Offset(size.width * .94f, size.height * .08f)
             repeat(4) { ring ->
-                drawCircle(accent.copy(alpha = .1f), size.width * (.21f + ring * .1f),
+                drawCircle(accent.copy(alpha = .12f), size.width * (.21f + ring * .1f),
                     origin, style = Stroke(width = 1.dp.toPx()))
+            }
+        }
+        if (!durationBadge.isNullOrBlank()) {
+            Box(
+                Modifier.align(Alignment.TopEnd).padding(14.dp)
+                    .clip(CircleShape).background(coverTones.accentSoft)
+                    .border(1.dp, coverTones.accent.copy(alpha = .24f), CircleShape)
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
+            ) {
+                Text(
+                    durationBadge,
+                    color = coverTones.accentText,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFeatureSettings = "tnum",
+                        fontWeight = FontWeight.Bold
+                    ),
+                    maxLines = 1
+                )
             }
         }
         val stack = maxWidth < 260.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
@@ -170,15 +195,18 @@ private fun PodcastEditorialCard(
                 )
             }
             BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val stackActions = onDetails != null &&
-                    maxWidth < 240.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+                val stackActions = (onDetails != null || onQueue != null) &&
+                    maxWidth < 300.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
                 val primary: @Composable (Modifier) -> Unit = { modifier ->
                     FilledTonalButton(
                         onClick = onAction,
                         modifier = modifier.heightIn(min = 48.dp).semantics {
                             if (playLabel != actionLabel) contentDescription = playLabel
                         },
-                        colors = ButtonDefaults.filledTonalButtonColors(containerColor = accent, contentColor = readableOn(accent))
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = coverTones.accent,
+                            contentColor = coverTones.onAccent
+                        )
                     ) {
                         if (!resultsLead) {
                             Icon(Icons.Default.PlayArrow, null, Modifier.size(18.dp))
@@ -186,7 +214,31 @@ private fun PodcastEditorialCard(
                         }
                         // The long item title is already displayed above; keep the actual action concise.
                         Text(actionLabel,
-                            style = MaterialTheme.typography.labelLarge)
+                            style = MaterialTheme.typography.labelLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                val queue: @Composable (Modifier) -> Unit = { modifier ->
+                    if (onQueue != null) {
+                        FilledTonalButton(
+                            onClick = onQueue,
+                            modifier = modifier.heightIn(min = 48.dp),
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = coverTones.accentSoft,
+                                contentColor = coverTones.accentText
+                            ),
+                            contentPadding = PaddingValues(horizontal = 12.dp)
+                        ) {
+                            Icon(Icons.AutoMirrored.Outlined.QueueMusic, null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                stringResource(R.string.queue),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1
+                            )
+                        }
                     }
                 }
                 val details: @Composable (Modifier) -> Unit = { modifier ->
@@ -198,7 +250,7 @@ private fun PodcastEditorialCard(
                         ) {
                             Text(
                                 stringResource(R.string.podcasts_details),
-                                color = accentText(accent, tinted, Neutral.ink),
+                                color = accentText(accent, cardStart, Neutral.ink),
                                 style = MaterialTheme.typography.labelLarge,
                                 maxLines = 1
                             )
@@ -207,7 +259,7 @@ private fun PodcastEditorialCard(
                                 Icons.AutoMirrored.Filled.KeyboardArrowRight,
                                 null,
                                 Modifier.size(18.dp),
-                                accentText(accent, tinted, Neutral.ink)
+                                accentText(accent, cardStart, Neutral.ink)
                             )
                         }
                     }
@@ -215,7 +267,15 @@ private fun PodcastEditorialCard(
                 if (stackActions) {
                     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         primary(Modifier.fillMaxWidth())
-                        details(Modifier.fillMaxWidth())
+                        if (onQueue != null && onDetails != null) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                queue(Modifier.weight(1f))
+                                details(Modifier.weight(1f))
+                            }
+                        } else {
+                            details(Modifier.fillMaxWidth())
+                            queue(Modifier.fillMaxWidth())
+                        }
                     }
                 } else {
                     Row(
@@ -223,7 +283,8 @@ private fun PodcastEditorialCard(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        primary(Modifier)
+                        primary(Modifier.weight(1f))
+                        queue(Modifier)
                         details(Modifier)
                     }
                 }

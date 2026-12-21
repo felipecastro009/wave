@@ -33,6 +33,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.QueueMusic
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.ChevronRight
@@ -355,24 +356,48 @@ internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String
             contentPadding = edge.padding(bottom = edge.bottom + 24.dp)
         ) {
             item("podcasts-header") {
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
-                        stringResource(R.string.nav_podcasts),
-                        color = Neutral.ink,
-                        style = MaterialTheme.typography.headlineLarge.copy(
-                            fontSize = 36.sp, lineHeight = 40.sp, fontWeight = FontWeight.SemiBold,
-                            letterSpacing = (-.9).sp
-                        ),
-                        modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 12.dp)
-                            .semantics { heading() }
-                    )
+                Column(
+                    Modifier.fillMaxWidth().padding(bottom = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp, top = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            stringResource(R.string.nav_podcasts),
+                            color = Neutral.ink,
+                            style = MaterialTheme.typography.headlineLarge.copy(
+                                fontSize = 32.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold,
+                                letterSpacing = (-.6).sp
+                            ),
+                            modifier = Modifier.weight(1f).semantics { heading() },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        IconButton(
+                            onClick = { open("queue") },
+                            modifier = Modifier.size(48.dp).clip(CircleShape)
+                                .background(Neutral.surfaceLow)
+                                .border(1.dp, Neutral.borderSubtle, CircleShape)
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Outlined.QueueMusic,
+                                stringResource(R.string.queue),
+                                Modifier.size(22.dp),
+                                tint = Neutral.ink
+                            )
+                        }
+                    }
                     Box(Modifier.padding(horizontal = 24.dp)) {
                         StudioSearchField(
                             value = query,
                             onValueChange = { query = it },
                             hint = stringResource(R.string.podcasts_search_hint),
                             onSearch = { focusManager.clearFocus() },
-                            useOuterInsets = false
+                            useOuterInsets = false,
+                            backgroundColor = Neutral.surfaceLow
                         )
                     }
                 }
@@ -437,6 +462,10 @@ internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String
                     item("podcasts-editorial-lead") {
                         PodcastEditorialLead(
                             leadResumeTrack, leadResume,
+                            onQueue = {
+                                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                model.enqueue(leadResumeTrack)
+                            },
                             onPlay = { playEpisode(leadResumeTrack) },
                             onDetails = { openEpisode(leadResumeTrack) }
                         )
@@ -447,6 +476,10 @@ internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String
                         Column(Modifier.padding(top = 12.dp)) {
                             PodcastEditorialLead(
                                 editorialTrack, null,
+                                onQueue = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                    model.enqueue(editorialTrack)
+                                },
                                 onPlay = { playEpisode(editorialTrack) },
                                 onDetails = { openEpisode(editorialTrack) }
                             )
@@ -646,10 +679,15 @@ internal fun MisturaSectionTitle(title: String, accent: Color = LocalScreenAccen
 @Composable
 private fun MisturaPodcastShowTile(show: Record, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
+    val shape = RoundedCornerShape(18.dp)
     Column(
         Modifier.fillMaxWidth()
             .tactilePress(interaction, .96f)
+            .clip(shape)
+            .background(Neutral.surfaceLow)
+            .border(1.dp, Neutral.borderSubtle, shape)
             .clickable(interactionSource = interaction, indication = ripple(), role = Role.Button, onClick = onClick)
+            .padding(8.dp)
     ) {
         PlaybackArtwork(
             ArtKey.Focus,
@@ -664,11 +702,11 @@ private fun MisturaPodcastShowTile(show: Record, onClick: () -> Unit) {
             style = MaterialTheme.typography.bodyMedium.copy(
                 fontSize = 14.sp,
                 lineHeight = 18.sp,
-                fontWeight = FontWeight.Medium
+                fontWeight = FontWeight.SemiBold
             ),
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 8.dp)
+            modifier = Modifier.padding(start = 2.dp, end = 2.dp, top = 8.dp)
         )
         val showMeta = show.artist.takeIf { it.isNotBlank() && it != show.name }
             ?: show.genre.takeIf { it.isNotBlank() && it != show.name }
@@ -679,7 +717,7 @@ private fun MisturaPodcastShowTile(show: Record, onClick: () -> Unit) {
                 style = MaterialTheme.typography.bodySmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 2.dp)
+                modifier = Modifier.padding(start = 2.dp, end = 2.dp, top = 2.dp, bottom = 2.dp)
             )
         }
     }
@@ -743,21 +781,21 @@ private fun MisturaPodcastEpisodeRow(
                     Icons.Default.Add,
                     stringResource(R.string.add_to_queue),
                     Modifier.size(20.dp),
-                    tint = NeutralMuted
+                    tint = Neutral.accentText
                 )
             }
         }
         if (onPlay != null) {
             IconButton(onClick = onPlay, modifier = Modifier.size(48.dp)) {
                 Box(
-                    Modifier.size(40.dp).clip(CircleShape).background(Neutral.surfaceLow),
+                    Modifier.size(40.dp).clip(CircleShape).background(Neutral.accentSoft),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         if (active && playing) Icons.Default.Pause else Icons.Default.PlayArrow,
                         if (active && playing) stringResource(R.string.pause) else stringResource(R.string.play_item, episode.title),
                         Modifier.size(20.dp),
-                        tint = if (active) accent else Neutral.ink
+                        tint = if (active) accent else Neutral.accentText
                     )
                 }
             }
