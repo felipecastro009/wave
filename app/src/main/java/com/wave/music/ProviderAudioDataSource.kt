@@ -90,7 +90,12 @@ internal class ProviderAudioDataSource(
     override fun open(dataSpec: DataSpec): Long {
         runCatching { active?.close() }
         active = null
-        var spec = dataSpec
+        val requested = dataSpec.uri.toString()
+        val resolvedRaw = WaveStreamUriRegistry.resolve(requested)
+            ?: throw IOException("unresolved virtual stream")
+        var spec = if (resolvedRaw != requested) {
+            dataSpec.buildUpon().setUri(Uri.parse(resolvedRaw)).build()
+        } else dataSpec
         var delegate = delegateFor(spec)
         return try {
             active = delegate

@@ -485,10 +485,15 @@ internal class Media3Transport private constructor(
         player.prepare()
     }
 
-    private fun audioMediaItem(uri: String, track: Track?, operation: Long, mediaKey: String? = null): MediaItem =
-        MediaItem.Builder().setUri(uri).setTag(operation).setCustomCacheKey(mediaKey)
+    private fun audioMediaItem(uri: String, track: Track?, operation: Long, mediaKey: String? = null): MediaItem {
+        val itemUri = if (track != null && uri.startsWith("https://", ignoreCase = true)) {
+            WaveStreamUriRegistry.rememberIfAbsent(track.id, uri)
+            WaveStreamUriRegistry.virtualForTrack(track.id)
+        } else uri
+        return MediaItem.Builder().setUri(itemUri).setTag(operation).setCustomCacheKey(mediaKey)
             .apply { StreamManifestRegistry.mimeTypeFor(uri)?.let(::setMimeType) }
             .setMediaMetadata(buildMetadata(track)).build()
+    }
 
     override fun play() {
         expectedPlayWhenReady = true

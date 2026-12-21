@@ -185,7 +185,8 @@ class WavePlaybackService : MediaLibraryService() {
             val attempt = ++fallbackAttempts
             val position = player.currentPosition.coerceAtLeast(0L)
             val wasPlaying = player.playWhenReady
-            val uri = item.localConfiguration?.uri?.toString()
+            val itemUri = item.localConfiguration?.uri?.toString()
+            val concreteUri = itemUri?.let { WaveStreamUriRegistry.resolve(it) } ?: itemUri
             val httpCode = generateSequence(error as Throwable) { it.cause }.take(24)
                 .filterIsInstance<HttpDataSource.InvalidResponseCodeException>().firstOrNull()?.responseCode
             val cacheFault = generateSequence(error as Throwable) { it.cause }.take(24).any {
@@ -196,20 +197,21 @@ class WavePlaybackService : MediaLibraryService() {
             fallbackJob = uiScope.launch {
                 delay(if (attempt == 1) 500L else 2_000L)
                 if (PlaybackServiceBridge.onSetPlaying != null) return@launch
-                if (player.currentMediaItem?.localConfiguration?.uri?.toString() != uri) return@launch
+                if (player.currentMediaItem?.localConfiguration?.uri?.toString() != itemUri) return@launch
                 if (cacheFault && key.isNotBlank()) {
                     withContext(Dispatchers.IO) { WaveAudioCache.discard(key) }
                 }
-                val shouldRefresh = !uri.isNullOrBlank() && (httpCode == 403 || httpCode == 410 || attempt == 2)
+                val shouldRefresh = !concreteUri.isNullOrBlank() && (httpCode == 403 || httpCode == 410 || attempt == 2)
                 if (shouldRefresh) {
                     val refreshed = withContext(Dispatchers.IO) {
                         runCatching {
-                            runBlocking { WavePlaybackRefresh.refreshUrl(uri, httpCode ?: 0) }
+                            runBlocking { WavePlaybackRefresh.refreshUrl(concreteUri!!, httpCode ?: 0) }
                         }.getOrNull()
                     }
                     if (PlaybackServiceBridge.onSetPlaying != null) return@launch
-                    if (!refreshed.isNullOrBlank() && refreshed != uri &&
-                        player.currentMediaItem?.localConfiguration?.uri?.toString() == uri
+                    val virtual = itemUri?.let(WaveStreamUriRegistry::isVirtual) == true
+                    if (!virtual && !refreshed.isNullOrBlank() && refreshed != concreteUri &&
+                        player.currentMediaItem?.localConfiguration?.uri?.toString() == itemUri
                     ) {
                         val currentIndex = player.currentMediaItemIndex
                         player.replaceMediaItem(currentIndex, item.buildUpon().setUri(Uri.parse(refreshed)).build())

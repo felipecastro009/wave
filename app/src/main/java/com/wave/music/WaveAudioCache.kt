@@ -163,16 +163,22 @@ internal class WaveCachingDataSource(
 
     override fun open(dataSpec: DataSpec): Long {
         runCatching { active?.close() }
-        var useCache = cacheSource !== plain && WaveAudioCache.isCacheable(dataSpec)
+        val requested = dataSpec.uri.toString()
+        val resolvedRaw = WaveStreamUriRegistry.resolve(requested)
+            ?: throw java.io.IOException("unresolved virtual stream")
+        val spec = if (resolvedRaw != requested) {
+            dataSpec.buildUpon().setUri(Uri.parse(resolvedRaw)).build()
+        } else dataSpec
+        var useCache = cacheSource !== plain && WaveAudioCache.isCacheable(spec)
         if (useCache) {
-            val key = dataSpec.key
-            val tag = WaveAudioCache.formatTagFor(dataSpec.uri.toString())
+            val key = spec.key
+            val tag = WaveAudioCache.formatTagFor(spec.uri.toString())
             useCache = key != null && tag != null && WaveAudioCache.prepareFormat(key, tag)
             if (!useCache) debugLog { "audio cache bypassed: format mismatch/locked entry" }
         }
         val delegate = if (useCache) cacheSource else plain
         active = delegate
-        return delegate.open(dataSpec)
+        return delegate.open(spec)
     }
 
     override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
