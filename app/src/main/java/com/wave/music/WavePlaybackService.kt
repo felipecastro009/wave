@@ -16,6 +16,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.TeeAudioProcessor
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -34,6 +35,7 @@ import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -183,6 +185,8 @@ class WavePlaybackService : MediaLibraryService() {
             val position = player.currentPosition.coerceAtLeast(0L)
             val wasPlaying = player.playWhenReady
             val uri = item.localConfiguration?.uri?.toString()
+            val httpCode = generateSequence(error as Throwable) { it.cause }.take(24)
+                .filterIsInstance<HttpDataSource.InvalidResponseCodeException>().firstOrNull()?.responseCode
             val cacheFault = generateSequence(error as Throwable) { it.cause }.take(24).any {
                 it is ParserException || it is java.io.EOFException ||
                     it.javaClass.simpleName.contains("UnexpectedLoaderException")
@@ -194,6 +198,21 @@ class WavePlaybackService : MediaLibraryService() {
                 if (player.currentMediaItem?.localConfiguration?.uri?.toString() != uri) return@launch
                 if (cacheFault && key.isNotBlank()) {
                     withContext(Dispatchers.IO) { WaveAudioCache.discard(key) }
+                }
+                val shouldRefresh = !uri.isNullOrBlank() && (httpCode == 403 || httpCode == 410 || attempt == 2)
+                if (shouldRefresh) {
+                    val refreshed = withContext(Dispatchers.IO) {
+                        runCatching {
+                            runBlocking { WavePlaybackRefresh.refreshUrl(uri, httpCode ?: 0) }
+                        }.getOrNull()
+                    }
+                    if (PlaybackServiceBridge.onSetPlaying != null) return@launch
+                    if (!refreshed.isNullOrBlank() && refreshed != uri &&
+                        player.currentMediaItem?.localConfiguration?.uri?.toString() == uri
+                    ) {
+                        val currentIndex = player.currentMediaItemIndex
+                        player.replaceMediaItem(currentIndex, item.buildUpon().setUri(Uri.parse(refreshed)).build())
+                    }
                 }
                 player.seekTo(position)
                 player.prepare()

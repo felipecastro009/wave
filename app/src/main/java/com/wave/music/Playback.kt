@@ -411,6 +411,7 @@ internal class TransportPlaybackEngine(
     private var recoveryNoticeJob: Job? = null
     private var networkRetryAttempts = 0
     private var decoderRetryAttempts = 0
+    private var consecutiveFailureSkips = 0
     /** Bounded in-place network retry (same URL/position) before spending the URL recovery budget. */
     internal var networkRetryDelayMs: (attempt: Int) -> Long = { attempt ->
         when (attempt) {
@@ -493,12 +494,16 @@ internal class TransportPlaybackEngine(
         }
         transport.onRecoveryRequested = { status ->
             if (transportOwnsSelection() && resolving?.isActive != true) {
-                if (!recoverStream(overrideStatus = status)) failNow()
+                if (!recoverStream(overrideStatus = status)) {
+                    failOrAdvance(activeSession ?: currentSessionKey())
+                }
             }
         }
         transport.onFailed = {
             if (transportOwnsSelection(transport.failureOperationId)) {
-                if (!recoverStream()) failNow()
+                if (!recoverStream()) {
+                    failOrAdvance(activeSession ?: currentSessionKey())
+                }
             }
         }
         transport.onPlayingChanged = { playing ->
@@ -524,6 +529,25 @@ internal class TransportPlaybackEngine(
         apply()
     }
 
+    /**
+     * Moves past a track that exhausted its bounded recoveries when the queue has a next entry,
+     * bounded by a small run limit; a single-track/end-of-queue failure still lands in Failed so
+     * the UI can offer an explicit retry.
+     */
+    private fun failOrAdvance(session: SessionKey? = null): Boolean {
+        if (session != null && !session.isCurrent()) return true
+        val state = queue.playback.value
+        val hasNext = state.index < state.queue.lastIndex || state.repeat == RepeatMode.All
+        if (hasNext && state.repeat != RepeatMode.One && consecutiveFailureSkips < MAX_CONSECUTIVE_FAILURE_SKIPS) {
+            consecutiveFailureSkips++
+            debugLog { "playback failure exhausted for ${state.track.id.hashCode()}; advancing to next" }
+            handleEndOfStream()
+            return true
+        }
+        failNow()
+        return false
+    }
+
     private fun handleEndOfStream() {
         transportSession = null
         onAudioSelectionChanged?.invoke()
@@ -532,6 +556,7 @@ internal class TransportPlaybackEngine(
         recoveryBudget.reset()
         networkRetryAttempts = 0
         decoderRetryAttempts = 0
+        consecutiveFailureSkips = 0
         pendingSeekTargetMs = null
         pendingSeekFraction = null
         lastKnownPositionMs = 0L
@@ -726,11 +751,17 @@ internal class TransportPlaybackEngine(
                 }
             }
         }
-        val recover = recoverUri ?: return false
-        val failedUri = loaded?.takeIf { it.startsWith("https://", ignoreCase = true) } ?: return false
+        val recover = recoverUri ?: return failOrAdvance(activeSession ?: currentSessionKey())
+        val failedUri = loaded?.takeIf {
+            it.startsWith("https://", ignoreCase = true) ||
+                it.startsWith("file://", ignoreCase = true) ||
+                it.startsWith("content://", ignoreCase = true)
+        } ?: return failOrAdvance(activeSession ?: currentSessionKey())
         val resumeMs = currentResumeMs()
         val durationMs = transport.durationMs
-        val disposition = recoveryDisposition(
+        val localMissing = !failedUri.startsWith("https://", ignoreCase = true) &&
+            status == 0 && stage == PlaybackFailureStage.Unknown
+        val disposition = if (localMissing) RecoveryDisposition.Recover else recoveryDisposition(
             httpStatus = status,
             failedWasRangeRequest = transport.failureWasRangeRequest,
             resumePositionMs = resumeMs,
@@ -741,14 +772,16 @@ internal class TransportPlaybackEngine(
             handleEndOfStream()
             return true
         }
-        if (disposition != RecoveryDisposition.Recover) return false
+        if (disposition != RecoveryDisposition.Recover) return failOrAdvance(activeSession ?: currentSessionKey())
         if (resolving?.isActive == true) return true
         val session = activeSession ?: currentSessionKey() ?: return false
         val failedOp = transport.failureOperationId
         if (overrideStatus == null && failedOp != 0L && failedOp != activeOperationId) return false
         val retryAfter = transport.failureRetryAfterMs?.coerceAtLeast(0L)
-        if ((status == 429 || status == 503) && retryAfter != null && retryAfter > RecoveryMaxRetryAfterMs) return false
-        val firstAttempt = recoveryBudget.nextAttempt(session.key()) ?: return false
+        if ((status == 429 || status == 503) && retryAfter != null && retryAfter > RecoveryMaxRetryAfterMs) {
+            return failOrAdvance(session)
+        }
+        val firstAttempt = recoveryBudget.nextAttempt(session.key()) ?: return failOrAdvance(session)
         val operation = activeOperationId
         val started = System.nanoTime()
         if (BuildConfig.QA_AUDIT) runCatching {
@@ -794,7 +827,7 @@ internal class TransportPlaybackEngine(
                     attempt = next
                     lastFailedUri = loaded ?: lastFailedUri
                 }
-                if (session.isCurrent()) failNow()
+                if (session.isCurrent()) failOrAdvance(session)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             }
@@ -1120,6 +1153,7 @@ internal class TransportPlaybackEngine(
         const val PREFETCH_URI_TTL_MS = 10L * 60L * 1_000L
         val NETWORK_RETRY_BACKOFF_MS = listOf(500L, 2_000L, 5_000L)
         const val DECODER_RETRY_LIMIT = 2
+        const val MAX_CONSECUTIVE_FAILURE_SKIPS = 4
     }
 
     private fun cancelFade() {
@@ -1192,6 +1226,7 @@ internal class TransportPlaybackEngine(
         // A failed ExoPlayer can expose position 0 even after reaching the seek. Keep the last
         // positive observed position as a resume fallback; an explicit seek to zero still sets it.
         if (pos > 0L && pendingSeekTargetMs == null) lastKnownPositionMs = pos
+        if (pos >= 1_000L && queue.playback.value.playing) consecutiveFailureSkips = 0
         _progress.value = if (duration > 0) (pos / duration.toFloat()).coerceIn(0f, 1f) else 0f
         val stable = recoveryPendingStabilitySession
         if (stable != null && activeSession == stable && queue.playback.value.phase == PlaybackPhase.Playing) {

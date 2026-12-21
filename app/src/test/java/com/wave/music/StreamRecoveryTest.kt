@@ -172,6 +172,61 @@ class StreamRecoveryTest {
         assertEquals(PlaybackPhase.Failed, decoderEngine.playback.value.phase)
     }
 
+    @Test fun missingLocalFileFallsBackToRemoteReplacement() {
+        val t = FakeTransport()
+        var calls = 0
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        val e = TransportPlaybackEngine(scope, SimulatedPlaybackEngine(scope, Catalog, { 0L }, { false }), t) {
+            "file:///missing/${it.id}.wav"
+        }.also { engine ->
+            engine.recoveryDelayMs = { _, _, _ -> 0L }
+            engine.recoverUri = { _, _, _ -> calls++; healthyReplacement }
+        }
+        e.playEntries(listOf(TrackEntry("e", track)))
+        t.failureStage = PlaybackFailureStage.Unknown
+        t.failureHttpStatus = 0
+        t.fail(0, 5_000L)
+        assertEquals(1, calls)
+        assertEquals(healthyReplacement, t.loads.last())
+        assertEquals(5_000L, t.seeks.last())
+        assertEquals(PlaybackPhase.Playing, e.playback.value.phase)
+    }
+
+    @Test fun exhaustedFailureAdvancesToNextWhenQueueHasNext() {
+        val t = FakeTransport()
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        val e = TransportPlaybackEngine(scope, SimulatedPlaybackEngine(scope, Catalog, { 0L }, { false }), t) {
+            "https://fixtures.invalid/${it.id}"
+        }.also { engine ->
+            engine.recoveryDelayMs = { _, _, _ -> 0L }
+            engine.recoverUri = { _, _, _ -> null }
+        }
+        e.playEntries(listOf(TrackEntry("a", track), TrackEntry("b", otherTrack)))
+        t.fail(403, 0L)
+        assertEquals("b", e.playback.value.entryId)
+        assertEquals(otherTrack.id, e.playback.value.track.id)
+        assertEquals(PlaybackPhase.Playing, e.playback.value.phase)
+        assertEquals(2, t.loads.size)
+    }
+
+    @Test fun nonRecoverableFailureAdvancesWhenQueueHasNext() {
+        val t = FakeTransport()
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        val e = TransportPlaybackEngine(scope, SimulatedPlaybackEngine(scope, Catalog, { 0L }, { false }), t) {
+            "https://fixtures.invalid/${it.id}"
+        }.also { engine ->
+            engine.recoveryDelayMs = { _, _, _ -> 0L }
+            engine.recoverUri = { _, _, _ -> healthyReplacement }
+        }
+        e.playEntries(listOf(TrackEntry("a", track), TrackEntry("b", otherTrack)))
+        t.failureStage = PlaybackFailureStage.Output
+        t.failureHttpStatus = 0
+        t.fail(0, 0L)
+        assertEquals("b", e.playback.value.entryId)
+        assertEquals(PlaybackPhase.Playing, e.playback.value.phase)
+        assertEquals(2, t.loads.size)
+    }
+
     @Test fun transientNetworkFailureRetriesInPlaceBeforeReResolving() {
         val t = FakeTransport()
         var networkRecoveries = 0
