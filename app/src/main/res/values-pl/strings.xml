@@ -4,7 +4,7 @@
     <string name="audio_sources_badge_requires_key">Requires key</string>
     <string name="badge_live">Live</string>
     <string name="badge_mix">Mix</string>
-    <string name="dock_tap_retry">Tap to try again</string>
+    <string name="dock_tap_retry">Dotknij, aby spróbować ponownie</string>
     <string name="insights_clear_history_confirm">Delete history</string>
     <string name="insights_clear_history_message">This removes local listening history, your taste profile and insights. This can’t be undone.</string>
     <string name="insights_clear_history_title">Delete listening history?</string>
@@ -757,13 +757,13 @@
         <item quantity="one">%1$d utwór · %2$s offline</item>
         <item quantity="many">%1$d utworów · %2$s offline</item>
         <item quantity="other">%1$d utworów · %2$s offline</item>
-    
+
         <item quantity="few">%1$d utworów · %2$s offline</item></plurals>
     <plurals name="library_liked_count">
         <item quantity="one">Przypięta · %1$d utwór</item>
         <item quantity="many">Przypięte · %1$d utworów</item>
         <item quantity="other">Przypięte · %1$d utworów</item>
-    
+
         <item quantity="few">Przypięte · %1$d utworów</item></plurals>
     <string name="podcasts_discover">Odkrywaj</string>
     <string name="podcasts_details">Szczegóły</string>

@@ -56,6 +56,9 @@ internal object PlaybackServiceBridge {
     @Volatile var onSeekBySeconds: ((Int) -> Unit)? = null
     /** Whether the current track is in favourites; drives the heart custom action. */
     val currentLiked = kotlinx.coroutines.flow.MutableStateFlow(false)
+    /** Live synced lyric line mirrored through MediaSession metadata (for notifications / compatible islands). */
+    val liveLyricsEnabled = kotlinx.coroutines.flow.MutableStateFlow(false)
+    val liveLyricLine = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
     @Volatile private var sharedPlayer: ExoPlayer? = null
     internal val nativeSeekOpenGate = NativeSeekOpenGate()
 
@@ -154,6 +157,9 @@ class WavePlaybackService : MediaLibraryService() {
     private val metadataListener = object : Player.Listener {
         override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) = refreshButtons()
     }
+    private var activeLyricLine: String? = null
+    private var delegatePlayer: ForwardingPlayer? = null
+    private val delegateListeners = java.util.concurrent.CopyOnWriteArraySet<Player.Listener>()
 
     /**
      * Minimal background safety net when no MusicModel is attached (Activity destroyed while the
@@ -297,7 +303,30 @@ class WavePlaybackService : MediaLibraryService() {
 
             // The shared ExoPlayer belongs to PlaybackServiceBridge, never to the session facade.
             override fun release() = Unit
+
+            override fun addListener(listener: Player.Listener) {
+                delegateListeners.add(listener)
+                super.addListener(listener)
+            }
+
+            override fun removeListener(listener: Player.Listener) {
+                delegateListeners.remove(listener)
+                super.removeListener(listener)
+            }
+
+            override fun getMediaMetadata(): MediaMetadata {
+                val base = super.getMediaMetadata()
+                val line = activeLyricLine
+                if (line.isNullOrBlank()) return base
+                if (base.mediaType == MediaMetadata.MEDIA_TYPE_PODCAST_EPISODE) return base
+                return base.buildUpon()
+                    .setArtist("♪ $line")
+                    .setSubtitle(line)
+                    .setDisplayTitle(base.title)
+                    .build()
+            }
         }
+        delegatePlayer = delegate
         val facade = StableSessionPlayer(delegate).also { sessionFacade = it }
 
         val launchIntent = Intent(this, MainActivity::class.java).apply {
@@ -420,6 +449,32 @@ class WavePlaybackService : MediaLibraryService() {
             .build()
         basePlayer.addListener(metadataListener)
         uiScope.launch { PlaybackServiceBridge.currentLiked.collect { refreshButtons() } }
+        uiScope.launch {
+            kotlinx.coroutines.flow.combine(
+                PlaybackServiceBridge.liveLyricsEnabled,
+                PlaybackServiceBridge.liveLyricLine
+            ) { enabled, line -> if (enabled) line else null }
+                .collect { line -> applyLiveLyricMetadata(basePlayer, line) }
+        }
+    }
+
+    private fun applyLiveLyricMetadata(player: ExoPlayer, lyricLine: String?) {
+        val cleaned = lyricLine?.trim()?.takeIf(String::isNotBlank)
+        if (cleaned == activeLyricLine) return
+        activeLyricLine = cleaned
+        val current = player.playlistMetadata
+        val next = if (cleaned != null) {
+            current.buildUpon().setSubtitle(cleaned).build()
+        } else {
+            current.buildUpon().setSubtitle(null).build()
+        }
+        if (next != current) {
+            player.playlistMetadata = next
+        }
+        val merged = delegatePlayer?.mediaMetadata ?: player.mediaMetadata
+        delegateListeners.forEach { listener ->
+            runCatching { listener.onMediaMetadataChanged(merged) }
+        }
     }
 
     private fun browsableFolder(id: String, title: String, type: Int): MediaItem =

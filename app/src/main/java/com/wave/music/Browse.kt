@@ -108,7 +108,10 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
     hiddenHomeModules: Set<HomeModule> = emptySet(),
     onMoveHomeModule: (HomeModule, Int) -> Unit = { _, _ -> },
     onToggleHomeModule: (HomeModule) -> Unit = {},
-    onResetHomeLayout: () -> Unit = {}
+    onResetHomeLayout: () -> Unit = {},
+    podcastResume: PodcastProgress? = null,
+    onResumePodcast: ((Track) -> Unit)? = null,
+    onOpenPodcastEpisode: ((Track) -> Unit)? = null
 ) {
     val realReleases = (trending as? CatalogResult.Success)?.items.orEmpty()
         .distinctBy(Record::id)
@@ -671,6 +674,27 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                 }
             }
         } else if (realPlayback && activeTheme.isBlank()) {
+            if (podcastResume != null && onResumePodcast != null && onOpenPodcastEpisode != null) {
+                item("home-podcast-resume", contentType = "home-podcast-resume") {
+                    val resumeTrack = remember(podcastResume) { podcastResume.toTrack() }
+                    Column(Modifier.fillMaxWidth()) {
+                        Row(Modifier.fillMaxWidth().padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.weight(1f)) {
+                                MisturaSectionTitle(stringResource(R.string.podcasts_continue), effectiveAmbient)
+                            }
+                            TextButton(onClick = { open("podcasts") }) {
+                                Text(stringResource(R.string.see_all))
+                            }
+                        }
+                        PodcastEditorialResumeRow(
+                            track = resumeTrack,
+                            progress = podcastResume,
+                            onOpen = { onOpenPodcastEpisode(resumeTrack) },
+                            onPlay = { onResumePodcast(resumeTrack) }
+                        )
+                    }
+                }
+            }
             visibleModules.forEach { module ->
                 when (module) {
                     HomeModule.QuickGrid -> {
@@ -973,7 +997,7 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
         item {
             Row(Modifier.fillMaxWidth().padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) { SectionTitle(stringResource(R.string.listen_again)) }
-                TextButton(onClick = { open("tab/3") }) { Text(stringResource(R.string.see_all)) }
+                TextButton(onClick = { open("tab/2") }) { Text(stringResource(R.string.see_all)) }
             }
         }
         items(picks.chunked(columns), key = { row -> row.joinToString { it.id } }) { row ->
@@ -1007,7 +1031,7 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                         else -> stringResource(R.string.home_market_releases, marketLabel)
                     })
                 }
-                TextButton(onClick = { open("tab/2") }) { Text(stringResource(R.string.explore)) }
+                TextButton(onClick = { open("tab/1") }) { Text(stringResource(R.string.explore)) }
             }
         }
         val innerTubeReleases = if (realPlayback) homeFeed.releases else emptyList()
@@ -2368,7 +2392,7 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                             action = if (offlineNotice) ({
                                 focusManager.clearFocus()
                                 // Tab navigation saves the Search back stack, including its rememberSaveable query.
-                                open("tab/3")
+                                open("tab/2")
                             }) else ({ retryRemote++ })
                         )
                     }
@@ -2565,6 +2589,56 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                     state = list,
                     contentPadding = edge.padding(top = edge.top + header + 6.dp, bottom = edge.bottom + 28.dp)
                 ) {
+                    if (model.realPlayback) {
+                        item("search-quick-hub") {
+                            val radioAccent = lerp(Neutral.surfaceLow, Neutral.accent, .18f)
+                            val podcastAccent = lerp(Neutral.surfaceLow, Neutral.accent, .10f)
+                            val lyricAccent = lerp(Neutral.surfaceLow, Neutral.ink, .06f)
+                            Column(
+                                Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    SearchMoodCard(
+                                        label = stringResource(R.string.smart_radio_title),
+                                        icon = StrokeIcons.Radio,
+                                        background = radioAccent,
+                                        contentColor = Neutral.ink,
+                                        modifier = Modifier.weight(1f),
+                                        onClick = {
+                                            focusManager.clearFocus()
+                                            open("smart-radio")
+                                        }
+                                    )
+                                    SearchMoodCard(
+                                        label = stringResource(R.string.nav_podcasts),
+                                        icon = Icons.Default.Podcasts,
+                                        background = podcastAccent,
+                                        contentColor = Neutral.ink,
+                                        modifier = Modifier.weight(1f),
+                                        onClick = {
+                                            focusManager.clearFocus()
+                                            open("podcasts")
+                                        }
+                                    )
+                                }
+                                SearchMoodCard(
+                                    label = stringResource(R.string.lyric_phrase_title),
+                                    icon = Icons.Default.Lyrics,
+                                    background = lyricAccent,
+                                    contentColor = Neutral.ink,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    onClick = {
+                                        focusManager.clearFocus()
+                                        open("lyric-phrase-search")
+                                    }
+                                )
+                            }
+                        }
+                    }
                     if (recent.isNotEmpty()) {
                         item("search-recent-card") {
                             val cardShape = RoundedCornerShape(22.dp)
@@ -2972,6 +3046,22 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                 .let { entries -> if (alphabetical) entries.sortedBy { it.artist } else entries }
         } else emptyList()
     }
+    val followedPodcasts by model.podcastStore.followedShows.collectAsStateWithLifecycle()
+    val accountPodcasts by model.accountPodcasts.collectAsStateWithLifecycle()
+    val podcastInProgress by model.podcastStore.inProgress.collectAsStateWithLifecycle()
+    val visiblePodcastShows = remember(filter, followedPodcasts, accountPodcasts, alphabetical, normalizedQuery) {
+        if (filter == "Podcasts") {
+            (followedPodcasts + accountPodcasts)
+                .distinctBy(Record::id)
+                .filter { matches(it.name, it.artist) }
+                .let { list -> if (alphabetical) list.sortedBy(Record::name) else list }
+        } else emptyList()
+    }
+    val visiblePodcastEpisodes = remember(filter, podcastInProgress, normalizedQuery) {
+        if (filter == "Podcasts") {
+            podcastInProgress.filter { matches(it.title, it.showName) }
+        } else emptyList()
+    }
 
     val edge = LocalSurfaceContinuity.current
     val haptics = LocalHapticFeedback.current
@@ -3089,6 +3179,9 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
             tracks.filter { matches(it.title, it.record.artist, it.record.name) }
         }
         val subList = rememberLazyListState()
+        val selection = rememberTrackSelectionState()
+        androidx.activity.compose.BackHandler(enabled = selection.isActive) { selection.clear() }
+        Box(Modifier.fillMaxSize()) {
         LazyColumn(
             Modifier.fillMaxSize().scrollAwareContinuity(subList),
             state = subList,
@@ -3137,6 +3230,23 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                     }
                 }
             }
+            if (isDownloads && model.realPlayback) {
+                item("downloads-health-row") {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        TextButton(
+                            onClick = { open("download-health") },
+                            colors = ButtonDefaults.textButtonColors(contentColor = accent)
+                        ) {
+                            Icon(Icons.Default.HealthAndSafety, null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.download_health_title))
+                        }
+                    }
+                }
+            }
             if (filteredTracks.isEmpty()) {
                 item {
                     val collectionEmpty = when {
@@ -3163,15 +3273,51 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                 items(filteredTracks, key = { "col-track-${it.id}" }) { track ->
                     val active = playback.hasStarted && playback.track.id == track.id
                     val isDownloaded = track.id in downloaded
-                    val rowTones = if (active) activeTrackTones(Neutral, tones(track.record)) else Neutral
-                    Box(Modifier.animateItem()) {
+                    val isSelected = selection.isSelected(track.id)
+                    Box(
+                        Modifier.animateItem()
+                            .background(if (isSelected) accent.copy(alpha = .16f) else Color.Transparent)
+                            .combinedClickable(
+                                onClick = {
+                                    if (selection.isActive) selection.toggle(track.id)
+                                    else if (active) model.toggle()
+                                    else model.play(filteredTracks, track)
+                                },
+                                onLongClick = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    selection.start(track.id)
+                                }
+                            )
+                    ) {
+                        val rowTones = if (active) activeTrackTones(Neutral, tones(track.record)) else Neutral
                         SearchTrackItem(track, active, playback.playing, isDownloaded, rowTones,
-                            { if (active) model.toggle() else model.play(filteredTracks, track) }) {
-                            TrackMenu(track, model, saved, Neutral, open, isDownloaded)
+                            {
+                                if (selection.isActive) selection.toggle(track.id)
+                                else if (active) model.toggle()
+                                else model.play(filteredTracks, track)
+                            }) {
+                            if (selection.isActive) {
+                                Icon(
+                                    if (isSelected) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
+                                    null,
+                                    Modifier.padding(end = 12.dp).size(22.dp),
+                                    tint = if (isSelected) accent else NeutralMuted
+                                )
+                            } else {
+                                TrackMenu(track, model, saved, Neutral, open, isDownloaded)
+                            }
                         }
                     }
                 }
             }
+        }
+        TrackSelectionActionBar(
+            state = selection,
+            pool = filteredTracks,
+            model = model,
+            colors = Neutral,
+            modifier = Modifier.align(Alignment.BottomCenter)
+        )
         }
         return
     }
@@ -3180,7 +3326,8 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
     val totalCount = (if (showLikedRow) 1 else 0) +
         visibleRecords.size + visiblePlaylists.size +
         visibleYtmPlaylists.size + visibleYtmAlbums.size +
-        visibleYtmArtists.size + localArtists.size
+        visibleYtmArtists.size + localArtists.size +
+        visiblePodcastShows.size + visiblePodcastEpisodes.size
     val countPending = loadingLibrary && visibleYtmPlaylists.isEmpty() &&
         visibleYtmAlbums.isEmpty() && visibleYtmArtists.isEmpty()
 
@@ -3198,8 +3345,8 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
             )
         }
         item("library-chips") {
-            val keys = listOf("Tudo", "Playlists", "Álbuns", "Artistas")
-            val labels = listOf(R.string.filter_all, R.string.playlists, R.string.albums, R.string.artists)
+            val keys = listOf("Tudo", "Playlists", "Álbuns", "Artistas", "Podcasts")
+            val labels = listOf(R.string.filter_all, R.string.playlists, R.string.albums, R.string.artists, R.string.nav_podcasts)
                 .map { stringResource(it) }
             LazyRow(
                 Modifier.fillMaxWidth().padding(top = LibraryLayoutTokens.sectionGap).selectableGroup().horizontalEdgeFade(),
@@ -3452,10 +3599,71 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                 }
             )
         }
+        // Podcasts (when Podcasts filter is active)
+        if (filter == "Podcasts") {
+            if (visiblePodcastEpisodes.isNotEmpty()) {
+                item("lib-podcasts-continue-title") {
+                    SectionTitle(stringResource(R.string.podcasts_continue))
+                }
+                items(visiblePodcastEpisodes, key = { "lib-pod-ep-${it.trackId}" }) { progress ->
+                    val epTrack = remember(progress) { progress.toTrack() }
+                    PodcastEditorialResumeRow(
+                        track = epTrack,
+                        progress = progress,
+                        onOpen = {
+                            model.detailTracks[epTrack.id] = epTrack
+                            open("podcast-episode/${android.net.Uri.encode(epTrack.id)}")
+                        },
+                        onPlay = {
+                            model.play(listOf(epTrack))
+                        }
+                    )
+                }
+            }
+            if (visiblePodcastShows.isNotEmpty()) {
+                item("lib-podcasts-shows-title") {
+                    SectionTitle(stringResource(R.string.podcasts_my_shows))
+                }
+                items(visiblePodcastShows, key = { "lib-pod-show-${it.id}" }) { show ->
+                    MisturaLibraryRow(
+                        title = show.name,
+                        subtitle = show.artist.ifBlank { stringResource(R.string.nav_podcasts) },
+                        onClick = {
+                            model.remoteRecords[show.id] = show
+                            open("ytm-podcast/${android.net.Uri.encode(show.id)}")
+                        },
+                        artwork = {
+                            PlaybackArtwork(ArtKey.Focus, Modifier.size(56.dp), 14.dp, FloatingTokens.missingArtwork, show.artworkUrl)
+                        }
+                    )
+                }
+            }
+            item("lib-podcasts-explore") {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.Start
+                ) {
+                    FilledTonalButton(
+                        onClick = { open("podcasts") },
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = Neutral.container,
+                            contentColor = Neutral.ink
+                        ),
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
+                        Icon(Icons.Default.Podcasts, null, Modifier.size(18.dp), tint = accent)
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.explore))
+                    }
+                }
+            }
+        }
         // Loading / Empty states
         val emptyContent = visibleRecords.isEmpty() && visiblePlaylists.isEmpty() &&
             visibleYtmPlaylists.isEmpty() && visibleYtmAlbums.isEmpty() &&
             visibleYtmArtists.isEmpty() && localArtists.isEmpty() &&
+            visiblePodcastShows.isEmpty() && visiblePodcastEpisodes.isEmpty() &&
+            filter != "Podcasts" &&
             !showLikedRow
         if (countPending) {
             item("library-loading") {

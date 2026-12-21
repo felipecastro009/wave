@@ -17,14 +17,20 @@ class NavigationRoutingTest {
     fun allCatalogFamiliesKeepTheirExistingScope() {
         for (family in listOf(
             "record", "artist", "popular", "mb-record", "mb-artist", "ytm-playlist",
-            "ytm-album", "ytm-artist", "ytm-podcast", "podcast-episode", "track-detail",
+            "ytm-album", "ytm-artist", "podcasts", "ytm-podcast", "podcast-episode", "track-detail",
             "personal-mix", "station", "genre", "local-playlist"
         )) {
             assertEquals(
-                "catalog/2/$family/value",
-                tabScopedDestination("$family/value", selectedTab = 2)
+                "catalog/1/$family/value",
+                tabScopedDestination("$family/value", selectedTab = 1)
             )
         }
+    }
+
+    @Test
+    fun podcastsRouteIsScopedToSelectedTab() {
+        assertEquals("catalog/1/podcasts", tabScopedDestination("podcasts", selectedTab = 1))
+        assertEquals("catalog/2/podcasts", tabScopedDestination("podcasts", selectedTab = 2))
     }
 
     @Test

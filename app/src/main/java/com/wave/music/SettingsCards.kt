@@ -46,6 +46,7 @@ import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Equalizer
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Lyrics
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Check
@@ -550,6 +551,7 @@ internal fun SoundTransitionsScreen(model: MusicModel, back: () -> Unit) {
     val normalizeLoudness by model.normalizeLoudness.collectAsStateWithLifecycle()
     val crossfadeSeconds by model.crossfadeSeconds.collectAsStateWithLifecycle()
     val skipSilence by model.skipSilence.collectAsStateWithLifecycle()
+    val liveLyricsNotification by model.liveLyricsNotification.collectAsStateWithLifecycle()
     val switchColors = settingsSwitchColors()
     Column(
         Modifier.fillMaxSize().background(Neutral.surface).statusBarsPadding()
@@ -701,6 +703,32 @@ internal fun SoundTransitionsScreen(model: MusicModel, back: () -> Unit) {
                             Switch(
                                 checked = skipSilence,
                                 onCheckedChange = { model.setSkipSilence(it) },
+                                colors = switchColors
+                            )
+                        }
+                        SettingsDivider()
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            SettingsIconBadge(Icons.Default.Lyrics)
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    stringResource(R.string.live_lyrics_island_title),
+                                    color = Neutral.ink,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Text(
+                                    stringResource(R.string.live_lyrics_island_desc),
+                                    color = NeutralMuted,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                            Switch(
+                                checked = liveLyricsNotification,
+                                onCheckedChange = { model.setLiveLyricsNotification(it) },
                                 colors = switchColors
                             )
                         }

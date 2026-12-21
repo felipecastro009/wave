@@ -4,8 +4,8 @@
     <color name="wave_start_paper_light">#FDF1E6</color>
     <color name="wave_start_paper_dark">#0F0E0D</color>
     <color name="wave_start_paper">@color/wave_start_paper_light</color>
-    <!-- Launcher stays cream in both themes; it is the warm paper of the master icon. -->
-    <color name="wave_launcher_background">#FDF1E6</color>
+    <!-- Deep obsidian Acústica Tinta launcher background for crisp contrast on any wallpaper. -->
+    <color name="wave_launcher_background">#0F0E0D</color>
     <!-- Three-ribbon artwork sampled from the master PNG, not the app's global surface tokens. -->
     <color name="wave_ribbon_cyan">#03CFFD</color>
     <color name="wave_ribbon_blue">#0071F4</color>

@@ -9,10 +9,11 @@ import org.junit.Test
 class VisualConsistencyWave02Test {
     @Test fun artistBarUsesThePhotoRuleOnlyBeforeThePlayerTransition() {
         val surface = NeutralLight.surface
-        assertTrue(artistBarTopColor(photoVisible = true, editorialSurface = surface, playerMix = 0f) == Color.Black)
-        assertTrue(artistBarTopColor(photoVisible = false, editorialSurface = surface, playerMix = 0f) == surface)
+        assertTrue(artistBarTopColor(photoVisible = true, editorialSurface = surface, playerMix = 0f, light = false) == Color.Black)
+        assertTrue(artistBarTopColor(photoVisible = true, editorialSurface = surface, playerMix = 0f, light = true) == surface)
+        assertTrue(artistBarTopColor(photoVisible = false, editorialSurface = surface, playerMix = 0f, light = false) == surface)
         assertTrue(
-            artistBarTopColor(photoVisible = true, editorialSurface = surface, playerMix = .2f) ==
+            artistBarTopColor(photoVisible = true, editorialSurface = surface, playerMix = .2f, light = false) ==
                 lerp(surface, NeutralDark.surface, .2f)
         )
     }

@@ -27,6 +27,7 @@ internal interface WavePlaybackUiHooks {
     fun onAudioFormatChanged(operation: Long, info: AudioStreamInfo)
     fun onPlayingFromChanged(label: String?, route: String?)
     fun autoplayFilters(): Pair<Set<String>, Set<String>> = emptySet<String>() to emptySet()
+    fun excludedArtistKeys(): Set<String> = emptySet()
     fun onToggleCurrentLike(): Boolean = false
     fun onPlayTrackById(trackId: String): Boolean = false
 }
@@ -76,6 +77,7 @@ internal class WavePlaybackRuntime private constructor(
 
     @Volatile private var dislikedIds: Set<String> = emptySet()
     @Volatile private var earlySkippedIds: Set<String> = emptySet()
+    @Volatile private var excludedArtistKeys: Set<String> = emptySet()
     @Volatile private var privateSession = false
     @Volatile private var playingFromLabel: String? = null
     @Volatile private var playingFromRoute: String? = null
@@ -313,9 +315,10 @@ internal class WavePlaybackRuntime private constructor(
         privateSession = enabled
     }
 
-    fun updateAutoplayFilters(disliked: Set<String>, earlySkipped: Set<String>) {
+    fun updateAutoplayFilters(disliked: Set<String>, earlySkipped: Set<String>, excludedArtists: Set<String> = excludedArtistKeys) {
         dislikedIds = disliked
         earlySkippedIds = earlySkipped
+        excludedArtistKeys = excludedArtists
     }
 
     fun saveCheckpointNowFromUi() = saveCheckpointNow()
@@ -328,7 +331,7 @@ internal class WavePlaybackRuntime private constructor(
         mainHandler.post {
             if (disposed || attachGeneration != generation) return@post
             val filters = ui.autoplayFilters()
-            updateAutoplayFilters(filters.first, filters.second)
+            updateAutoplayFilters(filters.first, filters.second, ui.excludedArtistKeys())
             replayCurrent(ui)
             restartAutoplay()
         }
@@ -360,7 +363,8 @@ internal class WavePlaybackRuntime private constructor(
             engine.keepAutoplayFilled(
                 offlineOnly = offlineOnly,
                 dislikedIds = { dislikedIds },
-                earlySkippedIds = { earlySkippedIds }
+                earlySkippedIds = { earlySkippedIds },
+                excludedArtistKeys = { excludedArtistKeys }
             ) { trackId -> resolver.recommendations(trackId) }
         }
     }

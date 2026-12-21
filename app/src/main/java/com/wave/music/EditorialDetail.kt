@@ -132,7 +132,7 @@ internal fun EditorialHero(
     ) {
         val heroWidth = minOf(maxWidth, 560.dp)
         if (artist) {
-            val fullBleedHeight = (heroWidth / 1.16f).coerceIn(290.dp, 400.dp)
+            val fullBleedHeight = (heroWidth / 1.24f).coerceIn(268.dp, 356.dp)
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 val heroModifier = if (!hasArtwork) {
                     Modifier.width(heroWidth).heightIn(min = topInset + 220.dp)
@@ -195,13 +195,14 @@ internal fun EditorialHero(
                     } else {
                         artwork(Modifier.fillMaxSize(), 0)
                         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-                            0f to colors.surface.copy(alpha = .34f),
-                            .38f to Color.Transparent,
-                            .72f to colors.surface.copy(alpha = .80f),
+                            0f to colors.surface.copy(alpha = .56f),
+                            .24f to colors.surface.copy(alpha = .20f),
+                            .44f to Color.Transparent,
+                            .74f to colors.surface.copy(alpha = .82f),
                             1f to colors.surface
                         )))
                         Column(
-                            Modifier.align(Alignment.BottomStart).padding(start = 18.dp, end = 18.dp, bottom = 14.dp),
+                            Modifier.align(Alignment.BottomStart).padding(start = 18.dp, end = 18.dp, bottom = 10.dp),
                             verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
                             if (eyebrow.isNotBlank()) {

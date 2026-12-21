@@ -249,8 +249,9 @@ private fun PodcastEditorialCard(
             .border(1.dp, coverTones.accent.copy(alpha = .20f), frame)
     ) {
         val stack = maxWidth < 260.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
-        val art: @Composable (Int) -> Unit = { size ->
-            PlaybackArtwork(artwork, Modifier.size(size.dp), 20.dp, coverTones, artworkUrl, decodePx = 192)
+        val art: @Composable (Int) -> Unit = { height ->
+            val width = (height * 1.56f).toInt()
+            PlaybackArtwork(artwork, Modifier.size(width = width.dp, height = height.dp), 16.dp, coverTones, artworkUrl, decodePx = 288)
         }
         val labels: @Composable (Modifier) -> Unit = { modifier ->
             Column(modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -308,7 +309,7 @@ private fun PodcastEditorialCard(
                 labels(Modifier.fillMaxWidth())
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    art(92)
+                    art(72)
                     labels(Modifier.weight(1f))
                 }
             }

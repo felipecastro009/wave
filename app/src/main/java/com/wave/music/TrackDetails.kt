@@ -1,31 +1,54 @@
 package com.wave.music
 
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.snapping.SnapPosition
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.clickable
-import androidx.compose.material3.ripple
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.DoNotDisturbOn
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.RadioButtonUnchecked
+import androidx.compose.material.icons.filled.Recommend
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable
@@ -46,6 +69,7 @@ internal fun artistMetadataLabel(raw: String?): String {
     return if (hasDigit && !hasLetter) "" else text
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun RemoteArtistScreen(
     id: String,
@@ -67,6 +91,9 @@ internal fun RemoteArtistScreen(
     var failed by remember(id) { mutableStateOf(false) }
     var attempt by remember(id) { mutableIntStateOf(0) }
     var aboutExpanded by rememberSaveable(id) { mutableStateOf(false) }
+    var optionsExpanded by remember(id) { mutableStateOf(false) }
+    val selection = rememberTrackSelectionState()
+    androidx.activity.compose.BackHandler(enabled = selection.isActive) { selection.clear() }
     val haptics = LocalHapticFeedback.current
     LaunchedEffect(id, attempt) {
         if (page != null && attempt == 0) {
@@ -92,63 +119,76 @@ internal fun RemoteArtistScreen(
         ?: page?.albums?.firstOrNull { it.artworkUrl != null }
     val colors = tones(paletteRecord, fallback)
     val downloaded by model.downloaded.collectAsStateWithLifecycle()
+    val excludedArtistKeys by model.excludedArtistKeys.collectAsStateWithLifecycle()
+    val artistExcluded = remember(excludedArtistKeys, title) {
+        val key = model.artistExclusionKey(title)
+        key.isNotBlank() && key in excludedArtistKeys
+    }
     val followKey = libraryKey(LibraryKind.Artist, title)
     val following = followKey in saved
-    EditorialDetail(title, DetailKind.Artist, colors, back, photoLoaded = heroLoaded, hero = { anchor ->
-        EditorialHero(
-            kind = DetailKind.Artist,
-            title = title,
-            colors = colors,
-            titleModifier = anchor,
-            metadata = artistMetadataLabel(page?.subtitle).ifBlank {
-                artistMetadataLabel(cached?.genre).ifBlank { cached?.genre.orEmpty() }
-            },
-            eyebrow = stringResource(R.string.artist),
-            hasArtwork = heroUrl != null
-        ) { mod, radius ->
-            PlaybackArtwork(
-                ArtKey.Night.takeIf { heroUrl != null },
-                mod, radius.dp, colors, heroUrl,
-                onLoaded = { heroLoaded = true }
-            )
-        }
-    }) {
-        val current = page
-        if (loading) {
-            item("loading") {
-                Column(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    repeat(4) {
-                        ShimmerBox(Modifier.fillMaxWidth().height(56.dp), colors, RoundedCornerShape(14.dp))
-                    }
-                }
-            }
-        } else if (failed || current == null) {
-            item("error") {
-                ContentNotice(
-                    stringResource(R.string.state_unavailable),
-                    stringResource(R.string.track_detail_unavailable),
-                    retry = { attempt++ },
-                    colors = colors
+    val artistLikedTracks = remember(page?.songs, saved) {
+        page?.songs.orEmpty().filter { libraryKey(LibraryKind.Track, it.id) in saved }.distinctBy(Track::id)
+    }
+    val selectionPool = remember(page?.songs, artistLikedTracks) {
+        (artistLikedTracks + page?.songs.orEmpty()).distinctBy(Track::id)
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        EditorialDetail(title, DetailKind.Artist, colors, back, photoLoaded = heroLoaded, hero = { anchor ->
+            EditorialHero(
+                kind = DetailKind.Artist,
+                title = title,
+                colors = colors,
+                titleModifier = anchor,
+                metadata = artistMetadataLabel(page?.subtitle).ifBlank {
+                    artistMetadataLabel(cached?.genre).ifBlank { cached?.genre.orEmpty() }
+                },
+                eyebrow = stringResource(R.string.artist),
+                hasArtwork = heroUrl != null
+            ) { mod, radius ->
+                PlaybackArtwork(
+                    ArtKey.Night.takeIf { heroUrl != null },
+                    mod, radius.dp, colors, heroUrl,
+                    onLoaded = { heroLoaded = true },
+                    contentAlignment = Alignment.TopCenter
                 )
             }
-        } else {
-            val hasSongs = current.songs.isNotEmpty() && model.realPlayback
-            item("actions") {
-                val toggleFollow = {
-                    haptics.performHapticFeedback(if (following) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
-                    model.save(followKey, remoteId = id)
-                }
-                val radio: (@Composable () -> Unit)? = if (hasSongs) {
-                    {
-                        Glyph(StrokeIcons.Radio, stringResource(R.string.radio), colors.strokeInk) {
-                            model.playFrom(source, current.songs)
+        }) {
+            val current = page
+            if (loading) {
+                item("loading") {
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        repeat(4) {
+                            ShimmerBox(Modifier.fillMaxWidth().height(56.dp), colors, RoundedCornerShape(14.dp))
                         }
                     }
-                } else null
-                Box(Modifier.padding(vertical = 4.dp)) {
+                }
+            } else if (failed || current == null) {
+                item("error") {
+                    ContentNotice(
+                        stringResource(R.string.state_unavailable),
+                        stringResource(R.string.track_detail_unavailable),
+                        retry = { attempt++ },
+                        colors = colors
+                    )
+                }
+            } else {
+                val hasSongs = current.songs.isNotEmpty() && model.realPlayback
+                item("actions") {
+                    val toggleFollow = {
+                        haptics.performHapticFeedback(if (following) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
+                        model.save(followKey, remoteId = id)
+                    }
+                    val radio: (@Composable () -> Unit)? = if (hasSongs) {
+                        {
+                            Glyph(StrokeIcons.Radio, stringResource(R.string.radio), colors.strokeInk) {
+                                model.playFrom(source, current.songs)
+                            }
+                        }
+                    } else null
                     MusicActionGroup(
                         colors = colors,
                         saved = following,
@@ -157,124 +197,533 @@ internal fun RemoteArtistScreen(
                         shuffle = if (hasSongs) ({ model.playFrom(source, current.songs.shuffled()) }) else null,
                         primaryLabel = stringResource(if (following) R.string.following else R.string.follow),
                         primaryIcon = if (following) StrokeIcons.Check else StrokeIcons.PersonAdd,
-                        leading = radio
+                        leading = radio,
+                        more = {
+                            Box {
+                                IconButton(
+                                    onClick = { optionsExpanded = true },
+                                    modifier = Modifier.size(48.dp)
+                                ) {
+                                    Icon(Icons.Default.MoreVert, stringResource(R.string.options_for, title), tint = colors.strokeInk)
+                                }
+                                DropdownMenu(
+                                    expanded = optionsExpanded,
+                                    onDismissRequest = { optionsExpanded = false },
+                                    containerColor = colors.container
+                                ) {
+                                    if (hasSongs) {
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.artist_play_all), color = colors.ink) },
+                                            leadingIcon = { Icon(Icons.Default.PlayArrow, null, tint = colors.ink) },
+                                            onClick = {
+                                                optionsExpanded = false
+                                                model.playFrom(source, current.songs)
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.artist_download_popular), color = colors.ink) },
+                                            leadingIcon = { Icon(StrokeIcons.Download, null, tint = colors.ink) },
+                                            onClick = {
+                                                optionsExpanded = false
+                                                model.downloadTracks(current.songs.take(15))
+                                            }
+                                        )
+                                    }
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                stringResource(if (artistExcluded) R.string.artist_include else R.string.artist_exclude),
+                                                color = colors.ink
+                                            )
+                                        },
+                                        leadingIcon = {
+                                            Icon(
+                                                if (artistExcluded) Icons.Default.Recommend else Icons.Default.DoNotDisturbOn,
+                                                null,
+                                                tint = colors.ink
+                                            )
+                                        },
+                                        onClick = {
+                                            optionsExpanded = false
+                                            model.toggleExcludedArtist(title)
+                                        }
+                                    )
+                                }
+                            }
+                        }
                     )
                 }
-            }
-            if (hasSongs) {
-                item("songs-title") { SectionTitle(stringResource(R.string.popular_songs), colors) }
-                itemsIndexed(current.songs.take(25), key = { _, song -> "artist-song-${song.id}" }) { index, song ->
-                    val active = playback.hasStarted && playback.track.id == song.id
-                    val trackKey = libraryKey(LibraryKind.Track, song.id)
-                    ArtistPopularTrackItem(
-                        song, index + 1, active, playback.playing, trackKey in saved, colors,
-                        onClick = { if (active) model.toggle() else model.playFrom(source, current.songs, song) },
-                        onFavorite = { model.save(trackKey, song) }
-                    ) {
-                        TrackMenu(song, model, saved, colors, open, song.id in downloaded)
+                if (artistExcluded) {
+                    item("excluded-notice") {
+                        Text(
+                            stringResource(R.string.artist_excluded_notice),
+                            Modifier.padding(horizontal = 20.dp),
+                            color = colors.ink.copy(alpha = .68f),
+                            style = MaterialTheme.typography.bodySmall
+                        )
                     }
                 }
-            }
-            if (current.albums.isNotEmpty()) {
-                item("albums-title") { SectionTitle(stringResource(R.string.albums_singles), colors) }
-                item("albums-row") {
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        items(current.albums, key = { "artist-album-${it.id}" }) { album ->
-                            val route = "ytm-album/${album.id}"
-                            val albumInteraction = remember { MutableInteractionSource() }
-                            Column(
-                                Modifier.width(146.dp)
-                                    .tactilePress(albumInteraction, .96f)
-                                    .clickable(interactionSource = albumInteraction, indication = ripple()) {
-                                        model.remoteRecords[album.id] = album
-                                        open(route)
+                val latestRelease = current.latestRelease
+                if (latestRelease != null) {
+                    item("latest-release") {
+                        ArtistLatestReleaseCard(
+                            release = latestRelease,
+                            colors = colors,
+                            isSingle = latestRelease in current.singles,
+                            onClick = {
+                                model.remoteRecords[latestRelease.id] = latestRelease
+                                open("ytm-album/${latestRelease.id}")
+                            }
+                        )
+                    }
+                }
+                if (artistLikedTracks.isNotEmpty() && model.realPlayback) {
+                    item("artist-favorites-title") {
+                        SectionTitle(stringResource(R.string.artist_favorites_section), colors)
+                    }
+                    itemsIndexed(artistLikedTracks.take(4), key = { _, song -> "artist-fav-${song.id}" }) { index, song ->
+                        val active = playback.hasStarted && playback.track.id == song.id
+                        val isSelected = selection.isSelected(song.id)
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .background(if (isSelected) colors.accent.copy(alpha = .16f) else androidx.compose.ui.graphics.Color.Transparent)
+                                .combinedClickable(
+                                    onClick = {
+                                        if (selection.isActive) selection.toggle(song.id)
+                                        else if (active) model.toggle()
+                                        else model.playFrom(source, artistLikedTracks, song)
+                                    },
+                                    onLongClick = {
+                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        selection.start(song.id)
                                     }
-                            ) {
-                                PlaybackArtwork(
-                                    album.art.takeIf { album.artworkUrl != null },
-                                    Modifier.fillMaxWidth().aspectRatio(1f),
-                                    14.dp, colors, album.artworkUrl, sharedKey = "ytm-album-${album.id}"
                                 )
-                                RecordCaption(album, route, {
-                                    model.remoteRecords[album.id] = album
-                                    open(it)
-                                }, colors)
-                            }
-                        }
-                    }
-                }
-            }
-            if (current.description.isNotBlank()) {
-                item("about") {
-                    Column(
-                        Modifier.fillMaxWidth().padding(horizontal = 16.dp)
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(colors.container.copy(alpha = .72f))
-                            .animateContentSize(MotionSystem.spatialSpec())
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(
-                            title,
-                            color = colors.ink,
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                        Text(
-                            current.description,
-                            color = colors.ink.copy(alpha = .78f),
-                            style = MaterialTheme.typography.bodySmall,
-                            maxLines = if (aboutExpanded) Int.MAX_VALUE else 4,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        if (current.description.length > 180) {
-                            TextButton(
-                                onClick = { aboutExpanded = !aboutExpanded },
-                                colors = ButtonDefaults.textButtonColors(contentColor = colors.accent),
-                                contentPadding = PaddingValues(horizontal = 0.dp)
-                            ) {
-                                Text(stringResource(if (aboutExpanded) R.string.show_less else R.string.see_all))
-                            }
-                        }
-                    }
-                }
-            }
-            if (current.relatedArtists.isNotEmpty()) {
-                item("related-title") { SectionTitle(stringResource(R.string.artists), colors) }
-                item("related-row") {
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        items(current.relatedArtists, key = { "related-${it.id}" }) { related ->
-                            Column(
-                                Modifier.width(96.dp).clickable {
-                                    model.remoteRecords[related.id] = related
-                                    open("ytm-artist/${related.id}")
+                        ) {
+                            ArtistPopularTrackItem(
+                                song, index + 1, active, playback.playing, true, colors,
+                                onClick = {
+                                    if (selection.isActive) selection.toggle(song.id)
+                                    else if (active) model.toggle()
+                                    else model.playFrom(source, artistLikedTracks, song)
                                 },
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                onFavorite = { model.save(libraryKey(LibraryKind.Track, song.id), song) }
                             ) {
-                                PlaybackArtwork(
-                                    related.art.takeIf { related.artworkUrl != null },
-                                    Modifier.size(84.dp).clip(CircleShape),
-                                    42.dp, colors, related.artworkUrl
-                                )
-                                Text(
-                                    related.artist,
-                                    color = colors.ink,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                    textAlign = TextAlign.Center
-                                )
+                                if (selection.isActive) {
+                                    Icon(
+                                        if (isSelected) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
+                                        null,
+                                        Modifier.padding(end = 12.dp).size(22.dp),
+                                        tint = if (isSelected) colors.accent else colors.ink.copy(alpha = .5f)
+                                    )
+                                } else {
+                                    TrackMenu(song, model, saved, colors, open, song.id in downloaded)
+                                }
+                            }
+                        }
+                    }
+                }
+                if (hasSongs) {
+                    val popularTracks = current.songs.take(24)
+                    val pages = popularTracks.chunked(4)
+                    item("songs-title") {
+                        Row(
+                            Modifier.fillMaxWidth().padding(end = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(Modifier.weight(1f)) {
+                                SectionTitle(stringResource(R.string.popular_songs), colors)
+                            }
+                            TextButton(
+                                onClick = { model.playFrom(source, current.songs) },
+                                colors = ButtonDefaults.textButtonColors(contentColor = colors.accent)
+                            ) {
+                                Text(stringResource(R.string.artist_play_all))
+                            }
+                        }
+                    }
+                    item("songs-carousel") {
+                        BoxWithConstraints(Modifier.fillMaxWidth()) {
+                            val pageWidth = if (pages.size == 1) maxWidth - 24.dp else minOf(maxWidth - 48.dp, 400.dp)
+                            val rowState = rememberLazyListState()
+                            LazyRow(
+                                state = rowState,
+                                contentPadding = PaddingValues(horizontal = 12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                flingBehavior = rememberSnapFlingBehavior(rowState, SnapPosition.Start)
+                            ) {
+                                itemsIndexed(pages, key = { pageIndex, pageTracks -> "pop-page-$pageIndex-${pageTracks.first().id}" }) { pageIndex, pageTracks ->
+                                    Column(Modifier.width(pageWidth)) {
+                                        pageTracks.forEachIndexed { rowIndex, song ->
+                                            val rank = pageIndex * 4 + rowIndex + 1
+                                            val active = playback.hasStarted && playback.track.id == song.id
+                                            val trackKey = libraryKey(LibraryKind.Track, song.id)
+                                            val isSelected = selection.isSelected(song.id)
+                                            val isDownloaded = song.id in downloaded
+                                            val playCount = current.trackPlayCounts[song.id]
+                                            ArtistPagedPopularRow(
+                                                rank = rank,
+                                                track = song,
+                                                playCount = playCount,
+                                                active = active,
+                                                playing = playback.playing && active,
+                                                downloaded = isDownloaded,
+                                                selected = isSelected,
+                                                selectionActive = selection.isActive,
+                                                colors = colors,
+                                                onClick = {
+                                                    if (selection.isActive) selection.toggle(song.id)
+                                                    else if (active) model.toggle()
+                                                    else model.playFrom(source, current.songs, song)
+                                                },
+                                                onLongClick = {
+                                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                    selection.start(song.id)
+                                                },
+                                                menu = {
+                                                    TrackMenu(song, model, saved, colors, open, isDownloaded)
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if (current.albums.isNotEmpty()) {
+                    item("albums-title") { SectionTitle(stringResource(R.string.albums_singles), colors) }
+                    item("albums-row") {
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            items(current.albums, key = { "artist-album-${it.id}" }) { album ->
+                                val route = "ytm-album/${album.id}"
+                                val albumInteraction = remember { MutableInteractionSource() }
+                                Column(
+                                    Modifier.width(146.dp)
+                                        .tactilePress(albumInteraction, .96f)
+                                        .clickable(interactionSource = albumInteraction, indication = ripple()) {
+                                            model.remoteRecords[album.id] = album
+                                            open(route)
+                                        }
+                                ) {
+                                    PlaybackArtwork(
+                                        album.art.takeIf { album.artworkUrl != null },
+                                        Modifier.fillMaxWidth().aspectRatio(1f),
+                                        14.dp, colors, album.artworkUrl, sharedKey = "ytm-album-${album.id}"
+                                    )
+                                    RecordCaption(album, route, {
+                                        model.remoteRecords[album.id] = album
+                                        open(it)
+                                    }, colors)
+                                }
+                            }
+                        }
+                    }
+                }
+                if (current.singles.isNotEmpty() && current.singles != current.albums) {
+                    item("singles-title") { SectionTitle(stringResource(R.string.artist_release_single) + "s & EPs", colors) }
+                    item("singles-row") {
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            items(current.singles, key = { "artist-single-${it.id}" }) { single ->
+                                val route = "ytm-album/${single.id}"
+                                val singleInteraction = remember { MutableInteractionSource() }
+                                Column(
+                                    Modifier.width(146.dp)
+                                        .tactilePress(singleInteraction, .96f)
+                                        .clickable(interactionSource = singleInteraction, indication = ripple()) {
+                                            model.remoteRecords[single.id] = single
+                                            open(route)
+                                        }
+                                ) {
+                                    PlaybackArtwork(
+                                        single.art.takeIf { single.artworkUrl != null },
+                                        Modifier.fillMaxWidth().aspectRatio(1f),
+                                        14.dp, colors, single.artworkUrl, sharedKey = "ytm-album-${single.id}"
+                                    )
+                                    RecordCaption(single, route, {
+                                        model.remoteRecords[single.id] = single
+                                        open(it)
+                                    }, colors)
+                                }
+                            }
+                        }
+                    }
+                }
+                if (current.description.isNotBlank()) {
+                    item("about") {
+                        Column(
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(colors.container.copy(alpha = .72f))
+                                .animateContentSize(MotionSystem.spatialSpec())
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                title,
+                                color = colors.ink,
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            Text(
+                                current.description,
+                                color = colors.ink.copy(alpha = .78f),
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = if (aboutExpanded) Int.MAX_VALUE else 4,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            if (current.description.length > 180) {
+                                TextButton(
+                                    onClick = { aboutExpanded = !aboutExpanded },
+                                    colors = ButtonDefaults.textButtonColors(contentColor = colors.accent),
+                                    contentPadding = PaddingValues(horizontal = 0.dp)
+                                ) {
+                                    Text(stringResource(if (aboutExpanded) R.string.show_less else R.string.see_all))
+                                }
+                            }
+                        }
+                    }
+                }
+                if (current.relatedArtists.isNotEmpty()) {
+                    item("related-title") { SectionTitle(stringResource(R.string.artists), colors) }
+                    item("related-row") {
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            items(current.relatedArtists, key = { "related-${it.id}" }) { related ->
+                                Column(
+                                    Modifier.width(96.dp).clickable {
+                                        model.remoteRecords[related.id] = related
+                                        open("ytm-artist/${related.id}")
+                                    },
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    PlaybackArtwork(
+                                        related.art.takeIf { related.artworkUrl != null },
+                                        Modifier.size(84.dp).clip(CircleShape),
+                                        42.dp, colors, related.artworkUrl,
+                                        contentAlignment = Alignment.TopCenter
+                                    )
+                                    Text(
+                                        related.artist,
+                                        color = colors.ink,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
                             }
                         }
                     }
                 }
             }
+        }
+        TrackSelectionActionBar(
+            state = selection,
+            pool = selectionPool,
+            model = model,
+            colors = colors,
+            modifier = Modifier.align(Alignment.BottomCenter)
+        )
+    }
+}
+
+@Composable
+private fun ArtistLatestReleaseCard(
+    release: Record,
+    colors: Tones,
+    isSingle: Boolean,
+    onClick: () -> Unit
+) {
+    val shape = RoundedCornerShape(22.dp)
+    val sleeveShape = RoundedCornerShape(12.dp)
+    val interaction = remember { MutableInteractionSource() }
+    val year = remember(release.genre, release.artist) {
+        Regex("""\b(19|20)\d{2}\b""").find(release.genre)?.value
+            ?: Regex("""\b(19|20)\d{2}\b""").find(release.artist)?.value
+            .orEmpty()
+    }
+    val typeLabel = when {
+        Regex("""\bep\b""", RegexOption.IGNORE_CASE).containsMatchIn(release.genre) -> stringResource(R.string.artist_release_ep)
+        isSingle -> stringResource(R.string.artist_release_single)
+        else -> stringResource(R.string.artist_release_album)
+    }
+    val detail = listOf(typeLabel, year).filter(String::isNotBlank).joinToString(" · ")
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .clip(shape)
+            .background(
+                Brush.linearGradient(
+                    listOf(
+                        lerp(colors.container, colors.accent, .18f),
+                        colors.container.copy(alpha = .85f)
+                    )
+                )
+            )
+            .border(1.dp, colors.accent.copy(alpha = .24f), shape)
+            .tactilePress(interaction, .98f)
+            .clickable(interactionSource = interaction, indication = ripple(), role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(Modifier.size(width = 108.dp, height = 84.dp).padding(start = 2.dp)) {
+            PlaybackArtwork(
+                release.art.takeIf { release.artworkUrl != null },
+                Modifier
+                    .align(Alignment.CenterEnd)
+                    .size(70.dp)
+                    .graphicsLayer {
+                        rotationZ = 8f
+                        alpha = 0.52f
+                        this.shape = sleeveShape
+                        clip = true
+                    },
+                12.dp, colors, release.artworkUrl
+            )
+            PlaybackArtwork(
+                release.art.takeIf { release.artworkUrl != null },
+                Modifier
+                    .align(Alignment.CenterStart)
+                    .size(82.dp)
+                    .graphicsLayer {
+                        rotationZ = -4f
+                        shadowElevation = 10.dp.toPx()
+                        this.shape = sleeveShape
+                        clip = true
+                    },
+                12.dp, colors, release.artworkUrl
+            )
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Box(
+                Modifier
+                    .clip(CircleShape)
+                    .background(colors.accent.copy(alpha = .18f))
+                    .padding(horizontal = 9.dp, vertical = 3.dp)
+            ) {
+                Text(
+                    stringResource(R.string.artist_latest_release),
+                    color = colors.accent,
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                    maxLines = 1
+                )
+            }
+            Text(
+                release.name,
+                color = colors.ink,
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (detail.isNotBlank()) {
+                Text(
+                    detail,
+                    color = colors.ink.copy(alpha = .72f),
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ArtistPagedPopularRow(
+    rank: Int,
+    track: Track,
+    playCount: String?,
+    active: Boolean,
+    playing: Boolean,
+    downloaded: Boolean,
+    selected: Boolean,
+    selectionActive: Boolean,
+    colors: Tones,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    menu: @Composable () -> Unit
+) {
+    val shape = RoundedCornerShape(14.dp)
+    val subtitle = remember(playCount, track.durationLabel, track.seconds) {
+        listOfNotNull(
+            playCount?.takeIf(String::isNotBlank),
+            track.durationLabel.takeIf { track.seconds > 0 }
+        ).joinToString(" · ")
+    }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 64.dp)
+            .clip(shape)
+            .background(
+                when {
+                    selected -> colors.accent.copy(alpha = .18f)
+                    active -> colors.accent.copy(alpha = .10f)
+                    else -> androidx.compose.ui.graphics.Color.Transparent
+                }
+            )
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        TrackArtwork(track, colors, 48.dp)
+        Text(
+            rank.toString(),
+            color = if (active) colors.accent else colors.ink.copy(alpha = .60f),
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontWeight = FontWeight.Bold,
+                fontFeatureSettings = "tnum"
+            ),
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            modifier = Modifier.width(24.dp)
+        )
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                track.title,
+                color = if (active) colors.accent else colors.ink,
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (subtitle.isNotBlank()) {
+                Text(
+                    subtitle,
+                    color = colors.ink.copy(alpha = .66f),
+                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        if (selectionActive) {
+            Icon(
+                if (selected) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
+                null,
+                Modifier.size(22.dp),
+                tint = if (selected) colors.accent else colors.ink.copy(alpha = .5f)
+            )
+        } else {
+            if (downloaded) {
+                Icon(StrokeIcons.DownloadDone, null, Modifier.size(16.dp), tint = colors.accent)
+            }
+            if (active) {
+                Equalizer(playing, colors.accent)
+            }
+            menu()
         }
     }
 }

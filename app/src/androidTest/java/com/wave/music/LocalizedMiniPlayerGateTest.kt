@@ -95,7 +95,7 @@ class LocalizedMiniPlayerGateTest {
                     if (playback.hasStarted) {
                         Box(Modifier.width(profile.width.dp).testTag("beta13-mini-fixture")) {
                             MiniPlayer(model, playback, Neutral, {}, Modifier, panel,
-                                false, {}, {}, {}, {}, false)
+                                false, {}, {}, {}, {}, false, standalonePill = true)
                         }
                     }
                 }

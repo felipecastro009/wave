@@ -16,9 +16,9 @@ class UnifiedDockTest {
         assertEquals(UnifiedDockTabsHeight, withTrack.tabsHeight)
         assertEquals(0.dp, withTrack.gap)
         assertEquals(UnifiedDockMiniHeight + 1.dp + UnifiedDockTabsHeight, withTrack.totalHeight)
-        assertEquals(28.dp, withTrack.radius)
+        assertEquals(24.dp, withTrack.radius)
         assertEquals(16.dp, withTrack.horizontalMargin)
-        assertEquals(8.dp, withTrack.bottomMargin)
+        assertEquals(6.dp, withTrack.bottomMargin)
         assertEquals(520.dp, withTrack.maxWidth)
 
         val withoutTrack = unifiedDockGeometry(hasTrack = false)
@@ -75,20 +75,18 @@ class UnifiedDockTest {
         assertEquals(Color(0xFFF2B8B5), failedDark.tint)
     }
 
-    @Test fun mainFooterUsesFixedUnifiedDockAndNeverCollapsesOnScroll() {
+    @Test fun mainFooterUsesSplitMorphDockWithClassicBubbleMorph() {
         val main = File("src/main/java/com/wave/music/MainActivity.kt").readText()
-        assertTrue(main.contains("UnifiedBottomDock("))
-        assertFalse("main footer must not wire the bubble morph", main.contains("MiniPlayerMorph("))
-        assertFalse("scroll collapse state must be gone", main.contains("MiniScrollState"))
-        assertFalse("main footer must not install a collapse scroll connection", main.contains("miniScrollConnection"))
+        assertTrue(main.contains("MiniPlayerMorph("))
+        assertTrue(main.contains("MiniScrollState"))
+        assertTrue(main.contains("miniScrollStep("))
         assertTrue(main.contains("val navigationWidthPx = remember { mutableIntStateOf(0) }"))
         assertTrue(main.contains("onSizeChanged { navigationWidthPx.intValue = it.width }"))
         assertTrue(main.contains("navigationWidthPx = navWidthPx"))
         assertTrue(main.contains("navigationWidthPx.intValue.takeIf { it > 0 }"))
         assertTrue(main.contains("miniNavigationShift("))
-        assertTrue(main.contains("Beside navigation keeps the slot constant"))
         val layout = File("src/main/java/com/wave/music/MiniMorph.kt").readText()
-        assertTrue("legacy morph helpers stay compiled for their tests", layout.contains("fun MiniPlayerMorph("))
+        assertTrue(layout.contains("fun MiniPlayerMorph("))
         val collapse = File("src/main/java/com/wave/music/MiniCollapse.kt").readText()
         assertTrue(collapse.contains("fun miniScrollStep("))
     }

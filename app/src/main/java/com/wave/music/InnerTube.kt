@@ -39,7 +39,10 @@ data class RemoteArtistPage(
     val description: String,
     val songs: List<Track>,
     val albums: List<Record>,
-    val relatedArtists: List<Record>
+    val relatedArtists: List<Record>,
+    val singles: List<Record> = emptyList(),
+    val latestRelease: Record? = null,
+    val trackPlayCounts: Map<String, String> = emptyMap()
 )
 
 sealed interface RemoteHomeItem {
@@ -371,8 +374,20 @@ internal object InnerTubeParser {
             ?: header.obj("subscriptionButton", "subscribeButtonRenderer", "longSubscriberCountText").text()
             ?: ""
         val fallbackRecord = Record(browseId, "", name, "", ArtKey.Night, thumb)
-        val songs = res.findAll("musicResponsiveListItemRenderer")
-            .mapNotNull { parseSong(it, fallbackRecord) }
+        val playCountRegex = Regex("""\b\d+(?:[.,]\d+)?\s*(?:[kmbKMB]|mil|mi|bi)\b|\b\d+(?:[.,]\d+)?\s+(?:views?|plays?|reproduções|visualizações)\b""", RegexOption.IGNORE_CASE)
+        val rawSongRows = res.findAll("musicResponsiveListItemRenderer")
+        val playCounts = mutableMapOf<String, String>()
+        val songs = rawSongRows
+            .mapNotNull { row ->
+                val song = parseSong(row, fallbackRecord) ?: return@mapNotNull null
+                val extraCols = row.arr("flexColumns").orEmpty().drop(1)
+                    .mapNotNull { it.obj("musicResponsiveListItemFlexColumnRenderer", "text").text()?.trim() }
+                val plays = extraCols.firstOrNull { col ->
+                    playCountRegex.containsMatchIn(col) && col.length <= 28
+                }
+                if (plays != null) playCounts[YTM_PREFIX + song.videoId] = plays
+                song
+            }
             .distinctBy(YtmSong::videoId)
             .map { song ->
                 val rec = Record(
@@ -390,13 +405,39 @@ internal object InnerTubeParser {
                 )
             }
         val twoRows = res.findAll("musicTwoRowItemRenderer").mapNotNull(::parseTwoRow)
-        val albums = twoRows.filter { it.first == "album" }.map { (_, rec) ->
+        val allReleases = twoRows.filter { it.first == "album" }.map { (_, rec) ->
             val label = rec.genre.ifBlank { rec.artist.ifBlank { name } }
             rec.copy(artist = label)
         }.distinctBy(Record::id)
+        val singleHint = Regex("""\b(single|ep)\b""", RegexOption.IGNORE_CASE)
+        val singles = allReleases.filter { singleHint.containsMatchIn(it.genre) || singleHint.containsMatchIn(it.artist) }
+        val albums = allReleases.filterNot { it in singles }.ifEmpty { allReleases }
+        val yearRegex = Regex("""\b(19|20)\d{2}\b""")
+        val latestRelease = (singles + albums)
+            .distinctBy(Record::id)
+            .withIndex()
+            .maxWithOrNull(
+                compareBy<IndexedValue<Record>> { entry ->
+                    yearRegex.find(entry.value.genre)?.value?.toIntOrNull()
+                        ?: yearRegex.find(entry.value.artist)?.value?.toIntOrNull()
+                        ?: 0
+                }.thenByDescending { it.index }
+            )?.value
         val related = twoRows.filter { it.first == "artist" }.map { it.second }
             .filter { it.id != browseId }.distinctBy(Record::id)
-        return RemoteArtistPage(browseId, name, thumb, subscribers, description, songs, albums, related)
+        return RemoteArtistPage(
+            id = browseId,
+            name = name,
+            artworkUrl = thumb,
+            subtitle = subscribers,
+            description = description,
+            songs = songs,
+            albums = albums,
+            relatedArtists = related,
+            singles = singles,
+            latestRelease = latestRelease,
+            trackPlayCounts = playCounts
+        )
     }
 
     fun hasConfirmedYouTubePremium(membershipsPage: JsonObject): Boolean {

@@ -179,15 +179,60 @@ internal object LrclibClient {
     private fun parseEntry(obj: JsonObject?): Lyrics? {
         if (obj == null) return null
         if (obj.str("instrumental")?.toBoolean() == true) return null
-        obj.str("syncedLyrics")?.takeIf(String::isNotBlank)?.let { raw ->
-            val parsed = parseLrc(raw)
-            if (parsed.isNotEmpty()) return Lyrics.Synced(parsed)
+        if (obj.str("syncedLyrics")?.takeIf(String::isNotBlank) != null) {
+            obj.str("syncedLyrics")?.takeIf(String::isNotBlank)?.let { raw ->
+                val parsed = parseLrc(raw)
+                if (parsed.isNotEmpty()) return Lyrics.Synced(parsed)
+            }
         }
         obj.str("plainLyrics")?.takeIf(String::isNotBlank)?.let { raw ->
             val lines = raw.lines().map(String::trim).filter(String::isNotBlank)
             if (lines.isNotEmpty()) return Lyrics.Plain(lines)
         }
         return null
+    }
+
+    internal data class PhraseHit(
+        val trackName: String,
+        val artistName: String,
+        val albumName: String,
+        val durationSeconds: Int,
+        val snippet: String,
+        val synced: Boolean
+    )
+
+    suspend fun searchByPhrase(phrase: String): List<PhraseHit> = withContext(Dispatchers.IO) {
+        val clean = phrase.trim()
+        if (clean.length < 3) return@withContext emptyList()
+        val url = "https://lrclib.net/api/search?q=" + URLEncoder.encode(clean, "UTF-8")
+        val body = (request(url) as? Response.Ok)?.body as? JsonArray ?: return@withContext emptyList()
+        val needle = lyricsNormalize(clean)
+        body.mapNotNull { it as? JsonObject }.mapNotNull { obj ->
+            val trackName = obj.str("trackName")?.trim().orEmpty()
+            val artistName = obj.str("artistName")?.trim().orEmpty()
+            if (trackName.isBlank() || artistName.isBlank()) return@mapNotNull null
+            val albumName = obj.str("albumName")?.trim().orEmpty()
+            val duration = obj.str("duration")?.toDoubleOrNull()?.toInt() ?: 0
+            val syncedRaw = obj.str("syncedLyrics").orEmpty()
+            val plainRaw = obj.str("plainLyrics").orEmpty()
+            val candidateLines = when {
+                syncedRaw.isNotBlank() -> parseLrc(syncedRaw).map(LyricLine::text)
+                plainRaw.isNotBlank() -> plainRaw.lines().map(String::trim).filter(String::isNotBlank)
+                else -> emptyList()
+            }
+            val matchingLine = candidateLines.firstOrNull { line ->
+                needle.isNotBlank() && lyricsNormalize(line).contains(needle)
+            } ?: candidateLines.firstOrNull().orEmpty()
+            PhraseHit(
+                trackName = trackName,
+                artistName = artistName,
+                albumName = albumName,
+                durationSeconds = duration,
+                snippet = matchingLine,
+                synced = syncedRaw.isNotBlank()
+            )
+        }.distinctBy { "${lyricsNormalize(it.artistName)}|${lyricsNormalize(it.trackName)}" }
+            .take(20)
     }
 }
 

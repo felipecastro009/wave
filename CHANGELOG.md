@@ -5,6 +5,19 @@ This project adheres to [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+## [v1.0.0-beta.10] - 2026-12-21
+
+### What's new
+- Slide between Home, Search and Library with a floating selection indicator. The mini-player folds into a small cover as you scroll and expands into the full player with a continuous artwork transition.
+- Open Podcasts from Search or Library. Your unfinished episodes come first in Podcasts. Home shows them only when you were listening to a podcast.
+- Start a radio mix from your favorites, explore new music or combine up to five songs. Search for a track by a line from its lyrics.
+- Explore popular songs, latest releases and favorites on artist pages. Long-press to select multiple tracks and choose artists to avoid in recommendations.
+- Check offline downloads for incomplete files. Enable synced lyrics in media notifications on supported devices.
+
+### Playback and accessibility
+- Improve stream recovery and transitions between tracks.
+- Mirror the navigation bar and mini-player in right-to-left layouts. Translate the retry prompt in 29 more languages.
+
 - Keep the latest seek target during playback recovery and distinguish media transport failures from decoder and output failures.
 - Clarify the volume transition setting and separate detected audio input from unverified physical output.
 - Normalize known audio without amplifying tracks with missing loudness data.

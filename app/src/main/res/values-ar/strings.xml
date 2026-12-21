@@ -4,7 +4,7 @@
     <string name="audio_sources_badge_requires_key">Requires key</string>
     <string name="badge_live">Live</string>
     <string name="badge_mix">Mix</string>
-    <string name="dock_tap_retry">Tap to try again</string>
+    <string name="dock_tap_retry">انقر لإعادة المحاولة</string>
     <string name="insights_clear_history_confirm">Delete history</string>
     <string name="insights_clear_history_message">This removes local listening history, your taste profile and insights. This can’t be undone.</string>
     <string name="insights_clear_history_title">Delete listening history?</string>
@@ -777,7 +777,7 @@
         <item quantity="one">%1$d مقطع · %2$s دون اتصال</item>
         <item quantity="many">%1$d مقاطع · %2$s دون اتصال</item>
         <item quantity="other">%1$d مقاطع · %2$s دون اتصال</item>
-    
+
         <item quantity="zero">%1$d مقاطع · %2$s دون اتصال</item>
         <item quantity="two">%1$d مقاطع · %2$s دون اتصال</item>
         <item quantity="few">%1$d مقاطع · %2$s دون اتصال</item></plurals>
@@ -785,7 +785,7 @@
         <item quantity="one">مثبتة · %1$d مقطع</item>
         <item quantity="many">مثبتة · %1$d مقاطع</item>
         <item quantity="other">مثبتة · %1$d مقاطع</item>
-    
+
         <item quantity="zero">مثبتة · %1$d مقاطع</item>
         <item quantity="two">مثبتة · %1$d مقاطع</item>
         <item quantity="few">مثبتة · %1$d مقاطع</item></plurals>

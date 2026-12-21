@@ -49,7 +49,8 @@ internal data class SurfaceContinuity(
     val miniPlayer: Boolean = false,
     val floatingProtection: Float = 1f,
     val glassSupported: Boolean = false,
-    val floatingProtectionProvider: () -> Float = { floatingProtection }
+    val floatingProtectionProvider: () -> Float = { floatingProtection },
+    val bottomVeilHeight: Dp = floatingHeight
 ) {
     val enabled get() = mode != ContinuityMode.Off
     val bottom get() = if (keyboard) 0.dp else navigationInset + floatingHeight
@@ -153,7 +154,7 @@ internal fun Modifier.scrollAwareContinuity(
             val heroBaseAlpha = if (isAppLightTheme) .44f else .57f
             val alpha = if (edge.hero) heroBaseAlpha + (.87f - heroBaseAlpha) * progress else .86f * progress
             val safeStop = (edge.top.toPx() / topHeight).coerceIn(0f, .78f)
-            val heroScrim = if (isAppLightTheme) Color.Black.copy(alpha = .78f) else Color.Black
+            val heroScrim = if (isAppLightTheme) edge.upper else Color.Black
             val tint = if (edge.hero && progress < 1f) lerp(heroScrim, edge.upper, progress) else edge.upper
             drawRect(
                 Brush.verticalGradient(0f to tint.copy(alpha = alpha),
@@ -169,29 +170,7 @@ internal fun Modifier.scrollAwareContinuity(
                 1f to Color.Transparent, endY = topHeight
             ), size = Size(size.width, topHeight))
         }
-        val lowerSolidHeightPx = lowerSolidHeight(
-            edge.navigationInset, edge.floatingHeight, edge.miniPlayer,
-            edge.floatingProtectionProvider(), lowerControls
-        ).toPx()
-        if (lowerSolidHeightPx > 0f && lowerBackdropActive(size.height, state.canScrollForward, edge.floatingHeight, lowerControls)) {
-            val solidTop = (size.height - lowerSolidHeightPx).coerceAtLeast(0f)
-            val fadePx = LowerFade.toPx()
-            val fadeTop = (solidTop - fadePx).coerceAtLeast(0f)
-            val span = (size.height - fadeTop).coerceAtLeast(1f)
-            val solidStop = ((solidTop - fadeTop) / span).coerceIn(0f, 1f)
-            val solid = edge.lower.copy(alpha = LowerSolidAlpha)
-            drawRect(
-                brush = Brush.verticalGradient(
-                    0f to solid.copy(alpha = 0f),
-                    solidStop to solid,
-                    1f to solid,
-                    startY = fadeTop,
-                    endY = size.height
-                ),
-                topLeft = Offset(0f, fadeTop),
-                size = Size(size.width, size.height - fadeTop)
-            )
-        }
+        // Bottom blur/veil intentionally removed: scrolling content renders cleanly behind the floating pills.
     }
 }
 

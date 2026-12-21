@@ -61,7 +61,7 @@ class DesignPolishRegressionTest {
         val pContinue = podcasts.indexOf("item(\"podcasts-continue-title\")")
         val pMyShows = podcasts.indexOf("item(\"podcasts-my-shows-title\")")
         val pEpisodes = podcasts.indexOf("item(\"podcasts-episode-title\")")
-        assertTrue(pLead in 0 until pDiscover && pDiscover < pContinue && pContinue < pMyShows && pMyShows < pEpisodes)
+        assertTrue(pContinue in 0 until pLead && pLead < pDiscover && pDiscover < pMyShows && pMyShows < pEpisodes)
         assertTrue("PodcastEditorialResumeRow(" in podcasts)
         assertTrue("podcasts_discover" in podcasts)
         assertTrue("chunked(2)" in podcasts)

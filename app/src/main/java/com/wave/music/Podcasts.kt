@@ -199,7 +199,7 @@ internal class PodcastStore(private val prefs: SharedPreferences) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String) -> Unit) {
+internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String) -> Unit, back: (() -> Unit)? = null) {
     val edge = LocalSurfaceContinuity.current
     val disconnected = catalogDisconnected()
     val offlineMode by model.offlineOnlyMode.collectAsStateWithLifecycle()
@@ -348,7 +348,7 @@ internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String
                 refreshing = false
             }
         },
-        modifier = Modifier.fillMaxSize()
+        modifier = Modifier.fillMaxSize().background(Neutral.surface)
     ) {
         LazyColumn(
             Modifier.fillMaxSize().scrollAwareContinuity(list),
@@ -365,6 +365,21 @@ internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
+                        if (back != null) {
+                            IconButton(
+                                onClick = back,
+                                modifier = Modifier.size(48.dp).clip(CircleShape)
+                                    .background(Neutral.surfaceLow)
+                                    .border(1.dp, Neutral.borderSubtle, CircleShape)
+                            ) {
+                                Icon(
+                                    Icons.AutoMirrored.Filled.ArrowBack,
+                                    stringResource(R.string.back),
+                                    Modifier.size(22.dp),
+                                    tint = Neutral.ink
+                                )
+                            }
+                        }
                         Text(
                             stringResource(R.string.nav_podcasts),
                             color = Neutral.ink,
@@ -386,7 +401,7 @@ internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String
                                 Icons.AutoMirrored.Outlined.QueueMusic,
                                 stringResource(R.string.queue),
                                 Modifier.size(22.dp),
-                                tint = LocalScreenTones.current.accentText
+                                tint = Neutral.ink
                             )
                         }
                     }
@@ -450,10 +465,31 @@ internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String
                 val moreInProgress = visibleProgress.count { it.id != leadResume?.trackId }
                 val showSpotlightIsResume = leadEpisode == null && leadResumeTrack != null
 
-                // Destaque — spotlight card at the top, matching the Kite mockup.
+                // Continuar ouvindo — ALWAYS first on Podcasts when an episode is in progress.
+                if (leadResumeTrack != null && leadResume != null && !showSpotlightIsResume) {
+                    item("podcasts-continue-title") {
+                        PodcastEditorialHeading(
+                            stringResource(R.string.podcasts_continue),
+                            top = 4,
+                            trailing = moreInProgress.takeIf { it > 0 }?.let {
+                                stringResource(R.string.podcasts_more_in_progress, it)
+                            }
+                        )
+                    }
+                    item("podcasts-continue-row") {
+                        PodcastEditorialResumeRow(
+                            track = leadResumeTrack,
+                            progress = leadResume,
+                            onOpen = { openEpisode(leadResumeTrack) },
+                            onPlay = { playEpisode(leadResumeTrack) }
+                        )
+                    }
+                }
+
+                // Destaque — spotlight card below Continuar ouvindo (or first if it is the resume item).
                 if (editorialTrack != null) {
                     item("podcasts-editorial-lead") {
-                        Column(Modifier.padding(top = 4.dp)) {
+                        Column(Modifier.padding(top = 8.dp)) {
                             PodcastEditorialLead(
                                 editorialTrack,
                                 progress = if (showSpotlightIsResume) leadResume else null,
@@ -501,27 +537,6 @@ internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String
                                 repeat(2 - row.size) { Spacer(Modifier.weight(1f)) }
                             }
                         }
-                    }
-                }
-
-                // Continuar ouvindo — compact resume row right below Descobrir, matching the Kite mockup.
-                if (leadResumeTrack != null && leadResume != null && !showSpotlightIsResume) {
-                    item("podcasts-continue-title") {
-                        PodcastEditorialHeading(
-                            stringResource(R.string.podcasts_continue),
-                            top = 28,
-                            trailing = moreInProgress.takeIf { it > 0 }?.let {
-                                stringResource(R.string.podcasts_more_in_progress, it)
-                            }
-                        )
-                    }
-                    item("podcasts-continue-row") {
-                        PodcastEditorialResumeRow(
-                            track = leadResumeTrack,
-                            progress = leadResume,
-                            onOpen = { openEpisode(leadResumeTrack) },
-                            onPlay = { playEpisode(leadResumeTrack) }
-                        )
                     }
                 }
 
@@ -711,7 +726,7 @@ private fun MisturaPodcastShowTile(show: Record, onClick: () -> Unit) {
             .clickable(interactionSource = interaction, indication = ripple(), role = Role.Button, onClick = onClick)
     ) {
         Box(
-            Modifier.fillMaxWidth().aspectRatio(1.32f).clip(artShape)
+            Modifier.fillMaxWidth().aspectRatio(1.52f).clip(artShape)
                 .border(0.75.dp, Neutral.ink.copy(alpha = .08f), artShape)
         ) {
             PlaybackArtwork(
@@ -732,7 +747,7 @@ private fun MisturaPodcastShowTile(show: Record, onClick: () -> Unit) {
             ),
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 8.dp)
+            modifier = Modifier.padding(top = 6.dp)
         )
         val showMeta = show.artist.takeIf { it.isNotBlank() && it != show.name }
             ?: show.genre.takeIf { it.isNotBlank() && it != show.name }

@@ -372,6 +372,47 @@ internal class OfflineDownloadManager(context: Context) {
         }
     }
 
+    suspend fun auditHealth(): DownloadHealthReport = withContext(Dispatchers.IO) {
+        ensureLoaded()
+        val records = synchronized(commitLock) { _records.value.values.toList() }
+        val referenced = mutableSetOf<String>()
+        val items = records.sortedByDescending(OfflineTrackRecord::downloadedAt).mapNotNull { rec ->
+            val track = runCatching { libraryTrack(rec.snapshotJson) }.getOrNull() ?: return@mapNotNull null
+            val file = safeAudioFile(rec.fileName)
+            referenced += rec.fileName
+            val issue = when {
+                file == null || !file.isFile -> DownloadHealthIssue.Missing
+                file.length() <= 0L || !file.canRead() -> DownloadHealthIssue.Corrupt
+                rec.sizeBytes > 0L && kotlin.math.abs(file.length() - rec.sizeBytes) > 4096L -> DownloadHealthIssue.SizeMismatch
+                else -> DownloadHealthIssue.Healthy
+            }
+            DownloadHealthItem(
+                track = track,
+                fileName = rec.fileName,
+                expectedBytes = rec.sizeBytes,
+                actualBytes = file?.takeIf(File::isFile)?.length() ?: 0L,
+                issue = issue
+            )
+        }
+        val orphanFiles = audioDir.listFiles().orEmpty()
+            .filter { f -> f.isFile && (f.name.endsWith(".part") || (f.name.startsWith("dl_") && f.name !in referenced)) }
+        DownloadHealthReport(
+            items = items,
+            orphanFiles = orphanFiles.map(File::getName),
+            orphanBytes = orphanFiles.sumOf(File::length)
+        )
+    }
+
+    suspend fun cleanOrphanParts(): Int = withContext(Dispatchers.IO) {
+        ensureLoaded()
+        val referenced = synchronized(commitLock) { _records.value.values.mapTo(mutableSetOf(), OfflineTrackRecord::fileName) }
+        var deleted = 0
+        audioDir.listFiles().orEmpty()
+            .filter { f -> f.isFile && (f.name.endsWith(".part") || (f.name.startsWith("dl_") && f.name !in referenced)) }
+            .forEach { f -> if (f.delete()) deleted++ }
+        deleted
+    }
+
     internal companion object {
         // Same safe name contract as the owner; read-only callers never clean .part files.
         private val SAFE_FILE_NAME = Regex("^dl_[0-9a-f]{24}\\.(m4a|webm|flac|mp3|ogg|wav|mp4)$")

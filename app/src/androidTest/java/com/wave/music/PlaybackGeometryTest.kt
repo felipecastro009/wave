@@ -31,7 +31,7 @@ class PlaybackGeometryTest {
             WaveTheme {
                 if (playback.hasStarted) {
                     MiniPlayer(model, playback, Neutral, {}, Modifier, panelProgress,
-                        false, {}, {}, {}, {}, false)
+                        false, {}, {}, {}, {}, false, standalonePill = true)
                 }
             }
         }

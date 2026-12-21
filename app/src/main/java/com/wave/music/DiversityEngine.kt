@@ -64,6 +64,7 @@ internal object DiversityEngine {
         seedTrack: Track? = existingQueue.lastOrNull(),
         dislikedIds: Set<String> = emptySet(),
         earlySkippedIds: Set<String> = emptySet(),
+        excludedArtistKeys: Set<String> = emptySet(),
         recentHistory: List<Track> = emptyList(),
         minArtistGap: Int = DEFAULT_ARTIST_COOLDOWN,
         limit: Int = SIMILAR_BATCH
@@ -87,9 +88,11 @@ internal object DiversityEngine {
         for (track in candidates) {
             if (track.isPodcast || !track.available) continue
             if (track.id in dislikedIds || track.id in earlySkippedIds) continue
+            val artistKey = primaryArtistKey(track)
+            if (excludedArtistKeys.isNotEmpty() && artistKey in excludedArtistKeys) continue
             if (!seedAllowsLowValue && isLowValueVariant(track.title)) continue
             if (!identity.add(track)) continue
-            eligible += EligibleTrack(track, primaryArtistKey(track))
+            eligible += EligibleTrack(track, artistKey)
         }
         if (eligible.isEmpty()) return emptyList()
 

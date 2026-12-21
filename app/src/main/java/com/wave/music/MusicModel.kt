@@ -914,6 +914,8 @@ class MusicModel @JvmOverloads constructor(
         override fun autoplayFilters(): Pair<Set<String>, Set<String>> =
             dislikedTrackIds.value to sessionEarlySkippedIds.value
 
+        override fun excludedArtistKeys(): Set<String> = excludedArtistKeys.value
+
         override fun onToggleCurrentLike(): Boolean {
             val state = playback.value
             if (!state.hasStarted) return false
@@ -1458,6 +1460,49 @@ class MusicModel @JvmOverloads constructor(
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val dislikedTrackIds = library.dislikedTrackIds().map { it.toSet() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+    private val _excludedArtistKeys = MutableStateFlow(
+        homePreferences.getStringSet("excluded_artists", emptySet()).orEmpty().toSet()
+    )
+    val excludedArtistKeys = _excludedArtistKeys.asStateFlow()
+
+    internal fun artistExclusionKey(name: String): String = name.trim().lowercase(java.util.Locale.ROOT)
+
+    fun isArtistExcluded(name: String): Boolean =
+        artistExclusionKey(name).let { it.isNotBlank() && it in _excludedArtistKeys.value }
+
+    fun toggleExcludedArtist(name: String): Boolean {
+        val key = artistExclusionKey(name)
+        if (key.isBlank()) return false
+        val nowExcluded = key !in _excludedArtistKeys.value
+        _excludedArtistKeys.update { if (nowExcluded) it + key else it - key }
+        homePreferences.edit().putStringSet("excluded_artists", _excludedArtistKeys.value).apply()
+        runtime?.updateAutoplayFilters(dislikedTrackIds.value, sessionEarlySkippedIds.value, _excludedArtistKeys.value)
+        return nowExcluded
+    }
+
+    private val _liveLyricsNotification = MutableStateFlow(
+        homePreferences.getBoolean("live_lyrics_notification", false)
+    )
+    val liveLyricsNotification = _liveLyricsNotification.asStateFlow()
+
+    fun setLiveLyricsNotification(enabled: Boolean) {
+        if (enabled == _liveLyricsNotification.value) return
+        homePreferences.edit().putBoolean("live_lyrics_notification", enabled).apply()
+        _liveLyricsNotification.value = enabled
+        PlaybackServiceBridge.liveLyricsEnabled.value = enabled
+        if (!enabled) PlaybackServiceBridge.liveLyricLine.value = null
+    }
+
+    internal suspend fun auditOfflineDownloads(): DownloadHealthReport =
+        offlineDownloads.auditHealth()
+
+    internal suspend fun cleanOrphanDownloadParts(): Int =
+        offlineDownloads.cleanOrphanParts()
+
+    internal fun removeOfflineDownload(trackId: String) {
+        offlineDownloads.remove(trackId)
+        audioResolutionChanged()
+    }
     private val _sessionEarlySkippedIds = MutableStateFlow<Set<String>>(emptySet())
     val sessionEarlySkippedIds = _sessionEarlySkippedIds.asStateFlow()
     private val _privateSession = MutableStateFlow(false)
@@ -1865,6 +1910,8 @@ class MusicModel @JvmOverloads constructor(
                 insights = seen,
                 existingQueue = playback.value.queue,
                 dislikedIds = dislikedTrackIds.value,
+                earlySkippedIds = sessionEarlySkippedIds.value,
+                excludedArtistKeys = excludedArtistKeys.value,
                 recordingNoveltyOptIn = recordingNovelty
             )
             if (recordingNovelty && selected != rcSelectionIdentity()) {

@@ -4,7 +4,7 @@
     <string name="audio_sources_badge_requires_key">Requires key</string>
     <string name="badge_live">Live</string>
     <string name="badge_mix">Mix</string>
-    <string name="dock_tap_retry">Tap to try again</string>
+    <string name="dock_tap_retry">Нажмите, чтобы повторить</string>
     <string name="insights_clear_history_confirm">Delete history</string>
     <string name="insights_clear_history_message">This removes local listening history, your taste profile and insights. This can’t be undone.</string>
     <string name="insights_clear_history_title">Delete listening history?</string>
@@ -757,13 +757,13 @@
         <item quantity="one">%1$d трек · %2$s офлайн</item>
         <item quantity="many">%1$d треков · %2$s офлайн</item>
         <item quantity="other">%1$d треков · %2$s офлайн</item>
-    
+
         <item quantity="few">%1$d треков · %2$s офлайн</item></plurals>
     <plurals name="library_liked_count">
         <item quantity="one">Закреплено · %1$d трек</item>
         <item quantity="many">Закреплено · %1$d треков</item>
         <item quantity="other">Закреплено · %1$d треков</item>
-    
+
         <item quantity="few">Закреплено · %1$d треков</item></plurals>
     <string name="podcasts_discover">Обзор</string>
     <string name="podcasts_details">Подробности</string>

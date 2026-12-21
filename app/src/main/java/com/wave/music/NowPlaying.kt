@@ -64,6 +64,7 @@ import androidx.compose.ui.zIndex
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
@@ -75,6 +76,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.graphicsLayer
@@ -145,7 +147,8 @@ internal fun MiniPlayer(
     model: MusicModel, playback: Playback, colors: Tones, expand: () -> Unit,
     modifier: Modifier, progress: State<Float>, sharedArtwork: Boolean,
     panelBounds: (Rect) -> Unit, coverBounds: (Rect) -> Unit, titleBounds: (Rect) -> Unit,
-    primaryBounds: (Rect) -> Unit, sharedPrimary: Boolean
+    primaryBounds: (Rect) -> Unit, sharedPrimary: Boolean,
+    standalonePill: Boolean = false
 ) {
     val track = playback.track
     val latestMiniPlayback by rememberUpdatedState(playback)
@@ -164,15 +167,37 @@ internal fun MiniPlayer(
     val audioSettings by model.audioSourceSettings.settings.collectAsStateWithLifecycle()
     val codec = audioInfo?.takeIf { it.trackId == track.id && audioSettings.showQualityInfo }
         ?.codec?.takeIf(String::isNotBlank)?.uppercase()
+    val continuity = LocalSurfaceContinuity.current
+    val pillShape = RoundedCornerShape(FloatingTokens.miniRadius)
+    val surfaceModifier = if (standalonePill) {
+        val glass = continuity.floatingGlass && miniLabelsLegible(colors, continuity.miniOpacity)
+        Modifier
+            .clip(pillShape)
+            .tonalTranslucency(
+                FloatingTokens.miniTop(colors),
+                miniPlayerBase(colors),
+                if (glass) continuity.miniOpacity else if (continuity.enabled) MiniTranslucency else 1f,
+                tonalVeil = !glass,
+                pill = true
+            )
+            .border(1.dp, colors.ink.copy(alpha = .11f), pillShape)
+    } else Modifier
     Column(
         Modifier.fillMaxWidth().onGloballyPositioned { panelBounds(it.boundsInRoot()) }
-            .then(modifier).graphicsLayer {
-                alpha = (1f - progress.value / .24f).coerceIn(0f, 1f)
+            .then(modifier).then(surfaceModifier).graphicsLayer {
+                alpha = playerMiniChromeAlpha(progress.value)
             }
             .then(if (miniContentVisible) Modifier else Modifier.clearAndSetSemantics { hideFromAccessibility() })
     ) {
-        Row(Modifier.fillMaxWidth().heightIn(min = UnifiedDockMiniRowHeight)
-            .padding(horizontal = 14.dp, vertical = 6.dp),
+        val rowPadding = if (standalonePill) {
+            Modifier.padding(start = FloatingTokens.miniInset, end = FloatingTokens.miniInset, top = FloatingTokens.miniInset)
+        } else {
+            Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+        }
+        val miniArtSize = if (standalonePill) FloatingTokens.miniArtworkSize else UnifiedDockMiniArtworkDp
+        val miniArtRadius = if (standalonePill) FloatingTokens.miniArtworkRadius else UnifiedDockMiniArtworkRadius
+        Row(Modifier.fillMaxWidth().heightIn(min = if (standalonePill) 56.dp else UnifiedDockMiniRowHeight)
+            .then(rowPadding),
             verticalAlignment = Alignment.CenterVertically) {
             val miniHaptics = LocalHapticFeedback.current
             val miniView = LocalView.current
@@ -268,7 +293,7 @@ internal fun MiniPlayer(
                 }
                 .clickable(onClickLabel = stringResource(R.string.open_player), onClick = expand),
                 verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(UnifiedDockMiniArtworkDp)
+                Box(Modifier.size(miniArtSize)
                     .onGloballyPositioned { coverBounds(it.boundsInRoot()) }.testTag("orbital-artwork")) {
                     // Stays composed (transparent when the cover travels elsewhere) so its image is never reloaded.
                     Crossfade(
@@ -277,7 +302,7 @@ internal fun MiniPlayer(
                         animationSpec = MotionSystem.colorSpec(),
                         label = "mini-art"
                     ) { (art, url) ->
-                        PlaybackArtwork(art, Modifier.fillMaxSize(), UnifiedDockMiniArtworkRadius, colors, url, decodePx = 144)
+                        PlaybackArtwork(art, Modifier.fillMaxSize(), miniArtRadius, colors, url, decodePx = 144)
                     }
                 }
                 Column(Modifier.weight(1f).padding(start = 12.dp, end = 6.dp)
@@ -303,7 +328,15 @@ internal fun MiniPlayer(
                     )
                 }
             }
-            Row(Modifier.testTag("orbital-capsule"), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                if (standalonePill) {
+                    Modifier.clip(CircleShape)
+                        .background(FloatingTokens.orbitalSurface(colors))
+                        .border(1.dp, colors.ink.copy(alpha = .055f), CircleShape)
+                        .testTag("orbital-capsule")
+                } else Modifier.testTag("orbital-capsule"),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 val haptics = LocalHapticFeedback.current
                 val toggleInteraction = remember { MutableInteractionSource() }
                 val toggleLabel = stringResource(playbackToggleLabelRes(playback.playing, failed))
@@ -339,15 +372,17 @@ internal fun MiniPlayer(
                 TrackAction(Icons.Default.SkipNext, stringResource(R.string.next_track), colors.ink, model::next)
             }
         }
-        // Wave progress integrated below the mini row, 48 dp touch target kept for scrubbing.
-        Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(UnifiedDockWaveHeight), contentAlignment = Alignment.Center) {
+        // Wave progress with full scrub & haptics preserved on both pill and unified dock.
+        Box(
+            Modifier.fillMaxWidth()
+                .padding(horizontal = if (standalonePill) 8.dp else 12.dp)
+                .height(if (standalonePill) FloatingTokens.miniSeekHeight else UnifiedDockWaveHeight),
+            contentAlignment = Alignment.Center
+        ) {
             ExpressiveProgress(model, playback, colors, compact = true, motionVisible = atRest)
         }
     }
 }
-
-private fun playerChromeAlpha(progress: Float): Float =
-    MotionSystem.easeOut.transform(((progress - .35f) / .65f).coerceIn(0f, 1f))
 
 @Composable
 internal fun Player(
@@ -374,9 +409,9 @@ internal fun Player(
     val hideSemantics by remember(progress) { derivedStateOf { progress.value < .90f } }
     val marqueeReady by remember(progress) { derivedStateOf { progress.value >= .95f } }
     val playerMotionVisible by remember(progress) { derivedStateOf { progress.value > .28f } }
-    val chromeLayer = Modifier.graphicsLayer { alpha = playerChromeAlpha(progress.value) }
+    val chromeLayer = Modifier.graphicsLayer { alpha = playerFullChromeAlpha(progress.value) }
     val playerContentLayer = Modifier.graphicsLayer {
-        val chrome = playerChromeAlpha(progress.value)
+        val chrome = playerFullChromeAlpha(progress.value)
         alpha = chrome
         if (!MotionSystem.reducedMotion()) {
             translationY = (1f - chrome) * 24.dp.toPx()
@@ -631,7 +666,8 @@ internal fun Player(
                         )
                     }
                     .then(modifier)
-                    .onGloballyPositioned { coverBounds(it.boundsInRoot()) }
+                    // The animated panel clips this node during opening. Measure its full destination.
+                    .onGloballyPositioned { coverBounds(Rect(it.localToRoot(Offset.Zero), it.size.toSize())) }
             ) {
                 val peekNeighbor = visibleNeighbor
                 if (peekNeighbor != null) {
@@ -1188,6 +1224,27 @@ private fun MisturaPlayerControls(
 }
 
 @Composable
+private fun QueueTimeRemaining(
+    model: MusicModel,
+    trackSeconds: Int,
+    upcomingSeconds: Int,
+    mutedInk: Color
+) {
+    val progressState = model.progress.collectAsStateWithLifecycle()
+    val secondsLeft by remember(trackSeconds, upcomingSeconds, progressState) {
+        derivedStateOf { upcomingSeconds + (trackSeconds * (1f - progressState.value)).toInt().coerceAtLeast(0) }
+    }
+    if (secondsLeft > 0) Text(
+        stringResource(R.string.time_remaining, formatTime(secondsLeft)),
+        color = mutedInk,
+        style = MaterialTheme.typography.labelMedium.copy(
+            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+            fontFeatureSettings = "tnum"
+        )
+    )
+}
+
+@Composable
 internal fun PlaybackArtwork(
     art: ArtKey?,
     modifier: Modifier,
@@ -1196,7 +1253,8 @@ internal fun PlaybackArtwork(
     url: String? = null,
     sharedKey: String? = null,
     decodePx: Int? = null,
-    onLoaded: (() -> Unit)? = null
+    onLoaded: (() -> Unit)? = null,
+    contentAlignment: Alignment = Alignment.Center
 ) {
     val transition = LocalArtworkTransition.current
     val shared = if (transition != null && sharedKey != null) with(transition.shared) {
@@ -1211,7 +1269,7 @@ internal fun PlaybackArtwork(
     val unavailable = stringResource(R.string.artwork_unavailable)
     if (art != null) CatalogArtwork(
         artDrawable(art), clipped, url, decodePx = decodePx, placeholder = colors,
-        showPlaceholderIcon = false, onLoaded = onLoaded
+        showPlaceholderIcon = false, onLoaded = onLoaded, contentAlignment = contentAlignment
     )
     else Box(clipped.background(colors.container).semantics { contentDescription = unavailable },
         contentAlignment = Alignment.Center) {
@@ -1739,10 +1797,6 @@ internal fun QueueScreen(model: MusicModel, playback: Playback, back: () -> Unit
                 }
                 item {
                     val upcomingSeconds = remember(upcoming, playback.queue) { upcoming.sumOf { playback.queue[it.second].seconds } }
-                    val progressState = model.progress.collectAsStateWithLifecycle()
-                    val secondsLeft by remember(playback.track, upcomingSeconds, progressState) {
-                        derivedStateOf { upcomingSeconds + (playback.track.seconds * (1f - progressState.value)).toInt().coerceAtLeast(0) }
-                    }
                     Row(
                         Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 14.dp, bottom = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -1754,14 +1808,7 @@ internal fun QueueScreen(model: MusicModel, playback: Playback, back: () -> Unit
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.SemiBold
                         )
-                        if (secondsLeft > 0) Text(
-                            stringResource(R.string.time_remaining, formatTime(secondsLeft)),
-                            color = mutedInk,
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                                fontFeatureSettings = "tnum"
-                            )
-                        )
+                        QueueTimeRemaining(model, playback.track.seconds, upcomingSeconds, mutedInk)
                     }
                 }
                 if (upcoming.isEmpty()) item {

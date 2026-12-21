@@ -303,6 +303,8 @@ internal object FloatingTokens {
     val miniArtworkRadius = 12.dp
     val miniArtworkSize = 48.dp
     val miniInset = 10.dp
+    val miniSeekHeight = 48.dp
+    val miniInitialHeight = miniInset + miniArtworkSize + miniSeekHeight
     val orbitalTarget = 48.dp
     val orbitalFace = 40.dp
     val graphite = Color(0xFF22201D)
@@ -720,7 +722,8 @@ internal fun CatalogArtwork(
     decodePx: Int? = null,
     placeholder: Tones? = null,
     showPlaceholderIcon: Boolean = true,
-    onLoaded: (() -> Unit)? = null
+    onLoaded: (() -> Unit)? = null,
+    contentAlignment: Alignment = Alignment.Center
 ) {
     val bitmap = artworkCache[drawable]
     val fallback = placeholder ?: FloatingTokens.missingArtwork
@@ -757,6 +760,7 @@ internal fun CatalogArtwork(
                     contentDescription = null,
                     modifier = Modifier.matchParentSize(),
                     contentScale = ContentScale.Crop,
+                    alignment = contentAlignment,
                     onSuccess = { onLoaded?.invoke() },
                     onError = { if (!useFallback && preferred != url) useFallback = true }
                 )
@@ -793,15 +797,16 @@ internal fun CatalogArtwork(
                     contentDescription = null,
                     modifier = Modifier.matchParentSize(),
                     contentScale = ContentScale.Crop,
+                    alignment = contentAlignment,
                     onSuccess = { onLoaded?.invoke() },
                     onError = { if (!useFallback && preferred != url) useFallback = true }
                 )
             }
         }
     } else if (bitmap == null) {
-        Image(painterResource(drawable), null, modifier, contentScale = ContentScale.Crop)
+        Image(painterResource(drawable), null, modifier, contentScale = ContentScale.Crop, alignment = contentAlignment)
     } else {
-        Image(bitmap, null, modifier, contentScale = ContentScale.Crop)
+        Image(bitmap, null, modifier, contentScale = ContentScale.Crop, alignment = contentAlignment)
     }
 }
 
