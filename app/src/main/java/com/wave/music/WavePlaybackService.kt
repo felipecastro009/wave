@@ -132,6 +132,7 @@ internal object PlaybackServiceBridge {
     }
 
     fun releasePlayer() {
+        WavePlaybackRuntime.dispose()
         synchronized(this) {
             sharedPlayer?.release()
             sharedPlayer = null
