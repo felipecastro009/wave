@@ -190,7 +190,7 @@ internal object DynamicPaletteEngine {
         val accentFloor = if (highContrast) 7f else 3.2f
         accent = ensureColor(accent, listOf(base.surface, base.surfaceHigh, base.container), accentFloor, ink)
         var onAccent = base.onAccent
-        val onAccentFloor = if (light) 4.6f else 7f
+        val onAccentFloor = if (highContrast || !light) 7f else 4.6f
         if (contrast(onAccent, accent) < onAccentFloor) {
             val best = listOf(Color.Black, Color.White).maxByOrNull { contrast(it, accent) } ?: Color.White
             onAccent = best
@@ -209,6 +209,10 @@ internal object DynamicPaletteEngine {
             accentText = accentText
         )
     }
+
+    /** Post-validates any token set against WCAG AA (or AAA when [highContrast] is true). */
+    fun enforceContrast(tones: Tones, light: Boolean, highContrast: Boolean): Tones =
+        reinforceBrand(tones, light, highContrast)
 
     /**
      * Derives the full Acústica Tinta token set from a seed, enforcing WCAG AA normally and AAA in high contrast.
@@ -342,3 +346,7 @@ internal fun dynamicTones(
     light: Boolean,
     highContrast: Boolean = isHighContrast
 ): Tones = DynamicPaletteEngine.dynamicTones(seed, light, highContrast)
+
+/** Post-validates a palette: AA normally, AAA when [highContrast] is true. */
+internal fun enforceContrast(tones: Tones, light: Boolean, highContrast: Boolean = isHighContrast): Tones =
+    DynamicPaletteEngine.enforceContrast(tones, light, highContrast)

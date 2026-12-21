@@ -1241,7 +1241,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                 )
                             }
                             composable("ytm-login") { model.ytmSession?.let { YouTubeMusicLogin(it, back) } }
-                            composable("listening-insights") { ListeningInsightsScreen(model, back, openExplore = { open("tab/2") }) }
+                            composable("listening-insights") { ListeningInsightsScreen(model, openExplore = { open("tab/2") }, back = back) }
                             composable("local-files") { LocalFilesScreen(model, back) }
                             composable("audio-sources") { AudioSourcesScreen(
                                 model = model,

@@ -53,8 +53,8 @@ internal fun insightBucketBarRatio(count: Int, maxCount: Int): Float =
 @Composable
 internal fun ListeningInsightsScreen(
     model: MusicModel,
-    back: () -> Unit,
-    openExplore: () -> Unit = {}
+    openExplore: () -> Unit = {},
+    back: () -> Unit
 ) {
     val insights by model.listeningInsights.collectAsStateWithLifecycle()
     val period by model.insightPeriod.collectAsStateWithLifecycle()
