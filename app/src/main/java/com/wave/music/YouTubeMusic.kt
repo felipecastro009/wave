@@ -32,7 +32,14 @@ internal fun bestThumbnail(thumbnails: List<Pair<String, Int>>): String? =
     thumbnails.filter { it.first.isNotBlank() }.maxByOrNull { it.second }?.first
 
 /** One audio format offered for a video; [drm] marks formats with DRM families, which are never played. */
-data class YtmFormat(val url: String, val mimeType: String, val bitrate: Int, val drm: Boolean)
+data class YtmFormat(
+    val url: String,
+    val mimeType: String,
+    val bitrate: Int,
+    val drm: Boolean,
+    val headers: Map<String, String> = emptyMap(),
+    val profileId: String? = null
+)
 
 /** Network side of the provider; the app uses native InnerTube/visionOS, JVM tests use a fake (no real network). */
 interface YouTubeMusicBackend {
@@ -1290,9 +1297,27 @@ internal object NativeInnerTubeBackend : YouTubeMusicBackend {
 
     private val visionOs = VisionOsClient(AUTH_HTTP)
 
-    // Native direct ladder: anonymous visionOS first, with ANDROID_VR and iOS fallbacks inside VisionOsClient.
+    // InnerTubeX with live client catalog/cipher and post-1 MiB probe; the anonymous visionOS
+    // ladder remains the fallback if InnerTubeX is unavailable or exhausted.
     override suspend fun audioFormats(videoId: String, cookie: String?): List<YtmFormat> = withContext(Dispatchers.IO) {
         if (!SAFE_VIDEO_ID.matches(videoId)) return@withContext emptyList()
+        val viaInnerTubeX = try {
+            InnerTubeXResolver.extract(videoId, cookie = cookie)?.let { ext ->
+                YtmFormat(
+                    url = ext.url,
+                    mimeType = ext.mimeType,
+                    bitrate = ext.kbps * 1_000,
+                    drm = false,
+                    headers = ext.headers,
+                    profileId = ext.profileId
+                )
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+        if (viaInnerTubeX != null) return@withContext listOf(viaInnerTubeX)
         val direct = try {
             visionOsAudio(visionOs.player(videoId))
         } catch (e: CancellationException) {
@@ -1306,15 +1331,13 @@ internal object NativeInnerTubeBackend : YouTubeMusicBackend {
 
 private val SAFE_VIDEO_ID = Regex("^[A-Za-z0-9_-]{6,32}$")
 
-private val HTTP = okhttp3.OkHttpClient.Builder()
-    .dns(Ipv4FirstDns)
-    .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
-    .qaAudit()
-    .build()
+private val HTTP: okhttp3.OkHttpClient by lazy { YOUTUBE_HTTP }
 
 // Dedicated client for authenticated YouTube/InnerTube calls: blocks redirects so Cookie headers never leak cross-host.
-internal val AUTH_HTTP = HTTP.newBuilder()
-    .followRedirects(false)
-    .followSslRedirects(false)
-    .debugConnectionListener()
-    .build()
+internal val AUTH_HTTP: okhttp3.OkHttpClient by lazy {
+    YOUTUBE_HTTP.newBuilder()
+        .followRedirects(false)
+        .followSslRedirects(false)
+        .debugConnectionListener()
+        .build()
+}

@@ -45,7 +45,25 @@ class NewPipeAudioFallbackTest {
         forceNewPipeFallback = forceNewPipe
     )
 
-    private val newPipeStream = NewPipeAudioStream("https://np.example/audio", "audio/webm", "opus", 128_000)
+    private val newPipeStream = NewPipeAudioStream("https://np.example/audio", "audio/webm", "opus", 128)
+
+    @Test fun probeRejectsARefusedFallbackAndSelectsTheNextCandidate() = runBlocking {
+        val backend = FakeBackend(emptyList())
+        val first = NewPipeAudioStream("https://np.example/first", "audio/webm", "opus", 128)
+        val second = NewPipeAudioStream("https://np.example/second", "audio/webm", "opus", 128)
+        val fallback = FakeNewPipe(listOf(first, second))
+        val probed = mutableListOf<String>()
+        val source = YouTubeMusicAudioSource(
+            YouTubeMusicProvider(backend),
+            NewPipeAudioFallback(fallback, probe = { url ->
+                probed += url
+                if (url == first.url) ProbeVerdict.REFUSED else ProbeVerdict.OK
+            })
+        )
+        val resolved = source.resolve(request(allowNewPipe = true))
+        assertEquals(second.url, resolved?.uri)
+        assertEquals(listOf(first.url, second.url), probed)
+    }
 
     @Test fun healthyNativeStreamNeverCallsNewPipe() = runBlocking {
         val backend = FakeBackend(listOf(YtmFormat("https://native.example/audio", "audio/webm", 128_000, drm = false)))

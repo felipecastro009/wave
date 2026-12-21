@@ -31,12 +31,7 @@ internal class ProviderAudioDataSource(
 ) : DataSource {
     private val appContext = context.applicationContext
     private val youtubeSource = ChunkedYouTubeDataSource(appContext, seekOpenGate = seekOpenGate)
-    private val newPipeHttp: HttpDataSource = OkHttpDataSource.Factory(NewPipeHttpClient.client).createDataSource().apply {
-        setRequestProperty(
-            "User-Agent",
-            "Mozilla/5.0 (Linux; Android 12; Wave) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
-        )
-    }
+    private val newPipeHttp: HttpDataSource = OkHttpDataSource.Factory(NewPipeHttpClient.client).createDataSource()
     private val newPipeSource = DefaultDataSource(appContext, newPipeHttp)
     private val muzoHttp: HttpDataSource = OkHttpDataSource.Factory(MuzoHttpClient.client).createDataSource()
     private val muzoSource = DefaultDataSource(appContext, muzoHttp)
@@ -60,11 +55,19 @@ internal class ProviderAudioDataSource(
     override fun open(dataSpec: DataSpec): Long {
         runCatching { active?.close() }
         val uri = dataSpec.uri
+        val rawUri = uri.toString()
         val delegate = when {
-            // NewPipe URLs use their own generic range-capable client and never enter the native
-            // chunked YouTube source (whose UA ladder would send the wrong client identity).
-            NewPipeUrlRegistry.contains(uri.toString()) -> newPipeSource
+            // All googlevideo URLs (native and NewPipe fallback) use the chunked source with the
+            // headers of the client that issued the URL. NewPipe URLs only ever come from
+            // googlevideo; non-Google redirected hosts keep the isolated generic client.
             isNativeGoogleVideoUri(uri) -> youtubeSource
+            NewPipeUrlRegistry.contains(rawUri) -> {
+                newPipeHttp.clearAllRequestProperties()
+                YouTubePlayerClient.mediaHeadersFor(rawUri).forEach { (name, value) ->
+                    newPipeHttp.setRequestProperty(name, value)
+                }
+                newPipeSource
+            }
             MuzoStreamAuth.isAllowedHost(uri) -> {
                 if (QaMuzoGuard.shouldBlock("cdn")) throw IOException("Muzo blocked in QA build")
                 val authorization = MuzoStreamAuth.authorizationFor(uri)
@@ -108,6 +111,8 @@ internal class ProviderAudioDataSource(
 
     private object NewPipeHttpClient {
         val client: OkHttpClient = OkHttpClient.Builder()
+            .dns(YouTubeAddressFamily.dns)
+            .addInterceptor(YouTubeAddressFamily.connectGuard)
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
             .followRedirects(true)

@@ -12,6 +12,9 @@ dependencyResolutionManagement {
             content {
                 includeGroup("com.github.teamnewpipe")
                 includeGroup("com.github.TeamNewPipe")
+                includeGroup("com.github.MetrolistGroup")
+                includeGroup("com.github.MetrolistGroup.innertubex")
+                includeGroup("com.github.MetrolistGroup.quackjs")
             }
         }
     }

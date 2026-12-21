@@ -318,6 +318,13 @@ interface AudioTransport {
     var onEndedOperation: ((operationId: Long) -> Unit)?
         get() = null
         set(_) {}
+    /** A pre-queued next item started playing inside the transport (native gapless transition). */
+    var onUpcomingTrackStarted: ((operationId: Long) -> Unit)?
+        get() = null
+        set(_) {}
+    /** Queues [uri] as the next MediaItem so a gapless transition needs no re-resolution at the end. */
+    fun setUpcoming(uri: String, track: Track?, operationId: Long) {}
+    fun clearUpcoming() {}
     /** Video+audio streams currently loaded, or null while an audio-only stream is loaded. */
     val videoStreams: YtmVideoStreams? get() = null
     /** Rebuilds the merged video+audio source at [positionMs]; false when the URLs are not playable. */
@@ -415,6 +422,8 @@ internal class TransportPlaybackEngine(
     // Called when video playback was abandoned for audio-only after a failed recovery.
     var onVideoFallback: (() -> Unit)? = null
     private var recoveredVideo: YtmVideoStreams? = null
+    private data class Upcoming(val operation: Long, val entryId: String, val trackId: String, val uri: String)
+    private var pendingUpcoming: Upcoming? = null
     private var fadeInPending: Boolean = false
     private var fadeInStartedAtMs: Long = 0L
     private var fadeJob: Job? = null
@@ -431,6 +440,41 @@ internal class TransportPlaybackEngine(
         transport.onEndedOperation = { operationId ->
             if (transportOwnsSelection(operationId) && resolving?.isActive != true) {
                 handleEndOfStream()
+            }
+        }
+        transport.onUpcomingTrackStarted = { operationId ->
+            val upcoming = pendingUpcoming
+            val current = queue.playback.value
+            val nextEntry = current.entryIds.getOrNull(current.index + 1)
+            val nextTrack = current.queue.getOrNull(current.index + 1)
+            if (upcoming != null && upcoming.operation == operationId &&
+                upcoming.entryId == nextEntry && upcoming.trackId == nextTrack?.id &&
+                current.phase != PlaybackPhase.Failed && current.phase != PlaybackPhase.Ended
+            ) {
+                pendingUpcoming = null
+                queue.complete()
+                val nextState = queue.playback.value
+                val session = currentSessionKey()
+                activeSession = session
+                transportSession = session
+                activeOperationId = operationId
+                loaded = upcoming.uri
+                pendingSeekTargetMs = null
+                pendingSeekFraction = null
+                lastKnownPositionMs = 0L
+                retryPositionMs = 0L
+                recoveryPendingStabilitySession = null
+                recoveryBudget.reset()
+                clearRecoveryNotice()
+                pendingRestore = null
+                recoveredVideo = null
+                fadeInPending = crossfadeSeconds > 0
+                onAudioSelectionChanged?.invoke()
+                onCurrentUriLoaded?.invoke(nextState.track, upcoming.uri)
+                onCurrentAudioOperation?.invoke(nextState.track, upcoming.uri, operationId)
+                _progress.value = 0f
+                apply()
+                scheduleNextPrefetch(nextState)
             }
         }
         transport.onRecoveryRequested = { status ->
@@ -487,8 +531,14 @@ internal class TransportPlaybackEngine(
         queue.setReconnecting(false)
     }
 
+    private fun clearPendingUpcoming() {
+        pendingUpcoming = null
+        transport.clearUpcoming()
+    }
+
     private fun beginIntentionalSelection() {
         qaTimeline?.discardLocalQaPair()
+        clearPendingUpcoming()
         transportSession = null
         onAudioSelectionChanged?.invoke()
         recoveryBudget.reset()
@@ -586,12 +636,12 @@ internal class TransportPlaybackEngine(
     }
 
     // Queue mutations close the experimental second MediaItem before using the normal queue rules.
-    override fun repeat() { qaTimeline?.discardLocalQaPair(); queue.repeat() }
-    override fun shuffle() { qaTimeline?.discardLocalQaPair(); queue.shuffle() }
-    override fun move(from: Int, to: Int) { qaTimeline?.discardLocalQaPair(); queue.move(from, to) }
-    override fun clearUpcoming() { qaTimeline?.discardLocalQaPair(); queue.clearUpcoming() }
-    override fun enqueue(track: Track) { qaTimeline?.discardLocalQaPair(); queue.enqueue(track) }
-    override fun remove(index: Int) { qaTimeline?.discardLocalQaPair(); queue.remove(index) }
+    override fun repeat() { qaTimeline?.discardLocalQaPair(); clearPendingUpcoming(); queue.repeat() }
+    override fun shuffle() { qaTimeline?.discardLocalQaPair(); clearPendingUpcoming(); queue.shuffle() }
+    override fun move(from: Int, to: Int) { qaTimeline?.discardLocalQaPair(); clearPendingUpcoming(); queue.move(from, to) }
+    override fun clearUpcoming() { qaTimeline?.discardLocalQaPair(); clearPendingUpcoming(); queue.clearUpcoming() }
+    override fun enqueue(track: Track) { qaTimeline?.discardLocalQaPair(); clearPendingUpcoming(); queue.enqueue(track) }
+    override fun remove(index: Int) { qaTimeline?.discardLocalQaPair(); clearPendingUpcoming(); queue.remove(index) }
 
     private fun SessionKey.key(): String = "$queueGeneration|$entryId|$trackId"
 
@@ -968,7 +1018,17 @@ internal class TransportPlaybackEngine(
                 entry.expiresAtMs > System.currentTimeMillis() && entry.identity == identity
             } == true
         }
-        if (alreadyFresh) return
+        if (alreadyFresh) {
+            synchronized(prefetchedUris) { prefetchedUris[nextTrack.id]?.uri }?.let { uri ->
+                val nextEntryId = current.entryIds.getOrNull(current.index + 1) ?: return
+                if (pendingUpcoming?.entryId != nextEntryId || pendingUpcoming?.uri != uri) {
+                    val op = ++operationCounter
+                    pendingUpcoming = Upcoming(op, nextEntryId, nextTrack.id, uri)
+                    transport.setUpcoming(uri, nextTrack, op)
+                }
+            }
+            return
+        }
         prefetchJob?.cancel()
         prefetchJob = scope.launch {
             delay(650)
@@ -977,13 +1037,16 @@ internal class TransportPlaybackEngine(
             if (identity != prefetchIdentity()) return@launch
             val nowMs = System.currentTimeMillis()
             val mediaExpiry = prefetchExpiryFor(nextTrack)?.takeIf { it > nowMs }
+            val expiresAt = minOf(nowMs + PREFETCH_URI_TTL_MS, mediaExpiry ?: Long.MAX_VALUE)
             synchronized(prefetchedUris) {
-                prefetchedUris[nextTrack.id] = PrefetchEntry(
-                    resolved,
-                    minOf(nowMs + PREFETCH_URI_TTL_MS, mediaExpiry ?: Long.MAX_VALUE),
-                    identity
-                )
+                prefetchedUris[nextTrack.id] = PrefetchEntry(resolved, expiresAt, identity)
             }
+            val live = queue.playback.value
+            val nextEntryId = live.entryIds.getOrNull(live.index + 1) ?: return@launch
+            if (live.queue.getOrNull(live.index + 1)?.id != nextTrack.id) return@launch
+            val op = ++operationCounter
+            pendingUpcoming = Upcoming(op, nextEntryId, nextTrack.id, resolved)
+            transport.setUpcoming(resolved, nextTrack, op)
         }
     }
 

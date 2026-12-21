@@ -105,6 +105,37 @@ internal class Media3Transport private constructor(
     private data class LocalQaPair(val first: QaTimelineItem, val second: QaTimelineItem, val adoptSecond: () -> Boolean)
     private var stagedLocalPair: LocalQaPair? = null
     private var activeLocalPair: LocalQaPair? = null
+    private data class QueuedUpcoming(val operation: Long, val uri: String, val track: Track?)
+    private var queuedUpcoming: QueuedUpcoming? = null
+    override var onUpcomingTrackStarted: ((Long) -> Unit)? = null
+
+    private fun cacheKeyFor(uri: String, track: Track?): String? =
+        uri.takeIf { isNativeGoogleVideoUri(Uri.parse(it)) }
+            ?.let { "wave-audio:" + (track?.id?.takeIf(String::isNotBlank) ?: uri.hashCode().toString()) }
+
+    override fun setUpcoming(uri: String, track: Track?, operationId: Long) {
+        if (player.currentMediaItemIndex < 0 || activeLocalPair != null) return
+        if (queuedUpcoming?.operation == operationId) return
+        // Keep the physical ExoPlayer window bounded to [current, upcoming]; earlier items are
+        // already history in the queue model and no longer need a prepared MediaSource.
+        val past = player.currentMediaItemIndex
+        if (past > 0) player.removeMediaItems(0, past)
+        val currentIndex = player.currentMediaItemIndex
+        if (currentIndex < 0) return
+        if (player.mediaItemCount > currentIndex + 1) {
+            player.removeMediaItems(currentIndex + 1, player.mediaItemCount)
+        }
+        queuedUpcoming = QueuedUpcoming(operationId, uri, track)
+        player.addMediaItems(listOf(audioMediaItem(uri, track, operationId, cacheKeyFor(uri, track))))
+    }
+
+    override fun clearUpcoming() {
+        queuedUpcoming = null
+        val currentIndex = player.currentMediaItemIndex
+        if (activeLocalPair == null && currentIndex >= 0 && player.mediaItemCount > currentIndex + 1) {
+            player.removeMediaItems(currentIndex + 1, player.mediaItemCount)
+        }
+    }
 
     override fun stageLocalQaPair(first: QaTimelineItem, second: QaTimelineItem, adoptSecond: () -> Boolean): Boolean {
         fun deny(reason: String): Boolean { QaLocalTimeline.mark(reason); return false }
@@ -173,21 +204,45 @@ internal class Media3Transport private constructor(
 
     private val listener = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-            val pair = activeLocalPair ?: return
-            if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_AUTO ||
-                mediaItem?.localConfiguration?.tag != pair.second.operation) return
-            activeLocalPair = null
-            if (pair.adoptSecond()) {
-                currentOperationId = pair.second.operation
-                currentLoadedUri = pair.second.uri
+            if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) return
+            val tag = mediaItem?.localConfiguration?.tag as? Long
+            val pair = activeLocalPair
+            if (pair != null && tag == pair.second.operation) {
+                activeLocalPair = null
+                if (pair.adoptSecond()) {
+                    currentOperationId = pair.second.operation
+                    currentLoadedUri = pair.second.uri
+                    pendingSeekMs = null
+                    currentLoudnessDb = null
+                    nextLoudnessReference = null
+                } else {
+                    // Declined ownership must not let an unowned staged item continue.
+                    expectedPlayWhenReady = false
+                    player.pause()
+                    onEndedOperation?.invoke(pair.first.operation)
+                }
+                return
+            }
+            val upcoming = queuedUpcoming
+            if (upcoming != null && tag == upcoming.operation && tag != currentOperationId) {
+                queuedUpcoming = null
+                currentOperationId = tag
+                currentLoadedUri = upcoming.uri
+                lastLoadedOffline = Uri.parse(upcoming.uri).scheme?.lowercase() in setOf("file", "content")
                 pendingSeekMs = null
-                currentLoudnessDb = null
+                currentLoudnessDb = nextLoudnessReference?.takeIf { it.first == tag }?.second
                 nextLoudnessReference = null
-            } else {
-                // Declined ownership must not let an unowned staged item continue.
-                expectedPlayWhenReady = false
-                player.pause()
-                onEndedOperation?.invoke(pair.first.operation)
+                nativeSeekMediaKey = cacheKeyFor(upcoming.uri, upcoming.track)
+                    ?.takeIf { !NewPipeUrlRegistry.contains(upcoming.uri) }
+                failureHttpStatus = 0
+                failureStage = PlaybackFailureStage.Unknown
+                failureWasRangeRequest = false
+                failureRetryAfterMs = null
+                failureOperationId = 0L
+                stallReviver.onMediaLoaded()
+                player.setAudioAttributes(playbackAudioAttributes(upcoming.track?.isPodcast == true), true)
+                applyEffectiveVolume()
+                onUpcomingTrackStarted?.invoke(tag)
             }
         }
 
@@ -410,9 +465,12 @@ internal class Media3Transport private constructor(
         ensureServiceBound()
         player.setAudioAttributes(playbackAudioAttributes(track?.isPodcast == true), true)
         applyEffectiveVolume()
-        nativeSeekMediaKey = uri.takeIf { isNativeGoogleVideoUri(Uri.parse(it)) && !NewPipeUrlRegistry.contains(it) }
-            ?.let { seekOpenGate.mediaKey() }
-        val item = audioMediaItem(uri, track, operationId, nativeSeekMediaKey)
+        queuedUpcoming = null
+        // A stable key per track lets the on-disk cache serve seeks/replays without reopening
+        // the expiring URL. The same key is used by NativeSeekOpenGate for native URLs.
+        val cacheKey = cacheKeyFor(uri, track)
+        nativeSeekMediaKey = cacheKey?.takeIf { !NewPipeUrlRegistry.contains(uri) }
+        val item = audioMediaItem(uri, track, operationId, cacheKey)
         val pair = stagedLocalPair?.takeIf { it.first.operation == operationId && it.first.uri == uri }
         stagedLocalPair = null
         activeLocalPair = pair
@@ -437,6 +495,7 @@ internal class Media3Transport private constructor(
         player.pause()
     }
     override fun clearSession() {
+        queuedUpcoming = null
         seekOpenGate.clear(nativeSeekMediaKey)
         nativeSeekMediaKey = null
         discardLocalQaPair()
@@ -460,7 +519,9 @@ internal class Media3Transport private constructor(
         applyEffectiveVolume()
     }
 
-    override fun release() {
+    /** Detaches the UI/model from the shared player without pausing or clearing playback. */
+    fun detach() {
+        queuedUpcoming = null
         seekOpenGate.clear(nativeSeekMediaKey)
         nativeSeekMediaKey = null
         discardLocalQaPair()
@@ -473,9 +534,13 @@ internal class Media3Transport private constructor(
             PlaybackServiceBridge.onSetPlaying = null
         }
         effects.release()
-        player.pause()
         controllerFuture?.let { MediaController.releaseFuture(it) }
         controllerFuture = null
+    }
+
+    override fun release() {
+        detach()
+        player.pause()
     }
 
     companion object {
@@ -565,7 +630,9 @@ internal class ChunkedYouTubeDataSource(
         val spec = baseSpec ?: return false
         val unset = C.LENGTH_UNSET.toLong()
         if (requestedEnd != unset && currentPos >= requestedEnd) return false
-        val chunkLen = if (requestedEnd != unset) minOf(CHUNK_SIZE, requestedEnd - currentPos) else CHUNK_SIZE
+        val chunkLimit = YouTubePlayerClient.rangeBytesFor(spec.uri.toString())
+        val chunkSize = if (chunkLimit == Long.MAX_VALUE) CHUNK_SIZE else chunkLimit
+        val chunkLen = if (requestedEnd != unset) minOf(chunkSize, requestedEnd - currentPos) else chunkSize
         if (chunkLen <= 0L) return false
         val endByte = currentPos + chunkLen - 1L
         // Any `range` already in the URL is replaced, never duplicated.
@@ -575,7 +642,10 @@ internal class ChunkedYouTubeDataSource(
             .setPosition(0L)
             .setLength(C.LENGTH_UNSET.toLong())
             .build()
-        httpSource.setRequestProperty("User-Agent", YtClientIdentity.userAgentForUrl(spec.uri.toString()))
+        httpSource.clearAllRequestProperties()
+        YouTubePlayerClient.mediaHeadersFor(spec.uri.toString()).forEach { (name, value) ->
+            httpSource.setRequestProperty(name, value)
+        }
         val opened = try {
             httpSource.open(chunkSpec)
         } catch (e: HttpDataSource.InvalidResponseCodeException) {
@@ -691,12 +761,16 @@ internal class ChunkedYouTubeDataSource(
         // No factory-level User-Agent: it would override the per-request one chosen from the URL's client.
         // Same Dns as the InnerTube client so the connection family matches the `ip=` the URL was issued for.
         private val YOUTUBE_HTTP_CLIENT: okhttp3.OkHttpClient =
-            okhttp3.OkHttpClient.Builder().dns(Ipv4FirstDns).followSslRedirects(false).debugConnectionListener().qaAudit().build()
+            YOUTUBE_HTTP.newBuilder()
+                .followSslRedirects(false)
+                .debugConnectionListener()
+                .build()
 
         val YOUTUBE_HTTP_FACTORY: HttpDataSource.Factory = OkHttpDataSource.Factory(YOUTUBE_HTTP_CLIENT)
 
         fun evictConnectionPool() {
             runCatching { YOUTUBE_HTTP_CLIENT.connectionPool.evictAll() }
+            runCatching { YOUTUBE_HTTP.connectionPool.evictAll() }
         }
     }
 }

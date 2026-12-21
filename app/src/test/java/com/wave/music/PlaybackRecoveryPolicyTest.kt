@@ -73,22 +73,22 @@ class PlaybackRecoveryPolicyTest {
     @Test fun newPipeSelectorRespectsQualityExcludeExpiryAndAudioOnly() {
         val now = 1_000_000L
         val streams = listOf(
-            candidate("https://a.example/48", 48_000),
-            candidate("https://a.example/128", 128_000),
-            candidate("https://a.example/256", 256_000),
-            NewPipeAudioStream("https://a.example/video", "video/mp4", "avc1", 900_000),
-            NewPipeAudioStream("https://a.example/not-audio", "application/octet-stream", "x", 900_000),
-            NewPipeAudioStream("https://a.example/expired", "audio/webm", "opus", 300_000, now - 1),
+            candidate("https://a.example/48", 48),
+            candidate("https://a.example/128", 128),
+            candidate("https://a.example/256", 256),
+            NewPipeAudioStream("https://a.example/video", "video/mp4", "avc1", 900),
+            NewPipeAudioStream("https://a.example/not-audio", "application/octet-stream", "x", 900),
+            NewPipeAudioStream("https://a.example/expired", "audio/webm", "opus", 300, now - 1),
             candidate("https://a.example/empty-codec", 300_000, "")
         )
-        assertEquals(256_000, selectNewPipeAudioStream(streams, AudioQuality.High, null, now)?.bitrateKbps)
-        assertEquals(128_000, selectNewPipeAudioStream(streams, AudioQuality.Normal, null, now)?.bitrateKbps)
-        assertEquals(48_000, selectNewPipeAudioStream(streams, AudioQuality.DataSaver, null, now)?.bitrateKbps)
-        assertEquals(128_000, selectNewPipeAudioStream(streams, AudioQuality.High, "https://a.example/256", now)?.bitrateKbps)
+        assertEquals(256, selectNewPipeAudioStream(streams, AudioQuality.High, null, now)?.bitrateKbps)
+        assertEquals(128, selectNewPipeAudioStream(streams, AudioQuality.Normal, null, now)?.bitrateKbps)
+        assertEquals(48, selectNewPipeAudioStream(streams, AudioQuality.DataSaver, null, now)?.bitrateKbps)
+        assertEquals(128, selectNewPipeAudioStream(streams, AudioQuality.High, "https://a.example/256", now)?.bitrateKbps)
         // The 300 kbps candidate is already expired and the empty-codec candidate is rejected.
-        assertEquals(256_000, selectNewPipeAudioStream(streams, AudioQuality.High, null, now)?.bitrateKbps)
+        assertEquals(256, selectNewPipeAudioStream(streams, AudioQuality.High, null, now)?.bitrateKbps)
         assertNull(selectNewPipeAudioStream(
-            listOf(NewPipeAudioStream("https://a.example/expired-only", "audio/webm", "opus", 300_000, now - 1)),
+            listOf(NewPipeAudioStream("https://a.example/expired-only", "audio/webm", "opus", 300, now - 1)),
             AudioQuality.High,
             null,
             now

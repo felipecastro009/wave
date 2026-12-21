@@ -768,8 +768,12 @@ class MusicModel @JvmOverloads constructor(
     )
     private fun currentRemoteScope(): String =
         "${ytmSession?.cacheScope ?: "anonymous"}|${_market.value}|${java.util.Locale.getDefault().toLanguageTag()}"
+    private val streamProbe by lazy { StreamProbe() }
     private val newPipeAudioFallback by lazy {
-        if (ytm == null) null else NewPipeAudioFallback(NewPipeExtractorProvider())
+        if (ytm == null) null else NewPipeAudioFallback(
+            NewPipeExtractorProvider(),
+            probe = { url -> streamProbe.probe(url) }
+        )
     }
     val remoteSessionScope = combine(
         ytmSession?.cacheScopeFlow ?: MutableStateFlow("anonymous"),
@@ -959,7 +963,13 @@ class MusicModel @JvmOverloads constructor(
         else -> null
     }
 
+    private var ipv4TrialKey: String? = null
+
     private fun onCurrentAudioUriLoaded(track: Track, uri: String, operation: Long) {
+        ipv4TrialKey?.let { key ->
+            ipv4TrialKey = null
+            YouTubeAddressFamily.endTrial(key, played = true)
+        }
         audioInfoOperation = operation
         val recovered = synchronized(pendingRecoveredAudio) { pendingRecoveredAudio.remove(uri) }
         val resolved = recovered ?: resolvedAudioFor(track.id, uri)
@@ -1119,8 +1129,14 @@ class MusicModel @JvmOverloads constructor(
                     if (!newPipeFailed && failedSource?.provider != AudioSourceId.MuzoData &&
                         failedUri.startsWith("https://", ignoreCase = true)
                     ) {
+                        val mintedRefusal = InnerTubeXResolver.onRefused(failedUri) != null
                         googleVideoClient(failedUri)?.let { client ->
                             RejectedStreamClients.reject(track.id.removePrefix(YTM_PREFIX), client)
+                        }
+                        if ((mintedRefusal || t.failureHttpStatus == 403 || t.failureHttpStatus == 410) &&
+                            failedSource?.provider == AudioSourceId.YouTubeMusic && ipv4TrialKey == null
+                        ) {
+                            ipv4TrialKey = YouTubeAddressFamily.beginTrial()
                         }
                     }
                     // Recovery/URL rotation may use a cached Muzo URL, but must never create a new
@@ -1403,7 +1419,9 @@ class MusicModel @JvmOverloads constructor(
         PlaybackServiceBridge.onToggleLike = null
         PlaybackServiceBridge.onSeekBySeconds = null
         PlaybackServiceBridge.onPlayTrackById = null
-        transport?.release()
+        // The shared player and WavePlaybackService outlive the UI model: detach listeners only,
+        // so background/Bluetooth/Android Auto playback is never paused by ViewModel teardown.
+        transport?.detach()
     }
     override val playback get() = engine.playback
     override val progress get() = engine.progress

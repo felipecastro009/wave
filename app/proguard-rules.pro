@@ -42,3 +42,23 @@
 -dontwarn java.beans.**
 -dontwarn javax.script.**
 -dontwarn jdk.dynalink.**
+
+# InnerTubeX (stream catalog + cipher), QuackJS (player JS) and Ktor are resolved reflectively.
+-keep class com.metrolist.** { *; }
+-keep class meow.nyx.quackjs.** { *; }
+-keep class io.ktor.** { *; }
+-keep @kotlinx.serialization.Serializable class com.metrolist.** { *; }
+-keep class org.schabi.newpipe.** { *; }
+-keep class com.grack.nanojson.** { *; }
+-keep class org.jsoup.** { *; }
+-dontwarn io.ktor.**
+-dontwarn com.metrolist.**
+-dontwarn meow.nyx.quackjs.**
+-dontwarn java.lang.management.**
+-dontwarn javax.el.**
+-dontwarn java.beans.**
+-dontwarn com.sun.nio.file.SensitivityWatchEventModifier
+-keep class com.wave.music.PoTokenWebView { *; }
+-keepclassmembers class com.wave.music.PoTokenWebView {
+    @android.webkit.JavascriptInterface <methods>;
+}

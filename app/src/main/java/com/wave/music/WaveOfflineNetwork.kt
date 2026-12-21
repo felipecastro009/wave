@@ -32,6 +32,8 @@ class WaveApplication : Application(), SingletonImageLoader.Factory {
         super.onCreate()
         WaveOfflineNetwork.enabled = getSharedPreferences("home_preferences", MODE_PRIVATE)
             .getBoolean("offline_only_mode", false)
+        WaveAudioCache.init(this)
+        InnerTubeXResolver.init(this)
     }
 
     override fun newImageLoader(context: Context): ImageLoader {
