@@ -29,7 +29,7 @@ import androidx.compose.ui.unit.sp
 internal enum class DetailKind {
     Album, Playlist, Artist;
 
-    val heroTitleMaxLines: Int get() = if (this == Album) Int.MAX_VALUE else 2
+    val heroTitleMaxLines: Int get() = 2
 }
 
 internal val LocalEditorialTones = compositionLocalOf<(Tones) -> Unit> { {} }
@@ -42,12 +42,13 @@ internal val LocalEditorialPhoto = compositionLocalOf<(Boolean) -> Unit> { {} }
 internal fun adaptiveEditorialTitleStyle(title: String, artist: Boolean): androidx.compose.ui.text.TextStyle {
     val base = MaterialTheme.typography.headlineLarge
     if (artist) return base.copy(fontSize = 32.sp, lineHeight = 36.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.64).sp)
-    val len = title.trim().length
-    return when {
-        len <= 16 -> base.copy(fontSize = 36.sp, lineHeight = 40.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.9).sp)
-        len <= 28 -> base.copy(fontSize = 30.sp, lineHeight = 34.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.6).sp)
-        else -> base.copy(fontSize = 24.sp, lineHeight = 29.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp)
-    }
+    val longTitle = title.trim().length > 38
+    return base.copy(
+        fontSize = if (longTitle) 22.sp else 26.sp,
+        lineHeight = if (longTitle) 26.sp else 30.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = (-0.4).sp
+    )
 }
 
 @Composable

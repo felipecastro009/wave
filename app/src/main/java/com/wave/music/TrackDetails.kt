@@ -37,6 +37,15 @@ internal fun UnavailableTrackDetail(back: () -> Unit) {
     }
 }
 
+/** Subscriber/listener metadata is shown only when the label carries a real unit; a bare number is hidden. */
+internal fun artistMetadataLabel(raw: String?): String {
+    val text = raw?.trim().orEmpty()
+    if (text.isBlank()) return ""
+    val hasLetter = text.any(Char::isLetter)
+    val hasDigit = text.any(Char::isDigit)
+    return if (hasDigit && !hasLetter) "" else text
+}
+
 @Composable
 internal fun RemoteArtistScreen(
     id: String,
@@ -91,7 +100,9 @@ internal fun RemoteArtistScreen(
             title = title,
             colors = colors,
             titleModifier = anchor,
-            metadata = page?.subtitle.orEmpty().ifBlank { cached?.genre.orEmpty() },
+            metadata = artistMetadataLabel(page?.subtitle).ifBlank {
+                artistMetadataLabel(cached?.genre).ifBlank { cached?.genre.orEmpty() }
+            },
             eyebrow = stringResource(R.string.artist),
             hasArtwork = heroUrl != null
         ) { mod, radius ->

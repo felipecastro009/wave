@@ -109,7 +109,8 @@ private fun PodcastEditorialCard(
     title: String, byline: String?, detail: String?, artwork: ArtKey?, artworkUrl: String?,
     progress: Float?, resultsLead: Boolean, onAction: () -> Unit, onDetails: (() -> Unit)? = null
 ) {
-    val accent = LocalScreenAccent.current
+    val coverTones = tones(Record("podcast-editorial", title, byline.orEmpty(), "Podcast", artwork ?: ArtKey.Focus, artworkUrl), Neutral)
+    val accent = coverTones.accent
     val tinted = lerp(Neutral.container, accent, .08f)
     val frame = RoundedCornerShape(24.dp)
     val actionLabel = stringResource(when {

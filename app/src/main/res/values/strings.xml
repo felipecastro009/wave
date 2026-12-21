@@ -1,4 +1,16 @@
 <resources>
+    <string name="paste_link">Paste link</string>
+    <string name="badge_mix">Mix</string>
+    <string name="badge_live">Live</string>
+    <string name="read_more">Read more</string>
+    <string name="library_local_formats">FLAC · OPUS · MP3</string>
+    <string name="library_bring_collection_title">Bring your collection to Wave</string>
+    <string name="library_bring_collection_body">Sign in to sync your playlists or create a local playlist on this device.</string>
+    <string name="library_connect_account">Connect account</string>
+    <string name="library_create_local">Create local</string>
+    <string name="search_moods_title">Moods</string>
+    <string name="search_genres_title">Genres</string>
+
     <string name="queue_save_playlist">Save as playlist</string>
     <string name="queue_save_playlist_title">Save queue as playlist</string>
     <string name="queue_up_next_title">Up next</string>

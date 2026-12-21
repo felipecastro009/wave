@@ -1140,16 +1140,16 @@ internal fun WaveChip(
     val haptics = LocalHapticFeedback.current
     val interaction = remember { MutableInteractionSource() }
     val shape = CircleShape
-    val bg = if (selected) tones.ink else tones.container
-    val fg = if (selected) tones.surface else tones.ink.copy(alpha = .86f)
-    val border = if (selected) Color.Transparent else tones.ink.copy(alpha = .09f)
+    val bg = if (selected) tones.accentSoft else tones.surfaceLow
+    val fg = if (selected) tones.accentText else tones.inkSecondary
+    val border = if (selected) tones.accent.copy(alpha = .25f) else tones.borderSubtle
     Row(
         modifier = modifier
             .heightIn(min = 48.dp)
             .tactilePress(interaction, .97f)
             .clip(shape)
             .background(bg)
-            .border(0.75.dp, border, shape)
+            .border(1.dp, border, shape)
             .clickable(interactionSource = interaction, indication = ripple(), role = androidx.compose.ui.semantics.Role.Tab) {
                 haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                 onClick()
@@ -1158,7 +1158,9 @@ internal fun WaveChip(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = if (labelWrap) Arrangement.Center else Arrangement.spacedBy(6.dp)
     ) {
-        if (icon != null) {
+        if (selected) {
+            Icon(Icons.Default.Check, null, Modifier.size(16.dp), fg)
+        } else if (icon != null) {
             Icon(icon, null, Modifier.size(16.dp), fg)
         }
         Text(
@@ -1182,6 +1184,8 @@ internal fun StudioSearchField(
     onSearch: () -> Unit,
     modifier: Modifier = Modifier,
     useOuterInsets: Boolean = true,
+    backgroundColor: Color = Neutral.surfaceMid,
+    onPasteLink: (() -> Unit)? = null,
     onFocusChange: (Boolean) -> Unit = {}
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -1190,7 +1194,9 @@ internal fun StudioSearchField(
         value = value,
         onValueChange = onValueChange,
         modifier = modifier.fillMaxWidth()
+            .heightIn(min = 52.dp)
             .then(if (useOuterInsets) Modifier.padding(horizontal = inset, vertical = 8.dp) else Modifier)
+            .border(1.dp, Neutral.borderSubtle, RoundedCornerShape(RadiusTokens.pill))
             .onFocusChanged {
                 focused = it.hasFocus
                 onFocusChange(it.hasFocus)
@@ -1202,13 +1208,25 @@ internal fun StudioSearchField(
                 Glyph(Icons.Default.Close, androidx.compose.ui.res.stringResource(R.string.clear_search), Neutral.ink) {
                     onValueChange("")
                 }
+            } else if (onPasteLink != null) {
+                IconButton(
+                    onClick = onPasteLink,
+                    modifier = Modifier.size(48.dp).clip(CircleShape).background(Neutral.accentSoft)
+                ) {
+                    Icon(
+                        Icons.Default.Link,
+                        androidx.compose.ui.res.stringResource(R.string.paste_link),
+                        Modifier.size(20.dp),
+                        tint = Neutral.accentText
+                    )
+                }
             }
         },
         singleLine = true,
         shape = RoundedCornerShape(RadiusTokens.pill),
         colors = TextFieldDefaults.colors(
-            focusedContainerColor = NeutralSelection,
-            unfocusedContainerColor = Neutral.container,
+            focusedContainerColor = backgroundColor,
+            unfocusedContainerColor = backgroundColor,
             focusedIndicatorColor = Color.Transparent,
             unfocusedIndicatorColor = Color.Transparent
         ),

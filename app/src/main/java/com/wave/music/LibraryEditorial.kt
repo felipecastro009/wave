@@ -10,6 +10,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -50,7 +52,7 @@ private fun LibraryAddPill(compact: Boolean, onClick: () -> Unit) {
             .then(if (compact) Modifier.width(48.dp) else Modifier)
             .tactilePress(interaction, .96f)
             .clip(shape)
-            .background(Neutral.selected)
+            .background(Neutral.accent)
             .border(0.75.dp, Neutral.accent.copy(alpha = .24f), shape)
             .clickable(interactionSource = interaction, indication = ripple(), role = Role.Button) {
                 haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
@@ -61,11 +63,11 @@ private fun LibraryAddPill(compact: Boolean, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = if (compact) Arrangement.Center else Arrangement.spacedBy(6.dp)
     ) {
-        Icon(Icons.Default.Add, null, Modifier.size(20.dp), Neutral.accent)
+        Icon(Icons.Default.Add, null, Modifier.size(20.dp), Neutral.onAccent)
         if (!compact) {
             Text(
                 label,
-                color = Neutral.accent,
+                color = Neutral.onAccent,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
@@ -97,8 +99,8 @@ internal fun LibraryEditorialHeader(
                     stringResource(R.string.nav_library),
                     color = Neutral.ink,
                     style = MaterialTheme.typography.headlineLarge.copy(
-                        fontSize = 36.sp, lineHeight = 40.sp,
-                        fontWeight = FontWeight.SemiBold, letterSpacing = (-.9).sp
+                        fontSize = 30.sp, lineHeight = 34.sp,
+                        fontWeight = FontWeight.Bold, letterSpacing = (-.5).sp
                     ),
                     modifier = Modifier.weight(1f).semantics { heading() }
                 )
@@ -108,7 +110,8 @@ internal fun LibraryEditorialHeader(
         val label = stringResource(R.string.search_in_library)
         StudioSearchField(
             value = query, onValueChange = onQuery, hint = label, onSearch = onDone,
-            modifier = Modifier.semantics { contentDescription = label }, useOuterInsets = false
+            modifier = Modifier.semantics { contentDescription = label }, useOuterInsets = false,
+            backgroundColor = Neutral.surfaceLow
         )
     }
 }
@@ -117,7 +120,9 @@ internal fun LibraryEditorialHeader(
 internal fun LibraryDownloadsShortcut(
     onDownloads: () -> Unit,
     count: Int = 0,
-    offlineSizeLabel: String = ""
+    offlineSizeLabel: String = "",
+    modifier: Modifier = Modifier,
+    compact: Boolean = false
 ) {
     val interaction = remember { MutableInteractionSource() }
     val shape = RoundedCornerShape(20.dp)
@@ -126,11 +131,13 @@ internal fun LibraryDownloadsShortcut(
     } else {
         stringResource(R.string.audio_sources_downloads_empty)
     }
-    Box(Modifier.fillMaxWidth().padding(
-        horizontal = LibraryLayoutTokens.gutter, vertical = LibraryLayoutTokens.relatedGap
+    Box(modifier.fillMaxWidth().then(
+        if (compact) Modifier else Modifier.padding(
+            horizontal = LibraryLayoutTokens.gutter, vertical = LibraryLayoutTokens.relatedGap
+        )
     )) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 64.dp)
+            Modifier.fillMaxWidth().heightIn(min = if (compact) 96.dp else 64.dp)
                 .tactilePress(interaction, .98f)
                 .clip(shape)
                 .background(Neutral.container)
@@ -222,3 +229,86 @@ internal fun LibraryEditorialCollectionBar(
         }
     }
 }
+
+@Composable
+internal fun LibraryLikedShortcut(subtitle: String, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val shape = RoundedCornerShape(22.dp)
+    Row(
+        Modifier.fillMaxWidth().padding(
+            horizontal = LibraryLayoutTokens.gutter, vertical = LibraryLayoutTokens.relatedGap
+        ).heightIn(min = 72.dp)
+            .tactilePress(interaction, .98f)
+            .clip(shape)
+            .background(Neutral.surfaceLow)
+            .border(1.dp, Neutral.borderSubtle, shape)
+            .clickable(interactionSource = interaction, indication = ripple(), role = Role.Button, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Box(
+            Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).background(Neutral.accent),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Default.Favorite, null, Modifier.size(24.dp), Neutral.onAccent)
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                stringResource(R.string.liked),
+                color = Neutral.ink,
+                style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                subtitle,
+                color = NeutralMuted,
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+        SettingsChevron(NeutralMuted)
+    }
+}
+
+@Composable
+internal fun LibraryLocalFilesShortcut(onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    val interaction = remember { MutableInteractionSource() }
+    val shape = RoundedCornerShape(20.dp)
+    Row(
+        modifier.fillMaxWidth().heightIn(min = 96.dp)
+            .tactilePress(interaction, .98f)
+            .clip(shape)
+            .background(Neutral.container)
+            .border(1.dp, Neutral.ink.copy(alpha = .07f), shape)
+            .clickable(interactionSource = interaction, indication = ripple(), role = Role.Button, onClick = onOpen)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Box(
+            Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Neutral.selected),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Default.Folder, null, Modifier.size(20.dp), Neutral.accent)
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                stringResource(R.string.local_files_title),
+                color = Neutral.ink,
+                style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                stringResource(R.string.library_local_formats),
+                color = NeutralMuted,
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        SettingsChevron(NeutralMuted)
+    }
+}
+
