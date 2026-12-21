@@ -361,7 +361,7 @@ internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Row(
-                        Modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp, top = 12.dp),
+                        Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
@@ -386,7 +386,7 @@ internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String
                                 Icons.AutoMirrored.Outlined.QueueMusic,
                                 stringResource(R.string.queue),
                                 Modifier.size(22.dp),
-                                tint = Neutral.ink
+                                tint = LocalScreenTones.current.accentText
                             )
                         }
                     }
@@ -679,20 +679,16 @@ internal fun MisturaSectionTitle(title: String, accent: Color = LocalScreenAccen
 @Composable
 private fun MisturaPodcastShowTile(show: Record, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
-    val shape = RoundedCornerShape(18.dp)
     Column(
         Modifier.fillMaxWidth()
             .tactilePress(interaction, .96f)
-            .clip(shape)
-            .background(Neutral.surfaceLow)
-            .border(1.dp, Neutral.borderSubtle, shape)
+            .clip(RoundedCornerShape(18.dp))
             .clickable(interactionSource = interaction, indication = ripple(), role = Role.Button, onClick = onClick)
-            .padding(8.dp)
     ) {
         PlaybackArtwork(
             ArtKey.Focus,
-            Modifier.fillMaxWidth().aspectRatio(1f),
-            16.dp,
+            Modifier.fillMaxWidth().aspectRatio(1.32f),
+            18.dp,
             FloatingTokens.missingArtwork,
             show.artworkUrl
         )
@@ -700,13 +696,13 @@ private fun MisturaPodcastShowTile(show: Record, onClick: () -> Unit) {
             show.name,
             color = Neutral.ink,
             style = MaterialTheme.typography.bodyMedium.copy(
-                fontSize = 14.sp,
-                lineHeight = 18.sp,
+                fontSize = 15.sp,
+                lineHeight = 19.sp,
                 fontWeight = FontWeight.SemiBold
             ),
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = 2.dp, end = 2.dp, top = 8.dp)
+            modifier = Modifier.padding(top = 8.dp)
         )
         val showMeta = show.artist.takeIf { it.isNotBlank() && it != show.name }
             ?: show.genre.takeIf { it.isNotBlank() && it != show.name }
@@ -717,7 +713,7 @@ private fun MisturaPodcastShowTile(show: Record, onClick: () -> Unit) {
                 style = MaterialTheme.typography.bodySmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = 2.dp, end = 2.dp, top = 2.dp, bottom = 2.dp)
+                modifier = Modifier.padding(top = 2.dp, bottom = 4.dp)
             )
         }
     }
