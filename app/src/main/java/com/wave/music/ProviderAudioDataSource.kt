@@ -18,7 +18,8 @@ import okhttp3.OkHttpClient
 
 /**
  * Routes audio fetches to isolated clients:
- * - Google Video URLs keep the existing chunked YouTube source.
+ * - Google Video URLs (native and NewPipe fallback) use the chunked YouTube source with the
+ *   headers of the client that issued the URL.
  * - Muzo CDN URLs get only their own Authorization header and never Google cookies.
  * - Other local/remote sources use a cookie-free generic client.
  * Redirects are not followed for the authenticated Muzo CDN client, so credentials cannot be

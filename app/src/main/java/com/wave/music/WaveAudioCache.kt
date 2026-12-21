@@ -45,10 +45,24 @@ internal object WaveAudioCache {
 
     internal fun cacheOrNull(): SimpleCache? = cache
 
+    /** Stable cache key for a catalog track: the expiring signed URL is never the identity. */
+    fun keyForTrack(trackId: String): String = "wave-audio:$trackId"
+
     internal fun isCacheable(spec: DataSpec): Boolean {
         val uri = spec.uri
         if (!uri.scheme.equals("https", ignoreCase = true)) return false
         return spec.key != null && isNativeGoogleVideoUri(uri)
+    }
+
+    /**
+     * Drops the cached bytes for [cacheKey]. Media3 refuses to remove an entry while a reader still
+     * holds it; callers schedule this shortly after rejecting the failed source, like Barr-Music's
+     * recovery path does, so a poisoned/partial entry cannot be served on the next retry.
+     */
+    fun discard(cacheKey: String) {
+        val current = cache ?: return
+        if (cacheKey.isBlank()) return
+        runCatching { current.removeResource(cacheKey) }
     }
 }
 
@@ -66,6 +80,7 @@ internal class WaveCachingDataSource(
             .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
             .createDataSource()
     } ?: plain
+
     private var active: DataSource? = null
 
     override fun addTransferListener(transferListener: TransferListener) {

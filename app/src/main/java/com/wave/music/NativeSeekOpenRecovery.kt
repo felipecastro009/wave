@@ -77,6 +77,21 @@ internal class NativeSeekOpenErrorPolicy(private val gate: NativeSeekOpenGate) :
         ) {
             return C.TIME_UNSET
         }
+        if (isPermanentlyUnplayable(info.exception)) return C.TIME_UNSET
         return super.getRetryDelayMsFor(info)
+    }
+
+    private fun isPermanentlyUnplayable(error: Throwable?): Boolean {
+        var cause = error
+        var depth = 0
+        while (cause != null && depth++ < PERMANENT_CAUSE_DEPTH) {
+            if (cause is YouTubeStreamResolver.PermanentlyUnplayableException) return true
+            cause = cause.cause?.takeIf { it !== cause }
+        }
+        return false
+    }
+
+    private companion object {
+        const val PERMANENT_CAUSE_DEPTH = 8
     }
 }

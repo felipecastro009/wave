@@ -210,21 +210,27 @@ class QaSeekHttpsTest {
             val request = socket.getInputStream().bufferedReader(Charsets.US_ASCII)
             val firstLine = request.readLine() ?: return
             val path = firstLine.split(' ').getOrNull(1) ?: return
+            var rangeHeader: String? = null
             for (line in 0 until 100) {
-                if (request.readLine().isNullOrEmpty()) {
-                    serve(socket, path)
+                val header = request.readLine()
+                if (header.isNullOrEmpty()) {
+                    serve(socket, path, rangeHeader)
                     return
+                }
+                if (header.startsWith("Range:", ignoreCase = true)) {
+                    rangeHeader = header.substringAfter(':').trim()
                 }
             }
         }
 
-        // All ranges use absolute byte offsets matching ChunkedYouTubeDataSource's query.
-        private fun serve(socket: Socket, path: String) {
+        // All ranges use absolute byte offsets in the HTTP Range header (DataSpec position/length).
+        private fun serve(socket: Socket, path: String, rangeHeader: String?) {
             val uri = Uri.parse(path)
             val route = uri.path?.removePrefix("/") ?: return
-            val span = uri.getQueryParameter("range")?.split('-') ?: return
+            val span = rangeHeader?.removePrefix("bytes=")?.split('-') ?: return
             val start = span.getOrNull(0)?.toIntOrNull() ?: return
-            val end = minOf(span.getOrNull(1)?.toIntOrNull() ?: return, origin.size - 1)
+            val requestedEnd = span.getOrNull(1)?.takeIf { it.isNotBlank() }?.toIntOrNull() ?: (origin.size - 1)
+            val end = minOf(requestedEnd, origin.size - 1)
             if (route !in setOf("stream-a", "stream-b") || start !in 0..end) return
             val fault = armed.get() && distant(start) && route == "stream-a"
             val obsolete = mode == Mode.Rapid && start < (110_000L * rate * 2 / 1_000L)

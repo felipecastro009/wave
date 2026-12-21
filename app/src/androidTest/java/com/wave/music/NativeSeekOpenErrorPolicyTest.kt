@@ -53,6 +53,11 @@ class NativeSeekOpenErrorPolicyTest {
         assertNull(gate.atOpen(sought))
     }
 
+    @Test fun permanentlyUnplayableDoesNotGetAnExtraMedia3Retry() {
+        val error = YouTubeStreamResolver.PermanentlyUnplayableException("fixture permanent")
+        assertEquals(C.TIME_UNSET, policy.getRetryDelayMsFor(info(spec(), 0L, error)))
+    }
+
     @Test fun doesNotOwnIndexZeroOldOrUnarmedLoads() {
         assertNull(gate.atOpen(spec()))
         gate.arm(key, target)

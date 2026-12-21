@@ -122,7 +122,9 @@ internal data class YouTubePlayerClient(
          * headers of the client that issued them; other URLs are dressed from `c=`/`cver=`.
          */
         fun mediaHeadersFor(url: String): Map<String, String> =
-            InnerTubeXResolver.headersFor(url) ?: forStreamUrl(url).mediaHeaders()
+            YouTubeStreamResolver.headersFor(url)
+                ?: InnerTubeXResolver.headersFor(url)
+                ?: forStreamUrl(url).mediaHeaders()
     }
 }
 

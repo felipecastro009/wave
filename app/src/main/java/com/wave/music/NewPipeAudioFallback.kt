@@ -13,6 +13,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.CookieJar
+import okhttp3.ConnectionPool
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -22,6 +23,15 @@ import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.downloader.Downloader
 import org.schabi.newpipe.extractor.downloader.Request as NewPipeRequest
 import org.schabi.newpipe.extractor.downloader.Response as NewPipeResponse
+import org.schabi.newpipe.extractor.exceptions.AccountTerminatedException
+import org.schabi.newpipe.extractor.exceptions.AgeRestrictedContentException
+import org.schabi.newpipe.extractor.exceptions.GeographicRestrictionException
+import org.schabi.newpipe.extractor.exceptions.PaidContentException
+import org.schabi.newpipe.extractor.exceptions.PrivateContentException
+import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
+import org.schabi.newpipe.extractor.exceptions.SoundCloudGoPlusContentException
+import org.schabi.newpipe.extractor.exceptions.UnsupportedContentInCountryException
+import org.schabi.newpipe.extractor.exceptions.YoutubeMusicPremiumContentException
 import org.schabi.newpipe.extractor.stream.DeliveryMethod
 import org.schabi.newpipe.extractor.stream.StreamType
 
@@ -91,7 +101,7 @@ private fun expireAtMs(url: String): Long? =
  */
 internal class NewPipeAudioFallback(
     private val provider: NewPipeAudioProvider,
-    private val timeoutMs: Long = 8_000L,
+    private val timeoutMs: Long = 20_000L,
     /** Real builds validate the selected URL past googlevideo's 1 MiB boundary before playing. */
     private val probe: (suspend (String) -> ProbeVerdict)? = null,
     private val now: () -> Long = { System.currentTimeMillis() }
@@ -180,20 +190,34 @@ internal class NewPipeExtractorProvider(
         }
     }
 
-    override suspend fun fetchAudioStreams(videoId: String): List<NewPipeAudioStream> = withContext(Dispatchers.IO) {
-        if (QaFaults.failNewPipe()) return@withContext emptyList()
-        if (!Regex("^[A-Za-z0-9_-]{6,32}$").matches(videoId)) return@withContext emptyList()
+    override suspend fun fetchAudioStreams(videoId: String): List<NewPipeAudioStream> {
+        if (QaFaults.failNewPipe()) return emptyList()
+        if (!SAFE_VIDEO_ID.matches(videoId)) return emptyList()
+        if (YouTubeStreamResolver.isKnownUnplayable(videoId)) return emptyList()
         ensureInitialized()
-        extractionGate.withLock {
-            val extractor = try {
-                ServiceList.YouTube.getStreamExtractor("https://www.youtube.com/watch?v=$videoId").also {
-                    it.fetchPage()
-                }
+        repeat(EXTRACTION_ATTEMPTS) { attempt ->
+            if (attempt > 0) kotlinx.coroutines.delay(EXTRACTION_RETRY_MS * attempt)
+            try {
+                return extractOnce(videoId)
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
-                return@withLock emptyList()
+            } catch (e: LinkageError) {
+                return emptyList()
+            } catch (e: Exception) {
+                permanentReason(e)?.let { reason ->
+                    YouTubeStreamResolver.rememberUnplayable(videoId, reason)
+                    return emptyList()
+                }
+                debugLog { "NewPipe extraction attempt ${attempt + 1} failed ${e.javaClass.simpleName}" }
             }
+        }
+        return emptyList()
+    }
+
+    private suspend fun extractOnce(videoId: String): List<NewPipeAudioStream> = withContext(Dispatchers.IO) {
+        extractionGate.withLock {
+            val extractor = ServiceList.YouTube.getStreamExtractor("https://www.youtube.com/watch?v=$videoId")
+            extractor.fetchPage()
             if (extractor.streamType == StreamType.LIVE_STREAM || extractor.streamType == StreamType.AUDIO_LIVE_STREAM) {
                 return@withLock emptyList()
             }
@@ -214,6 +238,20 @@ internal class NewPipeExtractorProvider(
                 )
             }
         }
+    }
+
+    /** Barr-Music's permanent-content classification: retrying the watch page cannot change it. */
+    private fun permanentReason(e: Throwable): String? = when (e) {
+        is AgeRestrictedContentException -> "This track is age-restricted"
+        is GeographicRestrictionException, is UnsupportedContentInCountryException ->
+            "This track isn't available in your country"
+        is PaidContentException -> "This track is paid content"
+        is YoutubeMusicPremiumContentException -> "This track needs YouTube Music Premium"
+        is PrivateContentException -> "This track is private"
+        is AccountTerminatedException -> "The channel behind this track was terminated"
+        is SoundCloudGoPlusContentException -> "This track needs SoundCloud Go+"
+        is ReCaptchaException -> "YouTube asked for a captcha"
+        else -> e.cause?.takeIf { it !== e }?.let(::permanentReason)
     }
 
     private class NewPipeOkHttpDownloader(private val client: OkHttpClient) : Downloader() {
@@ -255,6 +293,9 @@ internal class NewPipeExtractorProvider(
 
     internal companion object {
         private const val NEXT_ENDPOINT = "/youtubei/v1/next"
+        private const val EXTRACTION_ATTEMPTS = 3
+        private const val EXTRACTION_RETRY_MS = 1_000L
+        private val SAFE_VIDEO_ID = Regex("^[A-Za-z0-9_-]{6,32}$")
         // Must stay over NewPipe's 50-char minimum JSON response length.
         private const val EMPTY_NEXT_RESPONSE =
             """{"responseContext":{},"contents":{},"currentVideoEndpoint":{},"trackingParams":""}"""
@@ -266,9 +307,13 @@ internal class NewPipeExtractorProvider(
             .dns(YouTubeAddressFamily.dns)
             .addInterceptor(YouTubeAddressFamily.connectGuard)
             .addInterceptor(WaveOfflineNetwork.interceptor("youtube"))
+            // owning the pool and pinging HTTP/2 keeps a silently dropped socket from being handed
+            // to the next extraction as though it were alive (Barr-Music StreamResolver).
+            .connectionPool(ConnectionPool(4, 30, TimeUnit.SECONDS))
+            .pingInterval(5, TimeUnit.SECONDS)
             .connectTimeout(8, TimeUnit.SECONDS)
             .readTimeout(12, TimeUnit.SECONDS)
-            .callTimeout(20, TimeUnit.SECONDS)
+            .callTimeout(5, TimeUnit.SECONDS)
             .followRedirects(true)
             .followSslRedirects(true)
             .cookieJar(CookieJar.NO_COOKIES)

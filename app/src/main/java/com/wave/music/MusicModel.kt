@@ -813,6 +813,7 @@ class MusicModel @JvmOverloads constructor(
     private val pendingRecoveredAudio = object : LinkedHashMap<String, ResolvedAudioSource>(8, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ResolvedAudioSource>?): Boolean = size > 8
     }
+    @Volatile private var lastLoadedAudioSource: ResolvedAudioSource? = null
     // Real Media3 engine only when the debug flag is on; it plays downloaded local files first,
     // then "ytm:" tracks from the provider, and other tracks from filesDir/audio/<track id>.
     private val transport = if (!simulatedFixture && BuildConfig.REAL_PLAYBACK) Media3Transport(application) else null
@@ -976,6 +977,7 @@ class MusicModel @JvmOverloads constructor(
         val recovered = synchronized(pendingRecoveredAudio) { pendingRecoveredAudio.remove(uri) }
         val resolved = recovered ?: resolvedAudioFor(track.id, uri)
         if (recovered != null) rememberResolvedAudio(track.id, recovered)
+        if (resolved != null) lastLoadedAudioSource = resolved
         val provider = resolved?.provider ?: providerForUri(uri)
         // The loudness of a YouTube encoding does not describe a local match or another provider.
         val db = if (resolved?.provider == AudioSourceId.YouTubeMusic && resolved.streamOrigin == AudioStreamOrigin.Native) {
@@ -1123,6 +1125,18 @@ class MusicModel @JvmOverloads constructor(
                 // Re-check local/offline first: recovery must not become a remote path in offline mode.
                 engine.recoverUri = { track, failedUri, attempt ->
                     val failedSource = resolvedAudioFor(track.id, failedUri)
+                        ?: lastLoadedAudioSource?.takeIf { it.trackId == track.id && it.uri == failedUri }
+                    if (failedSource?.provider == AudioSourceId.YouTubeMusic ||
+                        (failedSource == null && track.id.startsWith(YTM_PREFIX))
+                    ) {
+                        // Match Barr-Music's recovery: give the released source a moment, then
+                        // drop the failed rendition's bytes before re-resolving so a partial/poisoned
+                        // entry cannot be served to the next prepare.
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            kotlinx.coroutines.delay(350L)
+                            WaveAudioCache.discard(WaveAudioCache.keyForTrack(track.id))
+                        }
+                    }
                     debugLog {
                         "recover request id=${track.id.hashCode()} attempt=$attempt " +
                             "provider=${failedSource?.provider?.key} origin=${failedSource?.streamOrigin} " +
@@ -1136,6 +1150,7 @@ class MusicModel @JvmOverloads constructor(
                         failedUri.startsWith("https://", ignoreCase = true)
                     ) {
                         val mintedRefusal = InnerTubeXResolver.onRefused(failedUri) != null
+                        YouTubeStreamResolver.onPlaybackRefused(failedUri, t.failureHttpStatus)
                         googleVideoClient(failedUri)?.let { client ->
                             RejectedStreamClients.reject(track.id.removePrefix(YTM_PREFIX), client)
                         }
@@ -1365,6 +1380,8 @@ class MusicModel @JvmOverloads constructor(
     }
 
     private fun invalidateRemoteSession() {
+        YouTubeStreamResolver.onSessionChanged()
+        lastLoadedAudioSource = null
         audioInfoOperation = null
         _currentAudioInfo.value = null
         prefetchInvalidator?.invoke()

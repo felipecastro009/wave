@@ -19,6 +19,7 @@ import com.metrolist.innertubex.extraction.TokenProvider
 import com.metrolist.innertubex.extraction.TokenProviderCapabilities
 import com.metrolist.innertubex.extraction.YtConfigParserImpl
 import com.metrolist.innertubex.extraction.generateClientPlaybackNonce
+import com.metrolist.innertubex.extraction.strategy.PlaybackClientCatalog
 import com.metrolist.innertubex.extraction.strategy.PoTokenProviderKind
 import com.metrolist.innertubex.models.YouTubeLocale
 import io.ktor.client.HttpClient
@@ -79,7 +80,6 @@ internal object InnerTubeXResolver {
     private val sessionLock = Mutex()
     @Volatile private var visitorData: String? = null
     @Volatile private var visitorCookie: String? = null
-    private val probe = StreamProbe()
 
     /** Installs the Android platform hooks. Safe to call more than once. */
     fun init(context: Context) {
@@ -248,69 +248,135 @@ internal object InnerTubeXResolver {
     }
 
     /**
-     * Extracts one playable audio stream for [videoId]. Refused URLs are discarded and the client
-     * is excluded before another attempt; a 403 past the boundary may start one IPv4 trial.
+     * Extracts one audio stream for [videoId] through InnerTubeX's live client catalog.
+     *
+     * Mirrors Barr-Music's resolver entry point: the caller owns probing, retries and client
+     * rotation, and passes [skipClients] to avoid a client that just failed. Slots are passed
+     * through so the media fetch can wear the exact headers of the issuing client.
      */
     suspend fun extract(
         videoId: String,
         maxKbps: Int = 256,
         cookie: String? = null,
+        skipClients: Set<String> = emptySet(),
+        requireM4a: Boolean = false,
         uploaded: Boolean = false,
         premium: Boolean = false,
+        anonymousOnly: Boolean = false,
+        client: String? = null,
     ): Extracted? {
         if (!initialized || !SAFE_VIDEO_ID.matches(videoId)) return null
         innerTube.locale = YouTubeLocale(gl = YtClientIdentity.currentGl(), hl = YtClientIdentity.currentHl())
         innerTube.cookie = cookie
         innerTube.visitorData = ensureVisitor(cookie)
 
+        val premiumOpus = premium && !requireM4a && maxKbps >= PREMIUM_OPUS_KBPS
         val hints = ContentHints(isUploaded = true.takeIf { uploaded })
-            .withPremium(premium && maxKbps >= PREMIUM_OPUS_KBPS)
+            .withPremium(premiumOpus)
             .withStreamCapabilities(allowHls = false, allowSabr = false, allowBoundedRange = true)
-        val audioQuality = if (maxKbps <= LOW_KBPS) AudioQuality.LOW else AudioQuality.AUTO
-        var skip = excludedFor(videoId)
-        var trialKey: String? = null
-        try {
-            repeat(MAX_PROBE_ROUNDS) {
-                val stream: ExtractedStream = try {
-                    extractor.extract(
-                        videoId = videoId,
-                        hints = hints,
-                        excludedClients = skip,
-                        audioQuality = audioQuality,
-                        clientPlaybackNonce = generateClientPlaybackNonce(),
-                    ) ?: return null
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    debugLog { "InnerTubeX extract failed ${e.javaClass.simpleName}" }
-                    return null
-                }
-                if (stream.sabrBootstrap != null) {
-                    exclude(videoId, stream.profileId)
-                    skip += stream.profileId
-                    return@repeat
-                }
-                val ext = remember(videoId, stream) ?: return null
-                val verdict = probe.probe(ext.url)
-                if (trialKey != null) {
-                    YouTubeAddressFamily.endTrial(trialKey, played = verdict == ProbeVerdict.OK)
-                    trialKey = null
-                }
-                if (verdict == ProbeVerdict.OK) return ext
-                exclude(videoId, ext.profileId)
-                if (verdict == ProbeVerdict.REFUSED) {
-                    onRefusedInternal(ext)
-                    if (trialKey == null) trialKey = YouTubeAddressFamily.beginTrial()
-                }
-                skip += ext.profileId
-            }
-        } finally {
-            if (trialKey != null) YouTubeAddressFamily.endTrial(trialKey, played = false)
+        val excludedClients = excludedFor(videoId) + skipClients +
+            (if (anonymousOnly) ACCOUNT_CLIENT_IDS else emptySet())
+        val audioQuality = when {
+            requireM4a -> AudioQuality.MP4
+            maxKbps <= LOW_KBPS -> AudioQuality.LOW
+            premiumOpus -> AudioQuality.HIGH
+            else -> AudioQuality.AUTO
         }
-        return null
+        if (client != null) {
+            val named = try {
+                extractor.extract(
+                    videoId = videoId,
+                    hints = hints.copy(playbackClientOverrideId = client),
+                    excludedClients = excludedClients,
+                    audioQuality = audioQuality,
+                    clientPlaybackNonce = generateClientPlaybackNonce(),
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                debugLog { "InnerTubeX client $client failed ${e.javaClass.simpleName}" }
+                null
+            } ?: return null
+            return remember(videoId, named)
+        }
+        if (signedInFirst(cookie, premiumOpus, uploaded, excludedClients)) {
+            val signedIn = try {
+                extractor.extract(
+                    videoId = videoId,
+                    hints = hints.copy(playbackClientOverrideId = SIGNED_IN_CLIENT),
+                    excludedClients = excludedClients,
+                    audioQuality = audioQuality,
+                    clientPlaybackNonce = generateClientPlaybackNonce(),
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                debugLog { "signed-in $SIGNED_IN_CLIENT found nothing ${e.javaClass.simpleName}" }
+                null
+            }
+            if (signedIn != null && signedIn.sabrBootstrap == null) return remember(videoId, signedIn)
+            onSignedInFirstFailed()
+        }
+        val stream = try {
+            extractor.extract(
+                videoId = videoId,
+                hints = hints,
+                excludedClients = excludedClients,
+                audioQuality = audioQuality,
+                clientPlaybackNonce = generateClientPlaybackNonce(),
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            debugLog { "InnerTubeX extract failed ${e.javaClass.simpleName}" }
+            return null
+        } ?: return null
+        return remember(videoId, stream)
+    }
+
+    // ---- Signed in first ----------------------------------------------------
+
+    /** Signed-in asks that found nothing or whose link was refused, in a row. */
+    @Volatile
+    private var signedInFailures = 0
+
+    /** Until when ordinary songs skip the signed-in ask. */
+    @Volatile
+    private var signedInPausedUntil = 0L
+
+    /**
+     * Whether to ask the signed-in WEB_REMIX first for an ordinary song. A free account's links
+     * can be refused past the first megabyte, so repeated failures pause the preference instead
+     * of charging every track an extra request.
+     */
+    private fun signedInFirst(
+        cookie: String?,
+        premiumOpus: Boolean,
+        uploaded: Boolean,
+        excludedClients: Set<String>,
+    ): Boolean = !premiumOpus && !uploaded &&
+        !cookie.isNullOrBlank() &&
+        excludedClients.none(::isSignedInClient) &&
+        monotonicNowMs() >= signedInPausedUntil
+
+    private fun isSignedInClient(profileId: String): Boolean =
+        profileId == SIGNED_IN_CLIENT || profileId.startsWith("${SIGNED_IN_CLIENT}__")
+
+    /** Feeds probe verdicts back into the signed-in-first policy. */
+    fun onProbed(profileId: String, playable: Boolean) {
+        if (!isSignedInClient(profileId)) return
+        if (playable) signedInFailures = 0 else onSignedInFirstFailed()
+    }
+
+    private fun onSignedInFirstFailed() {
+        if (++signedInFailures < SIGNED_IN_FAILURE_LIMIT) return
+        signedInFailures = 0
+        signedInPausedUntil = monotonicNowMs() + SIGNED_IN_PAUSE_MS
+        debugLog { "signed-in $SIGNED_IN_CLIENT failed $SIGNED_IN_FAILURE_LIMIT times in a row; anonymous first for a while" }
     }
 
     private fun remember(videoId: String, stream: ExtractedStream): Extracted? {
+        if (stream.sabrBootstrap != null) return null
         val url = stream.audioUrl.takeIf { it.startsWith("https://", ignoreCase = true) } ?: return null
         val mime = stream.mimeType.orEmpty()
         val extracted = Extracted(
@@ -362,6 +428,8 @@ internal object InnerTubeXResolver {
     fun onSessionChanged() {
         excluded.clear()
         minted.clear()
+        signedInFailures = 0
+        signedInPausedUntil = 0L
         visitorData = null
         visitorCookie = null
         if (initialized) warm(0)
@@ -375,9 +443,18 @@ internal object InnerTubeXResolver {
     private const val MAX_REMEMBERED = 64
     private const val WARM_DELAY_MS = 2_000L
     private const val KEPT_PLAYERS = 3
-    private const val MAX_PROBE_ROUNDS = 3
+    /** The anonymous visionOS client named as a fallback by the stream resolver. */
+    const val VISIONOS_CLIENT = "VISIONOS_0_1"
+
+    private const val SIGNED_IN_CLIENT = "WEB_REMIX"
+    private const val SIGNED_IN_FAILURE_LIMIT = 3
+    private const val SIGNED_IN_PAUSE_MS = 30 * 60 * 1000L
     private const val PEEK_BYTES = 64L * 1024
     private const val MAX_REQUEST_BYTES = 64L * 1024
+    /** Every client in InnerTubeX's catalog that sends the account's cookie when there is one. */
+    private val ACCOUNT_CLIENT_IDS: Set<String> by lazy {
+        PlaybackClientCatalog.manifests.filter { it.client.loginSupported }.mapTo(HashSet()) { it.id }
+    }
     private val SAFE_VIDEO_ID = Regex("^[A-Za-z0-9_-]{6,32}$")
     private val PLAYABILITY =
         Regex(""""playabilityStatus"\s*:\s*\{\s*"status"\s*:\s*"([A-Z_]+)"""")

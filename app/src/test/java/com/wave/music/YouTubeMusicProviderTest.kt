@@ -130,6 +130,34 @@ class YouTubeMusicProviderTest {
         assertEquals(listOf("abc123"), backend.asked)
     }
 
+    @Test fun nativeStreamResolutionReceivesQualityAndExcludedUri() = runBlocking {
+        var seenQuality: AudioQuality? = null
+        var excluded: String? = null
+        val backend = object : YouTubeMusicBackend {
+            override suspend fun search(query: String): List<YtmSong> = emptyList()
+            override suspend fun audioFormats(videoId: String, cookie: String?): List<YtmFormat> = emptyList()
+            override suspend fun resolveAudioFormats(
+                videoId: String,
+                cookie: String?,
+                quality: AudioQuality,
+                excludeUri: String?,
+            ): List<YtmFormat> {
+                seenQuality = quality
+                excluded = excludeUri
+                return listOf(YtmFormat("https://a/new", "audio/webm", 128_000, drm = false))
+            }
+        }
+        val track = Track("ytm:abc123", "Canção", Catalog.tracks.first().record, 201)
+        val format = YouTubeMusicProvider(backend).streamFormat(
+            track,
+            AudioQuality.Normal,
+            excludeUri = "https://a/old",
+        )
+        assertEquals("https://a/new", format?.url)
+        assertEquals(AudioQuality.Normal, seenQuality)
+        assertEquals("https://a/old", excluded)
+    }
+
     @Test fun streamUrlIsNullWhenOnlyProtectedFailingOrNotYtm() = runBlocking {
         val track = Track("ytm:abc123", "Canção", Catalog.tracks.first().record, 201)
         assertNull(YouTubeMusicProvider(FakeBackend(formats = listOf(YtmFormat("https://a/drm", "audio/mp4", 1, drm = true)))).streamUrl(track))

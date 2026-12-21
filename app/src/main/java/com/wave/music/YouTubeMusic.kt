@@ -78,6 +78,13 @@ interface YouTubeMusicBackend {
     suspend fun playlist(id: String, cursor: CatalogCursor?, cookie: String?): CatalogResult<RemotePlaylist> = playlist(id, cursor)
     // [cookie] is the signed-in session (V16-11) or null for the anonymous path.
     suspend fun audioFormats(videoId: String, cookie: String? = null): List<YtmFormat>
+    /** Native backends resolve under the caller's quality ceiling and exclusion; fakes reuse audioFormats. */
+    suspend fun resolveAudioFormats(
+        videoId: String,
+        cookie: String?,
+        quality: AudioQuality,
+        excludeUri: String?,
+    ): List<YtmFormat> = audioFormats(videoId, cookie)
 }
 
 data class YtmVideoStreams(val videoUrl: String, val audioUrl: String? = null)
@@ -702,10 +709,19 @@ class YouTubeMusicProvider(
     suspend fun streamUrl(track: Track, quality: AudioQuality = AudioQuality.High): String? =
         streamFormat(track, quality)?.url
 
-    suspend fun streamFormat(track: Track, quality: AudioQuality = AudioQuality.High): YtmFormat? {
+    suspend fun streamFormat(
+        track: Track,
+        quality: AudioQuality = AudioQuality.High,
+        excludeUri: String? = null,
+    ): YtmFormat? {
         if (!track.id.startsWith(YTM_PREFIX)) return null
         val formats = try {
-            backend.audioFormats(track.id.removePrefix(YTM_PREFIX), session()?.takeIf(::hasYtmSession))
+            backend.resolveAudioFormats(
+                track.id.removePrefix(YTM_PREFIX),
+                session()?.takeIf(::hasYtmSession),
+                quality,
+                excludeUri,
+            )
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -1297,36 +1313,56 @@ internal object NativeInnerTubeBackend : YouTubeMusicBackend {
 
     private val visionOs = VisionOsClient(AUTH_HTTP)
 
-    // InnerTubeX with live client catalog/cipher and post-1 MiB probe; the anonymous visionOS
-    // ladder remains the fallback if InnerTubeX is unavailable or exhausted.
-    override suspend fun audioFormats(videoId: String, cookie: String?): List<YtmFormat> = withContext(Dispatchers.IO) {
+    // InnerTubeX with live client catalog/cipher, hedged attempts and post-1 MiB probe; the
+    // anonymous visionOS ladder remains the fallback inside YouTubeStreamResolver when InnerTubeX
+    // is unavailable or exhausted. NewPipe stays under the caller's explicit policy.
+    override suspend fun audioFormats(videoId: String, cookie: String?): List<YtmFormat> =
+        resolveAudioFormats(videoId, cookie, AudioQuality.High, excludeUri = null)
+
+    override suspend fun resolveAudioFormats(
+        videoId: String,
+        cookie: String?,
+        quality: AudioQuality,
+        excludeUri: String?,
+    ): List<YtmFormat> = withContext(Dispatchers.IO) {
         if (!SAFE_VIDEO_ID.matches(videoId)) return@withContext emptyList()
-        val viaInnerTubeX = try {
-            InnerTubeXResolver.extract(videoId, cookie = cookie)?.let { ext ->
-                YtmFormat(
-                    url = ext.url,
-                    mimeType = ext.mimeType,
-                    bitrate = ext.kbps * 1_000,
-                    drm = false,
-                    headers = ext.headers,
-                    profileId = ext.profileId
-                )
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            null
+        if (QaFaults.failNativeYoutube()) {
+            if (BuildConfig.QA_FAULTS) runCatching { android.util.Log.i("WaveQa", "native_youtube_failure") }
+            return@withContext emptyList()
         }
-        if (viaInnerTubeX != null) return@withContext listOf(viaInnerTubeX)
-        val direct = try {
-            visionOsAudio(visionOs.player(videoId))
+        try {
+            val stream = YouTubeStreamResolver.resolve(
+                videoId = videoId,
+                cookie = cookie,
+                maxKbps = maxKbpsForQuality(quality),
+                excludeUri = excludeUri,
+            ) ?: return@withContext emptyList()
+            listOf(
+                YtmFormat(
+                    url = stream.url,
+                    mimeType = stream.mimeType.ifBlank { "audio/webm" },
+                    bitrate = stream.kbps * 1_000,
+                    drm = false,
+                    headers = stream.headers,
+                    profileId = stream.profileId,
+                )
+            )
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
+        } catch (e: YouTubeStreamResolver.PermanentlyUnplayableException) {
+            emptyList()
+        } catch (e: Exception) {
+            debugLog { "native audio resolution failed video=${videoId.hashCode()} ${e.javaClass.simpleName}" }
             emptyList()
         }
-        direct.filterNot { it.isProtected() }
     }
+
+    private fun maxKbpsForQuality(quality: AudioQuality): Int = when (quality) {
+        AudioQuality.High -> 256
+        AudioQuality.Normal -> 135
+        AudioQuality.DataSaver -> 64
+    }
+
 }
 
 private val SAFE_VIDEO_ID = Regex("^[A-Za-z0-9_-]{6,32}$")
