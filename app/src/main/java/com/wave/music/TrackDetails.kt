@@ -424,7 +424,7 @@ internal fun RemoteArtistScreen(
                     }
                 }
                 if (current.singles.isNotEmpty() && current.singles != current.albums) {
-                    item("singles-title") { SectionTitle(stringResource(R.string.artist_release_single) + "s & EPs", colors) }
+                    item("singles-title") { SectionTitle(stringResource(R.string.artist_singles_eps), colors) }
                     item("singles-row") {
                         LazyRow(
                             contentPadding = PaddingValues(horizontal = 16.dp),
