@@ -920,7 +920,19 @@ class MusicModel @JvmOverloads constructor(
             allowNewPipeFallback = !forPrefetch
         )
         val resolved = resolution.source
-        if (forPrefetch && resolved != null) rememberPrefetchedAudio(track.id, resolved)
+        if (forPrefetch && resolved != null) {
+            rememberPrefetchedAudio(track.id, resolved)
+            if (resolved.provider == AudioSourceId.YouTubeMusic &&
+                resolved.streamOrigin == AudioStreamOrigin.Native &&
+                runCatching { isNativeGoogleVideoUri(android.net.Uri.parse(resolved.uri)) }.getOrDefault(false)
+            ) {
+                val uri = resolved.uri
+                val key = WaveAudioCache.keyForTrack(track.id)
+                viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatching { WaveAudioCache.warmStart(uri, key) }
+                }
+            }
+        }
         if (resolved != null) {
             return resolved.uri
         }

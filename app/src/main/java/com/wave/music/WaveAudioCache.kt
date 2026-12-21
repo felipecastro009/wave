@@ -11,6 +11,7 @@ import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.TransferListener
 import androidx.media3.datasource.cache.CacheDataSource
+import androidx.media3.datasource.cache.CacheWriter
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
 import java.io.File
@@ -27,6 +28,7 @@ internal object WaveAudioCache {
     private const val MAX_BYTES = 512L * 1024L * 1024L
 
     @Volatile private var cache: SimpleCache? = null
+    @Volatile private var appContext: Context? = null
     @Volatile private var formatPrefs: SharedPreferences? = null
     private val formatLock = Any()
 
@@ -34,6 +36,7 @@ internal object WaveAudioCache {
     fun init(context: Context) {
         if (cache != null) return
         val app = context.applicationContext ?: return
+        appContext = app
         formatPrefs = app.getSharedPreferences("wave_audio_cache_formats", Context.MODE_PRIVATE)
         val dir = File(app.noBackupFilesDir, CACHE_DIR_NAME)
         cache = runCatching {
@@ -105,6 +108,34 @@ internal object WaveAudioCache {
             val current = cache ?: return
             runCatching { current.removeResource(cacheKey) }
         }
+    }
+
+    /**
+     * Warms the opening of the next track into the same cache the player reads, so a skip or a
+     * transition opens on bytes already on disk. Blocking I/O: call from an IO dispatcher.
+     */
+    fun warmStart(uri: String, cacheKey: String, maxBytes: Long = 1L * 1024 * 1024) {
+        val current = cache ?: return
+        val app = appContext ?: return
+        val tag = formatTagFor(uri) ?: return
+        if (!prepareFormat(cacheKey, tag)) return
+        val already = runCatching { current.getCachedBytes(cacheKey, 0, Long.MAX_VALUE) }.getOrDefault(0L)
+        if (already >= maxBytes) return
+        val clen = Uri.parse(uri).getQueryParameter("clen")?.toLongOrNull()
+        val length = if (clen != null && clen > 0L) minOf(maxBytes, clen) else maxBytes
+        val source = CacheDataSource.Factory()
+            .setCache(current)
+            .setUpstreamDataSourceFactory(ProviderAudioDataSource.Factory(app, null))
+            .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+            .createDataSource()
+        val spec = DataSpec.Builder()
+            .setUri(Uri.parse(uri))
+            .setKey(cacheKey)
+            .setPosition(0L)
+            .setLength(length)
+            .build()
+        runCatching { CacheWriter(source, spec, null, null).cache() }
+            .onFailure { debugLog { "cache warmStart stopped ${it.javaClass.simpleName}" } }
     }
 }
 
