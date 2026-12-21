@@ -147,28 +147,31 @@ internal fun MiniPlayer(
 ) {
     val track = playback.track
     val latestMiniPlayback by rememberUpdatedState(playback)
-    val miniTitleStyle = MaterialTheme.typography.titleMedium.capFontScale()
-    val miniArtistStyle = MaterialTheme.typography.bodySmall.capFontScale()
-    val continuity = LocalSurfaceContinuity.current
-    val glass = continuity.floatingGlass && miniLabelsLegible(colors, continuity.miniOpacity)
-    // M-Transicao: mini content fades out rapidly (~120ms / 520ms ≈ 0.24) so the expanding dark sheet stays clean.
+    val miniTitleStyle = MaterialTheme.typography.titleSmall.copy(
+        fontSize = 15.sp,
+        fontWeight = FontWeight.SemiBold
+    ).capFontScale()
+    val miniArtistStyle = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp).capFontScale()
+    // Keep the unified dock content fading only while the player panel expands over it.
     val miniContentVisible by remember(progress) {
         derivedStateOf { progress.value < .25f }
     }
     val atRest by remember(progress) { derivedStateOf { progress.value <= 0f } }
-    val shape = RoundedCornerShape(FloatingTokens.miniRadius)
+    val failed = playback.phase == PlaybackPhase.Failed
+    val audioInfo by model.currentAudioInfo.collectAsStateWithLifecycle()
+    val audioSettings by model.audioSourceSettings.settings.collectAsStateWithLifecycle()
+    val codec = audioInfo?.takeIf { it.trackId == track.id && audioSettings.showQualityInfo }
+        ?.codec?.takeIf(String::isNotBlank)?.uppercase()
     Column(
         Modifier.fillMaxWidth().onGloballyPositioned { panelBounds(it.boundsInRoot()) }
-            .then(modifier).clip(shape).graphicsLayer {
+            .then(modifier).graphicsLayer {
                 alpha = (1f - progress.value / .24f).coerceIn(0f, 1f)
             }
-            .tonalTranslucency(FloatingTokens.miniTop(colors), miniPlayerBase(colors),
-                if (glass) continuity.miniOpacity else if (continuity.enabled) MiniTranslucency else 1f, tonalVeil = !glass)
-            .border(1.dp, colors.ink.copy(alpha = .11f), shape)
             .then(if (miniContentVisible) Modifier else Modifier.clearAndSetSemantics { hideFromAccessibility() })
     ) {
-        Row(Modifier.fillMaxWidth().padding(start = FloatingTokens.miniInset, end = FloatingTokens.miniInset,
-            top = FloatingTokens.miniInset), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().heightIn(min = UnifiedDockMiniRowHeight)
+            .padding(horizontal = 14.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically) {
             val miniHaptics = LocalHapticFeedback.current
             val miniView = LocalView.current
             val miniScope = rememberCoroutineScope()
@@ -177,7 +180,7 @@ internal fun MiniPlayer(
             val miniDensity = LocalDensity.current
             val miniThresholdPx = with(miniDensity) { swipeDistancePx(SWIPE_MINI_THRESHOLD_DP, miniDensity.density) }
             val miniClampPx = with(miniDensity) { 120.dp.toPx() }
-            val miniExitPx = with(LocalDensity.current) { 220.dp.toPx() }
+            val miniExitPx = with(miniDensity) { 220.dp.toPx() }
             var miniSettleJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
             val miniVelocity = remember { androidx.compose.ui.input.pointer.util.VelocityTracker() }
             Row(Modifier.weight(1f).heightIn(min = 48.dp)
@@ -263,31 +266,39 @@ internal fun MiniPlayer(
                 }
                 .clickable(onClickLabel = stringResource(R.string.open_player), onClick = expand),
                 verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(FloatingTokens.miniArtworkSize)
+                Box(Modifier.size(UnifiedDockMiniArtworkDp)
                     .onGloballyPositioned { coverBounds(it.boundsInRoot()) }.testTag("orbital-artwork")) {
                     // Stays composed (transparent when the cover travels elsewhere) so its image is never reloaded.
                     Crossfade(
                         track.artwork to track.record.artworkUrl,
                         Modifier.graphicsLayer { alpha = if (sharedArtwork) 0f else 1f },
-                        animationSpec = MotionSystem.tweenSpec(MotionSystem.color),
+                        animationSpec = MotionSystem.colorSpec(),
                         label = "mini-art"
                     ) { (art, url) ->
-                        PlaybackArtwork(art, Modifier.fillMaxSize(), FloatingTokens.miniArtworkRadius, colors, url)
+                        PlaybackArtwork(art, Modifier.fillMaxSize(), UnifiedDockMiniArtworkRadius, colors, url, decodePx = 144)
                     }
                 }
                 Column(Modifier.weight(1f).padding(start = 12.dp, end = 6.dp)
                     .onGloballyPositioned { titleBounds(it.boundsInRoot()) }) {
                     Text(track.title, color = colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         style = miniTitleStyle, fontWeight = FontWeight.SemiBold)
+                    val subtitle = when {
+                        failed -> stringResource(R.string.dock_tap_retry)
+                        playback.reconnecting && playback.phase != PlaybackPhase.Paused ->
+                            stringResource(R.string.reconnecting)
+                        else -> {
+                            val artist = if (model.realPlayback) displayArtist(track)
+                            else stringResource(R.string.simulation_suffix, displayArtist(track))
+                            if (codec != null) "$artist · $codec" else artist
+                        }
+                    }
                     Text(
-                        when {
-                            playback.phase == PlaybackPhase.Failed -> stringResource(R.string.state_unavailable)
-                            playback.reconnecting && playback.phase != PlaybackPhase.Paused ->
-                                stringResource(R.string.reconnecting)
-                            model.realPlayback -> displayArtist(track)
-                            else -> stringResource(R.string.simulation_suffix, displayArtist(track))
-                        }, color = lerp(colors.ink, colors.container, .12f),
-                        style = miniArtistStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        subtitle,
+                        color = if (failed) stateError else colors.inkSecondary,
+                        style = miniArtistStyle,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
             Row(Modifier.clip(CircleShape).background(FloatingTokens.orbitalSurface(colors))
@@ -295,7 +306,7 @@ internal fun MiniPlayer(
                 verticalAlignment = Alignment.CenterVertically) {
                 val haptics = LocalHapticFeedback.current
                 val toggleInteraction = remember { MutableInteractionSource() }
-                val toggleLabel = stringResource(playbackToggleLabelRes(playback.playing, playback.phase == PlaybackPhase.Failed))
+                val toggleLabel = stringResource(playbackToggleLabelRes(playback.playing, failed))
                 IconButton(
                     onClick = {
                         haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
@@ -306,16 +317,30 @@ internal fun MiniPlayer(
                         .semantics { contentDescription = toggleLabel },
                     interactionSource = toggleInteraction
                 ) {
-                    PlaybackFace(playback.playing, colors, CircleShape, 22.dp,
-                        Modifier.size(FloatingTokens.orbitalFace).testTag("orbital-face")
-                            .onGloballyPositioned { primaryBounds(it.boundsInRoot()) }
-                            .graphicsLayer { alpha = if (sharedPrimary) 0f else 1f })
+                    if (failed) {
+                        val retryColors = unifiedDockPlayColors(failed = true, music = colors)
+                        Box(
+                            Modifier.size(FloatingTokens.orbitalFace).testTag("orbital-face")
+                                .clip(CircleShape).background(retryColors.background)
+                                .onGloballyPositioned { primaryBounds(it.boundsInRoot()) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Default.Refresh, null, Modifier.size(22.dp), tint = retryColors.tint)
+                        }
+                    } else {
+                        PlaybackFace(
+                            playback.playing, colors, CircleShape, 22.dp,
+                            Modifier.size(FloatingTokens.orbitalFace).testTag("orbital-face")
+                                .onGloballyPositioned { primaryBounds(it.boundsInRoot()) }
+                                .graphicsLayer { alpha = if (sharedPrimary) 0f else 1f }
+                        )
+                    }
                 }
                 TrackAction(Icons.Default.SkipNext, stringResource(R.string.next_track), colors.ink, model::next)
             }
         }
-        // Reserve the slider's full touch target so the rounded mini-player cannot clip it.
-        Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.Center) {
+        // Wave progress integrated below the mini row, 48 dp touch target kept for scrubbing.
+        Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(UnifiedDockWaveHeight), contentAlignment = Alignment.Center) {
             ExpressiveProgress(model, playback, colors, compact = true, motionVisible = atRest)
         }
     }
@@ -1284,7 +1309,7 @@ internal fun ExpressiveProgress(
                     val segmentThickness = (if (compact) 1.2.dp else 1.7.dp).toPx()
                     val segmentStart = (progressX + 4.dp.toPx()).coerceAtMost(size.width)
                     if (segmentStart < size.width) drawLine(
-                        colors.ink.copy(alpha = .42f), Offset(x(segmentStart), mid), Offset(x(size.width), mid),
+                        colors.inkMuted.copy(alpha = .25f), Offset(x(segmentStart), mid), Offset(x(size.width), mid),
                         strokeWidth = segmentThickness, cap = StrokeCap.Round, pathEffect = remainingDash
                     )
                     if (progressX > 0) {

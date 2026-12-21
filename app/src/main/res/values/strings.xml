@@ -1,4 +1,11 @@
 <resources>
+    <string name="dock_tap_retry">Tap to try again</string>
+    <string name="state_offline_title">You’re offline</string>
+    <string name="state_offline_body">Connect to the internet or listen to your downloads.</string>
+    <string name="state_open_downloads">Open Downloads</string>
+    <string name="state_track_unavailable_body">This track can’t be played right now.</string>
+    <string name="state_skip">Skip</string>
+
     <string name="nav_home">Home</string>
     <string name="nav_search">Search</string>
     <string name="nav_library">Library</string>
