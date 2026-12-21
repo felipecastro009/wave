@@ -81,6 +81,7 @@ internal object PlaybackServiceBridge {
             val renderersFactory = object : androidx.media3.exoplayer.DefaultRenderersFactory(appCtx) {
                 init {
                     setMediaCodecSelector(UnsafePlatformDecoders.selector)
+                    setEnableDecoderFallback(true)
                 }
                 override fun buildAudioSink(
                     context: Context,

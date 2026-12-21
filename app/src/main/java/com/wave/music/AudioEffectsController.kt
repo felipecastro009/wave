@@ -64,10 +64,11 @@ internal class AudioEffectsController {
     private var selectedPreset: EqualizerPreset? = null
 
     fun apply(audioSessionId: Int, preset: EqualizerPreset) {
-        if (audioSessionId == C.AUDIO_SESSION_ID_UNSET || audioSessionId == 0) return
-        if (audioSessionId == attachedSessionId && selectedPreset == preset) return
         attachedSessionId = audioSessionId
+        if (selectedPreset == preset) return
         selectedPreset = preset
+        // The PCM processor is session-independent; applying it must not wait for a valid
+        // AudioTrack session id (which can arrive after READY through onAudioSessionIdChanged).
         ParametricEqProcessor.shared.setPreset(preset)
     }
 

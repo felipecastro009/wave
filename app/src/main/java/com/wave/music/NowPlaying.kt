@@ -2490,18 +2490,20 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
     var remoteLyrics by remember(track.id) { mutableStateOf<Lyrics?>(null) }
     var richLyricLines by remember(track.id) { mutableStateOf<List<RichLyricLine>>(emptyList()) }
     var lyricsLoading by remember(track.id) {
-        mutableStateOf(presentation == null && model.realPlayback && track.id.startsWith(YTM_PREFIX))
+        mutableStateOf(presentation == null && model.realPlayback)
     }
     var lyricsTransient by remember(track.id) { mutableStateOf(false) }
     var lyricsRetry by remember(track.id) { mutableIntStateOf(0) }
     val langTag = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].toLanguageTag()
     LaunchedEffect(track.id, presentation, model.realPlayback, langTag, lyricsRetry) {
-        if (presentation == null && model.realPlayback && track.id.startsWith(YTM_PREFIX)) {
+        if (presentation == null && model.realPlayback) {
             lyricsLoading = true
             lyricsTransient = false
             remoteLyrics = null
             richLyricLines = emptyList()
-            val fetched = MultiProviderLyrics.fetchBest(track, langTag) { model.youtube?.ytmLyrics(track.id) }
+            val fetched = MultiProviderLyrics.fetchBest(track, langTag) {
+                if (track.id.startsWith(YTM_PREFIX)) model.youtube?.ytmLyrics(track.id) else null
+            }
             remoteLyrics = fetched.lyrics
             richLyricLines = fetched.richLines
             lyricsTransient = fetched.transient

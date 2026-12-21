@@ -14,8 +14,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import org.json.JSONObject
-import java.net.URLEncoder
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
@@ -78,16 +76,19 @@ internal object MultiProviderLyrics {
         ytmPlainFallback: suspend () -> String?
     ): MultiProviderLyricsResult {
         val key = lyricsCacheKey(track, languageTag)
-        val videoId = track.id.removePrefix(YTM_PREFIX)
         return fetchBestCached(
             key = key,
             providers = listOf(
-                { timedLyricsResult(5_000L) { fetchBetterLyricsTtml(track) } },
-                { if (track.id.startsWith(YTM_PREFIX)) timedLyricsResult(4_500L) { fetchSimpMusic(videoId) } else null },
                 {
-                    timedLyricsResult(5_000L) {
-                        val res = LrclibClient.fetch(track)
-                        if (res is Lyrics.Unavailable) null else MultiProviderLyricsResult(res, provider = "LRCLIB")
+                    timedLyricsResult(8_000L) {
+                        val res = LrclibClient.fetchOutcome(track)
+                        when {
+                            res.lyrics !is Lyrics.Unavailable ->
+                                MultiProviderLyricsResult(res.lyrics, provider = "LRCLIB")
+                            res.transient ->
+                                MultiProviderLyricsResult(Lyrics.Unavailable, provider = "LRCLIB", transient = true)
+                            else -> null
+                        }
                     }
                 }
             ),
@@ -222,71 +223,6 @@ internal object MultiProviderLyrics {
         res.lyrics is Lyrics.Plain -> 1
         else -> 0
     }
-
-    private fun fetchSimpMusic(videoId: String): MultiProviderLyricsResult? = runCatching {
-        val req = Request.Builder()
-            .url("https://api-lyrics.simpmusic.org/v1/$videoId")
-            .header("User-Agent", "WaveMusic/1.0")
-            .build()
-        http.newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful) return@use null
-            val body = resp.body.string()
-            if (body.length > 512 * 1024) return@use null
-            val root = JSONObject(body)
-            val data = root.optJSONArray("data")?.optJSONObject(0) ?: root.optJSONObject("data") ?: return@use null
-            val synced = data.optString("syncedLyrics").takeIf(String::isNotBlank)
-            val rich = data.optString("richSyncLyrics").takeIf(String::isNotBlank)
-            val plain = data.optString("plainLyrics").takeIf(String::isNotBlank)
-            if (rich != null) {
-                val parsed = parseEnhancedLrc(rich)
-                if (parsed.isNotEmpty()) {
-                    return@use MultiProviderLyricsResult(
-                        lyrics = Lyrics.Synced(parsed.map { LyricLine(it.startMs, it.text) }),
-                        richLines = parsed,
-                        provider = "SimpMusic"
-                    )
-                }
-            }
-            if (synced != null) {
-                val parsed = parseEnhancedLrc(synced)
-                if (parsed.isNotEmpty()) {
-                    return@use MultiProviderLyricsResult(
-                        lyrics = Lyrics.Synced(parsed.map { LyricLine(it.startMs, it.text) }),
-                        richLines = parsed,
-                        provider = "SimpMusic"
-                    )
-                }
-            }
-            if (plain != null) {
-                val lines = plain.lines().map(String::trim).filter(String::isNotEmpty)
-                if (lines.isNotEmpty()) return@use MultiProviderLyricsResult(Lyrics.Plain(lines), provider = "SimpMusic")
-            }
-            null
-        }
-    }.getOrNull()
-
-    private fun fetchBetterLyricsTtml(track: Track): MultiProviderLyricsResult? = runCatching {
-        val title = URLEncoder.encode(track.title.trim(), "UTF-8")
-        val artist = URLEncoder.encode(track.artistLabel.ifBlank { track.record.artist }.trim(), "UTF-8")
-        val durParam = track.seconds.takeIf { it > 0 }?.let { "&d=$it" }.orEmpty()
-        val req = Request.Builder()
-            .url("https://lyrics-api.boidu.dev/getLyrics?s=$title&a=$artist$durParam")
-            .header("User-Agent", "WaveMusic/1.0")
-            .build()
-        http.newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful) return@use null
-            val body = resp.body.string()
-            if (body.length > 512 * 1024) return@use null
-            val ttml = JSONObject(body).optString("ttml").takeIf(String::isNotBlank) ?: return@use null
-            val rich = parseTtml(ttml)
-            if (rich.isEmpty()) return@use null
-            MultiProviderLyricsResult(
-                lyrics = Lyrics.Synced(rich.map { LyricLine(it.startMs, it.text) }),
-                richLines = rich,
-                provider = "BetterLyrics"
-            )
-        }
-    }.getOrNull()
 
     internal fun parseTtmlTimeMs(raw: String?): Long? {
         if (raw.isNullOrBlank()) return null

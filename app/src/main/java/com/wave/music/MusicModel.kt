@@ -1162,7 +1162,9 @@ class MusicModel @JvmOverloads constructor(
     override val playback get() = engine.playback
     override val progress get() = engine.progress
     override fun foreground(active: Boolean) {
-        engine.foreground(active)
+        // The process runtime keeps the playback clock alive in the background (checkpoint,
+        // recovery position and auto-advance); only the simulated engine follows UI lifecycle.
+        engine.foreground(runtime != null || active)
         if (!active) {
             trendingJob?.cancel()
             trendingJob = null

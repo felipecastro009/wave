@@ -17,8 +17,11 @@ internal object UnsafePlatformDecoders {
             normalized == "c2.qti.alac.sw.decoder"
     }
 
+    fun prefersSoftwareFor(mimeType: String): Boolean =
+        mimeType == MimeTypes.AUDIO_FLAC || mimeType == MimeTypes.AUDIO_OPUS
+
     val selector: MediaCodecSelector = MediaCodecSelector { mimeType, requiresSecureDecoder, requiresTunnelingDecoder ->
-        val base = if (mimeType == MimeTypes.AUDIO_FLAC) MediaCodecSelector.PREFER_SOFTWARE else MediaCodecSelector.DEFAULT
+        val base = if (prefersSoftwareFor(mimeType)) MediaCodecSelector.PREFER_SOFTWARE else MediaCodecSelector.DEFAULT
         val infos: List<MediaCodecInfo> = base.getDecoderInfos(mimeType, requiresSecureDecoder, requiresTunnelingDecoder)
         if (mimeType == MimeTypes.AUDIO_FLAC || mimeType == MimeTypes.AUDIO_ALAC) {
             infos.filterNot { isUnsafe(it.name) }

@@ -259,6 +259,10 @@ internal class Media3Transport private constructor(
             }
         }
 
+        override fun onAudioSessionIdChanged(audioSessionId: Int) {
+            applyEffectsNow()
+        }
+
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
             if (playWhenReady == expectedPlayWhenReady) return
             expectedPlayWhenReady = playWhenReady
@@ -270,8 +274,11 @@ internal class Media3Transport private constructor(
     }
 
     private fun handlePlayerError(operation: Long, error: PlaybackException) {
-            android.util.Log.e("WavePlayer", "PlaybackException: ${error.errorCodeName} (${error.cause?.javaClass?.simpleName})")
             val causes = generateSequence<Throwable>(error) { it.cause }.take(24).toList()
+            android.util.Log.e(
+                "WavePlayer",
+                "PlaybackException: ${error.errorCodeName} (${causes.joinToString("<-") { it.javaClass.simpleName }})"
+            )
             val invalidResponse = causes.filterIsInstance<HttpDataSource.InvalidResponseCodeException>().firstOrNull()
             failureHttpStatus = invalidResponse?.responseCode ?: 0
             failureStage = if (causes.any { it is YouTubeStreamResolver.PermanentlyUnplayableException }) {
