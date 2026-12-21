@@ -645,7 +645,9 @@ internal class AudioSourceResolver(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            val retryAfter = (e as? SyncHttpException)?.retryAfterMs ?: (e as? MuzoApiException)?.retryAfterMs
+            val retryAfter = (e as? SyncHttpException)?.retryAfterMs
+                ?: (e as? MuzoApiException)?.retryAfterMs
+                ?: (e as? QobuzAddonTransientException)?.retryAfterMs
             health.recordFailure(source.id, nowMs, retryAfter)
             when (e) {
                 is MuzoApiException -> when (e.reason) {

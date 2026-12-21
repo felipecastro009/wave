@@ -792,11 +792,13 @@ class MusicModel @JvmOverloads constructor(
     internal val localAudioIndexLastScannedAtMs = localAudioIndex.lastIndexedAtMs
     internal val localAudioIndexLoaded = localAudioIndex.indexLoaded
     internal val muzoData = MuzoDataManager(AndroidMuzoCredentialStore(application.noBackupFilesDir))
+    private val qobuzSource = QobuzAddonAudioSource()
     internal val audioSourceRegistry = AudioSourceRegistry(
         listOf(
             DownloadsAudioSource(offlineDownloads),
             LocalFilesAudioSource(localAudioIndex),
             YouTubeMusicAudioSource(ytm, newPipeAudioFallback),
+            qobuzSource,
             MuzoDataAudioSource(muzoData)
         )
     )
@@ -996,6 +998,7 @@ class MusicModel @JvmOverloads constructor(
 
     private fun audioResolutionChanged() {
         audioSourceResolver.invalidate()
+        qobuzSource.clearCache()
         clearPrefetchedAudio()
         synchronized(pendingRecoveredAudio) { pendingRecoveredAudio.clear() }
         prefetchInvalidator?.invoke()
@@ -1003,6 +1006,7 @@ class MusicModel @JvmOverloads constructor(
 
     private fun invalidateRejectedUri(track: Track, uri: String) {
         audioSourceResolver.rejectUri(uri)
+        qobuzSource.rejectUri(uri)
         synchronized(prefetchedAudioByTrack) {
             val iterator = prefetchedAudioByTrack.entries.iterator()
             while (iterator.hasNext()) {
@@ -1126,7 +1130,9 @@ class MusicModel @JvmOverloads constructor(
                     }
                     val newPipeFailed = failedSource?.streamOrigin == AudioStreamOrigin.NewPipe ||
                         NewPipeUrlRegistry.contains(failedUri)
-                    if (!newPipeFailed && failedSource?.provider != AudioSourceId.MuzoData &&
+                    if (failedSource?.provider == AudioSourceId.Qobuz) {
+                        qobuzSource.rejectUri(failedUri)
+                    } else if (!newPipeFailed && failedSource?.provider == AudioSourceId.YouTubeMusic &&
                         failedUri.startsWith("https://", ignoreCase = true)
                     ) {
                         val mintedRefusal = InnerTubeXResolver.onRefused(failedUri) != null
@@ -1134,7 +1140,7 @@ class MusicModel @JvmOverloads constructor(
                             RejectedStreamClients.reject(track.id.removePrefix(YTM_PREFIX), client)
                         }
                         if ((mintedRefusal || t.failureHttpStatus == 403 || t.failureHttpStatus == 410) &&
-                            failedSource?.provider == AudioSourceId.YouTubeMusic && ipv4TrialKey == null
+                            ipv4TrialKey == null
                         ) {
                             ipv4TrialKey = YouTubeAddressFamily.beginTrial()
                         }

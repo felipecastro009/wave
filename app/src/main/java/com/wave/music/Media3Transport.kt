@@ -42,6 +42,7 @@ internal fun playbackFailureStage(errorCode: Int, http: Boolean, rangeOrEof: Boo
     rangeOrEof -> PlaybackFailureStage.MediaTransport
     errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
         errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT -> PlaybackFailureStage.Network
+    errorCode in 3000..3999 -> PlaybackFailureStage.MediaTransport
     errorCode in 4000..4999 -> PlaybackFailureStage.Decoder
     errorCode in 5000..5999 -> PlaybackFailureStage.Output
     else -> PlaybackFailureStage.Unknown
@@ -482,6 +483,7 @@ internal class Media3Transport private constructor(
 
     private fun audioMediaItem(uri: String, track: Track?, operation: Long, mediaKey: String? = null): MediaItem =
         MediaItem.Builder().setUri(uri).setTag(operation).setCustomCacheKey(mediaKey)
+            .apply { StreamManifestRegistry.mimeTypeFor(uri)?.let(::setMimeType) }
             .setMediaMetadata(buildMetadata(track)).build()
 
     override fun play() {

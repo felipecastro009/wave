@@ -215,7 +215,7 @@ internal fun AudioSourcesScreen(
                                 val reorderLabel = stringResource(R.string.reorder_item, titleForSource(id))
                                 val moveUpLabel = stringResource(R.string.move_up)
                                 val moveDownLabel = stringResource(R.string.move_down)
-                                val hasDetails = id != AudioSourceId.Downloads
+                                val hasDetails = id != AudioSourceId.Downloads && id != AudioSourceId.Qobuz
                                 val openDetails: (() -> Unit)? = when (id) {
                                     AudioSourceId.LocalFiles -> openLocalFiles
                                     AudioSourceId.YouTubeMusic -> openYouTubeMusicSource
@@ -252,6 +252,10 @@ internal fun AudioSourcesScreen(
                                             if (signedIn) R.string.audio_sources_youtube_signed_in
                                             else R.string.audio_sources_youtube_signed_out
                                         )
+                                        summaryAccent = false
+                                    }
+                                    AudioSourceId.Qobuz -> {
+                                        summary = stringResource(R.string.audio_sources_qobuz_desc)
                                         summaryAccent = false
                                     }
                                     AudioSourceId.MuzoData -> {
@@ -458,6 +462,7 @@ private fun titleForSource(id: AudioSourceId): String = when (id) {
     AudioSourceId.Downloads -> stringResource(R.string.audio_sources_downloads)
     AudioSourceId.LocalFiles -> stringResource(R.string.local_files_title)
     AudioSourceId.YouTubeMusic -> stringResource(R.string.audio_sources_youtube)
+    AudioSourceId.Qobuz -> stringResource(R.string.audio_sources_qobuz)
     AudioSourceId.MuzoData -> stringResource(R.string.muzo_title)
     else -> id.key
 }
@@ -514,6 +519,7 @@ internal fun AudioInfoDialog(info: AudioStreamInfo, onDismiss: () -> Unit) {
         AudioSourceId.Downloads.key -> R.string.audio_sources_downloads
         AudioSourceId.LocalFiles.key -> R.string.local_files_title
         AudioSourceId.YouTubeMusic.key -> R.string.audio_sources_youtube
+        AudioSourceId.Qobuz.key -> R.string.audio_sources_qobuz
         AudioSourceId.MuzoData.key -> R.string.muzo_title
         else -> null
     }
