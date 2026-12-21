@@ -1306,6 +1306,7 @@ internal fun ExpressiveProgress(
     val hapticView = LocalView.current
     val seekHaptics = remember { SeekHapticTracker() }
     val isPodcast = playback.track.isPodcast
+    var showAudioInfo by remember(playback.track.id) { mutableStateOf(false) }
     val seekStep = accessibilitySeekStep(isPodcast)
     val seekBackLabel = stringResource(if (isPodcast) R.string.skip_back_30 else R.string.skip_back_10)
     val seekForwardLabel = stringResource(if (isPodcast) R.string.skip_forward_30 else R.string.skip_forward_10)
@@ -1391,7 +1392,15 @@ internal fun ExpressiveProgress(
                 !audioSourceSettings.showQualityInfo -> null
                 else -> audioInfo?.label
             }
-            PlaybackTimeLabels(displayFraction, effectiveSeconds, colors, qualityLabel)
+            PlaybackTimeLabels(
+                displayFraction, effectiveSeconds, colors, qualityLabel,
+                onQualityClick = if (qualityLabel != null) ({ showAudioInfo = true }) else null
+            )
+            if (showAudioInfo) {
+                val info = audioInfo?.takeIf { it.trackId == playback.track.id }
+                if (info != null) AudioInfoDialog(info, onDismiss = { showAudioInfo = false })
+                else LaunchedEffect(playback.track.id) { showAudioInfo = false }
+            }
             if (feedback != null && playback.phase != PlaybackPhase.Failed) {
                 Text(
                     stringResource(feedback),
@@ -1442,7 +1451,8 @@ private fun PlaybackTimeLabels(
     fraction: State<Float>,
     seconds: Int,
     colors: Tones,
-    qualityLabel: String? = null
+    qualityLabel: String? = null,
+    onQualityClick: (() -> Unit)? = null
 ) {
     val position by remember(seconds, fraction) { derivedStateOf { (seconds * fraction.value).toInt() } }
     val monoStyle = MaterialTheme.typography.labelMedium.copy(
@@ -1459,11 +1469,18 @@ private fun PlaybackTimeLabels(
             style = monoStyle
         )
         if (!qualityLabel.isNullOrBlank()) {
+            val qualityInfoLabel = stringResource(R.string.settings_audio_quality)
             Box(
                 Modifier.align(Alignment.Center)
                     .clip(RoundedCornerShape(RadiusTokens.pill))
                     .background(colors.surfaceMid)
                     .border(1.dp, colors.borderSubtle, RoundedCornerShape(RadiusTokens.pill))
+                    .then(
+                        if (onQualityClick != null) Modifier
+                            .clickable(role = Role.Button, onClickLabel = qualityInfoLabel, onClick = onQualityClick)
+                            .semantics { contentDescription = qualityInfoLabel }
+                        else Modifier
+                    )
                     .padding(horizontal = 12.dp, vertical = 4.dp),
                 contentAlignment = Alignment.Center
             ) {

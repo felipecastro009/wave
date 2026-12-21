@@ -60,6 +60,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -499,43 +500,47 @@ internal fun equalizerPresetGainsDb(preset: EqualizerPreset): List<Double> = whe
 
 @Composable
 private fun EqualizerCurveCard(preset: EqualizerPreset, modifier: Modifier = Modifier) {
-    val gains = equalizerPresetGainsDb(preset)
+    val gains = remember(preset) { equalizerPresetGainsDb(preset) }
     val accent = Neutral.accent
     val baseline = Neutral.ink.copy(alpha = .30f)
     val shape = RoundedCornerShape(18.dp)
-    Canvas(
-        modifier.fillMaxWidth().heightIn(min = 92.dp)
-            .clip(shape).background(Neutral.surfaceLow)
-            .border(1.dp, Neutral.borderSubtle, shape)
-            .padding(horizontal = 16.dp, vertical = 12.dp)
-    ) {
-        val midY = size.height / 2f
-        drawLine(
-            baseline, Offset(0f, midY), Offset(size.width, midY),
-            strokeWidth = 1.dp.toPx(),
-            pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f))
-        )
-        if (gains.size < 2) return@Canvas
-        val maxDb = 12f
-        fun point(index: Int): Offset {
-            val x = size.width * index / (gains.size - 1).toFloat()
-            val ratio = (gains[index].toFloat().coerceIn(-maxDb, maxDb) / maxDb)
-            return Offset(x, midY - ratio * size.height * .42f)
+    // Recreate the canvas node when the preset changes so the draw lambda never keeps the
+    // first composition's gain curve in optimized release builds.
+    key(preset) {
+        Canvas(
+            modifier.fillMaxWidth().heightIn(min = 92.dp)
+                .clip(shape).background(Neutral.surfaceLow)
+                .border(1.dp, Neutral.borderSubtle, shape)
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+        ) {
+            val midY = size.height / 2f
+            drawLine(
+                baseline, Offset(0f, midY), Offset(size.width, midY),
+                strokeWidth = 1.dp.toPx(),
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f))
+            )
+            if (gains.size < 2) return@Canvas
+            val maxDb = 12f
+            fun point(index: Int): Offset {
+                val x = size.width * index / (gains.size - 1).toFloat()
+                val ratio = (gains[index].toFloat().coerceIn(-maxDb, maxDb) / maxDb)
+                return Offset(x, midY - ratio * size.height * .42f)
+            }
+            val points = gains.indices.map(::point)
+            val path = Path()
+            path.moveTo(points.first().x, points.first().y)
+            for (i in 1 until points.size) {
+                val prev = points[i - 1]
+                val cur = points[i]
+                val midX = (prev.x + cur.x) / 2f
+                path.cubicTo(midX, prev.y, midX, cur.y, cur.x, cur.y)
+            }
+            drawPath(
+                path, accent,
+                style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+            )
+            points.forEach { drawCircle(accent, radius = 3.dp.toPx(), center = it) }
         }
-        val points = gains.indices.map(::point)
-        val path = Path()
-        path.moveTo(points.first().x, points.first().y)
-        for (i in 1 until points.size) {
-            val prev = points[i - 1]
-            val cur = points[i]
-            val midX = (prev.x + cur.x) / 2f
-            path.cubicTo(midX, prev.y, midX, cur.y, cur.x, cur.y)
-        }
-        drawPath(
-            path, accent,
-            style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-        )
-        points.forEach { drawCircle(accent, radius = 3.dp.toPx(), center = it) }
     }
 }
 
