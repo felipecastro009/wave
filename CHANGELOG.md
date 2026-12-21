@@ -16,8 +16,7 @@ This project adheres to [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ### Playback and accessibility
 - Improve stream recovery and transitions between tracks.
-- Mirror the navigation bar and mini-player in right-to-left layouts. Translate the retry prompt in 29 more languages.
-
+- Mirror the navigation bar and mini-player in right-to-left layouts. Add translations for radio, lyrics, downloads and artist pages in 29 more languages.
 - Keep the latest seek target during playback recovery and distinguish media transport failures from decoder and output failures.
 - Clarify the volume transition setting and separate detected audio input from unverified physical output.
 - Normalize known audio without amplifying tracks with missing loudness data.

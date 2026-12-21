@@ -816,4 +816,5 @@
     <string name="smart_radio_source_discovery">Discovery Radio</string>
     <string name="smart_radio_source_track">Track Radio</string>
     <string name="smart_radio_source_mix">Seed Mix Radio</string>
+    <string name="artist_singles_eps">Singles &amp; EPs</string>
 </resources>
