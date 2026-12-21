@@ -1,5 +1,35 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
+    <string name="ai_status_configure">Configurar</string>
+    <string name="ai_status_configured">Configurado</string>
+    <string name="audio_sources_badge_requires_key">Requer chave</string>
+    <string name="badge_live">Em direto</string>
+    <string name="badge_mix">Mix</string>
+    <string name="dock_tap_retry">Toque para tentar novamente</string>
+    <string name="insights_clear_history_confirm">Apagar histórico</string>
+    <string name="insights_clear_history_message">Isto remove o histórico de audição local, o seu perfil de gosto e as estatísticas. Não é possível anular.</string>
+    <string name="insights_clear_history_title">Apagar histórico de audição?</string>
+    <string name="insights_explore_music">Explorar músicas</string>
+    <string name="library_bring_collection_body">Inicie sessão para sincronizar as suas playlists ou crie uma playlist local neste dispositivo.</string>
+    <string name="library_bring_collection_title">Traga a sua coleção para o Wave</string>
+    <string name="library_connect_account">Ligar conta</string>
+    <string name="library_create_local">Criar local</string>
+    <string name="library_local_formats">FLAC · OPUS · MP3</string>
+    <string name="paste_link">Colar ligação</string>
+    <string name="player_sound_pill">Som</string>
+    <string name="queue_save_playlist">Guardar como playlist</string>
+    <string name="queue_save_playlist_title">Guardar fila como playlist</string>
+    <string name="queue_up_next_title">A seguir</string>
+    <string name="read_more">Ler mais</string>
+    <string name="search_genres_title">Géneros</string>
+    <string name="search_moods_title">Estados de espírito</string>
+    <string name="settings_dynamic_colors">Cores dinâmicas</string>
+    <string name="settings_dynamic_colors_desc">Extrair paleta da capa em toda a aplicação</string>
+    <string name="state_offline_body">Ligue-se à internet ou ouça as suas transferências.</string>
+    <string name="state_offline_title">Está offline</string>
+    <string name="state_open_downloads">Abrir Transferências</string>
+    <string name="state_skip">Saltar</string>
+    <string name="state_track_unavailable_body">Não é possível reproduzir esta faixa agora.</string>
     <string name="nav_home">Início</string>
     <string name="nav_search">Pesquisar</string>
     <string name="nav_library">Biblioteca</string>

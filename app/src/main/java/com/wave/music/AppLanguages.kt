@@ -11,6 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,6 +23,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -199,6 +202,8 @@ internal object AppLanguages {
         openAudioSources: () -> Unit = {},
         openSoundTransitions: () -> Unit = {},
         openScrobbling: () -> Unit = {},
+        dynamicColorsEnabled: Boolean = true,
+        setDynamicColorsEnabled: (Boolean) -> Unit = {},
         geminiConfigured: Boolean = false,
         saveGeminiKey: (String) -> Boolean = { false },
         clearGeminiKey: () -> Unit = {},
@@ -220,10 +225,7 @@ internal object AppLanguages {
         var showRegions by remember { mutableStateOf(false) }
         var updateChecking by remember { mutableStateOf(false) }
         var updateResult by remember { mutableStateOf<UpdateCheckResult?>(null) }
-        var geminiInput by remember { mutableStateOf("") }
-        var geminiTesting by remember { mutableStateOf(false) }
-        var geminiStatus by remember { mutableStateOf<Pair<Boolean, String?>?>(null) }
-        var showGeminiInfo by remember { mutableStateOf(false) }
+        var showGeminiSheet by remember { mutableStateOf(false) }
         val listState = rememberLazyListState()
         val isSignedIn = signedIn == true
         val avatarUrl = accountProfile?.avatarUrl?.takeIf { isSignedIn && it.startsWith("https://") }
@@ -324,6 +326,15 @@ internal object AppLanguages {
                                     }
                                 }
                             }
+                            Spacer(Modifier.height(2.dp))
+                            SettingsDivider()
+                            SettingsToggleRow(
+                                title = stringResource(R.string.settings_dynamic_colors),
+                                subtitle = stringResource(R.string.settings_dynamic_colors_desc),
+                                checked = dynamicColorsEnabled,
+                                icon = Icons.Default.Tune,
+                                onCheckedChange = setDynamicColorsEnabled
+                            )
                         }
                     }
                 }
@@ -514,166 +525,35 @@ internal object AppLanguages {
 
                 item("ai-card") {
                     SettingsSection(stringResource(R.string.settings_advanced_ai)) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(14.dp)
-                            ) {
-                                Box(
-                                    Modifier.size(38.dp).clip(CircleShape)
-                                        .background(if (geminiConfigured) Neutral.selected else Neutral.surface),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        Icons.Default.AutoAwesome,
-                                        null,
-                                        Modifier.size(20.dp),
-                                        if (geminiConfigured) Neutral.accent else NeutralMuted
-                                    )
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .heightIn(min = 56.dp)
+                                .clickable(role = Role.Button) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    showGeminiSheet = true
                                 }
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(
-                                        stringResource(R.string.ai_provider_name),
-                                        color = Neutral.ink,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                    Text(
-                                        stringResource(if (geminiConfigured) R.string.ai_status_ready else R.string.ai_status_off),
-                                        color = if (geminiConfigured) Neutral.accent else NeutralMuted,
-                                        style = MaterialTheme.typography.bodySmall
-                                    )
-                                }
-                                IconButton(
-                                    onClick = {
-                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        showGeminiInfo = !showGeminiInfo
-                                    },
-                                    modifier = Modifier.size(48.dp)
-                                ) {
-                                    Icon(
-                                        Icons.Default.Info,
-                                        contentDescription = stringResource(R.string.ai_info_label),
-                                        tint = if (showGeminiInfo) Neutral.accent else NeutralMuted
-                                    )
-                                }
-                            }
-                            AnimatedVisibility(
-                                visible = showGeminiInfo,
-                                enter = if (MotionSystem.reducedMotion()) androidx.compose.animation.fadeIn(androidx.compose.animation.core.snap())
-                                    else androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(MotionSystem.state)) +
-                                        androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(MotionSystem.state)),
-                                exit = if (MotionSystem.reducedMotion()) androidx.compose.animation.fadeOut(androidx.compose.animation.core.snap())
-                                    else androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(MotionSystem.feedback)) +
-                                        androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(MotionSystem.feedback))
-                            ) {
-                                val tipShape = RoundedCornerShape(14.dp)
-                                Column(
-                                    Modifier.fillMaxWidth()
-                                        .clip(tipShape)
-                                        .background(Neutral.surface)
-                                        .border(1.dp, Neutral.accent.copy(alpha = .24f), tipShape)
-                                        .padding(14.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Text(
-                                        stringResource(R.string.ai_info_label),
-                                        color = Neutral.accent,
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                    Text(
-                                        stringResource(R.string.ai_info_tooltip),
-                                        color = Neutral.ink.copy(alpha = .86f),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        lineHeight = 19.sp
-                                    )
-                                }
-                            }
-                            OutlinedTextField(
-                                value = geminiInput,
-                                onValueChange = { geminiInput = it; geminiStatus = null },
-                                modifier = Modifier.fillMaxWidth(),
-                                placeholder = {
-                                    Text(
-                                        stringResource(R.string.ai_key_hint),
-                                        color = NeutralMuted,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                },
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password),
-                                visualTransformation = PasswordVisualTransformation(),
-                                shape = RoundedCornerShape(RadiusTokens.compactCard),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedContainerColor = Neutral.surface,
-                                    unfocusedContainerColor = Neutral.surface,
-                                    focusedBorderColor = Neutral.accent.copy(alpha = .6f),
-                                    unfocusedBorderColor = Neutral.ink.copy(alpha = .10f),
-                                    focusedTextColor = Neutral.ink,
-                                    unfocusedTextColor = Neutral.ink
-                                )
-                            )
-                            Row(
-                                Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                FilledTonalButton(
-                                    onClick = {
-                                        if (saveGeminiKey(geminiInput)) {
-                                            haptics.performHapticFeedback(HapticFeedbackType.ToggleOn)
-                                            geminiInput = ""
-                                            geminiStatus = true to null
-                                        }
-                                    },
-                                    enabled = geminiInput.trim().length >= 16,
-                                    colors = ButtonDefaults.filledTonalButtonColors(
-                                        containerColor = Neutral.accent,
-                                        contentColor = Neutral.onAccent
-                                    )
-                                ) {
-                                    Text(stringResource(R.string.ai_save_key))
-                                }
-                                FilledTonalButton(
-                                    onClick = {
-                                        if (geminiTesting) return@FilledTonalButton
-                                        geminiTesting = true
-                                        geminiStatus = null
-                                        val candidate = geminiInput.trim().takeIf(String::isNotBlank)
-                                        scope.launch {
-                                            geminiStatus = testGeminiKey(candidate)
-                                            geminiTesting = false
-                                        }
-                                    },
-                                    enabled = !geminiTesting && (geminiConfigured || geminiInput.trim().length >= 16),
-                                    colors = ButtonDefaults.filledTonalButtonColors(
-                                        containerColor = Neutral.surface,
-                                        contentColor = Neutral.ink
-                                    )
-                                ) {
-                                    Text(stringResource(R.string.ai_test_key))
-                                }
-                                if (geminiConfigured) {
-                                    Spacer(Modifier.weight(1f))
-                                    TextButton(onClick = {
-                                        haptics.performHapticFeedback(HapticFeedbackType.ToggleOff)
-                                        clearGeminiKey()
-                                        geminiStatus = null
-                                    }) {
-                                        Text(stringResource(R.string.ai_remove_key), color = NeutralMuted)
-                                    }
-                                }
-                            }
-                            geminiStatus?.let { (ok, _) ->
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            SettingsIconBadge(Icons.Default.AutoAwesome)
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
-                                    stringResource(if (ok) R.string.ai_test_ok else R.string.ai_test_fail),
-                                    color = if (ok) Neutral.accent else MaterialTheme.colorScheme.error,
-                                    style = MaterialTheme.typography.bodySmall,
+                                    stringResource(R.string.ai_provider_name),
+                                    color = Neutral.ink,
+                                    style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Medium
                                 )
+                                Text(
+                                    stringResource(
+                                        if (geminiConfigured) R.string.ai_status_configured
+                                        else R.string.ai_status_configure
+                                    ),
+                                    color = if (geminiConfigured) Neutral.accentText else NeutralMuted,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
                             }
+                            SettingsChevron(NeutralMuted)
                         }
                     }
                 }
@@ -912,6 +792,174 @@ internal object AppLanguages {
             }
         }
         if (showRegions) RegionPickerSheet(market, selectMarket) { showRegions = false }
+        if (showGeminiSheet) {
+            GeminiKeySheet(
+                configured = geminiConfigured,
+                saveKey = saveGeminiKey,
+                clearKey = clearGeminiKey,
+                testKey = testGeminiKey,
+                onDismiss = { showGeminiSheet = false }
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun GeminiKeySheet(
+    configured: Boolean,
+    saveKey: (String) -> Boolean,
+    clearKey: () -> Unit,
+    testKey: suspend (String?) -> Pair<Boolean, String?>,
+    onDismiss: () -> Unit
+) {
+    val haptics = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+    var input by remember { mutableStateOf("") }
+    var testing by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf<Pair<Boolean, String?>?>(null) }
+    var showInfo by remember { mutableStateOf(false) }
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(topStart = RadiusTokens.sheet, topEnd = RadiusTokens.sheet),
+        containerColor = Neutral.container,
+        contentColor = Neutral.ink
+    ) {
+        Column(
+            Modifier.fillMaxWidth().navigationBarsPadding().imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp).padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                SettingsIconBadge(Icons.Default.AutoAwesome)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        stringResource(R.string.ai_provider_name),
+                        color = Neutral.ink,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        stringResource(if (configured) R.string.ai_status_configured else R.string.ai_status_configure),
+                        color = if (configured) Neutral.accentText else NeutralMuted,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+                IconButton(
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        showInfo = !showInfo
+                    },
+                    modifier = Modifier.size(48.dp)
+                ) {
+                    Icon(
+                        Icons.Default.Info,
+                        contentDescription = stringResource(R.string.ai_info_label),
+                        tint = if (showInfo) Neutral.accentText else NeutralMuted
+                    )
+                }
+            }
+            AnimatedVisibility(
+                visible = showInfo,
+                enter = if (MotionSystem.reducedMotion()) androidx.compose.animation.fadeIn(androidx.compose.animation.core.snap())
+                    else androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(MotionSystem.state)) +
+                        androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(MotionSystem.state)),
+                exit = if (MotionSystem.reducedMotion()) androidx.compose.animation.fadeOut(androidx.compose.animation.core.snap())
+                    else androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(MotionSystem.feedback)) +
+                        androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(MotionSystem.feedback))
+            ) {
+                val tipShape = RoundedCornerShape(14.dp)
+                Column(
+                    Modifier.fillMaxWidth().clip(tipShape).background(Neutral.surface)
+                        .border(1.dp, Neutral.accent.copy(alpha = .24f), tipShape).padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        stringResource(R.string.ai_info_label),
+                        color = Neutral.accentText,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        stringResource(R.string.ai_info_tooltip),
+                        color = Neutral.ink,
+                        style = MaterialTheme.typography.bodySmall,
+                        lineHeight = 19.sp
+                    )
+                }
+            }
+            OutlinedTextField(
+                value = input,
+                onValueChange = { input = it; status = null },
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text(stringResource(R.string.ai_key_hint), color = NeutralMuted, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password),
+                visualTransformation = PasswordVisualTransformation(),
+                shape = RoundedCornerShape(RadiusTokens.compactCard),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = Neutral.surfaceLow,
+                    unfocusedContainerColor = Neutral.surfaceLow,
+                    focusedBorderColor = Neutral.accent,
+                    unfocusedBorderColor = Neutral.borderSubtle,
+                    focusedTextColor = Neutral.ink,
+                    unfocusedTextColor = Neutral.ink
+                )
+            )
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                FilledTonalButton(
+                    onClick = {
+                        if (saveKey(input)) {
+                            haptics.performHapticFeedback(HapticFeedbackType.ToggleOn)
+                            input = ""
+                            status = true to null
+                        }
+                    },
+                    enabled = input.trim().length >= 16,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                    colors = ButtonDefaults.filledTonalButtonColors(containerColor = Neutral.accent, contentColor = Neutral.onAccent)
+                ) { Text(stringResource(R.string.ai_save_key)) }
+                FilledTonalButton(
+                    onClick = {
+                        if (testing) return@FilledTonalButton
+                        testing = true
+                        status = null
+                        val candidate = input.trim().takeIf(String::isNotBlank)
+                        scope.launch {
+                            status = testKey(candidate)
+                            testing = false
+                        }
+                    },
+                    enabled = !testing && (configured || input.trim().length >= 16),
+                    modifier = Modifier.heightIn(min = 48.dp),
+                    colors = ButtonDefaults.filledTonalButtonColors(containerColor = Neutral.surfaceLow, contentColor = Neutral.ink)
+                ) { Text(stringResource(R.string.ai_test_key)) }
+                if (configured) {
+                    Spacer(Modifier.weight(1f))
+                    TextButton(
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.ToggleOff)
+                            clearKey()
+                            status = null
+                        },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) { Text(stringResource(R.string.ai_remove_key), color = NeutralMuted) }
+                }
+            }
+            status?.let { (ok, _) ->
+                Text(
+                    stringResource(if (ok) R.string.ai_test_ok else R.string.ai_test_fail),
+                    color = if (ok) stateSuccess else stateError,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+        }
     }
 }
 
@@ -927,12 +975,12 @@ private fun ThemeChoicePill(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val bgColor by androidx.compose.animation.animateColorAsState(
-        if (selected) Neutral.selected else Neutral.surface,
+        if (selected) Neutral.accentSoft else Neutral.surface,
         spec,
         label = "theme-seg-bg"
     )
     val fgColor by androidx.compose.animation.animateColorAsState(
-        if (selected) Neutral.accent else Neutral.ink.copy(alpha = .78f),
+        if (selected) Neutral.accentText else Neutral.inkSecondary,
         spec,
         label = "theme-seg-fg"
     )
@@ -979,12 +1027,12 @@ internal fun SettingsSection(title: String, content: @Composable () -> Unit) {
                 fontWeight = FontWeight.SemiBold
             )
         }
-        val shape = RoundedCornerShape(RadiusTokens.recap)
+        val shape = RoundedCornerShape(22.dp)
         Box(
             Modifier.fillMaxWidth()
                 .clip(shape)
                 .background(Neutral.container)
-                .border(1.dp, Neutral.ink.copy(alpha = .07f), shape)
+                .border(1.dp, Neutral.borderSubtle, shape)
         ) {
             content()
         }
@@ -994,10 +1042,10 @@ internal fun SettingsSection(title: String, content: @Composable () -> Unit) {
 @Composable
 internal fun SettingsIconBadge(icon: ImageVector) {
     Box(
-        Modifier.size(38.dp).clip(CircleShape).background(Neutral.surface),
+        Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Neutral.accentSoft),
         contentAlignment = Alignment.Center
     ) {
-        Icon(icon, null, Modifier.size(20.dp), Neutral.accent)
+        Icon(icon, null, Modifier.size(20.dp), Neutral.accentText)
     }
 }
 

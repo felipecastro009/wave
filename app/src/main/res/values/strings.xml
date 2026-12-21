@@ -1,4 +1,14 @@
 <resources>
+    <string name="settings_dynamic_colors">Dynamic colors</string>
+    <string name="settings_dynamic_colors_desc">Extract a palette from the cover across the app</string>
+    <string name="ai_status_configured">Configured</string>
+    <string name="ai_status_configure">Set up</string>
+    <string name="audio_sources_badge_requires_key">Requires key</string>
+    <string name="insights_explore_music">Explore music</string>
+    <string name="insights_clear_history_title">Delete listening history?</string>
+    <string name="insights_clear_history_message">This removes local listening history, your taste profile and insights. This can’t be undone.</string>
+    <string name="insights_clear_history_confirm">Delete history</string>
+
     <string name="paste_link">Paste link</string>
     <string name="badge_mix">Mix</string>
     <string name="badge_live">Live</string>

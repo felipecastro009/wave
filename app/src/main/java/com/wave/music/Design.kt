@@ -1112,11 +1112,14 @@ internal fun WaveMark(
     size: Dp = 56.dp,
     modifier: Modifier = Modifier
 ) {
+    val markBackdrop = if (isAppLightTheme) Color.White else Neutral.surfaceLow
+    val markShape = RoundedCornerShape(percent = 24)
     Box(
         modifier = modifier
             .size(size)
-            .clip(RoundedCornerShape(percent = 24))
-            .background(colorResource(R.color.wave_launcher_background)),
+            .clip(markShape)
+            .background(markBackdrop)
+            .border(1.dp, Neutral.borderSubtle, markShape),
         contentAlignment = Alignment.Center
     ) {
         Image(

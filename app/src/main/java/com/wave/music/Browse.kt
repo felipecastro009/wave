@@ -2894,6 +2894,16 @@ internal fun likedCoverStyle(accent: Color): LikedCoverStyle {
         // Preserve the existing white heart when it clears the bar; otherwise use the better
         // ink, and only narrow the white end of the gradient if neither ink can clear 3:1.
         if (lightMin >= 3f) return LikedCoverStyle(accent, end, Color.White)
+        // Near-threshold light accents can preserve the white heart with a barely deeper start.
+        if (lightMin >= 2.9f) {
+            var start = accent
+            repeat(16) {
+                if (likedHeartSamples.minOf { contrast(Color.White, lerp(start, end, it)) } >= 3f) {
+                    return LikedCoverStyle(start, end, Color.White)
+                }
+                start = lerp(start, Color.Black, .02f)
+            }
+        }
         if (darkMin >= 3f) return LikedCoverStyle(accent, end, Color.Black)
         if (whiteMix <= 0f) {
             return LikedCoverStyle(accent, end, if (lightMin >= darkMin) Color.White else Color.Black)

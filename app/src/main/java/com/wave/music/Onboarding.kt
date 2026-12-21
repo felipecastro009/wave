@@ -71,6 +71,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -145,7 +146,16 @@ internal fun OnboardingScreen(
 
     Column(
         Modifier.fillMaxSize()
-            .background(Neutral.surface)
+            .background(
+                Brush.radialGradient(
+                    colors = listOf(
+                        Neutral.accent.copy(alpha = if (isAppLightTheme) .08f else .16f),
+                        Neutral.surface
+                    ),
+                    center = Offset(0f, 0f),
+                    radius = 1100f
+                )
+            )
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
@@ -485,8 +495,8 @@ private fun SetupPreferencesStep(
                 modes.forEach { (mode, label, icon) ->
                     val selected = themeMode == mode
                     val interaction = remember { MutableInteractionSource() }
-                    val bg by animateColorAsState(if (selected) Neutral.selected else Neutral.surface, colorSpec, label = "ob-theme-bg")
-                    val fg by animateColorAsState(if (selected) Neutral.accent else Neutral.ink.copy(alpha = .78f), colorSpec, label = "ob-theme-fg")
+                    val bg by animateColorAsState(if (selected) Neutral.accentSoft else Neutral.surface, colorSpec, label = "ob-theme-bg")
+                    val fg by animateColorAsState(if (selected) Neutral.accentText else Neutral.inkSecondary, colorSpec, label = "ob-theme-fg")
                     Row(
                         Modifier.weight(1f)
                             .heightIn(min = 48.dp)
@@ -583,7 +593,7 @@ private fun SetupPreferencesStep(
             )
             val langOptions = listOf("" to stringResource(R.string.system_language)) + AppLanguages.languages.toList()
             FlowRow(
-                Modifier.fillMaxWidth(),
+                Modifier.fillMaxWidth().verticalEdgeFade(topFade = 0.dp, bottomFade = 32.dp).padding(bottom = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -591,12 +601,12 @@ private fun SetupPreferencesStep(
                     val selected = activeLang == tag
                     val chipShape = RoundedCornerShape(RadiusTokens.pill)
                     Row(
-                        Modifier.heightIn(min = 44.dp)
+                        Modifier.heightIn(min = 48.dp)
                             .clip(chipShape)
-                            .background(if (selected) Neutral.selected else Neutral.surface)
+                            .background(if (selected) Neutral.accentSoft else Neutral.surfaceLow)
                             .border(
                                 1.dp,
-                                if (selected) Neutral.accent.copy(alpha = .5f) else Neutral.ink.copy(alpha = .08f),
+                                if (selected) Neutral.accent.copy(alpha = .25f) else Neutral.borderSubtle,
                                 chipShape
                             )
                             .clickable(role = Role.RadioButton) {
@@ -610,11 +620,11 @@ private fun SetupPreferencesStep(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         if (selected) {
-                            Icon(Icons.Default.Check, null, Modifier.size(15.dp), Neutral.accent)
+                            Icon(Icons.Default.Check, null, Modifier.size(15.dp), Neutral.accentText)
                         }
                         Text(
                             label,
-                            color = if (selected) Neutral.accent else Neutral.ink,
+                            color = if (selected) Neutral.accentText else Neutral.inkSecondary,
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
                         )
@@ -744,6 +754,7 @@ private fun ConnectAccountStep(
 ) {
     val haptics = LocalHapticFeedback.current
     Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        Spacer(Modifier.height(20.dp))
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OnboardingEyebrow(stringResource(R.string.onboarding_eyebrow_account))
             Text(
@@ -788,14 +799,14 @@ private fun ConnectAccountStep(
                 } else {
                     Box(
                         Modifier.size(48.dp).clip(CircleShape)
-                            .background(if (signedIn) Neutral.selected else Neutral.surface),
+                            .background(if (signedIn) Neutral.accentSoft else Neutral.surface),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             if (signedIn) Icons.Default.Check else Icons.Default.AccountCircle,
                             null,
                             Modifier.size(26.dp),
-                            if (signedIn) Neutral.accent else NeutralMuted
+                            if (signedIn) Neutral.accentText else NeutralMuted
                         )
                     }
                 }
@@ -824,7 +835,7 @@ private fun ConnectAccountStep(
                         haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                         onConnectGoogle()
                     },
-                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    modifier = Modifier.fillMaxWidth().height(54.dp),
                     shape = RoundedCornerShape(RadiusTokens.pill),
                     colors = ButtonDefaults.buttonColors(containerColor = Neutral.accent, contentColor = Neutral.onAccent)
                 ) {

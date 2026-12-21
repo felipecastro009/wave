@@ -1171,6 +1171,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                 val session = model.ytmSession
                                 val market by model.market.collectAsStateWithLifecycle()
                                 val themeMode by model.themeMode.collectAsStateWithLifecycle()
+                                val dynamicColorsEnabled by model.dynamicColorsEnabled.collectAsStateWithLifecycle()
                                 val geminiConfigured by model.geminiConfigured.collectAsStateWithLifecycle()
                                 val sponsorBlockEnabled by model.sponsorBlockEnabled.collectAsStateWithLifecycle()
                                 AppLanguages.Settings(
@@ -1183,6 +1184,8 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                     selectMarket = model::setMarket,
                                     themeMode = themeMode,
                                     selectTheme = model::setThemeMode,
+                                    dynamicColorsEnabled = dynamicColorsEnabled,
+                                    setDynamicColorsEnabled = model::setDynamicColorsEnabled,
                                     sponsorBlockEnabled = sponsorBlockEnabled,
                                     setSponsorBlockEnabled = model::setSponsorBlockEnabled,
                                     openListeningInsights = { open("listening-insights") },
@@ -1238,7 +1241,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                 )
                             }
                             composable("ytm-login") { model.ytmSession?.let { YouTubeMusicLogin(it, back) } }
-                            composable("listening-insights") { ListeningInsightsScreen(model, back) }
+                            composable("listening-insights") { ListeningInsightsScreen(model, back, openExplore = { open("tab/2") }) }
                             composable("local-files") { LocalFilesScreen(model, back) }
                             composable("audio-sources") { AudioSourcesScreen(
                                 model = model,

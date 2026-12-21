@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -176,18 +177,33 @@ internal fun AudioSourcesScreen(
             item("quality") {
                 SettingsSection(stringResource(R.string.audio_sources_quality)) {
                     Column(Modifier.padding(vertical = 6.dp)) {
-                        FlowRow(
-                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)
+                                .clip(CircleShape).background(Neutral.surfaceMid).padding(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             PlaybackQualityPreference.entries.forEach { option ->
-                                WaveChip(
-                                    label = stringResource(qualityLabelRes(option)),
-                                    selected = quality == option,
-                                    onClick = { model.setPlaybackQualityPreference(option) },
-                                    labelWrap = true
-                                )
+                                val selected = quality == option
+                                Box(
+                                    Modifier.weight(1f).heightIn(min = 48.dp)
+                                        .clip(CircleShape)
+                                        .background(if (selected) Neutral.accent else Color.Transparent)
+                                        .clickable(role = androidx.compose.ui.semantics.Role.RadioButton) {
+                                            model.setPlaybackQualityPreference(option)
+                                        }
+                                        .padding(horizontal = 6.dp, vertical = 6.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        stringResource(qualityLabelRes(option)),
+                                        color = if (selected) Neutral.onAccent else Neutral.inkSecondary,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                        maxLines = 2,
+                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
                         }
                         Text(
@@ -390,6 +406,27 @@ internal fun AudioSourcesScreen(
                                                     maxLines = 2,
                                                     overflow = TextOverflow.Ellipsis
                                                 )
+                                                val badgeRes = when (id) {
+                                                    AudioSourceId.Qobuz -> R.string.audio_quality_tier_hires
+                                                    AudioSourceId.MuzoData -> if (!muzoState.configured) R.string.audio_sources_badge_requires_key else null
+                                                    else -> null
+                                                }
+                                                if (badgeRes != null) {
+                                                    val badgeBg = if (id == AudioSourceId.Qobuz) stateSuccessSoft else stateWarningSoft
+                                                    val badgeFg = if (id == AudioSourceId.Qobuz) stateSuccess else stateWarning
+                                                    Box(
+                                                        Modifier.padding(start = 6.dp).clip(CircleShape)
+                                                            .background(badgeBg)
+                                                            .padding(horizontal = 7.dp, vertical = 2.dp)
+                                                    ) {
+                                                        Text(
+                                                            stringResource(badgeRes),
+                                                            color = badgeFg,
+                                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                                            maxLines = 1
+                                                        )
+                                                    }
+                                                }
                                                 if (hasDetails) {
                                                     SettingsChevron(NeutralMuted)
                                                 }
