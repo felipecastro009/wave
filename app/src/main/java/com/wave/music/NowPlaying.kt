@@ -84,6 +84,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
@@ -435,9 +436,9 @@ internal fun Player(
     val ink = colors.ink
     val surface = colors.surface
     val pillBg = ink.copy(alpha = .12f)
-    val topCircleBg = Color.Black.copy(alpha = .32f)
+    val topCircleBg = colors.surfaceLow.copy(alpha = .88f)
+    val topBorder = colors.borderSubtle
 
-    val stageTopInset = if (drawBehindTop) LocalSurfaceContinuity.current.top else 0.dp
     BoxWithConstraints(
         Modifier.fillMaxSize()
             .then(panelClip)
@@ -447,175 +448,12 @@ internal fun Player(
             .then(if (hideSemantics) Modifier.clearAndSetSemantics { hideFromAccessibility() } else Modifier)
     ) {
         val viewportHeight = maxHeight
-        val coverSize = (maxWidth - 32.dp)
-            .coerceAtMost((viewportHeight * 0.46f).coerceAtMost(420.dp))
+        val coverSize = (maxWidth - 40.dp)
+            .coerceAtMost((viewportHeight * 0.43f).coerceAtMost(390.dp))
             .coerceAtLeast(200.dp)
         val coverShape = RoundedCornerShape(24.dp)
 
-        // Clean square cover card; the page gradient carries the palette around it.
-        Box(
-            Modifier.padding(top = stageTopInset + 8.dp)
-                .size(coverSize)
-                .align(Alignment.TopCenter)
-                .graphicsLayer {
-                    scaleX = queueDepthScale
-                    scaleY = queueDepthScale
-                    alpha = queueDepthAlpha
-                }
-                .shadow(10.dp, coverShape, clip = false)
-                .clip(coverShape)
-                .pointerInput(Unit) {
-                    var artSettleJob: kotlinx.coroutines.Job? = null
-                    var artArmed = false
-                    val artVelocity = androidx.compose.ui.input.pointer.util.VelocityTracker()
-                    detectHorizontalDragGestures(
-                        onDragStart = {
-                            artArmed = false
-                            artSettleJob?.cancel()
-                            swipeCommit = null
-                            swipeActive = true
-                            val current = latestPlayback
-                            swipeStartEntryId = current.entryId
-                            val previousAllowed = previousChangesTrack(
-                                elapsedMsFromFraction(model.progress.value, current.track.seconds)
-                            )
-                            val nextIndex = swipeNeighborIndex(current.index, current.queue.size, true)
-                            val previousIndex = if (previousAllowed) {
-                                swipeNeighborIndex(current.index, current.queue.size, false)
-                            } else null
-                            dragNextNeighbor = nextIndex?.let(current.queue::getOrNull)
-                            dragNextNeighborId = nextIndex?.let { current.entryIds.getOrNull(it) }
-                            dragPreviousNeighbor = previousIndex?.let(current.queue::getOrNull)
-                            dragPreviousNeighborId = previousIndex?.let { current.entryIds.getOrNull(it) }
-                            artVelocity.resetTracking()
-                        },
-                        onDragEnd = {
-                            artArmed = false
-                            val delta = swipeOffset.value
-                            val vx = artVelocity.calculateVelocity().x
-                            val fastFlick = swipeFlingCrosses(vx, density.density)
-                            val wantsCommit = latestProgress.value >= .95f && (abs(delta) > swipeThresholdPx || fastFlick)
-                            val goNext = if (fastFlick) vx < 0f else delta < 0f
-                            val target = if (goNext) dragNextNeighbor else dragPreviousNeighbor
-                            val targetEntryId = if (goNext) dragNextNeighborId else dragPreviousNeighborId
-                            if (wantsCommit && target != null) {
-                                // A fling that never crossed the distance threshold still gets one commit tick.
-                                if (!artArmed) artHaptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                val before = swipeStartEntryId.ifEmpty { latestPlayback.entryId }
-                                artSettleJob = artScope.launch {
-                                    if (MotionSystem.reducedMotion()) {
-                                        if (goNext) model.next() else model.previous()
-                                        swipeOffset.snapTo(0f)
-                                    } else {
-                                        swipeCommit = SwipeCommit(target, goNext, targetEntryId)
-                                        swipeOffset.animateTo(if (goNext) -swipeExitPx else swipeExitPx, MotionSystem.tweenSpec(140))
-                                        if (goNext) model.next() else model.previous()
-                                        withTimeoutOrNull(600) {
-                                            snapshotFlow { latestPlayback.entryId }.first { it != before }
-                                        }
-                                        swipeOffset.snapTo(0f)
-                                        swipeCommit = null
-                                    }
-                                    dragNextNeighbor = null
-                                    dragPreviousNeighbor = null
-                                    dragNextNeighborId = null
-                                    dragPreviousNeighborId = null
-                                    swipeActive = false
-                                }
-                            } else {
-                                artSettleJob = artScope.launch {
-                                    swipeOffset.animateTo(0f, MotionSystem.spatialSpec())
-                                    dragNextNeighbor = null
-                                    dragPreviousNeighbor = null
-                                    dragNextNeighborId = null
-                                    dragPreviousNeighborId = null
-                                    swipeActive = false
-                                }
-                            }
-                        },
-                        onDragCancel = {
-                            artArmed = false
-                            artSettleJob = artScope.launch {
-                                swipeOffset.animateTo(0f, MotionSystem.spatialSpec())
-                                dragNextNeighbor = null
-                                dragPreviousNeighbor = null
-                                dragNextNeighborId = null
-                                dragPreviousNeighborId = null
-                                swipeActive = false
-                            }
-                        },
-                        onHorizontalDrag = { change, dragAmount ->
-                            if (latestProgress.value < .95f) return@detectHorizontalDragGestures
-                            change.consume()
-                            artVelocity.addPosition(change.uptimeMillis, change.position)
-                            val next = resistedSwipeOffset(
-                                swipeOffset.value, dragAmount, dragNextNeighbor != null,
-                                dragPreviousNeighbor != null, swipeTravelPx, swipeResistedMaxPx
-                            )
-                            val step = swipeThresholdStep(artArmed, next, swipeThresholdPx)
-                            artArmed = step.armed
-                            when (step.event) {
-                                SwipeThresholdEvent.Crossed -> artHaptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
-                                SwipeThresholdEvent.Reverted -> performSwipeDeactivateHaptic(artView, artHaptics)
-                                SwipeThresholdEvent.None -> Unit
-                            }
-                            artScope.launch { swipeOffset.snapTo(next) }
-                        }
-                    )
-                }
-                .then(modifier)
-                .onGloballyPositioned { coverBounds(it.boundsInRoot()) }
-        ) {
-            val peekNeighbor = visibleNeighbor
-            if (peekNeighbor != null) {
-                Box(
-                    Modifier.fillMaxSize()
-                        .then(chromeLayer)
-                        .graphicsLayer {
-                            val frame = swipeFrame()
-                            translationX = frame.neighborOffset
-                            alpha = if (frame.neighborVisible) 1f else 0f
-                        }
-                        .clearAndSetSemantics { }
-                ) {
-                    PlaybackArtwork(peekNeighbor.artwork, Modifier.fillMaxSize(), 0.dp, colors, peekNeighbor.record.artworkUrl)
-                }
-            }
-            Box(
-                Modifier.fillMaxSize()
-                    .graphicsLayer {
-                        val offset = swipeOffset.value
-                        val swipeFraction = (offset / swipeExitPx).coerceIn(-1f, 1f)
-                        translationX = offset
-                        alpha = if (reducedMotion) 1f else (1f - abs(swipeFraction) * .45f).coerceIn(.25f, 1f)
-                    }
-            ) {
-                if (!sharedArtwork) {
-                    Crossfade(
-                        track.artwork to track.record.artworkUrl,
-                        animationSpec = if (reducedMotion) snap() else tween(MotionSystem.color),
-                        label = "player-art"
-                    ) { (art, url) ->
-                        PlaybackArtwork(art, Modifier.fillMaxSize(), 0.dp, colors, url)
-                    }
-                }
-            }
-            // Top scrim for status bar and top overlay buttons contrast.
-            Box(
-                Modifier.fillMaxWidth()
-                    .fillMaxHeight(0.26f)
-                    .align(Alignment.TopCenter)
-                    .graphicsLayer { alpha = playerChromeAlpha(progress.value) }
-                    .background(
-                        Brush.verticalGradient(
-                            0f to Color.Black.copy(alpha = .44f),
-                            1f to Color.Transparent
-                        )
-                    )
-            )
-        }
-
-        // Foreground layout: top bar + bottom-anchored B-Player content stack.
+        // Foreground layout: top bar cleanly above the centered square cover, then controls below.
         Column(
             Modifier.fillMaxSize()
                 .graphicsLayer {
@@ -628,8 +466,7 @@ internal fun Player(
                     else Modifier.navigationBarsPadding()
                 )
         ) {
-            // Top overlay bar: frosted collapse on left, NOW PLAYING centered, options on right.
-            val topBorder = Color.White.copy(alpha = .14f)
+            // Top bar on the clean page backdrop: collapse on start, NOW PLAYING centered, options on end.
             Row(
                 Modifier.fillMaxWidth()
                     .then(modifier)
@@ -641,7 +478,7 @@ internal fun Player(
                     icon = Icons.Rounded.KeyboardArrowDown,
                     label = stringResource(R.string.collapse_player),
                     background = topCircleBg,
-                    tint = Color.White,
+                    tint = ink,
                     circleSize = 42.dp,
                     iconSize = 22.dp,
                     borderColor = topBorder,
@@ -650,7 +487,7 @@ internal fun Player(
                 Text(
                     stringResource(R.string.now_playing).uppercase(),
                     Modifier.weight(1f).padding(horizontal = 8.dp),
-                    color = Color.White.copy(alpha = .88f),
+                    color = colors.inkSecondary,
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontSize = 11.sp,
                         letterSpacing = 1.6.sp,
@@ -666,7 +503,7 @@ internal fun Player(
                             icon = Icons.Default.Search,
                             label = stringResource(R.string.podcast_excerpt_search),
                             background = topCircleBg,
-                            tint = Color.White,
+                            tint = ink,
                             circleSize = 42.dp,
                             iconSize = 20.dp,
                             borderColor = topBorder,
@@ -677,7 +514,7 @@ internal fun Player(
                         icon = Icons.Default.MoreVert,
                         label = stringResource(R.string.more_options),
                         background = topCircleBg,
-                        tint = Color.White,
+                        tint = ink,
                         circleSize = 42.dp,
                         iconSize = 20.dp,
                         borderColor = topBorder,
@@ -686,7 +523,152 @@ internal fun Player(
                 }
             }
 
-            // Pushes the B-Player metadata, progress, controls, and footer cleanly into the lower zone.
+            Spacer(Modifier.weight(1f))
+
+            // Clean square cover card positioned between the top bar and metadata stack.
+            Box(
+                Modifier.size(coverSize)
+                    .align(Alignment.CenterHorizontally)
+                    .shadow(12.dp, coverShape, clip = false)
+                    .clip(coverShape)
+                    .pointerInput(Unit) {
+                        var artSettleJob: kotlinx.coroutines.Job? = null
+                        var artArmed = false
+                        val artVelocity = androidx.compose.ui.input.pointer.util.VelocityTracker()
+                        detectHorizontalDragGestures(
+                            onDragStart = {
+                                artArmed = false
+                                artSettleJob?.cancel()
+                                swipeCommit = null
+                                swipeActive = true
+                                val current = latestPlayback
+                                swipeStartEntryId = current.entryId
+                                val previousAllowed = previousChangesTrack(
+                                    elapsedMsFromFraction(model.progress.value, current.track.seconds)
+                                )
+                                val nextIndex = swipeNeighborIndex(current.index, current.queue.size, true)
+                                val previousIndex = if (previousAllowed) {
+                                    swipeNeighborIndex(current.index, current.queue.size, false)
+                                } else null
+                                dragNextNeighbor = nextIndex?.let(current.queue::getOrNull)
+                                dragNextNeighborId = nextIndex?.let { current.entryIds.getOrNull(it) }
+                                dragPreviousNeighbor = previousIndex?.let(current.queue::getOrNull)
+                                dragPreviousNeighborId = previousIndex?.let { current.entryIds.getOrNull(it) }
+                                artVelocity.resetTracking()
+                            },
+                            onDragEnd = {
+                                artArmed = false
+                                val delta = swipeOffset.value
+                                val vx = artVelocity.calculateVelocity().x
+                                val fastFlick = swipeFlingCrosses(vx, density.density)
+                                val wantsCommit = latestProgress.value >= .95f && (abs(delta) > swipeThresholdPx || fastFlick)
+                                val goNext = if (fastFlick) vx < 0f else delta < 0f
+                                val target = if (goNext) dragNextNeighbor else dragPreviousNeighbor
+                                val targetEntryId = if (goNext) dragNextNeighborId else dragPreviousNeighborId
+                                if (wantsCommit && target != null) {
+                                    // A fling that never crossed the distance threshold still gets one commit tick.
+                                    if (!artArmed) artHaptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                    val before = swipeStartEntryId.ifEmpty { latestPlayback.entryId }
+                                    artSettleJob = artScope.launch {
+                                        if (MotionSystem.reducedMotion()) {
+                                            if (goNext) model.next() else model.previous()
+                                            swipeOffset.snapTo(0f)
+                                        } else {
+                                            swipeCommit = SwipeCommit(target, goNext, targetEntryId)
+                                            swipeOffset.animateTo(if (goNext) -swipeExitPx else swipeExitPx, MotionSystem.tweenSpec(140))
+                                            if (goNext) model.next() else model.previous()
+                                            withTimeoutOrNull(600) {
+                                                snapshotFlow { latestPlayback.entryId }.first { it != before }
+                                            }
+                                            swipeOffset.snapTo(0f)
+                                            swipeCommit = null
+                                        }
+                                        dragNextNeighbor = null
+                                        dragPreviousNeighbor = null
+                                        dragNextNeighborId = null
+                                        dragPreviousNeighborId = null
+                                        swipeActive = false
+                                    }
+                                } else {
+                                    artSettleJob = artScope.launch {
+                                        swipeOffset.animateTo(0f, MotionSystem.spatialSpec())
+                                        dragNextNeighbor = null
+                                        dragPreviousNeighbor = null
+                                        dragNextNeighborId = null
+                                        dragPreviousNeighborId = null
+                                        swipeActive = false
+                                    }
+                                }
+                            },
+                            onDragCancel = {
+                                artArmed = false
+                                artSettleJob = artScope.launch {
+                                    swipeOffset.animateTo(0f, MotionSystem.spatialSpec())
+                                    dragNextNeighbor = null
+                                    dragPreviousNeighbor = null
+                                    dragNextNeighborId = null
+                                    dragPreviousNeighborId = null
+                                    swipeActive = false
+                                }
+                            },
+                            onHorizontalDrag = { change, dragAmount ->
+                                if (latestProgress.value < .95f) return@detectHorizontalDragGestures
+                                change.consume()
+                                artVelocity.addPosition(change.uptimeMillis, change.position)
+                                val next = resistedSwipeOffset(
+                                    swipeOffset.value, dragAmount, dragNextNeighbor != null,
+                                    dragPreviousNeighbor != null, swipeTravelPx, swipeResistedMaxPx
+                                )
+                                val step = swipeThresholdStep(artArmed, next, swipeThresholdPx)
+                                artArmed = step.armed
+                                when (step.event) {
+                                    SwipeThresholdEvent.Crossed -> artHaptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+                                    SwipeThresholdEvent.Reverted -> performSwipeDeactivateHaptic(artView, artHaptics)
+                                    SwipeThresholdEvent.None -> Unit
+                                }
+                                artScope.launch { swipeOffset.snapTo(next) }
+                            }
+                        )
+                    }
+                    .then(modifier)
+                    .onGloballyPositioned { coverBounds(it.boundsInRoot()) }
+            ) {
+                val peekNeighbor = visibleNeighbor
+                if (peekNeighbor != null) {
+                    Box(
+                        Modifier.fillMaxSize()
+                            .then(chromeLayer)
+                            .graphicsLayer {
+                                val frame = swipeFrame()
+                                translationX = frame.neighborOffset
+                                alpha = if (frame.neighborVisible) 1f else 0f
+                            }
+                            .clearAndSetSemantics { }
+                    ) {
+                        PlaybackArtwork(peekNeighbor.artwork, Modifier.fillMaxSize(), 0.dp, colors, peekNeighbor.record.artworkUrl)
+                    }
+                }
+                Box(
+                    Modifier.fillMaxSize()
+                        .graphicsLayer {
+                            val offset = swipeOffset.value
+                            val swipeFraction = (offset / swipeExitPx).coerceIn(-1f, 1f)
+                            translationX = offset
+                            alpha = if (reducedMotion) 1f else (1f - abs(swipeFraction) * .45f).coerceIn(.25f, 1f)
+                        }
+                ) {
+                    if (!sharedArtwork) {
+                        Crossfade(
+                            track.artwork to track.record.artworkUrl,
+                            animationSpec = if (reducedMotion) snap() else tween(MotionSystem.color),
+                            label = "player-art"
+                        ) { (art, url) ->
+                            PlaybackArtwork(art, Modifier.fillMaxSize(), 0.dp, colors, url)
+                        }
+                    }
+                }
+            }
+
             Spacer(Modifier.weight(1f))
 
             Column(
@@ -714,26 +696,36 @@ internal fun Player(
                                 },
                                 label = "player-track-meta"
                             ) { (_, _, meta) ->
+                                val titleStyle = MaterialTheme.typography.headlineMedium.copy(
+                                    fontSize = 30.sp,
+                                    lineHeight = 33.sp,
+                                    letterSpacing = (-0.6).sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                val textMeasurer = rememberTextMeasurer()
                                 val animateTitle = MotionSystem.decorative(marqueeReady && !showQueue && !scrubbing)
                                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text(
-                                        meta.first,
-                                        color = ink,
-                                        style = MaterialTheme.typography.headlineMedium.copy(
-                                            fontSize = 30.sp,
-                                            lineHeight = 33.sp,
-                                            letterSpacing = (-0.6).sp,
-                                            fontWeight = FontWeight.Bold
-                                        ),
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.fillMaxWidth()
-                                            .horizontalEdgeFade(20.dp, 20.dp, enabled = animateTitle)
-                                            .then(
-                                                if (animateTitle) Modifier.basicMarquee(iterations = Int.MAX_VALUE) else Modifier
-                                            )
-                                    )
+                                    BoxWithConstraints(Modifier.fillMaxWidth()) {
+                                        val titleWidthPx = with(LocalDensity.current) { maxWidth.roundToPx() }
+                                        val measuredWidth = remember(meta.first, titleStyle, textMeasurer) {
+                                            textMeasurer.measure(meta.first, style = titleStyle, maxLines = 1, softWrap = false).size.width
+                                        }
+                                        val titleOverflows = measuredWidth > titleWidthPx
+                                        val scrollTitle = animateTitle && titleOverflows
+                                        Text(
+                                            meta.first,
+                                            color = ink,
+                                            style = titleStyle,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.fillMaxWidth()
+                                                .horizontalEdgeFade(18.dp, 18.dp, enabled = scrollTitle)
+                                                .then(
+                                                    if (scrollTitle) Modifier.basicMarquee(iterations = Int.MAX_VALUE) else Modifier
+                                                )
+                                        )
+                                    }
                                     Text(
                                         meta.second,
                                         color = ink.copy(alpha = .72f),

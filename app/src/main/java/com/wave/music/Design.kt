@@ -1208,7 +1208,6 @@ internal fun StudioSearchField(
     modifier: Modifier = Modifier,
     useOuterInsets: Boolean = true,
     backgroundColor: Color = Neutral.surfaceMid,
-    onPasteLink: (() -> Unit)? = null,
     onFocusChange: (Boolean) -> Unit = {}
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -1230,19 +1229,6 @@ internal fun StudioSearchField(
             if (value.isNotBlank()) {
                 Glyph(Icons.Default.Close, androidx.compose.ui.res.stringResource(R.string.clear_search), Neutral.ink) {
                     onValueChange("")
-                }
-            } else if (onPasteLink != null) {
-                val chipTones = LocalScreenTones.current
-                IconButton(
-                    onClick = onPasteLink,
-                    modifier = Modifier.size(48.dp).clip(CircleShape).background(chipTones.accentSoft)
-                ) {
-                    Icon(
-                        Icons.Default.Link,
-                        androidx.compose.ui.res.stringResource(R.string.paste_link),
-                        Modifier.size(20.dp),
-                        tint = chipTones.accentText
-                    )
                 }
             }
         },

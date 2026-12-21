@@ -1429,7 +1429,8 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                 sharedArtLayout
                                     .graphicsLayer {
                                         clip = true
-                                        shape = RoundedCornerShape(FloatingTokens.miniArtworkRadius * (1f - pState.value))
+                                        val radius = FloatingTokens.miniArtworkRadius + (24.dp - FloatingTokens.miniArtworkRadius) * pState.value
+                                        shape = RoundedCornerShape(radius)
                                     }
                                     .then(gesture)
                                     .testTag("player-shared-cover")
@@ -1442,22 +1443,6 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                 ) { (art, url) ->
                                     PlaybackArtwork(art, Modifier.fillMaxSize(), 0.dp, playerTones, url, decodePx = playerArtDecodePx)
                                 }
-                                // The player's fixed bottom melt is suspended while shared; the same
-                                // gradient travels in the art box and grows in from 0 to its full strength.
-                                Box(
-                                    Modifier.fillMaxWidth()
-                                        .fillMaxHeight(0.54f)
-                                        .align(Alignment.BottomCenter)
-                                        .graphicsLayer { alpha = pState.value }
-                                        .background(
-                                            Brush.verticalGradient(
-                                                0f to Color.Transparent,
-                                                0.42f to playerTones.surface.copy(alpha = .46f),
-                                                0.78f to playerTones.surface.copy(alpha = .92f),
-                                                1f to playerTones.surface
-                                            )
-                                        )
-                                )
                             }
                         }
                     }

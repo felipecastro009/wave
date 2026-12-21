@@ -2680,23 +2680,26 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                                         repeat(2 - row.size) { Spacer(Modifier.weight(1f)) }
                                     }
                                 }
-                                Spacer(Modifier.height(4.dp))
-                                Text(
-                                    stringResource(R.string.search_genres_title),
-                                    color = Neutral.ink,
-                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
-                                )
-                                androidx.compose.foundation.layout.FlowRow(
-                                    Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    realExploreCategories.forEach { genre ->
-                                        WaveChip(
-                                            label = genre.title,
-                                            selected = false,
-                                            onClick = { openGenre(genre) }
-                                        )
+                                val exploreGenres = realExploreCategories.drop(4)
+                                if (exploreGenres.isNotEmpty()) {
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        stringResource(R.string.search_genres_title),
+                                        color = Neutral.ink,
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+                                    )
+                                    androidx.compose.foundation.layout.FlowRow(
+                                        Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        exploreGenres.forEach { genre ->
+                                            WaveChip(
+                                                label = genre.title,
+                                                selected = false,
+                                                onClick = { openGenre(genre) }
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -2781,7 +2784,6 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                 modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp)
             )
             Spacer(Modifier.height(14.dp))
-            val searchContext = LocalContext.current
             Box(Modifier.padding(horizontal = 24.dp)) {
                 StudioSearchField(
                     value = input,
@@ -2794,18 +2796,6 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                     },
                     modifier = Modifier.testTag("campo-busca"),
                     useOuterInsets = false,
-                    onPasteLink = {
-                        // Privacy: read the clipboard only inside this explicit tap handler.
-                        val clipboard = searchContext.getSystemService(android.content.ClipboardManager::class.java)
-                        val pasted = clipboard?.primaryClip?.takeIf { it.itemCount > 0 }
-                            ?.getItemAt(0)?.coerceToText(searchContext)?.toString()?.trim().orEmpty()
-                        if (pasted.isNotBlank()) {
-                            input = pasted
-                            query = pasted
-                            model.rememberSearch(pasted)
-                            focusManager.clearFocus()
-                        }
-                    },
                     onFocusChange = { focus = it }
                 )
             }
