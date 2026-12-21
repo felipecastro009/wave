@@ -59,6 +59,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -436,12 +437,14 @@ internal fun Player(
     val ink = colors.ink
     val surface = colors.surface
     val pillBg = ink.copy(alpha = .12f)
-    val topCircleBg = Color.Black.copy(alpha = .28f)
+    val topCircleBg = Color.Black.copy(alpha = .32f)
 
     BoxWithConstraints(
         Modifier.fillMaxSize()
             .then(panelClip)
-            .background(if (sharedArtwork) Color.Transparent else surface)
+            .then(if (sharedArtwork) Modifier else Modifier.background(
+                Brush.verticalGradient(listOf(surface, lerp(surface, colors.accentSoft, .25f)))
+            ))
             .then(if (hideSemantics) Modifier.clearAndSetSemantics { hideFromAccessibility() } else Modifier)
     ) {
         val viewportHeight = maxHeight
@@ -452,12 +455,14 @@ internal fun Player(
             Modifier.fillMaxWidth()
                 .height(coverHeight)
                 .align(Alignment.TopCenter)
+                .padding(start = 12.dp, end = 12.dp, top = 8.dp)
                 .graphicsLayer {
                     scaleX = queueDepthScale
                     scaleY = queueDepthScale
                     alpha = queueDepthAlpha
                 }
-                .clipToBounds()
+                .shadow(10.dp, RoundedCornerShape(24.dp), clip = false)
+                .clip(RoundedCornerShape(24.dp))
                 .pointerInput(Unit) {
                     var artSettleJob: kotlinx.coroutines.Job? = null
                     var artArmed = false
@@ -640,34 +645,48 @@ internal fun Player(
                     else Modifier.navigationBarsPadding()
                 )
         ) {
-            // Top overlay bar: Close on left, More options (+ excerpt search for podcasts) on right.
-            // Always white glyphs on dark translucent scrim over the top edge of the artwork.
+            // Top overlay bar: frosted collapse on left, NOW PLAYING centered, options on right.
+            val topBorder = Color.White.copy(alpha = .14f)
             Row(
                 Modifier.fillMaxWidth()
                     .then(modifier)
                     .then(chromeLayer)
                     .padding(horizontal = 18.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 MisturaCircleButton(
                     icon = Icons.Rounded.KeyboardArrowDown,
                     label = stringResource(R.string.collapse_player),
                     background = topCircleBg,
                     tint = Color.White,
-                    circleSize = 44.dp,
+                    circleSize = 42.dp,
                     iconSize = 22.dp,
+                    borderColor = topBorder,
                     onClick = back
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    stringResource(R.string.now_playing).uppercase(),
+                    Modifier.weight(1f).padding(horizontal = 8.dp),
+                    color = Color.White.copy(alpha = .88f),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 11.sp,
+                        letterSpacing = 1.6.sp,
+                        fontWeight = FontWeight.SemiBold
+                    ),
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (track.isPodcast) {
                         MisturaCircleButton(
                             icon = Icons.Default.Search,
                             label = stringResource(R.string.podcast_excerpt_search),
                             background = topCircleBg,
                             tint = Color.White,
-                            circleSize = 44.dp,
+                            circleSize = 42.dp,
                             iconSize = 20.dp,
+                            borderColor = topBorder,
                             onClick = openEpisodeSearch
                         )
                     }
@@ -676,8 +695,9 @@ internal fun Player(
                         label = stringResource(R.string.more_options),
                         background = topCircleBg,
                         tint = Color.White,
-                        circleSize = 44.dp,
+                        circleSize = 42.dp,
                         iconSize = 20.dp,
+                        borderColor = topBorder,
                         onClick = { menu = true }
                     )
                 }
@@ -725,9 +745,11 @@ internal fun Player(
                                         maxLines = 1,
                                         softWrap = false,
                                         overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.fillMaxWidth().then(
-                                            if (animateTitle) Modifier.basicMarquee(iterations = Int.MAX_VALUE) else Modifier
-                                        )
+                                        modifier = Modifier.fillMaxWidth()
+                                            .horizontalEdgeFade(20.dp, 20.dp, enabled = animateTitle)
+                                            .then(
+                                                if (animateTitle) Modifier.basicMarquee(iterations = Int.MAX_VALUE) else Modifier
+                                            )
                                     )
                                     Text(
                                         meta.second,
@@ -791,7 +813,7 @@ internal fun Player(
                     val favorite = favoriteKey in saved
                     val favoriteInteraction = remember { MutableInteractionSource() }
                     val favoriteBg by animateColorAsState(
-                        targetValue = if (favorite) ink.copy(alpha = .22f) else pillBg,
+                        targetValue = colors.accentSoft,
                         animationSpec = if (reducedMotion) snap() else tween(180),
                         label = "player-like-bg"
                     )
@@ -815,7 +837,7 @@ internal fun Player(
                             if (favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                             null,
                             Modifier.size(22.dp),
-                            tint = ink
+                            tint = colors.accentText
                         )
                     }
                 }
@@ -831,6 +853,42 @@ internal fun Player(
                         motionVisible = playerMotionVisible && !showQueue,
                         onScrubbing = { scrubbing = it }
                     )
+                    if (playback.phase == PlaybackPhase.Failed) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(top = 10.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(stateErrorSoft)
+                                .border(1.dp, stateError.copy(alpha = .30f), RoundedCornerShape(16.dp))
+                                .padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(Icons.Default.Warning, null, Modifier.size(20.dp), stateError)
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    stringResource(R.string.state_unavailable),
+                                    color = stateError,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    stringResource(R.string.playback_interrupted),
+                                    color = colors.ink,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                            TextButton(
+                                onClick = { model.toggle() },
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                Text(
+                                    stringResource(R.string.retry),
+                                    color = stateError,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                    }
                     Spacer(Modifier.height(10.dp))
                     MisturaPlayerControls(
                         model = model,
@@ -845,148 +903,131 @@ internal fun Player(
 
                 Spacer(Modifier.height(18.dp))
 
-                // Footer: Lyrics (or AI Summary for podcasts) on left, "Tocando de" in center, Queue on right.
+                // Footer: three equal pills (Lyrics/Summary, Queue, Sound) with podcast speed/sleep above.
                 val playingFrom by model.playingFrom.collectAsStateWithLifecycle()
                 val source = playingFrom.takeUnless { track.isPodcast }
                 val playbackSpeed by model.playbackSpeed.collectAsStateWithLifecycle()
-                Row(
-                    Modifier.fillMaxWidth()
-                        .padding(bottom = 16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                Column(
+                    Modifier.fillMaxWidth().padding(bottom = 16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     if (track.isPodcast) {
-                        MisturaCircleButton(
-                            icon = StrokeIcons.Sparkle,
-                            label = stringResource(R.string.ai_podcast_summary),
-                            background = pillBg,
-                            tint = ink,
-                            circleSize = 48.dp,
-                            iconSize = 22.dp,
-                            onClick = openEpisodeSummary
-                        )
-                    } else {
-                        MisturaCircleButton(
-                            icon = Icons.Outlined.Lyrics,
-                            label = stringResource(R.string.lyrics),
-                            background = pillBg,
-                            tint = ink,
-                            circleSize = 48.dp,
-                            iconSize = 22.dp,
-                            onClick = { open("lyrics") }
-                        )
-                    }
-
-                    Box(
-                        Modifier.weight(1f).padding(horizontal = 12.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        when {
-                            track.isPodcast -> {
-                                val speeds = listOf(1f, 1.25f, 1.5f, 1.75f, 2f)
-                                val timerSteps = listOf<Int?>(null, 15, 30, 45, 60)
-                                val sleepSec by model.sleepTimerSeconds.collectAsStateWithLifecycle()
-                                val speedLabel = if (playbackSpeed % 1f == 0f) "${playbackSpeed.toInt()}x" else "${playbackSpeed}x"
-                                val speedActive = abs(playbackSpeed - 1f) > 0.05f
-                                val timerActive = sleepSec != null
-                                val timerMins = sleepSec?.let { (it + 59) / 60 }
-                                val timerDescription = stringResource(R.string.settings_sleep_timer)
-                                val speedInteraction = remember { MutableInteractionSource() }
-                                val timerInteraction = remember { MutableInteractionSource() }
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Box(
-                                        Modifier.size(width = 60.dp, height = 48.dp)
-                                            .tactilePress(speedInteraction, .94f)
-                                            .clip(CircleShape)
-                                            .background(if (speedActive) colors.accent else pillBg)
-                                            .clickable(interactionSource = speedInteraction, indication = ripple(), role = Role.Button) {
-                                                headerHaptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                                val idx = speeds.indexOfFirst { abs(it - playbackSpeed) < 0.05f }
-                                                model.setPlaybackSpeed(speeds[(idx + 1) % speeds.size])
-                                            },
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            speedLabel,
-                                            color = if (speedActive) readableOn(colors.accent) else ink,
-                                            style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-                                            fontWeight = FontWeight.SemiBold,
-                                            maxLines = 1
-                                        )
-                                    }
-                                    Box(
-                                        Modifier.size(width = 60.dp, height = 48.dp)
-                                            .tactilePress(timerInteraction, .94f)
-                                            .clip(CircleShape)
-                                            .background(if (timerActive) colors.accent else pillBg)
-                                            .clickable(interactionSource = timerInteraction, indication = ripple(), role = Role.Button) {
-                                                headerHaptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                                val curIdx = timerSteps.indexOfFirst { it == timerMins }.let { if (it < 0) 0 else it }
-                                                model.setSleepTimer(timerSteps[(curIdx + 1) % timerSteps.size])
-                                            }
-                                            .semantics { contentDescription = timerDescription },
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        if (timerMins != null) {
-                                            Text(
-                                                "${timerMins}m",
-                                                color = readableOn(colors.accent),
-                                                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-                                                fontWeight = FontWeight.SemiBold,
-                                                maxLines = 1
-                                            )
-                                        } else {
-                                            Icon(
-                                                Icons.Default.Bedtime,
-                                                null,
-                                                Modifier.size(20.dp),
-                                                tint = ink
-                                            )
-                                        }
-                                    }
-                                }
+                        val speeds = listOf(1f, 1.25f, 1.5f, 1.75f, 2f)
+                        val timerSteps = listOf<Int?>(null, 15, 30, 45, 60)
+                        val sleepSec by model.sleepTimerSeconds.collectAsStateWithLifecycle()
+                        val speedLabel = if (playbackSpeed % 1f == 0f) "${playbackSpeed.toInt()}x" else "${playbackSpeed}x"
+                        val speedActive = abs(playbackSpeed - 1f) > 0.05f
+                        val timerActive = sleepSec != null
+                        val timerMins = sleepSec?.let { (it + 59) / 60 }
+                        val timerDescription = stringResource(R.string.settings_sleep_timer)
+                        val speedInteraction = remember { MutableInteractionSource() }
+                        val timerInteraction = remember { MutableInteractionSource() }
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                Modifier.size(width = 60.dp, height = 48.dp)
+                                    .tactilePress(speedInteraction, .94f)
+                                    .clip(CircleShape)
+                                    .background(if (speedActive) colors.accent else colors.surfaceLow)
+                                    .border(1.dp, if (speedActive) colors.accent else colors.borderSubtle, CircleShape)
+                                    .clickable(interactionSource = speedInteraction, indication = ripple(), role = Role.Button) {
+                                        headerHaptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                        val idx = speeds.indexOfFirst { abs(it - playbackSpeed) < 0.05f }
+                                        model.setPlaybackSpeed(speeds[(idx + 1) % speeds.size])
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    speedLabel,
+                                    color = if (speedActive) colors.onAccent else colors.ink,
+                                    style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1
+                                )
                             }
-                            source != null -> {
-                                val route = source.route
-                                Row(
-                                    Modifier.heightIn(min = 48.dp)
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .then(if (route != null) Modifier.clickable(role = Role.Button) { open(route) } else Modifier)
-                                        .padding(horizontal = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.Center
-                                ) {
+                            Box(
+                                Modifier.size(width = 60.dp, height = 48.dp)
+                                    .tactilePress(timerInteraction, .94f)
+                                    .clip(CircleShape)
+                                    .background(if (timerActive) colors.accent else colors.surfaceLow)
+                                    .border(1.dp, if (timerActive) colors.accent else colors.borderSubtle, CircleShape)
+                                    .clickable(interactionSource = timerInteraction, indication = ripple(), role = Role.Button) {
+                                        headerHaptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                        val curIdx = timerSteps.indexOfFirst { it == timerMins }.let { if (it < 0) 0 else it }
+                                        model.setSleepTimer(timerSteps[(curIdx + 1) % timerSteps.size])
+                                    }
+                                    .semantics { contentDescription = timerDescription },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (timerMins != null) {
                                     Text(
-                                        stringResource(R.string.playing_from) + " ",
-                                        color = ink.copy(alpha = .60f),
-                                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                                        "${timerMins}m",
+                                        color = colors.onAccent,
+                                        style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                                        fontWeight = FontWeight.SemiBold,
                                         maxLines = 1
                                     )
-                                    Text(
-                                        source.label,
-                                        color = ink,
-                                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                                } else {
+                                    Icon(Icons.Default.Bedtime, null, Modifier.size(20.dp), tint = colors.ink)
                                 }
                             }
                         }
+                    } else if (source != null) {
+                        val route = source.route
+                        Row(
+                            Modifier.heightIn(min = 48.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .then(if (route != null) Modifier.clickable(role = Role.Button) { open(route) } else Modifier)
+                                .padding(horizontal = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Text(
+                                stringResource(R.string.playing_from) + " ",
+                                color = colors.inkSecondary,
+                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                                maxLines = 1
+                            )
+                            Text(
+                                source.label,
+                                color = colors.ink,
+                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
-
-                    MisturaCircleButton(
-                        icon = Icons.AutoMirrored.Outlined.QueueMusic,
-                        label = stringResource(R.string.queue),
-                        background = pillBg,
-                        tint = ink,
-                        circleSize = 48.dp,
-                        iconSize = 22.dp,
-                        onClick = { showQueue = true }
-                    )
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        PlayerFooterPill(
+                            icon = if (track.isPodcast) StrokeIcons.Sparkle else Icons.Outlined.Lyrics,
+                            label = stringResource(if (track.isPodcast) R.string.ai_podcast_summary else R.string.lyrics),
+                            active = true,
+                            colors = colors,
+                            onClick = { if (track.isPodcast) openEpisodeSummary() else open("lyrics") }
+                        )
+                        PlayerFooterPill(
+                            icon = Icons.AutoMirrored.Outlined.QueueMusic,
+                            label = stringResource(R.string.queue),
+                            active = false,
+                            colors = colors,
+                            onClick = { showQueue = true }
+                        )
+                        PlayerFooterPill(
+                            icon = Icons.Default.Tune,
+                            label = stringResource(R.string.player_sound_pill),
+                            active = false,
+                            colors = colors,
+                            onClick = { open("sound-transitions") }
+                        )
+                    }
                 }
             }
         }
@@ -1030,6 +1071,7 @@ private fun MisturaCircleButton(
     tint: Color,
     circleSize: Dp,
     iconSize: Dp,
+    borderColor: Color? = null,
     onClick: () -> Unit
 ) {
     val haptics = LocalHapticFeedback.current
@@ -1047,11 +1089,50 @@ private fun MisturaCircleButton(
         Box(
             Modifier.size(circleSize)
                 .clip(CircleShape)
-                .background(background),
+                .background(background)
+                .then(if (borderColor != null) Modifier.border(1.dp, borderColor, CircleShape) else Modifier),
             contentAlignment = Alignment.Center
         ) {
             Icon(icon, null, Modifier.size(iconSize), tint = tint)
         }
+    }
+}
+
+@Composable
+private fun RowScope.PlayerFooterPill(
+    icon: ImageVector,
+    label: String,
+    active: Boolean,
+    colors: Tones,
+    onClick: () -> Unit
+) {
+    val haptics = LocalHapticFeedback.current
+    val interaction = remember { MutableInteractionSource() }
+    val shape = CircleShape
+    Row(
+        Modifier.weight(1f).height(48.dp)
+            .tactilePress(interaction, .97f)
+            .clip(shape)
+            .background(if (active) colors.accentSoft else colors.surfaceLow)
+            .border(1.dp, if (active) colors.accent.copy(alpha = .25f) else colors.borderSubtle, shape)
+            .clickable(interactionSource = interaction, indication = ripple(), role = Role.Button) {
+                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                onClick()
+            }
+            .padding(horizontal = 8.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(icon, null, Modifier.size(18.dp), if (active) colors.accentText else colors.ink)
+        Spacer(Modifier.width(6.dp))
+        Text(
+            label,
+            color = if (active) colors.accentText else colors.ink,
+            style = MaterialTheme.typography.labelMedium.capFontScale().copy(fontFeatureSettings = null),
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
@@ -1074,13 +1155,7 @@ private fun MisturaPlayerControls(
     val prevLabel = stringResource(if (isPodcast) R.string.skip_back_10 else R.string.previous_track)
     val nextLabel = stringResource(if (isPodcast) R.string.skip_forward_30 else R.string.next_track)
     val toggleLabel = stringResource(playbackToggleLabelRes(playing, failed))
-    val playColors = Tones(
-        surface = colors.surface,
-        container = colors.container,
-        ink = colors.ink,
-        accent = colors.ink,
-        onAccent = colors.surface
-    )
+    val playColors = colors
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 18.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -1100,7 +1175,7 @@ private fun MisturaPlayerControls(
             Icon(prevIcon, null, Modifier.size(34.dp), tint = colors.ink)
         }
         Box(
-            Modifier.size(84.dp)
+            Modifier.size(80.dp)
                 .tactilePress(centerInteraction, .93f)
                 .clip(CircleShape)
                 .clickable(interactionSource = centerInteraction, indication = ripple(), role = Role.Button) {
@@ -1116,7 +1191,7 @@ private fun MisturaPlayerControls(
                 shape = CircleShape,
                 iconSize = 34.dp,
                 retry = failed,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.size(72.dp)
                     .onGloballyPositioned { primaryBounds?.invoke(it.boundsInRoot()) }
                     .graphicsLayer { alpha = if (sharedPrimary) 0f else 1f }
             )
@@ -1341,8 +1416,8 @@ internal fun ExpressiveProgress(
                 !audioSourceSettings.showQualityInfo -> null
                 else -> audioInfo?.label
             }
-            PlaybackTimeLabels(displayFraction, effectiveSeconds, colors.ink, colors.accent, qualityLabel)
-            if (feedback != null) {
+            PlaybackTimeLabels(displayFraction, effectiveSeconds, colors, qualityLabel)
+            if (feedback != null && playback.phase != PlaybackPhase.Failed) {
                 Text(
                     stringResource(feedback),
                     modifier = Modifier.fillMaxWidth().padding(top = 6.dp)
@@ -1391,48 +1466,52 @@ private class WaveSamples {
 private fun PlaybackTimeLabels(
     fraction: State<Float>,
     seconds: Int,
-    tint: Color,
-    accent: Color = tint,
+    colors: Tones,
     qualityLabel: String? = null
 ) {
     val position by remember(seconds, fraction) { derivedStateOf { (seconds * fraction.value).toInt() } }
     val monoStyle = MaterialTheme.typography.labelMedium.copy(
-        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
         fontFeatureSettings = "tnum"
     )
-    Row(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+    Box(
+        Modifier.fillMaxWidth().heightIn(min = 28.dp),
+        contentAlignment = Alignment.Center
     ) {
-        Text(if (seconds > 0) formatTime(position) else "—", color = tint.copy(alpha = .82f), style = monoStyle)
+        Text(
+            if (seconds > 0) formatTime(position) else "—",
+            Modifier.align(Alignment.CenterStart),
+            color = colors.ink.copy(alpha = .82f),
+            style = monoStyle
+        )
         if (!qualityLabel.isNullOrBlank()) {
-            val isOffline = qualityLabel.startsWith("OFFLINE")
-            val pillFill = if (isOffline) accent.copy(alpha = .16f) else tint.copy(alpha = .09f)
-            val pillBorder = if (isOffline) accent.copy(alpha = .32f) else tint.copy(alpha = .14f)
             Box(
-                Modifier.clip(RoundedCornerShape(RadiusTokens.pill))
-                    .background(pillFill)
-                    .border(0.75.dp, pillBorder, RoundedCornerShape(RadiusTokens.pill))
-                    .padding(horizontal = 9.dp, vertical = 2.dp),
+                Modifier.align(Alignment.Center)
+                    .clip(RoundedCornerShape(RadiusTokens.pill))
+                    .background(colors.surfaceMid)
+                    .border(1.dp, colors.borderSubtle, RoundedCornerShape(RadiusTokens.pill))
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     qualityLabel,
-                    color = if (isOffline) accent else tint.copy(alpha = .86f),
+                    color = colors.inkSecondary,
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
                         fontFeatureSettings = "tnum",
-                        fontSize = 10.sp,
+                        fontSize = 11.sp,
                         letterSpacing = 0.8.sp,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.Bold
                     ),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
         }
-        Text(if (seconds > 0) "−${formatTime(seconds - position)}" else "–:––", color = tint.copy(alpha = .82f), style = monoStyle)
+        Text(
+            if (seconds > 0) "−${formatTime(seconds - position)}" else "–:––",
+            Modifier.align(Alignment.CenterEnd),
+            color = colors.ink.copy(alpha = .82f),
+            style = monoStyle
+        )
     }
 }
 
@@ -1489,6 +1568,8 @@ internal fun QueueScreen(model: MusicModel, playback: Playback, back: () -> Unit
     val similarScope = rememberCoroutineScope()
     val latestPlayback by rememberUpdatedState(playback)
     var confirmClear by rememberSaveable { mutableStateOf(false) }
+    var showSaveQueue by remember { mutableStateOf(false) }
+    var queuePlaylistName by remember { mutableStateOf("") }
     val ink = currentColors.ink
     val mutedInk = ink.copy(alpha = .65f)
     val queueTitleLines = titleLinesForFontScale(androidx.compose.ui.platform.LocalDensity.current.fontScale)
@@ -1531,6 +1612,41 @@ internal fun QueueScreen(model: MusicModel, playback: Playback, back: () -> Unit
             }
         }
     }
+    if (showSaveQueue) AlertDialog(
+        onDismissRequest = { showSaveQueue = false },
+        containerColor = currentColors.container,
+        titleContentColor = ink,
+        textContentColor = ink,
+        title = { Text(stringResource(R.string.queue_save_playlist_title), fontWeight = FontWeight.SemiBold) },
+        text = {
+            OutlinedTextField(
+                value = queuePlaylistName,
+                onValueChange = { queuePlaylistName = it },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(stringResource(R.string.new_playlist_name)) }
+            )
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    if (queuePlaylistName.isNotBlank() && playback.queue.isNotEmpty()) {
+                        model.createPlaylist(queuePlaylistName, playback.queue)
+                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                        queuePlaylistName = ""
+                        showSaveQueue = false
+                    }
+                },
+                enabled = queuePlaylistName.isNotBlank() && playback.queue.isNotEmpty(),
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) { Text(stringResource(R.string.create_playlist), color = currentColors.accent) }
+        },
+        dismissButton = {
+            TextButton(onClick = { showSaveQueue = false }, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.cancel), color = mutedInk)
+            }
+        }
+    )
     Column(Modifier.fillMaxSize().background(queueBg)) {
         // Mistura Queue header: "A seguir" (24sp Bold) on left, Clear + Close circular buttons on right.
         Row(
@@ -1540,7 +1656,7 @@ internal fun QueueScreen(model: MusicModel, playback: Playback, back: () -> Unit
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                stringResource(R.string.up_next_count, upcoming.size).substringBefore(" ("),
+                stringResource(R.string.queue_up_next_title),
                 color = ink,
                 style = MaterialTheme.typography.headlineSmall.copy(
                     fontSize = 24.sp,
@@ -1552,6 +1668,19 @@ internal fun QueueScreen(model: MusicModel, playback: Playback, back: () -> Unit
                 modifier = Modifier.weight(1f)
             )
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                MisturaCircleButton(
+                    icon = Icons.AutoMirrored.Filled.PlaylistAdd,
+                    label = stringResource(R.string.queue_save_playlist),
+                    background = currentColors.surfaceLow,
+                    tint = currentColors.ink,
+                    circleSize = 42.dp,
+                    iconSize = 20.dp,
+                    borderColor = currentColors.borderSubtle,
+                    onClick = {
+                        queuePlaylistName = ""
+                        showSaveQueue = true
+                    }
+                )
                 if (showClearQueueAction(tab, upcoming.isNotEmpty())) {
                     MisturaCircleButton(
                         icon = Icons.Default.PlaylistRemove,
@@ -1832,7 +1961,8 @@ internal fun QueueScreen(model: MusicModel, playback: Playback, back: () -> Unit
             Modifier.fillMaxWidth()
                 .padding(horizontal = 24.dp, vertical = 14.dp)
                 .clip(CircleShape)
-                .background(pillBg)
+                .background(currentColors.surfaceLow)
+                .border(1.dp, currentColors.borderSubtle, CircleShape)
                 .padding(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -1850,7 +1980,7 @@ internal fun QueueScreen(model: MusicModel, playback: Playback, back: () -> Unit
                 model.shuffle()
                 haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
             }
-            Box(Modifier.width(1.dp).height(20.dp).background(ink.copy(alpha = .14f)))
+            Box(Modifier.width(1.dp).height(20.dp).background(currentColors.borderSubtle))
             QueueToggle(
                 if (playback.repeat == RepeatMode.One) Icons.Default.RepeatOne else Icons.Default.Repeat,
                 repeatLabel,
@@ -1869,33 +1999,35 @@ private fun QueueDestinations(labels: List<String>, tab: String, colors: Tones, 
     BoxWithConstraints(
         Modifier.padding(horizontal = 24.dp).fillMaxWidth()
             .clip(CircleShape)
-            .background(colors.ink.copy(alpha = .09f))
+            .background(colors.surfaceLow)
+            .border(1.dp, colors.borderSubtle, CircleShape)
             .padding(4.dp)
             .selectableGroup()
     ) {
         val width = maxWidth / labels.size
         val selected = labels.indexOf(tab)
         val offset by animateDpAsState(width * selected, MotionSystem.spatialSpec(), label = "destino da fila")
-        val fill = colors.ink.copy(alpha = .16f)
         Box(Modifier.matchParentSize()) {
             Box(
                 Modifier.offset { IntOffset(offset.roundToPx(), 0) }
                     .width(width)
                     .fillMaxHeight()
-                    .background(fill, CircleShape)
+                    .padding(horizontal = 2.dp)
+                    .clip(CircleShape)
+                    .background(colors.accentSoft)
             )
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             labels.forEach { label ->
                 Box(
-                    Modifier.weight(1f).heightIn(min = 44.dp).clip(CircleShape)
+                    Modifier.weight(1f).heightIn(min = 48.dp).clip(CircleShape)
                         .selectable(label == tab, role = Role.Tab, onClick = { onSelect(label) })
                         .padding(horizontal = 4.dp, vertical = 4.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         label,
-                        color = if (label == tab) colors.ink else colors.ink.copy(alpha = .62f),
+                        color = if (label == tab) colors.accentText else colors.inkSecondary,
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = if (label == tab) FontWeight.SemiBold else FontWeight.Medium,
                         maxLines = 1,
@@ -1915,18 +2047,13 @@ private fun QueueNowPlaying(model: MusicModel, playback: Playback, colors: Tones
     val queueTitleLines = titleLinesForFontScale(androidx.compose.ui.platform.LocalDensity.current.fontScale)
     val toggleInteraction = remember { MutableInteractionSource() }
     val toggleLabel = stringResource(playbackToggleLabelRes(playback.playing, playback.phase == PlaybackPhase.Failed))
-    val playColors = Tones(
-        surface = colors.surface,
-        container = colors.container,
-        ink = colors.ink,
-        accent = colors.ink,
-        onAccent = colors.surface
-    )
+    val cardShape = RoundedCornerShape(18.dp)
     Row(
         Modifier.fillMaxWidth()
             .padding(horizontal = 24.dp, vertical = 4.dp)
-            .clip(RoundedCornerShape(18.dp))
-            .background(colors.ink.copy(alpha = .09f))
+            .clip(cardShape)
+            .background(colors.accentSoft)
+            .border(1.dp, colors.accent.copy(alpha = .30f), cardShape)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -1942,12 +2069,13 @@ private fun QueueNowPlaying(model: MusicModel, playback: Playback, colors: Tones
             )
             Text(
                 displayArtist(track),
-                color = colors.ink.copy(alpha = .65f),
+                color = colors.inkSecondary,
                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         }
+        Equalizer(playback.playing, colors.accent)
         Box(
             Modifier.size(48.dp)
                 .tactilePress(toggleInteraction, .92f)
@@ -1961,7 +2089,7 @@ private fun QueueNowPlaying(model: MusicModel, playback: Playback, colors: Tones
         ) {
             PlaybackFace(
                 playing = playback.playing,
-                colors = playColors,
+                colors = colors,
                 shape = CircleShape,
                 iconSize = 20.dp,
                 modifier = Modifier.size(42.dp)
@@ -1974,9 +2102,8 @@ private fun QueueNowPlaying(model: MusicModel, playback: Playback, colors: Tones
 private fun RowScope.QueueToggle(icon: ImageVector, label: String, active: Boolean, colors: Tones, onClick: () -> Unit) {
     val fillSpec: androidx.compose.animation.core.AnimationSpec<Color> =
         if (MotionSystem.reducedMotion()) snap() else tween(MotionSystem.state)
-    val fill by animateColorAsState(if (active) colors.ink.copy(alpha = .18f) else Color.Transparent,
-        fillSpec, label = "estado da fila")
-    val tint = if (active) colors.ink else colors.ink.copy(alpha = .70f)
+    val fill by animateColorAsState(if (active) colors.accent else colors.surfaceMid, fillSpec, label = "estado da fila")
+    val tint = if (active) colors.onAccent else colors.inkSecondary
     Row(
         Modifier.weight(1f).heightIn(min = 48.dp).padding(horizontal = 2.dp)
             .clip(CircleShape).background(fill)
@@ -2429,6 +2556,12 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
         derivedStateOf { activeLyricLine(lines, interpolatedMs.value) }
     }
     var sync by rememberSaveable(playback.track.id) { mutableStateOf(true) }
+    var seekFlashIndex by remember(track.id) { mutableStateOf<Int?>(null) }
+    LaunchedEffect(seekFlashIndex) {
+        val flash = seekFlashIndex ?: return@LaunchedEffect
+        kotlinx.coroutines.delay(420)
+        if (seekFlashIndex == flash) seekFlashIndex = null
+    }
     val geminiConfigured by model.geminiConfigured.collectAsStateWithLifecycle()
     val aiScope = rememberCoroutineScope()
     var showTranslation by remember(playback.track.id) { mutableStateOf(false) }
@@ -2587,7 +2720,7 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
         } else if (lyrics is Lyrics.Plain) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 LazyColumn(
-                    Modifier.fillMaxSize().verticalEdgeFade(topFade = 20.dp, bottomFade = 28.dp),
+                    Modifier.fillMaxSize().verticalEdgeFade(topFade = 48.dp, bottomFade = 56.dp),
                     contentPadding = PaddingValues(horizontal = 24.dp, vertical = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
@@ -2630,7 +2763,7 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
         } else BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val readingSpace = (maxHeight * .22f).coerceIn(28.dp, 136.dp)
             val offset = with(LocalDensity.current) { readingSpace.roundToPx() }
-            val lyricBackgrounds = remember(colors) { listOf(colors.container, colors.surface) }
+            val lyricBackgrounds = remember(colors) { listOf(colors.container, colors.surface, colors.accentSoft) }
             val karaokeDimAlpha = remember(colors) {
                 contrastSafeAlpha(colors.ink, lyricBackgrounds, AaContrast, .42f)
             }
@@ -2642,7 +2775,7 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
             }
             LazyColumn(
                 Modifier.fillMaxSize()
-                    .verticalEdgeFade(topFade = 24.dp, bottomFade = 36.dp)
+                    .verticalEdgeFade(topFade = 48.dp, bottomFade = 56.dp)
                     .scrollAwareContinuity(list, lowerControls = 8.dp),
                 state = list,
                 contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = readingSpace, bottom = readingSpace * 1.6f),
@@ -2651,6 +2784,8 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
                 itemsIndexed(lines, key = { index, line -> "${track.id}-$index-${line.atMs}" }) { index, line ->
                     val delta = index - active
                     val current = delta == 0
+                    val flash = seekFlashIndex == index
+                    val highlighted = current || flash
                     val floor = when {
                         current -> 1f
                         abs(delta) == 1 -> .72f
@@ -2664,10 +2799,17 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
                         label = "verso-opacidade"
                     )
                     val lineWeight = when {
-                        current -> FontWeight.ExtraBold
+                        current -> FontWeight.Bold
                         abs(delta) == 1 -> FontWeight.SemiBold
                         else -> FontWeight.Medium
                     }
+                    val verseSize = if (current) 25.sp else 24.sp
+                    val verseLineHeight = if (current) 31.sp else 30.sp
+                    val activeFill by animateColorAsState(
+                        targetValue = if (highlighted) colors.accentSoft.copy(alpha = if (current) 1f else .55f) else Color.Transparent,
+                        animationSpec = if (reducedMotion) snap() else tween(MotionSystem.state),
+                        label = "verso-realce"
+                    )
                     val translated = if (showTranslation) translatedLines?.getOrNull(index)?.takeIf(String::isNotBlank) else null
                     val richLine = richLyricLines.getOrNull(index)
                     val romanized = richLine?.romanized
@@ -2675,10 +2817,13 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
                     Column(
                         Modifier.fillMaxWidth()
                             .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(activeFill)
                             .combinedClickable(
                                 onClickLabel = stringResource(R.string.seek_to_verse), role = Role.Button,
                                 onClick = {
                                     haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                    seekFlashIndex = index
                                     model.seek(line.atMs / durationMs.toFloat())
                                     sync = true
                                 },
@@ -2694,7 +2839,7 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
                                 }
                             )
                             .semantics { selected = current }
-                            .padding(vertical = 2.dp),
+                            .padding(horizontal = if (highlighted) 14.dp else 0.dp, vertical = if (highlighted) 12.dp else 2.dp),
                         verticalArrangement = Arrangement.Center
                     ) {
                         val wordAnnotated = if (current && richLine != null && richLine.words.isNotEmpty()) {
@@ -2719,9 +2864,9 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
                                 wordAnnotated,
                                 style = MaterialTheme.typography.headlineMedium.copy(
                                     fontWeight = lineWeight,
-                                    fontSize = 32.sp,
-                                    lineHeight = 37.sp,
-                                    letterSpacing = (-0.6).sp
+                                    fontSize = verseSize,
+                                    lineHeight = verseLineHeight,
+                                    letterSpacing = (-0.4).sp
                                 )
                             )
                         } else {
@@ -2730,9 +2875,9 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
                                 color = colors.ink.copy(alpha = verseAlpha),
                                 style = MaterialTheme.typography.headlineMedium.copy(
                                     fontWeight = lineWeight,
-                                    fontSize = 32.sp,
-                                    lineHeight = 37.sp,
-                                    letterSpacing = (-0.6).sp
+                                    fontSize = verseSize,
+                                    lineHeight = verseLineHeight,
+                                    letterSpacing = (-0.4).sp
                                 )
                             )
                         }
@@ -2812,13 +2957,7 @@ private fun MisturaCompactControls(
     val prevLabel = stringResource(if (isPodcast) R.string.skip_back_10 else R.string.previous_track)
     val nextLabel = stringResource(if (isPodcast) R.string.skip_forward_30 else R.string.next_track)
     val toggleLabel = stringResource(playbackToggleLabelRes(playing, failed))
-    val playColors = Tones(
-        surface = colors.surface,
-        container = colors.container,
-        ink = colors.ink,
-        accent = colors.ink,
-        onAccent = colors.surface
-    )
+    val playColors = colors
     Row(
         horizontalArrangement = Arrangement.spacedBy(36.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically

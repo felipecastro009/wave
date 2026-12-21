@@ -176,6 +176,7 @@ internal data class Tones(
     val accentSoft: Color = lerp(container, accent, 0.16f),
     val accentText: Color = accentText(accent, lerp(container, accent, 0.16f), ink)
 ) {
+    val surfaceLow get() = container
     val selected get() = lerp(container, accent, .17f)
     val elevated get() = lerp(container, ink, .055f)
     val highlight get() = lerp(container, accent, .075f)

@@ -2099,11 +2099,12 @@ class MusicModel @JvmOverloads constructor(
         }
     }
 
-    fun createPlaylist(name: String, track: Track) {
-        if (name.isBlank()) return
+    fun createPlaylist(name: String, track: Track) = createPlaylist(name, listOf(track))
+
+    fun createPlaylist(name: String, tracks: List<Track>) {
+        if (name.isBlank() || tracks.isEmpty()) return
         viewModelScope.launch {
-            val id = library.insertPlaylist(LocalPlaylist(name = name.trim()))
-            library.addEntry(LocalPlaylistEntry(playlistId = id, snapshot = track.librarySnapshot()))
+            val id = library.createPlaylistWithTracks(name.trim(), tracks.map { it.librarySnapshot() })
             if (_syncAutoEnabled.value && ytmSession?.signedIn?.value == true) {
                 syncController.ensureLocalPlaylistLinked(id)
             }
