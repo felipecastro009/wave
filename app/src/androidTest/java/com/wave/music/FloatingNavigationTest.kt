@@ -140,6 +140,47 @@ class FloatingNavigationTest {
         }
     }
 
+    @Test fun iconsSettleWithoutReversingInEitherDirection() {
+        val selected = mutableIntStateOf(1)
+        val rtl = mutableStateOf(false)
+        compose.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides
+                if (rtl.value) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+                WaveTheme { FloatingNavigation(selected.intValue, Neutral) { selected.intValue = it } }
+            }
+        }
+        waitForNavigation()
+        fun positions() = (0..2).map {
+            compose.onNodeWithTag("nav-icon-$it", true).fetchSemanticsNode().boundsInRoot.center.x
+        }
+        for (reverse in listOf(false, true)) {
+            compose.runOnIdle { rtl.value = reverse }
+            compose.waitForIdle()
+            compose.mainClock.autoAdvance = false
+            try {
+                for (target in listOf(2, 0, 1)) {
+                    val frames = mutableListOf(positions())
+                    compose.runOnUiThread { selected.intValue = target }
+                    repeat(22) {
+                        compose.mainClock.advanceTimeByFrame()
+                        frames.add(positions())
+                    }
+                    assertTrue("transition did not run", (0..2).any { i ->
+                        kotlin.math.abs(frames.first()[i] - frames.last()[i]) > 10f
+                    })
+                    for (index in 0..2) {
+                        val path = frames.map { it[index] }
+                        val distance = kotlin.math.abs(path.last() - path.first())
+                        val travel = path.zipWithNext().sumOf { (a, b) -> kotlin.math.abs(a - b).toDouble() }
+                        assertTrue("rtl=$reverse target=$target icon=$index path=$path", travel <= distance + 3)
+                    }
+                }
+            } finally {
+                compose.mainClock.autoAdvance = true
+            }
+        }
+    }
+
     private fun assertNavigationWidth(fontScale: Float) {
         compose.setContent {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
