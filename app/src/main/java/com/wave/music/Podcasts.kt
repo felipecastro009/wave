@@ -349,7 +349,7 @@ internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String
             contentPadding = edge.padding(bottom = edge.bottom + 24.dp)
         ) {
             item("podcasts-header") {
-                Column(Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
                         stringResource(R.string.nav_podcasts),
                         color = Neutral.ink,
@@ -374,7 +374,7 @@ internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String
 
             if (query.trim().length >= 2) {
                 item("podcasts-search-title") {
-                    PodcastEditorialHeading(stringResource(R.string.podcasts_results), top = 8)
+                    PodcastEditorialHeading(stringResource(R.string.podcasts_results))
                 }
                 if (searchLoading && searchResults.isEmpty()) {
                     item("podcasts-search-shimmer") { MisturaPodcastGridShimmer() }
@@ -418,12 +418,11 @@ internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String
                 val editorialShow = if (editorialTrack == null && !offline) featuredShows.firstOrNull() else null
                 val moreInProgress = visibleProgress.count { it.id != leadResume?.trackId }
 
-                // 01 Continuar ouvindo
+                // Continuar ouvindo
                 if (leadResumeTrack != null && leadResume != null) {
                     item("podcasts-continue-title") {
                         PodcastEditorialHeading(
                             stringResource(R.string.podcasts_continue),
-                            index = "01",
                             trailing = moreInProgress.takeIf { it > 0 }?.let {
                                 stringResource(R.string.podcasts_more_in_progress, it)
                             }
@@ -439,18 +438,20 @@ internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String
                 } else if (editorialTrack != null) {
                     // No resume progress yet: keep the spotlight episode at the top without inventing a resume.
                     item("podcasts-editorial-lead") {
-                        PodcastEditorialLead(
-                            editorialTrack, null,
-                            onPlay = { playEpisode(editorialTrack) },
-                            onDetails = { openEpisode(editorialTrack) }
-                        )
+                        Column(Modifier.padding(top = 12.dp)) {
+                            PodcastEditorialLead(
+                                editorialTrack, null,
+                                onPlay = { playEpisode(editorialTrack) },
+                                onDetails = { openEpisode(editorialTrack) }
+                            )
+                        }
                     }
                 }
 
-                // 02 Seus programas — navigation first, never buried below the episode feed.
+                // Seus programas — navigation first, never buried below the episode feed.
                 if (myShows.isNotEmpty()) {
                     item("podcasts-my-shows-title") {
-                        PodcastEditorialHeading(stringResource(R.string.podcasts_my_shows), index = "02")
+                        PodcastEditorialHeading(stringResource(R.string.podcasts_my_shows))
                     }
                     item("podcasts-my-shows-row") {
                         LazyRow(
@@ -466,12 +467,12 @@ internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String
                     }
                 }
 
-                // 03 Descobrir — editorial discovery grid (2 columns keeps 175% readable).
+                // Descobrir — editorial discovery grid (2 columns keeps 175% readable).
                 val showFeaturedPlaceholder = loading && feed.shelves.isEmpty() && !offline
                 val discoveryGrid = featuredShows.filterNot { it.id == editorialShow?.id }
                 if (!offline && (showFeaturedPlaceholder || discoveryGrid.isNotEmpty() || editorialShow != null || extraShowShelves.isNotEmpty())) {
                     item("podcasts-featured-title") {
-                        PodcastEditorialHeading(stringResource(R.string.podcasts_discover), index = "03")
+                        PodcastEditorialHeading(stringResource(R.string.podcasts_discover))
                     }
                     if (editorialShow != null) {
                         item("podcasts-editorial-show") {
@@ -522,7 +523,7 @@ internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String
                     }
                 }
 
-                // 04 Novos episódios — filters and episode feed last.
+                // Novos episódios — filters and episode feed last.
                 val filters = buildList {
                     add(0 to R.string.filter_all)
                     if (visibleProgress.isNotEmpty()) add(1 to R.string.podcasts_filter_in_progress)
@@ -548,8 +549,7 @@ internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String
                                 selectedFilter == 2 || offline -> R.string.downloads
                                 selectedFilter == 3 -> R.string.following
                                 else -> R.string.podcasts_new_episodes
-                            }),
-                            index = "04"
+                            })
                         )
                     }
                     if (filters.size > 1) {
@@ -611,22 +611,12 @@ internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String
 }
 
 @Composable
-internal fun MisturaSectionTitle(index: String, title: String, accent: Color = LocalScreenAccent.current) {
+internal fun MisturaSectionTitle(title: String, accent: Color = LocalScreenAccent.current) {
     Row(
         Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 8.dp),
         verticalAlignment = Alignment.Bottom,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Text(
-            index,
-            color = accent,
-            style = MaterialTheme.typography.labelLarge.copy(
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                fontFeatureSettings = "tnum"
-            ),
-            modifier = Modifier.padding(bottom = 2.dp)
-        )
         Text(
             title,
             color = Neutral.ink,

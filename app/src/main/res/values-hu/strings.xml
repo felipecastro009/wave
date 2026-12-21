@@ -216,10 +216,10 @@
     <string name="onboarding_feat_home_desc">Rendezd át vagy rejtsd el a szekciókat, és tartsd a kedvenc rádióidat pontosan ott, ahol hagytad őket.</string>
     <string name="onboarding_feat_podcasts_title">Podcastok, élő várólista &amp; helyi lejátszási listák</string>
     <string name="onboarding_feat_podcasts_desc">Folytasd az epizódokat onnan, ahol megállítottad, állítsd be a lejátszási sebességet, és rendszerezd a könyvtárad.</string>
-    <string name="onboarding_eyebrow_setup">02 · ELSŐ BEÁLLÍTÁS</string>
+    <string name="onboarding_eyebrow_setup">ELSŐ BEÁLLÍTÁS</string>
     <string name="onboarding_setup_title">Alakítsd a saját ízlésedre.</string>
     <string name="onboarding_setup_body">Válaszd ki a vizuális megjelenést és a nyelvet. Ezeket bármikor módosíthatod a Beállításokban.</string>
-    <string name="onboarding_eyebrow_account">03 · YOUTUBE MUSIC-FIÓK</string>
+    <string name="onboarding_eyebrow_account">YOUTUBE MUSIC-FIÓK</string>
     <string name="onboarding_account_title">Kapcsold össze Google-fiókodat.</string>
     <string name="onboarding_account_body">Jelentkezz be a YouTube Music lejátszási listáid, kedvelt dalaid, hallgatási előzményeid, rádióid és követett podcastjaid szinkronizálásához. Teljesen opcionális — fiók nélkül is böngészhetsz.</string>
     <string name="onboarding_connect_google">Google-fiók összekapcsolása</string>

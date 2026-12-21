@@ -174,7 +174,6 @@ private fun SettingsNavigationRow(
 @Composable
 internal fun PlaybackSettingsCard(
     model: MusicModel,
-    index: String,
     openAudioSources: () -> Unit,
     openSoundTransitions: () -> Unit
 ) {
@@ -227,7 +226,7 @@ internal fun PlaybackSettingsCard(
         }.joinToString(" · ")
     }
 
-    SettingsSection(stringResource(R.string.settings_playback_audio), index = index) {
+    SettingsSection(stringResource(R.string.settings_playback_audio)) {
         Column {
             SettingsNavigationRow(
                 icon = Icons.Default.Tune,
@@ -349,7 +348,7 @@ private fun SleepTimerDialog(seconds: Int?, onSelect: (Int?) -> Unit, onDismiss:
 }
 
 @Composable
-internal fun StorageSettingsCard(model: MusicModel, index: String, openLocalFiles: () -> Unit) {
+internal fun StorageSettingsCard(model: MusicModel, openLocalFiles: () -> Unit) {
     val offlineOnly by model.offlineOnlyMode.collectAsStateWithLifecycle()
     val downloaded by model.downloaded.collectAsStateWithLifecycle()
     val offlineBytes by model.offlineBytes.collectAsStateWithLifecycle()
@@ -368,7 +367,7 @@ internal fun StorageSettingsCard(model: MusicModel, index: String, openLocalFile
     }
     val switchColors = settingsSwitchColors()
 
-    SettingsSection(stringResource(R.string.settings_downloads_storage), index = index) {
+    SettingsSection(stringResource(R.string.settings_downloads_storage)) {
         Column {
             SettingsNavigationRow(
                 icon = Icons.Default.Folder,
@@ -492,7 +491,7 @@ internal fun SoundTransitionsScreen(model: MusicModel, back: () -> Unit) {
         ) {
             if (BuildConfig.RC_PRIVATE) item("rc-private-lab") {
                 val labStatus by model.rcLabStatus.collectAsStateWithLifecycle()
-                SettingsSection(stringResource(R.string.rc_lab_title), index = "QA") {
+                SettingsSection(stringResource(R.string.rc_lab_title)) {
                     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                         TextButton(onClick = model::startRcAudioSample) { Text(stringResource(R.string.rc_lab_local)) }
                         TextButton(onClick = model::startRcDiscoverySample) { Text(stringResource(R.string.rc_lab_radio)) }
@@ -501,7 +500,7 @@ internal fun SoundTransitionsScreen(model: MusicModel, back: () -> Unit) {
                 }
             }
             item("sound") {
-                SettingsSection(stringResource(R.string.settings_sound_transitions), index = "01") {
+                SettingsSection(stringResource(R.string.settings_sound_transitions)) {
                     Column {
                         Text(
                             stringResource(R.string.settings_equalizer),
@@ -654,7 +653,7 @@ internal fun YouTubeMusicSourceScreen(model: MusicModel, back: () -> Unit) {
                 }
             }
             item("quality") {
-                SettingsSection(stringResource(R.string.settings_ytm_quality), index = "01") {
+                SettingsSection(stringResource(R.string.settings_ytm_quality)) {
                     Column(Modifier.padding(vertical = 6.dp)) {
                         FlowRow(
                             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),

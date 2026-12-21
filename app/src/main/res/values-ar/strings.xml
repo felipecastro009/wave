@@ -224,10 +224,10 @@
     <string name="onboarding_feat_home_desc">أعد ترتيب الأقسام أو أخفِها واحتفظ بمحطات الراديو المفضلة حيث تركتها.</string>
     <string name="onboarding_feat_podcasts_title">بودكاست وقائمة انتظار حيّة وقوائم محلية</string>
     <string name="onboarding_feat_podcasts_desc">أكمل الحلقات من حيث توقفت، واضبط سرعة التشغيل، ونظّم مكتبتك.</string>
-    <string name="onboarding_eyebrow_setup">02 · الإعداد الأولي</string>
+    <string name="onboarding_eyebrow_setup">الإعداد الأولي</string>
     <string name="onboarding_setup_title">اجعله يعكس ذوقك.</string>
     <string name="onboarding_setup_body">اختر الأجواء البصرية واللغة المفضلة. يمكنك تعديلهما في أي وقت من الإعدادات.</string>
-    <string name="onboarding_eyebrow_account">03 · حساب YOUTUBE MUSIC</string>
+    <string name="onboarding_eyebrow_account">حساب YOUTUBE MUSIC</string>
     <string name="onboarding_account_title">اربط حسابك في Google.</string>
     <string name="onboarding_account_body">سجّل الدخول لمزامنة قوائم تشغيل YouTube Music والأغاني المفضلة وسجل الاستماع ومحطات الراديو والبودكاست التي تتابعها. الأمر اختياري تمامًا — يمكنك التصفح دون حساب أيضًا.</string>
     <string name="onboarding_connect_google">ربط حساب Google</string>

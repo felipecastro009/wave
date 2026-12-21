@@ -214,10 +214,10 @@
     <string name="onboarding_feat_home_desc">自由排序或隱藏各個區塊，讓喜愛的電台隨時待命。</string>
     <string name="onboarding_feat_podcasts_title">Podcast、即時待播清單與本機播放清單</string>
     <string name="onboarding_feat_podcasts_desc">從暫停處接著聽單集、調整播放速度，並井然有序地管理媒體庫。</string>
-    <string name="onboarding_eyebrow_setup">02 · 初始設定</string>
+    <string name="onboarding_eyebrow_setup">初始設定</string>
     <string name="onboarding_setup_title">打造屬於你的氛圍。</string>
     <string name="onboarding_setup_body">選擇你喜歡的視覺風格與語言，之後隨時都能在設定中調整。</string>
-    <string name="onboarding_eyebrow_account">03 · YOUTUBE MUSIC 帳戶</string>
+    <string name="onboarding_eyebrow_account">YOUTUBE MUSIC 帳戶</string>
     <string name="onboarding_account_title">連結你的 Google 帳戶。</string>
     <string name="onboarding_account_body">登入即可同步你的 YouTube Music 播放清單、喜歡的歌曲、收聽紀錄、電台與追蹤的 Podcast。此步驟完全選用，不登入也能直接瀏覽。</string>
     <string name="onboarding_connect_google">連結 Google 帳戶</string>

@@ -214,10 +214,10 @@
     <string name="onboarding_feat_home_desc">จัดเรียงหรือซ่อนหมวดหมู่ และเก็บสถานีวิทยุโปรดไว้ในที่ที่หยิบฟังได้ทันที</string>
     <string name="onboarding_feat_podcasts_title">พอดแคสต์ คิวสด และเพลย์ลิสต์ในเครื่อง</string>
     <string name="onboarding_feat_podcasts_desc">ฟังตอนที่ค้างไว้ต่อ ปรับความเร็วในการเล่น และจัดระเบียบคลังเพลงของคุณ</string>
-    <string name="onboarding_eyebrow_setup">02 · ตั้งค่าเริ่มต้น</string>
+    <string name="onboarding_eyebrow_setup">ตั้งค่าเริ่มต้น</string>
     <string name="onboarding_setup_title">ปรับแต่งให้เป็นสไตล์คุณ</string>
     <string name="onboarding_setup_body">เลือกบรรยากาศหน้าตาและภาษาที่ต้องการ คุณสามารถเปลี่ยนได้ทุกเมื่อในการตั้งค่า</string>
-    <string name="onboarding_eyebrow_account">03 · บัญชี YOUTUBE MUSIC</string>
+    <string name="onboarding_eyebrow_account">บัญชี YOUTUBE MUSIC</string>
     <string name="onboarding_account_title">เชื่อมต่อบัญชี Google ของคุณ</string>
     <string name="onboarding_account_body">ลงชื่อเข้าใช้เพื่อซิงก์เพลย์ลิสต์ YouTube Music เพลงที่ถูกใจ ประวัติการฟัง สถานีวิทยุ และพอดแคสต์ที่ติดตาม ไม่บังคับ คุณสามารถเลือกดูได้โดยไม่ต้องใช้บัญชี</string>
     <string name="onboarding_connect_google">เชื่อมต่อบัญชี Google</string>

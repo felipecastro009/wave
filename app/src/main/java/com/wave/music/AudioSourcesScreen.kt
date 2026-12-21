@@ -174,7 +174,7 @@ internal fun AudioSourcesScreen(
                 )
             }
             item("quality") {
-                SettingsSection(stringResource(R.string.audio_sources_quality), index = "01") {
+                SettingsSection(stringResource(R.string.audio_sources_quality)) {
                     Column(Modifier.padding(vertical = 6.dp)) {
                         FlowRow(
                             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
@@ -200,7 +200,7 @@ internal fun AudioSourcesScreen(
                 }
             }
             item("order") {
-                SettingsSection(stringResource(R.string.audio_sources_order), index = "02") {
+                SettingsSection(stringResource(R.string.audio_sources_order)) {
                     Column {
                         Text(
                             orderHelp,
@@ -425,7 +425,7 @@ internal fun AudioSourcesScreen(
                 }
             }
             item("preferences") {
-                SettingsSection(stringResource(R.string.audio_sources_preferences), index = "03") {
+                SettingsSection(stringResource(R.string.audio_sources_preferences)) {
                     Column {
                         AudioPreferenceRow(
                             title = stringResource(R.string.audio_sources_lossless_wifi),

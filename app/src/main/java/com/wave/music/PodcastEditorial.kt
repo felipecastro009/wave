@@ -45,7 +45,6 @@ internal fun podcastEditorialDownloads(
 internal fun PodcastEditorialHeading(
     title: String,
     top: Int = 20,
-    index: String? = null,
     trailing: String? = null
 ) {
     Row(
@@ -53,18 +52,6 @@ internal fun PodcastEditorialHeading(
         verticalAlignment = Alignment.Bottom,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        if (!index.isNullOrBlank()) {
-            Text(
-                index,
-                color = LocalScreenAccent.current,
-                style = MaterialTheme.typography.labelLarge.copy(
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    fontFeatureSettings = "tnum"
-                ),
-                modifier = Modifier.padding(bottom = 2.dp)
-            )
-        }
         Text(
             title, color = Neutral.ink, modifier = Modifier.weight(1f).semantics { heading() },
             style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp, lineHeight = 26.sp,

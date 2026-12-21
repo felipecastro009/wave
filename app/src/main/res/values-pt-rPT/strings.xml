@@ -98,10 +98,10 @@
     <string name="onboarding_feat_home_desc">Reordene ou oculte secções e mantenha as suas estações sempre no mesmo lugar.</string>
     <string name="onboarding_feat_podcasts_title">Podcasts, fila ativa e playlists locais</string>
     <string name="onboarding_feat_podcasts_desc">Retome episódios onde ficou, ajuste a velocidade e organize a sua biblioteca.</string>
-    <string name="onboarding_eyebrow_setup">02 · PRIMEIRAS DEFINIÇÕES</string>
+    <string name="onboarding_eyebrow_setup">PRIMEIRAS DEFINIÇÕES</string>
     <string name="onboarding_setup_title">Adapte a aplicação ao seu gosto.</string>
     <string name="onboarding_setup_body">Escolha o tema e o idioma agora. Pode alterar tudo mais tarde nas Definições.</string>
-    <string name="onboarding_eyebrow_account">03 · CONTA YOUTUBE MUSIC</string>
+    <string name="onboarding_eyebrow_account">CONTA YOUTUBE MUSIC</string>
     <string name="onboarding_account_title">Ligue a sua conta Google.</string>
     <string name="onboarding_account_body">Inicie sessão para sincronizar playlists, canções guardadas, histórico, estações personalizadas e podcasts do YouTube Music. É opcional — também pode utilizar sem conta.</string>
     <string name="onboarding_connect_google">Ligar conta Google</string>

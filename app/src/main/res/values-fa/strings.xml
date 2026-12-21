@@ -216,10 +216,10 @@
     <string name="onboarding_feat_home_desc">بخش‌ها را جابه‌جا یا پنهان کنید و رادیوهای محبوب خود را همیشه در دسترس نگه دارید.</string>
     <string name="onboarding_feat_podcasts_title">پادکست‌ها، صف زنده و پلی‌لیست‌های محلی</string>
     <string name="onboarding_feat_podcasts_desc">اپیزودها را از جایی که متوقف کردید ادامه دهید، سرعت پخش را تنظیم کنید و کتابخانه خود را مرتب کنید.</string>
-    <string name="onboarding_eyebrow_setup">02 · تنظیم اولیه</string>
+    <string name="onboarding_eyebrow_setup">تنظیم اولیه</string>
     <string name="onboarding_setup_title">آن را به سبک خودتان دربیاورید.</string>
     <string name="onboarding_setup_body">فضای بصری و زبان برنامه را انتخاب کنید. هر زمان بخواهید می‌توانید آن‌ها را در تنظیمات تغییر دهید.</string>
-    <string name="onboarding_eyebrow_account">03 · حساب YOUTUBE MUSIC</string>
+    <string name="onboarding_eyebrow_account">حساب YOUTUBE MUSIC</string>
     <string name="onboarding_account_title">حساب Google خود را متصل کنید.</string>
     <string name="onboarding_account_body">برای همگام‌سازی پلی‌لیست‌های YouTube Music، آهنگ‌های پسندیده، تاریخچه شنیدن، رادیوها و پادکست‌های دنبال‌شده وارد شوید. کاملاً اختیاری است — می‌توانید بدون حساب هم مرور کنید.</string>
     <string name="onboarding_connect_google">اتصال حساب Google</string>

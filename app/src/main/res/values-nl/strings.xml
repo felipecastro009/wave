@@ -216,10 +216,10 @@
     <string name="onboarding_feat_home_desc">Verplaats of verberg secties en houd je favoriete radio’s precies waar je ze hebt achtergelaten.</string>
     <string name="onboarding_feat_podcasts_title">Podcasts, live wachtrij &amp; lokale afspeellijsten</string>
     <string name="onboarding_feat_podcasts_desc">Ga verder waar je een aflevering pauzeerde, pas de afspeelsnelheid aan en organiseer je bibliotheek.</string>
-    <string name="onboarding_eyebrow_setup">02 · EERSTE INSTALLATIE</string>
+    <string name="onboarding_eyebrow_setup">EERSTE INSTALLATIE</string>
     <string name="onboarding_setup_title">Maak het helemaal van jou.</string>
     <string name="onboarding_setup_body">Kies je visuele sfeer en taal. Je kunt dit op elk moment wijzigen in Instellingen.</string>
-    <string name="onboarding_eyebrow_account">03 · YOUTUBE MUSIC-ACCOUNT</string>
+    <string name="onboarding_eyebrow_account">YOUTUBE MUSIC-ACCOUNT</string>
     <string name="onboarding_account_title">Koppel je Google-account.</string>
     <string name="onboarding_account_body">Log in om je YouTube Music-afspeellijsten, leuk gevonden nummers, luistergeschiedenis, radio’s en gevolgde podcasts te synchroniseren. Volledig optioneel — je kunt ook zonder account bladeren.</string>
     <string name="onboarding_connect_google">Google-account koppelen</string>

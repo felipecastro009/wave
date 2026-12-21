@@ -216,10 +216,10 @@
     <string name="onboarding_feat_home_desc">Bölümleri yeniden sırala veya gizle; favori radyoların hep bıraktığın yerde kalsın.</string>
     <string name="onboarding_feat_podcasts_title">Podcast’ler, canlı sıra ve yerel çalma listeleri</string>
     <string name="onboarding_feat_podcasts_desc">Bölümlere kaldığın yerden devam et, oynatma hızını ayarla ve kitaplığını düzenle.</string>
-    <string name="onboarding_eyebrow_setup">02 · İLK KURULUM</string>
+    <string name="onboarding_eyebrow_setup">İLK KURULUM</string>
     <string name="onboarding_setup_title">Kendine göre kişiselleştir.</string>
     <string name="onboarding_setup_body">Görsel atmosferini ve dilini seç. Bunları istediğin zaman Ayarlar’dan değiştirebilirsin.</string>
-    <string name="onboarding_eyebrow_account">03 · YOUTUBE MUSIC HESABI</string>
+    <string name="onboarding_eyebrow_account">YOUTUBE MUSIC HESABI</string>
     <string name="onboarding_account_title">Google hesabını bağla.</string>
     <string name="onboarding_account_body">YouTube Music çalma listelerini, beğendiğin şarkıları, dinleme geçmişini, radyolarını ve takip ettiğin podcast’leri senkronize etmek için giriş yap. Tamamen isteğe bağlı — hesap olmadan da keşfedebilirsin.</string>
     <string name="onboarding_connect_google">Google hesabını bağla</string>

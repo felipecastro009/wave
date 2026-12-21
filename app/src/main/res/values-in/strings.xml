@@ -214,10 +214,10 @@
     <string name="onboarding_feat_home_desc">Atur ulang atau sembunyikan bagian, dan simpan radio favorit tepat di tempat Anda meninggalkannya.</string>
     <string name="onboarding_feat_podcasts_title">Podcast, antrean langsung &amp; playlist lokal</string>
     <string name="onboarding_feat_podcasts_desc">Lanjutkan episode dari titik terakhir, atur kecepatan putar, dan kelola koleksi Anda.</string>
-    <string name="onboarding_eyebrow_setup">02 · PENGATURAN AWAL</string>
+    <string name="onboarding_eyebrow_setup">PENGATURAN AWAL</string>
     <string name="onboarding_setup_title">Sesuaikan dengan gaya Anda.</string>
     <string name="onboarding_setup_body">Pilih tampilan visual dan bahasa Anda. Anda dapat mengubahnya kapan saja di Pengaturan.</string>
-    <string name="onboarding_eyebrow_account">03 · AKUN YOUTUBE MUSIC</string>
+    <string name="onboarding_eyebrow_account">AKUN YOUTUBE MUSIC</string>
     <string name="onboarding_account_title">Hubungkan akun Google Anda.</string>
     <string name="onboarding_account_body">Masuk untuk menyinkronkan playlist YouTube Music, lagu yang disukai, riwayat putar, radio, dan podcast yang diikuti. Sepenuhnya opsional — Anda tetap bisa menjelajah tanpa akun.</string>
     <string name="onboarding_connect_google">Hubungkan akun Google</string>

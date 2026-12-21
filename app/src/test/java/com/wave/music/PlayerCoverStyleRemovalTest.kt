@@ -46,13 +46,12 @@ class PlayerCoverStyleRemovalTest {
 
     @Test fun appearanceCardKeepsOnlyThemeAndPlaybackStillFollows() {
         val settings = File(sourceDir, "AppLanguages.kt").readText()
-        val appearance = settings.substringAfter("val appearanceIdx = nextIndex()")
-            .substringBefore("val playbackIdx = nextIndex()")
+        val appearance = settings.substringAfter("item(\"appearance-card\")")
+            .substringBefore("item(\"region-card\")")
         assertTrue(appearance.contains("settings_app_theme"))
         assertTrue(appearance.contains("selectTheme(mode)"))
         assertFalse("cover-style divider/container must be gone", appearance.contains("HorizontalDivider"))
         assertFalse(appearance.contains("coverOptions"))
-        assertTrue(settings.contains("val playbackIdx = nextIndex()"))
         assertTrue(settings.contains("item(\"playback-card\")"))
     }
 }

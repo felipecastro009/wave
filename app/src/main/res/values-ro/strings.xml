@@ -218,10 +218,10 @@
     <string name="onboarding_feat_home_desc">Reordonează sau ascunde secțiuni și păstrează-ți posturile de radio preferate exact unde le-ai lăsat.</string>
     <string name="onboarding_feat_podcasts_title">Podcasturi, coadă live &amp; playlisturi locale</string>
     <string name="onboarding_feat_podcasts_desc">Reia episoadele de unde ai pus pauză, reglează viteza de redare și organizează-ți biblioteca.</string>
-    <string name="onboarding_eyebrow_setup">02 · CONFIGURARE INIȚIALĂ</string>
+    <string name="onboarding_eyebrow_setup">CONFIGURARE INIȚIALĂ</string>
     <string name="onboarding_setup_title">Fă-o să se simtă a ta.</string>
     <string name="onboarding_setup_body">Alege atmosfera vizuală și limba. Le poți schimba oricând din Setări.</string>
-    <string name="onboarding_eyebrow_account">03 · CONT YOUTUBE MUSIC</string>
+    <string name="onboarding_eyebrow_account">CONT YOUTUBE MUSIC</string>
     <string name="onboarding_account_title">Conectează-ți contul Google.</string>
     <string name="onboarding_account_body">Conectează-te pentru a-ți sincroniza playlisturile YouTube Music, melodiile apreciate, istoricul de ascultare, posturile de radio și podcasturile urmărite. Complet opțional — poți explora și fără cont.</string>
     <string name="onboarding_connect_google">Conectează contul Google</string>

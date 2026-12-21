@@ -186,16 +186,6 @@ internal fun LibraryEditorialCollectionBar(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                if (!searching) {
-                    Text(
-                        "01",
-                        color = accent,
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            fontFeatureSettings = "tnum"
-                        )
-                    )
-                }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Text(title, style = MaterialTheme.typography.labelLarge, color = Neutral.ink,
                         fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })

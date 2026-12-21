@@ -216,10 +216,10 @@
     <string name="onboarding_feat_home_desc">Ayusin o itago ang mga seksyon at panatilihin ang mga paborito mong radyo kung saan mo sila iniwan.</string>
     <string name="onboarding_feat_podcasts_title">Mga podcast, live na pila at lokal na playlist</string>
     <string name="onboarding_feat_podcasts_desc">Ituloy ang mga episode kung saan ka huminto, ayusin ang bilis ng playback, at organisahin ang library mo.</string>
-    <string name="onboarding_eyebrow_setup">02 · UNANG SETUP</string>
+    <string name="onboarding_eyebrow_setup">UNANG SETUP</string>
     <string name="onboarding_setup_title">Gawin itong parang iyo.</string>
     <string name="onboarding_setup_body">Piliin ang visual na tema at wika mo. Puwede mo itong baguhin anumang oras sa Mga Setting.</string>
-    <string name="onboarding_eyebrow_account">03 · ACCOUNT SA YOUTUBE MUSIC</string>
+    <string name="onboarding_eyebrow_account">ACCOUNT SA YOUTUBE MUSIC</string>
     <string name="onboarding_account_title">Ikonekta ang iyong Google account.</string>
     <string name="onboarding_account_body">Mag-sign in para i-sync ang mga YouTube Music playlist, ni-like na kanta, kasaysayan ng pakikinig, radyo, at sinusundang podcast. Opsyonal lang — puwede ka ring mag-browse kahit walang account.</string>
     <string name="onboarding_connect_google">Ikonekta ang Google account</string>

@@ -220,10 +220,10 @@
     <string name="onboarding_feat_home_desc">Přeuspořádejte nebo skryjte sekce a mějte oblíbená rádia vždy po ruce.</string>
     <string name="onboarding_feat_podcasts_title">Podcasty, živá fronta a lokální playlisty</string>
     <string name="onboarding_feat_podcasts_desc">Navazujte na epizody tam, kde jste skončili, upravujte rychlost přehrávání a organizujte svou knihovnu.</string>
-    <string name="onboarding_eyebrow_setup">02 · PRVNÍ NASTAVENÍ</string>
+    <string name="onboarding_eyebrow_setup">PRVNÍ NASTAVENÍ</string>
     <string name="onboarding_setup_title">Přizpůsobte si prostředí.</string>
     <string name="onboarding_setup_body">Vyberte si vizuální atmosféru a jazyk. Kdykoli je můžete změnit v Nastavení.</string>
-    <string name="onboarding_eyebrow_account">03 · ÚČET YOUTUBE MUSIC</string>
+    <string name="onboarding_eyebrow_account">ÚČET YOUTUBE MUSIC</string>
     <string name="onboarding_account_title">Připojte svůj účet Google.</string>
     <string name="onboarding_account_body">Přihlaste se a synchronizujte playlisty YouTube Music, oblíbené skladby, historii poslechu, rádia a sledované podcasty. Je to zcela volitelné — aplikaci můžete používat i bez účtu.</string>
     <string name="onboarding_connect_google">Připojit účet Google</string>

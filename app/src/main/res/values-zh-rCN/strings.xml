@@ -214,10 +214,10 @@
     <string name="onboarding_feat_home_desc">自由排序或隐藏各个板块，让喜爱的电台触手可及。</string>
     <string name="onboarding_feat_podcasts_title">播客、实时队列与本地歌单</string>
     <string name="onboarding_feat_podcasts_desc">从暂停处续播单集，自由调节倍速，轻松整理你的音乐库。</string>
-    <string name="onboarding_eyebrow_setup">02 · 初始设置</string>
+    <string name="onboarding_eyebrow_setup">初始设置</string>
     <string name="onboarding_setup_title">打造你的专属风格。</string>
     <string name="onboarding_setup_body">选择你喜欢的视觉氛围与语言，之后随时可在设置中更改。</string>
-    <string name="onboarding_eyebrow_account">03 · YOUTUBE MUSIC 账号</string>
+    <string name="onboarding_eyebrow_account">YOUTUBE MUSIC 账号</string>
     <string name="onboarding_account_title">关联你的 Google 账号。</string>
     <string name="onboarding_account_body">登录后即可同步你的 YouTube Music 歌单、喜欢的歌曲、收听历史、电台与关注的播客。此步骤完全可选，不登录同样可以浏览。</string>
     <string name="onboarding_connect_google">关联 Google 账号</string>

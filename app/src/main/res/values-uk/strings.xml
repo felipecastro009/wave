@@ -220,10 +220,10 @@
     <string name="onboarding_feat_home_desc">Змінюйте порядок розділів або приховуйте зайве, щоб улюблені радіостанції завжди були поруч.</string>
     <string name="onboarding_feat_podcasts_title">Подкасти, жива черга та локальні плейлисти</string>
     <string name="onboarding_feat_podcasts_desc">Продовжуйте випуски з місця паузи, налаштовуйте швидкість відтворення та впорядковуйте бібліотеку.</string>
-    <string name="onboarding_eyebrow_setup">02 · ПЕРШЕ НАЛАШТУВАННЯ</string>
+    <string name="onboarding_eyebrow_setup">ПЕРШЕ НАЛАШТУВАННЯ</string>
     <string name="onboarding_setup_title">Зробіть його своїм.</string>
     <string name="onboarding_setup_body">Виберіть візуальну атмосферу та мову. Це можна змінити будь-коли в Налаштуваннях.</string>
-    <string name="onboarding_eyebrow_account">03 · АКАУНТ YOUTUBE MUSIC</string>
+    <string name="onboarding_eyebrow_account">АКАУНТ YOUTUBE MUSIC</string>
     <string name="onboarding_account_title">Підключіть акаунт Google.</string>
     <string name="onboarding_account_body">Увійдіть, щоб синхронізувати плейлисти YouTube Music, улюблені пісні, історію прослуховування, радіо та подкасти. Це необов’язково — можна користуватися й без акаунта.</string>
     <string name="onboarding_connect_google">Підключити акаунт Google</string>

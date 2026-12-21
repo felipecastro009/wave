@@ -216,10 +216,10 @@
     <string name="onboarding_feat_home_desc">Ändra ordning eller dölj sektioner och behåll dina favoritstationer precis där du lämnade dem.</string>
     <string name="onboarding_feat_podcasts_title">Podcaster, livekö &amp; lokala spellistor</string>
     <string name="onboarding_feat_podcasts_desc">Fortsätt avsnitt där du pausade, justera uppspelningshastighet och organisera ditt bibliotek.</string>
-    <string name="onboarding_eyebrow_setup">02 · FÖRSTA INSTÄLLNINGEN</string>
+    <string name="onboarding_eyebrow_setup">FÖRSTA INSTÄLLNINGEN</string>
     <string name="onboarding_setup_title">Gör appen till din egen.</string>
     <string name="onboarding_setup_body">Välj din visuella stil och ditt språk. Du kan ändra detta när som helst i Inställningar.</string>
-    <string name="onboarding_eyebrow_account">03 · YOUTUBE MUSIC-KONTO</string>
+    <string name="onboarding_eyebrow_account">YOUTUBE MUSIC-KONTO</string>
     <string name="onboarding_account_title">Anslut ditt Google-konto.</string>
     <string name="onboarding_account_body">Logga in för att synkronisera dina spellistor, gillade låtar, lyssningshistorik, radiostationer och följda podcaster från YouTube Music. Helt valfritt — du kan utforska utan konto också.</string>
     <string name="onboarding_connect_google">Anslut Google-konto</string>

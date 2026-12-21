@@ -214,10 +214,10 @@
     <string name="onboarding_feat_home_desc">섹션을 자유롭게 재배치하거나 숨기고, 좋아하는 라디오를 바로 꺼내 들으세요.</string>
     <string name="onboarding_feat_podcasts_title">팟캐스트, 라이브 재생목록 및 로컬 플레이리스트</string>
     <string name="onboarding_feat_podcasts_desc">멈춘 지점부터 에피소드를 이어 듣고, 재생 속도를 조절하며 보관함을 정리하세요.</string>
-    <string name="onboarding_eyebrow_setup">02 · 초기 설정</string>
+    <string name="onboarding_eyebrow_setup">초기 설정</string>
     <string name="onboarding_setup_title">나만의 스타일로 꾸며보세요.</string>
     <string name="onboarding_setup_body">원하는 분위기와 언어를 선택하세요. 언제든 설정에서 변경할 수 있습니다.</string>
-    <string name="onboarding_eyebrow_account">03 · YOUTUBE MUSIC 계정</string>
+    <string name="onboarding_eyebrow_account">YOUTUBE MUSIC 계정</string>
     <string name="onboarding_account_title">Google 계정을 연결하세요.</string>
     <string name="onboarding_account_body">로그인하면 YouTube Music 플레이리스트, 좋아요 표시한 곡, 재생 기록, 라디오, 팔로우한 팟캐스트가 동기화됩니다. 선택 사항이며 계정 없이도 이용할 수 있습니다.</string>
     <string name="onboarding_connect_google">Google 계정 연결</string>

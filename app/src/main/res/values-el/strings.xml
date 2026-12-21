@@ -216,10 +216,10 @@
     <string name="onboarding_feat_home_desc">Αναδιατάξτε ή αποκρύψτε ενότητες και κρατήστε τους αγαπημένους σας σταθμούς ακριβώς εκεί που τους αφήσατε.</string>
     <string name="onboarding_feat_podcasts_title">Podcasts, ζωντανή ουρά &amp; τοπικές playlists</string>
     <string name="onboarding_feat_podcasts_desc">Συνεχίστε επεισόδια από εκεί που σταματήσατε, ρυθμίστε την ταχύτητα αναπαραγωγής και οργανώστε τη βιβλιοθήκη σας.</string>
-    <string name="onboarding_eyebrow_setup">02 · ΑΡΧΙΚΗ ΡΥΘΜΙΣΗ</string>
+    <string name="onboarding_eyebrow_setup">ΑΡΧΙΚΗ ΡΥΘΜΙΣΗ</string>
     <string name="onboarding_setup_title">Κάντε το δικό σας.</string>
     <string name="onboarding_setup_body">Επιλέξτε την οπτική ατμόσφαιρα και τη γλώσσα σας. Μπορείτε να τα αλλάξετε οποιαδήποτε στιγμή στις Ρυθμίσεις.</string>
-    <string name="onboarding_eyebrow_account">03 · ΛΟΓΑΡΙΑΣΜΟΣ YOUTUBE MUSIC</string>
+    <string name="onboarding_eyebrow_account">ΛΟΓΑΡΙΑΣΜΟΣ YOUTUBE MUSIC</string>
     <string name="onboarding_account_title">Συνδέστε τον λογαριασμό σας Google.</string>
     <string name="onboarding_account_body">Συνδεθείτε για να συγχρονίσετε τις playlists σας στο YouTube Music, τα αγαπημένα τραγούδια, το ιστορικό ακρόασης, τους σταθμούς και τα podcasts που ακολουθείτε. Εντελώς προαιρετικό — μπορείτε να περιηγηθείτε και χωρίς λογαριασμό.</string>
     <string name="onboarding_connect_google">Σύνδεση λογαριασμού Google</string>

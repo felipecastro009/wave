@@ -74,7 +74,7 @@ internal fun syncSettingsStatusLabel(autoEnabled: Boolean, phase: SyncPhase?): S
 
 @Composable
 internal fun SyncSettingsCard(model: MusicModel, index: String) {
-    SettingsSection(stringResource(R.string.settings_sync), index = index) {
+    SettingsSection(stringResource(R.string.settings_sync)) {
         SyncSettingsContent(model)
     }
 }

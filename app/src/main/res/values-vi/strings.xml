@@ -214,10 +214,10 @@
     <string name="onboarding_feat_home_desc">Sắp xếp lại hoặc ẩn các mục và giữ những đài phát yêu thích ngay nơi bạn dễ tìm thấy nhất.</string>
     <string name="onboarding_feat_podcasts_title">Podcast, danh sách chờ trực tiếp &amp; danh sách phát cục bộ</string>
     <string name="onboarding_feat_podcasts_desc">Nghe tiếp các tập từ vị trí tạm dừng, tùy chỉnh tốc độ phát và sắp xếp thư viện gọn gàng.</string>
-    <string name="onboarding_eyebrow_setup">02 · THIẾT LẬP BAN ĐẦU</string>
+    <string name="onboarding_eyebrow_setup">THIẾT LẬP BAN ĐẦU</string>
     <string name="onboarding_setup_title">Biến ứng dụng thành của riêng bạn.</string>
     <string name="onboarding_setup_body">Chọn phong cách hiển thị và ngôn ngữ của bạn. Bạn có thể thay đổi bất cứ lúc nào trong Cài đặt.</string>
-    <string name="onboarding_eyebrow_account">03 · TÀI KHOẢN YOUTUBE MUSIC</string>
+    <string name="onboarding_eyebrow_account">TÀI KHOẢN YOUTUBE MUSIC</string>
     <string name="onboarding_account_title">Kết nối tài khoản Google của bạn.</string>
     <string name="onboarding_account_body">Đăng nhập để đồng bộ danh sách phát YouTube Music, bài hát đã thích, lịch sử nghe, đài phát và podcast đã theo dõi. Hoàn toàn tùy chọn — bạn vẫn có thể khám phá mà không cần tài khoản.</string>
     <string name="onboarding_connect_google">Kết nối tài khoản Google</string>

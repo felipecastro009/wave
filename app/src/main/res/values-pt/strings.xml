@@ -220,10 +220,10 @@
     <string name="onboarding_feat_home_desc">Reordene ou oculte prateleiras e mantenha suas rádios sempre no lugar certo.</string>
     <string name="onboarding_feat_podcasts_title">Podcasts, fila viva e playlists locais</string>
     <string name="onboarding_feat_podcasts_desc">Retome episódios de onde parou, ajuste a velocidade e organize sua biblioteca.</string>
-    <string name="onboarding_eyebrow_setup">02 · PRIMEIRAS CONFIGURAÇÕES</string>
+    <string name="onboarding_eyebrow_setup">PRIMEIRAS CONFIGURAÇÕES</string>
     <string name="onboarding_setup_title">Deixe o app com a sua cara.</string>
     <string name="onboarding_setup_body">Escolha o tema e o idioma agora. Você pode ajustar tudo depois em Configurações.</string>
-    <string name="onboarding_eyebrow_account">03 · CONTA YOUTUBE MUSIC</string>
+    <string name="onboarding_eyebrow_account">CONTA YOUTUBE MUSIC</string>
     <string name="onboarding_account_title">Conecte sua conta Google.</string>
     <string name="onboarding_account_body">Entre para sincronizar suas playlists, músicas curtidas, histórico, rádios personalizadas e podcasts do YouTube Music. É opcional — você também pode usar sem conta.</string>
     <string name="onboarding_connect_google">Conectar conta Google</string>

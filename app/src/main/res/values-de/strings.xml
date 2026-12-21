@@ -216,10 +216,10 @@
     <string name="onboarding_feat_home_desc">Sortiere oder blende Bereiche aus und behalte deine Radios fest an ihrem Platz.</string>
     <string name="onboarding_feat_podcasts_title">Podcasts, Warteschlange &amp; lokale Playlists</string>
     <string name="onboarding_feat_podcasts_desc">Höre Folgen genau dort weiter, wo du pausiert hast, passe das Tempo an und ordne deine Mediathek.</string>
-    <string name="onboarding_eyebrow_setup">02 · ERSTE EINSTELLUNGEN</string>
+    <string name="onboarding_eyebrow_setup">ERSTE EINSTELLUNGEN</string>
     <string name="onboarding_setup_title">Mach die App zu deiner.</string>
     <string name="onboarding_setup_body">Wähle jetzt dein Design und deine Sprache. Du kannst beides jederzeit in den Einstellungen ändern.</string>
-    <string name="onboarding_eyebrow_account">03 · YOUTUBE-MUSIC-KONTO</string>
+    <string name="onboarding_eyebrow_account">YOUTUBE-MUSIC-KONTO</string>
     <string name="onboarding_account_title">Verbinde dein Google-Konto.</string>
     <string name="onboarding_account_body">Melde dich an, um Playlists, Lieblingssongs, Verlauf, persönliche Radios und Podcasts aus YouTube Music zu synchronisieren. Optional — die Nutzung geht auch ohne Konto.</string>
     <string name="onboarding_connect_google">Google-Konto verbinden</string>

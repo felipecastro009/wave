@@ -216,10 +216,10 @@
     <string name="onboarding_feat_home_desc">বিভাগগুলো পুনর্বিন্যাস বা লুকিয়ে রাখুন এবং প্রিয় রেডিওগুলো হাতের কাছেই রাখুন।</string>
     <string name="onboarding_feat_podcasts_title">পডকাস্ট, লাইভ কিউ ও লোকাল প্লেলিস্ট</string>
     <string name="onboarding_feat_podcasts_desc">যেখানে থেমেছিলেন সেখান থেকেই পর্ব শুরু করুন, প্লেব্যাক গতি ঠিক করুন এবং লাইব্রেরি গুছিয়ে নিন।</string>
-    <string name="onboarding_eyebrow_setup">02 · প্রাথমিক সেটআপ</string>
+    <string name="onboarding_eyebrow_setup">প্রাথমিক সেটআপ</string>
     <string name="onboarding_setup_title">নিজের মতো করে সাজিয়ে নিন।</string>
     <string name="onboarding_setup_body">আপনার ভিজ্যুয়াল আবহ এবং ভাষা বেছে নিন। যেকোনো সময় সেটিংস থেকে এগুলো পরিবর্তন করতে পারবেন।</string>
-    <string name="onboarding_eyebrow_account">03 · YOUTUBE MUSIC অ্যাকাউন্ট</string>
+    <string name="onboarding_eyebrow_account">YOUTUBE MUSIC অ্যাকাউন্ট</string>
     <string name="onboarding_account_title">আপনার Google অ্যাকাউন্ট সংযুক্ত করুন।</string>
     <string name="onboarding_account_body">আপনার YouTube Music প্লেলিস্ট, পছন্দের গান, শোনার ইতিহাস, রেডিও এবং অনুসরণ করা পডকাস্ট সিঙ্ক করতে সাইন ইন করুন। সম্পূর্ণ ঐচ্ছিক — অ্যাকাউন্ট ছাড়াও ব্রাউজ করতে পারবেন।</string>
     <string name="onboarding_connect_google">Google অ্যাকাউন্ট সংযুক্ত করুন</string>

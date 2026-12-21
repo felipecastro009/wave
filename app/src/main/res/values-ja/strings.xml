@@ -214,10 +214,10 @@
     <string name="onboarding_feat_home_desc">セクションの並び替えや非表示を自由に設定し、お気に入りのラジオにすぐアクセスできます。</string>
     <string name="onboarding_feat_podcasts_title">ポッドキャスト、ライブキュー＆ローカルプレイリスト</string>
     <string name="onboarding_feat_podcasts_desc">止めた位置からエピソードを再開し、再生速度の調整やライブラリの整理も思いのまま。</string>
-    <string name="onboarding_eyebrow_setup">02 · 初期設定</string>
+    <string name="onboarding_eyebrow_setup">初期設定</string>
     <string name="onboarding_setup_title">あなた好みの空間に。</string>
     <string name="onboarding_setup_body">外観の雰囲気と言語を選びましょう。後からいつでも設定で変更できます。</string>
-    <string name="onboarding_eyebrow_account">03 · YOUTUBE MUSIC アカウント</string>
+    <string name="onboarding_eyebrow_account">YOUTUBE MUSIC アカウント</string>
     <string name="onboarding_account_title">Googleアカウントを連携。</string>
     <string name="onboarding_account_body">ログインすると、YouTube Musicのプレイリスト、高評価した曲、再生履歴、ラジオ、フォロー中のポッドキャストを同期できます。アカウントなしでも利用可能です。</string>
     <string name="onboarding_connect_google">Googleアカウントを連携</string>
@@ -499,7 +499,7 @@
     <string name="sync_preview_ready_title">ライブラリを同期する準備ができました</string>
     <string name="sync_preview_activate">同期を有効にする</string>
     <string name="sync_preview_keep_local">ライブラリをローカルに保つ</string>
-    <string name="onboarding_eyebrow_sync">04・ライブラリ同期</string>
+    <string name="onboarding_eyebrow_sync">ライブラリ同期</string>
     <string name="onboarding_sync_title">ライブラリを同期する</string>
     <string name="onboarding_sync_body">Wave と YouTube Music の間で曲、プレイリスト、アルバム、アーティストを常に最新の状態に保ちます。</string>
     <string name="onboarding_sync_auto">自動同期</string>

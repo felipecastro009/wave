@@ -218,10 +218,10 @@
     <string name="onboarding_feat_home_desc">סדרו מחדש או הסתירו מדפים ושמרו את תחנות הרדיו האהובות בדיוק במקום שהשארתם אותן.</string>
     <string name="onboarding_feat_podcasts_title">פודקאסטים, תור חי ופלייליסטים מקומיים</string>
     <string name="onboarding_feat_podcasts_desc">המשיכו פרקים מאותה נקודה, כווננו את מהירות הניגון וארגנו את הספרייה שלכם.</string>
-    <string name="onboarding_eyebrow_setup">02 · הגדרה ראשונית</string>
+    <string name="onboarding_eyebrow_setup">הגדרה ראשונית</string>
     <string name="onboarding_setup_title">התאימו אותו אליכם.</string>
     <string name="onboarding_setup_body">בחרו את האווירה הוויזואלית ואת השפה. תמיד תוכלו לשנות אותן בהגדרות.</string>
-    <string name="onboarding_eyebrow_account">03 · חשבון YOUTUBE MUSIC</string>
+    <string name="onboarding_eyebrow_account">חשבון YOUTUBE MUSIC</string>
     <string name="onboarding_account_title">חברו את חשבון Google שלכם.</string>
     <string name="onboarding_account_body">התחברו כדי לסנכרן פלייליסטים מ-YouTube Music, שירים שאהבתם, היסטוריית האזנה, תחנות רדיו ופודקאסטים במעקב. אופציונלי לחלוטין — אפשר לגלוש גם בלי חשבון.</string>
     <string name="onboarding_connect_google">חבר חשבון Google</string>

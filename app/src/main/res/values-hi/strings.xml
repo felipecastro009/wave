@@ -216,10 +216,10 @@
     <string name="onboarding_feat_home_desc">सेक्शन का क्रम बदलें या छिपाएं और अपने पसंदीदा रेडियो वहीं रखें जहां आपने छोड़े थे।</string>
     <string name="onboarding_feat_podcasts_title">पॉडकास्ट, लाइव कतार और लोकल प्लेलिस्ट</string>
     <string name="onboarding_feat_podcasts_desc">एपिसोड वहीं से सुनें जहां आपने रोका था, प्लेबैक गति समायोजित करें और अपनी लाइब्रेरी व्यवस्थित करें।</string>
-    <string name="onboarding_eyebrow_setup">02 · पहला सेटअप</string>
+    <string name="onboarding_eyebrow_setup">पहला सेटअप</string>
     <string name="onboarding_setup_title">इसे अपना बनाएं।</string>
     <string name="onboarding_setup_body">अपना विज़ुअल थीम और भाषा चुनें। आप इन्हें सेटिंग्स में कभी भी बदल सकते हैं।</string>
-    <string name="onboarding_eyebrow_account">03 · YOUTUBE MUSIC खाता</string>
+    <string name="onboarding_eyebrow_account">YOUTUBE MUSIC खाता</string>
     <string name="onboarding_account_title">अपना Google खाता कनेक्ट करें।</string>
     <string name="onboarding_account_body">अपनी YouTube Music प्लेलिस्ट, पसंद किए गए गाने, सुनने का इतिहास, रेडियो और फ़ॉलो किए गए पॉडकास्ट सिंक करने के लिए साइन इन करें। यह पूरी तरह वैकल्पिक है — आप बिना खाते के भी ब्राउज़ कर सकते हैं।</string>
     <string name="onboarding_connect_google">Google खाता कनेक्ट करें</string>

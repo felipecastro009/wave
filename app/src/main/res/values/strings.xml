@@ -211,7 +211,7 @@
     <string name="onboarding_next">Continue</string>
     <string name="onboarding_finish">Start listening</string>
     <string name="onboarding_continue_without_account">Continue without account</string>
-    <string name="onboarding_eyebrow_welcome" translatable="false">01 · WAVE</string>
+    <string name="onboarding_eyebrow_welcome" translatable="false">WAVE</string>
     <string name="onboarding_welcome_title">Music, front and center.</string>
     <string name="onboarding_welcome_body">Wave is a calm, native client for YouTube Music and Podcasts — designed to keep your listening focused, tactile, and distraction-free.</string>
     <string name="onboarding_feat_playback_title">Synced audio &amp; video</string>
@@ -220,10 +220,10 @@
     <string name="onboarding_feat_home_desc">Reorder or hide shelves and keep your favorite radios right where you left them.</string>
     <string name="onboarding_feat_podcasts_title">Podcasts, live queue &amp; local playlists</string>
     <string name="onboarding_feat_podcasts_desc">Pick up episodes where you paused, tune playback speed, and organize your library.</string>
-    <string name="onboarding_eyebrow_setup">02 · FIRST SETUP</string>
+    <string name="onboarding_eyebrow_setup">FIRST SETUP</string>
     <string name="onboarding_setup_title">Make it feel like yours.</string>
     <string name="onboarding_setup_body">Choose your visual atmosphere and language. You can change these anytime in Settings.</string>
-    <string name="onboarding_eyebrow_account">03 · YOUTUBE MUSIC ACCOUNT</string>
+    <string name="onboarding_eyebrow_account">YOUTUBE MUSIC ACCOUNT</string>
     <string name="onboarding_account_title">Connect your Google account.</string>
     <string name="onboarding_account_body">Sign in to sync your YouTube Music playlists, liked songs, listening history, radios, and followed podcasts. Totally optional — you can browse without an account too.</string>
     <string name="onboarding_connect_google">Connect Google account</string>

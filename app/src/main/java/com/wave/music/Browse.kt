@@ -332,7 +332,7 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
             Filters(moods, moods[mood], icons = listOf(Icons.Default.Explore, Icons.Default.Spa,
                 Icons.Default.Bolt, Icons.Default.Headphones)) { mood = moods.indexOf(it) }
         }
-        val emitSingleShelf: (RemoteHomeShelf, Int?, String, String?) -> Unit = { shelf, titleRes, shelfMode, indexTag ->
+        val emitSingleShelf: (RemoteHomeShelf, Int?, String) -> Unit = { shelf, titleRes, shelfMode ->
             val forceWide = shelfMode == "videos"
             val isCommunity = shelfMode == "community"
             item("shelf-title-${titleRes ?: shelf.title}") {
@@ -349,11 +349,7 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                         )
                     }
                     val resolvedTitle = if (titleRes != null) stringResource(titleRes) else shelf.title
-                    if (indexTag != null) {
-                        MisturaSectionTitle(indexTag, resolvedTitle, effectiveAmbient)
-                    } else {
-                        SectionTitle(resolvedTitle)
-                    }
+                    MisturaSectionTitle(resolvedTitle, effectiveAmbient)
                 }
             }
             if (shelf.isSongRows) {
@@ -645,20 +641,16 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                 }
             }
         } else if (realPlayback && activeTheme.isBlank()) {
-            var sectionCounter = 0
-            fun nextSectionIndex(): String = (++sectionCounter).toString().padStart(2, '0')
             visibleModules.forEach { module ->
                 when (module) {
                     HomeModule.QuickGrid -> {
                         val hero = quickPlan.hero
                         if (hero != null) {
-                            val idxTag = nextSectionIndex()
                             // One LazyColumn item: the global 16dp arrangement applies only before and
                             // after the whole module, never between its title, card and tracks.
                             item("quick-grid-module", contentType = "quick-grid-module") {
                                 Column(Modifier.fillMaxWidth()) {
                                     MisturaSectionTitle(
-                                        idxTag,
                                         stringResource(R.string.home_quick_grid),
                                         effectiveAmbient
                                     )
@@ -693,8 +685,7 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                         }
                     }
                     HomeModule.Stations -> if (stationSeeds.isNotEmpty()) {
-                        val idxTag = nextSectionIndex()
-                        item("stations-for-you-title") { MisturaSectionTitle(idxTag, stringResource(R.string.stations_for_you), effectiveAmbient) }
+                        item("stations-for-you-title") { MisturaSectionTitle(stringResource(R.string.stations_for_you), effectiveAmbient) }
                         item("stations-for-you-carousel") {
                             LazyRow(
                                 contentPadding = PaddingValues(horizontal = 24.dp),
@@ -791,8 +782,7 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                                 .take(10)
                         }
                         if (discoveryTracks.isNotEmpty()) {
-                            val idxTag = nextSectionIndex()
-                            item("ai-discovery-title") { StudioSectionTitle(idxTag, stringResource(R.string.ai_discovery_title), effectiveAmbient) }
+                            item("ai-discovery-title") { StudioSectionTitle(stringResource(R.string.ai_discovery_title), effectiveAmbient) }
                             item("ai-discovery-row") {
                                 LazyRow(
                                     contentPadding = PaddingValues(horizontal = 24.dp),
@@ -874,7 +864,7 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                                 .take(10)
                                 .takeIf { it.isNotEmpty() }
                                 ?.let { albums -> RemoteHomeShelf("Lançamentos", items = albums.map(RemoteHomeItem::Album)) }
-                        if (shelf != null) emitSingleShelf(shelf, R.string.home_module_releases, "releases", nextSectionIndex())
+                        if (shelf != null) emitSingleShelf(shelf, R.string.home_module_releases, "releases")
                     }
                     HomeModule.MusicVideos -> {
                         val shelf = findShelf(HomeShelfIds.videos, listOf("vídeo", "video", "clipe", "clip", "mv"))
@@ -888,7 +878,7 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                                 chosen.takeIf { it.isNotEmpty() }
                                     ?.let { tracks -> RemoteHomeShelf("Vídeos de Música", items = tracks.map(RemoteHomeItem::Song)) }
                             }
-                        if (shelf != null) emitSingleShelf(shelf, R.string.home_module_music_videos, "videos", nextSectionIndex())
+                        if (shelf != null) emitSingleShelf(shelf, R.string.home_module_music_videos, "videos")
                     }
                     HomeModule.DailyDiscover -> {
                         val shelf = findShelf(emptySet(), listOf("descoberta", "discover", "descubrimiento", "découverte", "entdeckung", "scopert", "recomendad", "para você", "para ti", "for you"))
@@ -903,17 +893,17 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                                 items.takeIf { it.isNotEmpty() }
                                     ?.let { RemoteHomeShelf("Descobertas diárias", items = it) }
                             }
-                        if (shelf != null) emitSingleShelf(shelf, R.string.home_module_daily_discover, "default", nextSectionIndex())
+                        if (shelf != null) emitSingleShelf(shelf, R.string.home_module_daily_discover, "default")
                     }
                     HomeModule.Community -> {
                         val shelf = findShelf(emptySet(), listOf("comunidade", "community", "comunidad", "communauté", "comunità"))
-                        if (shelf != null) emitSingleShelf(shelf, R.string.home_module_community, "community", nextSectionIndex())
+                        if (shelf != null) emitSingleShelf(shelf, R.string.home_module_community, "community")
                     }
                 }
             }
         } else if (realPlayback && !loadingTheme && activeTheme.isNotBlank()) {
             homeFeed.shelves.take(3).forEach { shelf ->
-                emitSingleShelf(shelf, null, "default", null)
+                emitSingleShelf(shelf, null, "default")
             }
         }
         if (realPlayback && !loadingTheme && activeTheme.isBlank() && homeFeed.shelves.isEmpty() && basedOnArtist != null && basedOnArtist.albums.isNotEmpty()) {
@@ -1273,24 +1263,15 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
 
 @Composable
 internal fun StudioSectionTitle(
-    indexTag: String,
     title: String,
     accent: Color = LocalScreenAccent.current,
     trailing: (@Composable () -> Unit)? = null
 ) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Text(
-            indexTag,
-            color = accent,
-            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-            fontSize = 11.sp,
-            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-            letterSpacing = 1.sp
-        )
         Text(
             title,
             Modifier.weight(1f),

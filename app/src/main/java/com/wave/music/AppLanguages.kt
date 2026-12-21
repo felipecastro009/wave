@@ -225,11 +225,6 @@ internal object AppLanguages {
         var geminiStatus by remember { mutableStateOf<Pair<Boolean, String?>?>(null) }
         var showGeminiInfo by remember { mutableStateOf(false) }
         val listState = rememberLazyListState()
-        var sectionIndex = 0
-        fun nextIndex(): String {
-            sectionIndex += 1
-            return sectionIndex.toString().padStart(2, '0')
-        }
         val isSignedIn = signedIn == true
         val avatarUrl = accountProfile?.avatarUrl?.takeIf { isSignedIn && it.startsWith("https://") }
         val profileName = accountProfile?.name?.takeIf { isSignedIn && it.isNotBlank() }
@@ -247,9 +242,8 @@ internal object AppLanguages {
                 contentPadding = edge.padding(top = 8.dp, bottom = edge.bottom + 24.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
-                val accountIdx = nextIndex()
                 item("account-card") {
-                    SettingsSection(stringResource(R.string.settings_account), index = accountIdx) {
+                    SettingsSection(stringResource(R.string.settings_account)) {
                         SettingsAccountIdentity(
                             signedIn = isSignedIn, avatarUrl = avatarUrl,
                             title = profileName ?: "YouTube Music",
@@ -260,59 +254,23 @@ internal object AppLanguages {
                     }
                 }
 
-                val privacyIdx = nextIndex()
-                item("privacy-card") {
-                    val privateSession by model.privateSession.collectAsStateWithLifecycle()
-                    val privateLabel = stringResource(R.string.settings_private_session)
-                    val privateHint = stringResource(R.string.settings_private_session_desc)
-                    SettingsSection(stringResource(R.string.settings_privacy), index = privacyIdx) {
-                        Box(Modifier.fillMaxWidth()) {
-                            Row(
-                                Modifier.fillMaxWidth().heightIn(min = 56.dp)
-                                    .clearAndSetSemantics { }
-                                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(14.dp)
-                            ) {
-                                SettingsIconBadge(Icons.Default.VisibilityOff)
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(
-                                        privateLabel,
-                                        color = Neutral.ink,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Medium
-                                    )
-                                    Text(
-                                        privateHint,
-                                        color = NeutralMuted,
-                                        style = MaterialTheme.typography.bodySmall
-                                    )
-                                }
-                                Switch(
-                                    checked = privateSession,
-                                    onCheckedChange = null,
-                                    colors = settingsSwitchColors()
-                                )
-                            }
-                            // Give Android one actual leaf for the whole row, rather than a focusable
-                            // toggle and a separate virtual child carrying only its spoken label.
-                            Spacer(Modifier.matchParentSize()
-                                .toggleable(value = privateSession, role = Role.Switch, onValueChange = model::setPrivateSession)
-                                .semantics { contentDescription = "$privateLabel. $privateHint" })
-                        }
-                    }
+                item("playback-card") {
+                    PlaybackSettingsCard(
+                        model = model,
+                        openAudioSources = openAudioSources,
+                        openSoundTransitions = openSoundTransitions
+                    )
                 }
 
-                val syncIdx = nextIndex()
-                item("sync-card") {
-                    SettingsSection(stringResource(R.string.settings_sync_backup), index = syncIdx) {
-                        SyncSettingsContent(model, signedIn = isSignedIn)
-                    }
+                item("storage-card") {
+                    StorageSettingsCard(
+                        model = model,
+                        openLocalFiles = openLocalFiles
+                    )
                 }
 
-                val appearanceIdx = nextIndex()
                 item("appearance-card") {
-                    SettingsSection(stringResource(R.string.settings_appearance), index = appearanceIdx) {
+                    SettingsSection(stringResource(R.string.settings_appearance)) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text(
                                 stringResource(R.string.settings_app_theme),
@@ -370,28 +328,8 @@ internal object AppLanguages {
                     }
                 }
 
-                val playbackIdx = nextIndex()
-                item("playback-card") {
-                    PlaybackSettingsCard(
-                        model = model,
-                        index = playbackIdx,
-                        openAudioSources = openAudioSources,
-                        openSoundTransitions = openSoundTransitions
-                    )
-                }
-
-                val storageIdx = nextIndex()
-                item("storage-card") {
-                    StorageSettingsCard(
-                        model = model,
-                        index = storageIdx,
-                        openLocalFiles = openLocalFiles
-                    )
-                }
-
-                val regionIdx = nextIndex()
                 item("region-card") {
-                    SettingsSection(stringResource(R.string.settings_language_discovery), index = regionIdx) {
+                    SettingsSection(stringResource(R.string.settings_language_discovery)) {
                         Column {
                             Row(
                                 Modifier.fillMaxWidth()
@@ -432,9 +370,150 @@ internal object AppLanguages {
                     }
                 }
 
-                val aiIdx = nextIndex()
+                item("privacy-card") {
+                    val privateSession by model.privateSession.collectAsStateWithLifecycle()
+                    val privateLabel = stringResource(R.string.settings_private_session)
+                    val privateHint = stringResource(R.string.settings_private_session_desc)
+                    SettingsSection(stringResource(R.string.settings_privacy)) {
+                        Box(Modifier.fillMaxWidth()) {
+                            Row(
+                                Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                                    .clearAndSetSemantics { }
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                SettingsIconBadge(Icons.Default.VisibilityOff)
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        privateLabel,
+                                        color = Neutral.ink,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                    Text(
+                                        privateHint,
+                                        color = NeutralMuted,
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
+                                Switch(
+                                    checked = privateSession,
+                                    onCheckedChange = null,
+                                    colors = settingsSwitchColors()
+                                )
+                            }
+                            // Give Android one actual leaf for the whole row, rather than a focusable
+                            // toggle and a separate virtual child carrying only its spoken label.
+                            Spacer(Modifier.matchParentSize()
+                                .toggleable(value = privateSession, role = Role.Switch, onValueChange = model::setPrivateSession)
+                                .semantics { contentDescription = "$privateLabel. $privateHint" })
+                        }
+                    }
+                }
+
+                item("activity-card") {
+                    SettingsSection(stringResource(R.string.settings_activity)) {
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .clickable(role = Role.Button) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    openListeningInsights()
+                                }
+                                .padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            SettingsIconBadge(Icons.Default.Insights)
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    stringResource(R.string.settings_listening_insights),
+                                    color = Neutral.ink,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Text(
+                                    stringResource(R.string.settings_listening_insights_desc),
+                                    color = NeutralMuted,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                            SettingsChevron(NeutralMuted)
+                        }
+                    }
+                }
+
+                item("sync-card") {
+                    SettingsSection(stringResource(R.string.settings_sync_backup)) {
+                        SyncSettingsContent(model, signedIn = isSignedIn)
+                    }
+                }
+
+                item("integrations-card") {
+                    SettingsSection(stringResource(R.string.settings_integrations)) {
+                        Column {
+                            val integrationSwitchColors = settingsSwitchColors()
+                            Row(
+                                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                SettingsIconBadge(Icons.Default.SkipNext)
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        stringResource(R.string.settings_sponsorblock),
+                                        color = Neutral.ink,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                    Text(
+                                        stringResource(R.string.settings_sponsorblock_desc),
+                                        color = NeutralMuted,
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
+                                Switch(
+                                    checked = sponsorBlockEnabled,
+                                    onCheckedChange = {
+                                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                        setSponsorBlockEnabled(it)
+                                    },
+                                    colors = integrationSwitchColors
+                                )
+                            }
+                            SettingsDivider()
+                            Row(
+                                Modifier.fillMaxWidth()
+                                    .clickable(role = Role.Button) {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        openScrobbling()
+                                    }
+                                    .padding(16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                SettingsIconBadge(Icons.Default.Sync)
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        stringResource(R.string.settings_scrobbling),
+                                        color = Neutral.ink,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                    Text(
+                                        stringResource(R.string.settings_scrobbling_desc),
+                                        color = NeutralMuted,
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
+                                SettingsChevron(NeutralMuted)
+                            }
+                        }
+                    }
+                }
+
                 item("ai-card") {
-                    SettingsSection(stringResource(R.string.settings_advanced_ai), index = aiIdx) {
+                    SettingsSection(stringResource(R.string.settings_advanced_ai)) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -599,105 +678,8 @@ internal object AppLanguages {
                     }
                 }
 
-                val activityIdx = nextIndex()
-                item("activity-card") {
-                    SettingsSection(stringResource(R.string.settings_activity), index = activityIdx) {
-                        Row(
-                            Modifier.fillMaxWidth()
-                                .clickable(role = Role.Button) {
-                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    openListeningInsights()
-                                }
-                                .padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(14.dp)
-                        ) {
-                            SettingsIconBadge(Icons.Default.Insights)
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(
-                                    stringResource(R.string.settings_listening_insights),
-                                    color = Neutral.ink,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Medium
-                                )
-                                Text(
-                                    stringResource(R.string.settings_listening_insights_desc),
-                                    color = NeutralMuted,
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                            }
-                            SettingsChevron(NeutralMuted)
-                        }
-                    }
-                }
-
-                val integrationsIdx = nextIndex()
-                item("integrations-card") {
-                    SettingsSection(stringResource(R.string.settings_integrations), index = integrationsIdx) {
-                        Column {
-                            val integrationSwitchColors = settingsSwitchColors()
-                            Row(
-                                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(14.dp)
-                            ) {
-                                SettingsIconBadge(Icons.Default.SkipNext)
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(
-                                        stringResource(R.string.settings_sponsorblock),
-                                        color = Neutral.ink,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Medium
-                                    )
-                                    Text(
-                                        stringResource(R.string.settings_sponsorblock_desc),
-                                        color = NeutralMuted,
-                                        style = MaterialTheme.typography.bodySmall
-                                    )
-                                }
-                                Switch(
-                                    checked = sponsorBlockEnabled,
-                                    onCheckedChange = {
-                                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                        setSponsorBlockEnabled(it)
-                                    },
-                                    colors = integrationSwitchColors
-                                )
-                            }
-                            SettingsDivider()
-                            Row(
-                                Modifier.fillMaxWidth()
-                                    .clickable(role = Role.Button) {
-                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        openScrobbling()
-                                    }
-                                    .padding(16.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(14.dp)
-                            ) {
-                                SettingsIconBadge(Icons.Default.Sync)
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(
-                                        stringResource(R.string.settings_scrobbling),
-                                        color = Neutral.ink,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Medium
-                                    )
-                                    Text(
-                                        stringResource(R.string.settings_scrobbling_desc),
-                                        color = NeutralMuted,
-                                        style = MaterialTheme.typography.bodySmall
-                                    )
-                                }
-                                SettingsChevron(NeutralMuted)
-                            }
-                        }
-                    }
-                }
-
-                val aboutIdx = nextIndex()
                 item("about-card") {
-                    SettingsSection(stringResource(R.string.settings_about), index = aboutIdx) {
+                    SettingsSection(stringResource(R.string.settings_about)) {
                         Column {
                             Row(
                                 Modifier.fillMaxWidth().padding(16.dp),
@@ -980,24 +962,13 @@ private fun ThemeChoicePill(
 }
 
 @Composable
-internal fun SettingsSection(title: String, index: String? = null, content: @Composable () -> Unit) {
+internal fun SettingsSection(title: String, content: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
             Modifier.padding(start = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            if (!index.isNullOrBlank()) {
-                Text(
-                    index,
-                    color = Neutral.accent,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                        fontFeatureSettings = "tnum",
-                        fontWeight = FontWeight.Bold
-                    )
-                )
-            }
             Text(
                 title.uppercase(),
                 color = Neutral.ink.copy(alpha = .72f),

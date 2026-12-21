@@ -103,7 +103,7 @@ internal fun MuzoDataScreen(model: MusicModel, back: () -> Unit) {
                 }
             }
             item("account") {
-                SettingsSection(stringResource(R.string.muzo_title), index = "01") {
+                SettingsSection(stringResource(R.string.muzo_title)) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(
                             stringResource(
