@@ -189,6 +189,15 @@ class MusicModel @JvmOverloads constructor(
         _themeMode.value = mode
     }
 
+    private val _dynamicColorsEnabled = MutableStateFlow(homePreferences.getBoolean("dynamic_colors", true))
+    val dynamicColorsEnabled = _dynamicColorsEnabled.asStateFlow()
+
+    fun setDynamicColorsEnabled(enabled: Boolean) {
+        if (enabled == _dynamicColorsEnabled.value) return
+        homePreferences.edit().putBoolean("dynamic_colors", enabled).apply()
+        _dynamicColorsEnabled.value = enabled
+    }
+
     private val _audioQuality = MutableStateFlow(
         runCatching { AudioQuality.valueOf(homePreferences.getString("audio_quality", AudioQuality.High.name).orEmpty()) }
             .getOrDefault(AudioQuality.High)

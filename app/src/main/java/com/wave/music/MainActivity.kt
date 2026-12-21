@@ -261,8 +261,9 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             val themeMode by music.themeMode.collectAsStateWithLifecycle()
+            val dynamicColorsEnabled by music.dynamicColorsEnabled.collectAsStateWithLifecycle()
             var showLaunchEntrance by remember { mutableStateOf(entranceMode != null) }
-            WaveTheme(themeMode) {
+            WaveTheme(themeMode, dynamicColorsEnabled) {
                 Surface(color = Neutral.surface, contentColor = Neutral.ink) {
                     CompositionLocalProvider(LocalRealPlayback provides music.realPlayback) {
                         Box(Modifier.fillMaxSize()) {
