@@ -169,6 +169,29 @@ internal fun Modifier.scrollAwareContinuity(
                 1f to Color.Transparent, endY = topHeight
             ), size = Size(size.width, topHeight))
         }
+        val lowerSolidHeightPx = lowerSolidHeight(
+            edge.navigationInset, edge.floatingHeight, edge.miniPlayer,
+            edge.floatingProtectionProvider(), lowerControls
+        ).toPx()
+        if (lowerSolidHeightPx > 0f && lowerBackdropActive(size.height, state.canScrollForward, edge.floatingHeight, lowerControls)) {
+            val solidTop = (size.height - lowerSolidHeightPx).coerceAtLeast(0f)
+            val fadePx = LowerFade.toPx()
+            val fadeTop = (solidTop - fadePx).coerceAtLeast(0f)
+            val span = (size.height - fadeTop).coerceAtLeast(1f)
+            val solidStop = ((solidTop - fadeTop) / span).coerceIn(0f, 1f)
+            val solid = edge.lower.copy(alpha = LowerSolidAlpha)
+            drawRect(
+                brush = Brush.verticalGradient(
+                    0f to solid.copy(alpha = 0f),
+                    solidStop to solid,
+                    1f to solid,
+                    startY = fadeTop,
+                    endY = size.height
+                ),
+                topLeft = Offset(0f, fadeTop),
+                size = Size(size.width, size.height - fadeTop)
+            )
+        }
     }
 }
 

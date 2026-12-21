@@ -4,11 +4,26 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.border
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -473,6 +488,57 @@ internal fun StorageSettingsCard(model: MusicModel, openLocalFiles: () -> Unit) 
     }
 }
 
+/** Real 5-band gains matching ParametricEqProcessor's presets (DSP file stays untouched). */
+internal fun equalizerPresetGainsDb(preset: EqualizerPreset): List<Double> = when (preset) {
+    EqualizerPreset.Off -> listOf(0.0, 0.0, 0.0, 0.0, 0.0)
+    EqualizerPreset.Studio -> listOf(1.5, 0.6, 0.0, 1.1, 1.8)
+    EqualizerPreset.BassBoost -> listOf(5.0, 3.0, 0.3, 0.0, 0.6)
+    EqualizerPreset.Vocal -> listOf(-1.5, 0.6, 3.3, 2.7, 0.6)
+    EqualizerPreset.Acoustic -> listOf(2.1, 1.2, 0.6, 1.8, 2.4)
+}
+
+@Composable
+private fun EqualizerCurveCard(preset: EqualizerPreset, modifier: Modifier = Modifier) {
+    val gains = equalizerPresetGainsDb(preset)
+    val accent = Neutral.accent
+    val baseline = Neutral.ink.copy(alpha = .30f)
+    val shape = RoundedCornerShape(18.dp)
+    Canvas(
+        modifier.fillMaxWidth().heightIn(min = 92.dp)
+            .clip(shape).background(Neutral.surfaceLow)
+            .border(1.dp, Neutral.borderSubtle, shape)
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+    ) {
+        val midY = size.height / 2f
+        drawLine(
+            baseline, Offset(0f, midY), Offset(size.width, midY),
+            strokeWidth = 1.dp.toPx(),
+            pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f))
+        )
+        if (gains.size < 2) return@Canvas
+        val maxDb = 12f
+        fun point(index: Int): Offset {
+            val x = size.width * index / (gains.size - 1).toFloat()
+            val ratio = (gains[index].toFloat().coerceIn(-maxDb, maxDb) / maxDb)
+            return Offset(x, midY - ratio * size.height * .42f)
+        }
+        val points = gains.indices.map(::point)
+        val path = Path()
+        path.moveTo(points.first().x, points.first().y)
+        for (i in 1 until points.size) {
+            val prev = points[i - 1]
+            val cur = points[i]
+            val midX = (prev.x + cur.x) / 2f
+            path.cubicTo(midX, prev.y, midX, cur.y, cur.x, cur.y)
+        }
+        drawPath(
+            path, accent,
+            style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        )
+        points.forEach { drawCircle(accent, radius = 3.dp.toPx(), center = it) }
+    }
+}
+
 @Composable
 internal fun SoundTransitionsScreen(model: MusicModel, back: () -> Unit) {
     val equalizerPreset by model.equalizerPreset.collectAsStateWithLifecycle()
@@ -509,6 +575,11 @@ internal fun SoundTransitionsScreen(model: MusicModel, back: () -> Unit) {
                             fontWeight = FontWeight.Medium,
                             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 8.dp)
                         )
+                        EqualizerCurveCard(
+                            preset = equalizerPreset,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                        )
+                        Spacer(Modifier.height(6.dp))
                         FlowRow(
                             Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -568,22 +639,38 @@ internal fun SoundTransitionsScreen(model: MusicModel, back: () -> Unit) {
                             style = MaterialTheme.typography.bodySmall,
                             modifier = Modifier.padding(horizontal = 16.dp)
                         )
-                        FlowRow(
-                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)
+                                .clip(CircleShape).background(Neutral.surfaceMid).padding(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            listOf(
+                            val options = listOf(
                                 0 to stringResource(R.string.settings_off),
                                 3 to "3 s",
                                 5 to "5 s",
                                 8 to "8 s"
-                            ).forEach { (seconds, label) ->
-                                WaveChip(
-                                    label = label,
-                                    selected = crossfadeSeconds == seconds,
-                                    onClick = { model.setCrossfadeSeconds(seconds) }
-                                )
+                            )
+                            options.forEach { (seconds, label) ->
+                                val selected = crossfadeSeconds == seconds
+                                Box(
+                                    Modifier.weight(1f).heightIn(min = 48.dp)
+                                        .clip(CircleShape)
+                                        .background(if (selected) Neutral.accent else Color.Transparent)
+                                        .clickable(role = androidx.compose.ui.semantics.Role.RadioButton) {
+                                            model.setCrossfadeSeconds(seconds)
+                                        }
+                                        .padding(horizontal = 4.dp, vertical = 6.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        label,
+                                        color = if (selected) Neutral.onAccent else Neutral.inkSecondary,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
                         }
                         SettingsDivider()

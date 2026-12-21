@@ -192,6 +192,15 @@ class MusicModel @JvmOverloads constructor(
         _themeMode.value = mode
     }
 
+    private val _dynamicColorsEnabled = MutableStateFlow(homePreferences.getBoolean("dynamic_colors", true))
+    val dynamicColorsEnabled = _dynamicColorsEnabled.asStateFlow()
+
+    fun setDynamicColorsEnabled(enabled: Boolean) {
+        if (enabled == _dynamicColorsEnabled.value) return
+        homePreferences.edit().putBoolean("dynamic_colors", enabled).apply()
+        _dynamicColorsEnabled.value = enabled
+    }
+
     private val _audioQuality get() = playbackResolver.audioQuality
     val audioQuality get() = playbackResolver.audioQuality
 
@@ -1723,11 +1732,12 @@ class MusicModel @JvmOverloads constructor(
         }
     }
 
-    fun createPlaylist(name: String, track: Track) {
-        if (name.isBlank()) return
+    fun createPlaylist(name: String, track: Track) = createPlaylist(name, listOf(track))
+
+    fun createPlaylist(name: String, tracks: List<Track>) {
+        if (name.isBlank() || tracks.isEmpty()) return
         viewModelScope.launch {
-            val id = library.insertPlaylist(LocalPlaylist(name = name.trim()))
-            library.addEntry(LocalPlaylistEntry(playlistId = id, snapshot = track.librarySnapshot()))
+            val id = library.createPlaylistWithTracks(name.trim(), tracks.map { it.librarySnapshot() })
             if (_syncAutoEnabled.value && ytmSession?.signedIn?.value == true) {
                 syncController.ensureLocalPlaylistLinked(id)
             }

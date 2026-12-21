@@ -106,7 +106,6 @@ private fun TrackIndex(
                 if (padded) number.toString().padStart(2, '0') else number.toString(),
                 color = colors.trackSecondary,
                 style = MaterialTheme.typography.bodySmall.copy(
-                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
                     fontFeatureSettings = "tnum",
                     fontWeight = FontWeight.SemiBold
                 ),
@@ -194,6 +193,13 @@ private fun TrackFavorite(track: Track, saved: Boolean, colors: Tones, onClick: 
     }
 }
 
+/** Duration badge for long live sets and mixes in search results. */
+internal fun trackDurationBadgeRes(track: Track): Int? = when {
+    track.seconds <= 900 -> null
+    track.title.contains("ao vivo", ignoreCase = true) || track.title.contains("live", ignoreCase = true) -> R.string.badge_live
+    else -> R.string.badge_mix
+}
+
 @Composable
 internal fun SearchTrackItem(
     track: Track, active: Boolean, playing: Boolean, downloaded: Boolean, colors: Tones,
@@ -203,6 +209,20 @@ internal fun SearchTrackItem(
         TrackArtwork(track, colors, description = stringResource(R.string.artwork_of, track.title))
         TrackLabel(track, colors, Modifier.weight(1f).padding(horizontal = 9.dp), active, titleLines = 2)
         if (active) Equalizer(playing, colors.accent)
+        trackDurationBadgeRes(track)?.let { badgeRes ->
+            Box(
+                Modifier.padding(end = 6.dp).clip(RoundedCornerShape(999.dp))
+                    .background(colors.surfaceMid)
+                    .padding(horizontal = 7.dp, vertical = 2.dp)
+            ) {
+                Text(
+                    stringResource(badgeRes),
+                    color = colors.inkSecondary,
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                    maxLines = 1
+                )
+            }
+        }
         TrackDownloadBadge(downloaded, colors)
         TrackDuration(track.durationLabel.takeIf { track.seconds > 0 }.orEmpty(), colors)
         menu()
@@ -318,7 +338,6 @@ private fun TrackDuration(duration: String, colors: Tones) {
     if (duration.isBlank()) return
     Text(duration, Modifier.padding(start = 2.dp).widthIn(min = 34.dp),
         color = colors.trackSecondary, style = MaterialTheme.typography.bodySmall.copy(
-            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
             fontFeatureSettings = "tnum",
             textAlign = TextAlign.End
         ), maxLines = 1)
@@ -332,7 +351,7 @@ internal fun AlbumTrackItem(
     menu: @Composable () -> Unit
 ) {
     TrackSurface(track, colors, active, playing, 64.dp, onClick, selection) {
-        TrackIndex(position, true, active, playing, colors, selection)
+        TrackIndex(position, false, active, playing, colors, selection)
         TrackLabel(track, colors, Modifier.weight(1f).padding(start = 6.dp), active, showDuration = true)
         if (selection == null) {
             if (track.available) TrackDownloadBadge(downloaded, colors, downloadProgress)

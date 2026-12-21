@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.testTag
@@ -203,17 +204,18 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
             val baseGreeting = stringResource(greetingRes)
             val headline = if (firstName != null) stringResource(R.string.greeting_named, baseGreeting, firstName) else baseGreeting
             Row(
-                Modifier.fillMaxWidth().padding(start = 24.dp, end = 20.dp, top = 16.dp),
-                verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = Arrangement.SpaceBetween
+                Modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp, top = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
                         stringResource(eyebrowRes).uppercase(),
-                        color = NeutralMuted,
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontSize = 13.sp,
-                            letterSpacing = 1.8.sp
+                        color = ambientAccent,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.4.sp
                         ),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -222,46 +224,73 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                         headline,
                         color = Neutral.ink,
                         style = MaterialTheme.typography.headlineLarge.copy(
-                            fontSize = 34.sp,
-                            lineHeight = 38.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            letterSpacing = (-0.6).sp
+                            fontSize = 30.sp,
+                            lineHeight = 34.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = (-0.5).sp
                         ),
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                val avatarUrl = accountProfile?.avatarUrl?.takeIf { signedIn == true && it.startsWith("https://") }
-                if (avatarUrl != null) {
-                    val avatarInteraction = remember { MutableInteractionSource() }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    val tuneInteraction = remember { MutableInteractionSource() }
                     Box(
                         Modifier.size(48.dp)
-                            .tactilePress(avatarInteraction, .94f)
+                            .tactilePress(tuneInteraction, .94f)
                             .clip(CircleShape)
                             .clickable(
-                                interactionSource = avatarInteraction,
+                                interactionSource = tuneInteraction,
                                 indication = ripple(bounded = false),
                                 role = androidx.compose.ui.semantics.Role.Button,
-                                onClickLabel = stringResource(R.string.ytm_account)
-                            ) { open("settings") },
+                                onClickLabel = stringResource(R.string.home_customize)
+                            ) {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                showCustomizeHome = true
+                            },
                         contentAlignment = Alignment.Center
                     ) {
                         Box(
-                            Modifier.size(40.dp)
-                                .clip(CircleShape)
-                                .border(1.dp, Neutral.ink.copy(alpha = .12f), CircleShape)
+                            Modifier.size(40.dp).clip(CircleShape)
+                                .background(Neutral.surfaceLow)
+                                .border(1.dp, Neutral.borderSubtle, CircleShape),
+                            contentAlignment = Alignment.Center
                         ) {
-                            PlaybackArtwork(ArtKey.Night, Modifier.fillMaxSize(), 20.dp, FloatingTokens.missingArtwork, avatarUrl)
+                            Icon(Icons.Default.Tune, null, Modifier.size(20.dp), tint = Neutral.ink)
                         }
                     }
-                } else {
-                    // Settings, account, sync and sign-in all live inside Settings. Never turn the
-                    // header entry into a login wall when the user chose to stay signed out.
-                    Glyph(
-                        if (signedIn == true) Icons.Default.AccountCircle else Icons.Default.Settings,
-                        stringResource(if (signedIn == true) R.string.ytm_account else R.string.settings),
-                        Neutral.ink
-                    ) { open("settings") }
+                    val avatarUrl = accountProfile?.avatarUrl?.takeIf { signedIn == true && it.startsWith("https://") }
+                    if (avatarUrl != null) {
+                        val avatarInteraction = remember { MutableInteractionSource() }
+                        Box(
+                            Modifier.size(48.dp)
+                                .tactilePress(avatarInteraction, .94f)
+                                .clip(CircleShape)
+                                .clickable(
+                                    interactionSource = avatarInteraction,
+                                    indication = ripple(bounded = false),
+                                    role = androidx.compose.ui.semantics.Role.Button,
+                                    onClickLabel = stringResource(R.string.ytm_account)
+                                ) { open("settings") },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(
+                                Modifier.size(40.dp)
+                                    .clip(CircleShape)
+                                    .border(1.dp, Neutral.ink.copy(alpha = .12f), CircleShape)
+                            ) {
+                                PlaybackArtwork(ArtKey.Night, Modifier.fillMaxSize(), 20.dp, FloatingTokens.missingArtwork, avatarUrl)
+                            }
+                        }
+                    } else {
+                        // Settings, account, sync and sign-in all live inside Settings. Never turn the
+                        // header entry into a login wall when the user chose to stay signed out.
+                        Glyph(
+                            if (signedIn == true) Icons.Default.AccountCircle else Icons.Default.Settings,
+                            stringResource(if (signedIn == true) R.string.ytm_account else R.string.settings),
+                            Neutral.ink
+                        ) { open("settings") }
+                    }
                 }
             }
         }
@@ -274,6 +303,7 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                 if (realChips.isNotEmpty()) {
                     val allLabel = stringResource(R.string.filter_all)
                     LazyRow(
+                        modifier = Modifier.horizontalEdgeFade(),
                         contentPadding = PaddingValues(horizontal = 24.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
@@ -1299,7 +1329,7 @@ private fun BitChordFeaturedHero(
     val haptics = LocalHapticFeedback.current
     val interaction = remember { MutableInteractionSource() }
     val heroTones = tones(track.record.takeIf { it.artworkUrl != null }, Neutral)
-    val shape = RoundedCornerShape(22.dp)
+    val shape = RoundedCornerShape(24.dp)
     Box(
         Modifier.fillMaxWidth()
             .padding(start = 16.dp, end = 16.dp, top = 8.dp)
@@ -1343,7 +1373,7 @@ private fun BitChordFeaturedHero(
                 .padding(horizontal = 10.dp, vertical = 4.dp)
         ) {
             Text(
-                "★ ${stringResource(R.string.home_featured_eyebrow).uppercase()}",
+                stringResource(R.string.home_featured_eyebrow).uppercase(),
                 color = Color.White.copy(alpha = .94f),
                 style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                 fontSize = 11.sp,
@@ -1378,7 +1408,7 @@ private fun BitChordFeaturedHero(
             Box(
                 Modifier.size(48.dp)
                     .clip(CircleShape)
-                    .background(heroTones.accent)
+                    .background(Color.White)
                     .clickable(onClickLabel = stringResource(R.string.play)) {
                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onPlay()
@@ -1386,9 +1416,9 @@ private fun BitChordFeaturedHero(
                 contentAlignment = Alignment.Center
             ) {
                 if (isActive && isPlaying) {
-                    Equalizer(true, heroTones.onAccent)
+                    Equalizer(true, Color.Black)
                 } else {
-                    Icon(Icons.Default.PlayArrow, stringResource(R.string.play), Modifier.size(26.dp), heroTones.onAccent)
+                    Icon(Icons.Default.PlayArrow, stringResource(R.string.play), Modifier.size(26.dp), Color.Black)
                 }
             }
         }
@@ -1407,29 +1437,24 @@ private fun QuickGridHero(
     val haptics = LocalHapticFeedback.current
     val interaction = remember { MutableInteractionSource() }
     val tone = tones(track.record, Neutral)
-    val direction = LocalLayoutDirection.current
     val fontScale = LocalDensity.current.fontScale
-    BoxWithConstraints(
+    val compact = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp <= 360
+    val coverSize = minOf(if (compact) QuickGridCompactHeroArtSize else QuickGridHeroArtSize, 48.dp)
+    val shape = RoundedCornerShape(20.dp)
+    Box(
         Modifier.fillMaxWidth().padding(
             start = QuickGridBackgroundStartInset,
             end = QuickGridBackgroundEndInset
         )
     ) {
-        val compact = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp <= 360
-        val widthPx = with(LocalDensity.current) { maxWidth.toPx() }
-        val base = Neutral.surface
-        val tinted = lerp(base, tone.accent, if (isAppLightTheme) .15f else .20f)
-        val activeColor = readableAccentText(ambient, tinted)
-        val brush = Brush.linearGradient(
-            colors = listOf(tinted, base),
-            start = if (direction == LayoutDirection.Rtl) Offset(widthPx, 0f) else Offset.Zero,
-            end = if (direction == LayoutDirection.Rtl) Offset(0f, widthPx * .35f) else Offset(widthPx, widthPx * .35f)
-        )
+        val playInteraction = remember { MutableInteractionSource() }
+        val playLabel = stringResource(R.string.play_item, track.title)
         Row(
             Modifier.fillMaxWidth()
                 .heightIn(min = QuickGridHeroMinHeight)
-                .clip(RoundedCornerShape(21.dp))
-                .background(brush)
+                .clip(shape)
+                .background(tone.accentSoft)
+                .border(1.dp, tone.accent.copy(alpha = .20f), shape)
                 .tactilePress(interaction, .98f)
                 .combinedClickable(
                     interactionSource = interaction,
@@ -1444,27 +1469,28 @@ private fun QuickGridHero(
                 )
                 .padding(
                     start = QuickGridHeroContentStartInset,
-                    end = QuickGridHeroContentEndInset,
+                    end = QuickGridHeroContentEndInset + 12.dp,
                     top = QuickGridHeroVerticalPadding,
                     bottom = QuickGridHeroVerticalPadding
                 ),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             PlaybackArtwork(
                 track.artwork,
-                Modifier.size(if (compact) QuickGridCompactHeroArtSize else QuickGridHeroArtSize),
-                14.dp,
+                Modifier.size(coverSize),
+                10.dp,
                 tone,
-                track.record.artworkUrl
+                track.record.artworkUrl,
+                decodePx = 144
             )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     track.title,
-                    color = if (active) activeColor else Neutral.ink,
+                    color = tone.ink,
                     style = MaterialTheme.typography.titleLarge.copy(
-                        fontSize = if (compact) 15.sp else 18.sp,
-                        lineHeight = if (compact) 18.sp else 20.sp,
+                        fontSize = 18.sp,
+                        lineHeight = 22.sp,
                         fontWeight = FontWeight.SemiBold
                     ),
                     maxLines = titleLinesForFontScale(fontScale, baseLines = 2),
@@ -1472,19 +1498,26 @@ private fun QuickGridHero(
                 )
                 Text(
                     quickArtistSubtitle(track, active, isPlaying),
-                    color = NeutralMuted,
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = if (compact) 12.sp else 13.sp),
+                    color = tone.inkSecondary,
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            if (onLongPress != null) {
-                TrackAction(
-                    Icons.Default.MoreVert,
-                    stringResource(R.string.options_for, track.title),
-                    NeutralMuted,
-                    onLongPress
-                )
+            Box(
+                Modifier.size(48.dp)
+                    .tactilePress(playInteraction, .92f)
+                    .clip(CircleShape)
+                    .background(tone.accent)
+                    .clickable(interactionSource = playInteraction, indication = ripple(), role = androidx.compose.ui.semantics.Role.Button) {
+                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                        onPlay()
+                    }
+                    .semantics { contentDescription = playLabel },
+                contentAlignment = Alignment.Center
+            ) {
+                if (active && isPlaying) Equalizer(true, tone.onAccent)
+                else Icon(Icons.Default.PlayArrow, null, Modifier.size(24.dp), tint = tone.onAccent)
             }
         }
     }
@@ -1794,11 +1827,47 @@ internal fun SectionTitle(title: String, colors: Tones = Neutral, maxLines: Int 
 }
 
 @Composable
-internal fun Filters(labels: List<String>, selected: String, tones: Tones = Neutral,
+private fun SearchMoodCard(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    background: Color,
+    contentColor: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val shape = RoundedCornerShape(18.dp)
+    Column(
+        modifier.heightIn(min = 76.dp)
+            .tactilePress(interaction, .97f)
+            .clip(shape)
+            .background(background)
+            .border(1.dp, contentColor.copy(alpha = .14f), shape)
+            .clickable(interactionSource = interaction, indication = ripple(), role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        Icon(icon, null, Modifier.size(20.dp), contentColor)
+        Text(
+            label,
+            color = contentColor,
+            style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+internal fun Filters(labels: List<String>, selected: String, tones: Tones = LocalScreenTones.current,
     icons: List<androidx.compose.ui.graphics.vector.ImageVector> = emptyList(),
     selections: Set<String>? = null, onChange: (String) -> Unit
 ) {
-    LazyRow(contentPadding = PaddingValues(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyRow(
+        modifier = Modifier.horizontalEdgeFade(),
+        contentPadding = PaddingValues(horizontal = 24.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
         itemsIndexed(labels, key = { _, title -> title }) { index, title ->
             val icon = icons.getOrNull(index)
             val isSelected = selections?.contains(title) ?: (title == selected)
@@ -2497,104 +2566,141 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                     contentPadding = edge.padding(top = edge.top + header + 6.dp, bottom = edge.bottom + 28.dp)
                 ) {
                     if (recent.isNotEmpty()) {
-                        item("search-recent-header") {
-                            Row(
-                                Modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                        item("search-recent-card") {
+                            val cardShape = RoundedCornerShape(22.dp)
+                            Column(
+                                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)
+                                    .clip(cardShape).background(Neutral.surfaceLow)
+                                    .border(1.dp, Neutral.borderSubtle, cardShape)
                             ) {
-                                Text(
-                                    stringResource(R.string.recent_searches),
-                                    color = Neutral.ink,
-                                    style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp, fontWeight = FontWeight.SemiBold),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                TextButton(
-                                    onClick = model::clearSearches,
-                                    colors = ButtonDefaults.textButtonColors(contentColor = accent),
-                                    modifier = Modifier.heightIn(min = 48.dp)
+                                Row(
+                                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     Text(
-                                        stringResource(R.string.clear),
-                                        style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                                    )
-                                }
-                            }
-                        }
-                        items(recent, key = { "recent-$it" }) { value ->
-                            val track = if (model.realPlayback) null else model.catalog.search(value).firstOrNull()
-                            val rowInteraction = remember { MutableInteractionSource() }
-                            Row(
-                                Modifier.fillMaxWidth()
-                                    .heightIn(min = 56.dp)
-                                    .tactilePress(rowInteraction, .98f)
-                                    .clickable(interactionSource = rowInteraction, indication = ripple()) { input = value }
-                                    .padding(horizontal = 24.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(14.dp)
-                            ) {
-                                if (track != null) {
-                                    TrackArtwork(track, Neutral, 44.dp)
-                                } else {
-                                    Box(
-                                        Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(Neutral.container),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(Icons.Default.History, null, Modifier.size(20.dp), NeutralMuted)
-                                    }
-                                }
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(
-                                        value,
+                                        stringResource(R.string.recent_searches),
                                         color = Neutral.ink,
-                                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp, fontWeight = FontWeight.Medium),
+                                        style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, fontWeight = FontWeight.SemiBold),
                                         maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
                                     )
-                                    if (track != null) {
-                                        Text(
-                                            displayArtist(track),
-                                            color = NeutralMuted,
-                                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
+                                    TextButton(
+                                        onClick = model::clearSearches,
+                                        colors = ButtonDefaults.textButtonColors(contentColor = Neutral.accentText),
+                                        modifier = Modifier.heightIn(min = 48.dp)
+                                    ) {
+                                        Text(stringResource(R.string.clear), style = MaterialTheme.typography.labelLarge)
                                     }
                                 }
-                                Icon(historyArrow, null, Modifier.size(20.dp), NeutralMuted)
+                                recent.take(6).forEach { value ->
+                                    val track = if (model.realPlayback) null else model.catalog.search(value).firstOrNull()
+                                    val rowInteraction = remember { MutableInteractionSource() }
+                                    Row(
+                                        Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                                            .tactilePress(rowInteraction, .98f)
+                                            .clickable(interactionSource = rowInteraction, indication = ripple()) { input = value }
+                                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        if (track != null) {
+                                            TrackArtwork(track, Neutral, 44.dp)
+                                        } else {
+                                            Box(
+                                                Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(Neutral.surfaceMid),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(Icons.Default.History, null, Modifier.size(20.dp), NeutralMuted)
+                                            }
+                                        }
+                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            Text(
+                                                value,
+                                                color = Neutral.ink,
+                                                style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp, fontWeight = FontWeight.Medium),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            if (track != null) {
+                                                Text(
+                                                    displayArtist(track),
+                                                    color = NeutralMuted,
+                                                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                        }
+                                        Icon(historyArrow, null, Modifier.size(18.dp), NeutralMuted)
+                                    }
+                                }
                             }
                         }
                     }
                     if (model.realPlayback && realExploreCategories.isNotEmpty()) {
-                        item("search-explore-header") {
-                            Text(
-                                stringResource(R.string.explore_genres_moods),
-                                color = Neutral.ink,
-                                style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp, fontWeight = FontWeight.SemiBold),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 12.dp)
-                            )
+                        val exploreMoods = realExploreCategories.take(4)
+                        val exploreIcons = listOf(Icons.Default.Spa, Icons.Default.Bolt, Icons.Default.Headphones, Icons.Default.Explore)
+                        val openGenre: (RemoteMoodGenre) -> Unit = { genre ->
+                            focusManager.clearFocus()
+                            val key = "g-${genre.title.hashCode().toUInt()}"
+                            model.genreSpecs[key] = GenreSpec(key, genre.title, genre.colorArgb, genre.params)
+                            open("genre/$key")
                         }
-                        item("search-explore-chips") {
-                            androidx.compose.foundation.layout.FlowRow(
+                        item("search-explore-header") {
+                            Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 12.dp)) {
+                                Text(
+                                    stringResource(R.string.search_moods_title),
+                                    color = Neutral.ink,
+                                    style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp, fontWeight = FontWeight.SemiBold),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                        item("search-explore-moods") {
+                            Column(
                                 Modifier.fillMaxWidth().padding(horizontal = 24.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                realExploreCategories.forEach { genre ->
-                                    WaveChip(
-                                        label = genre.title,
-                                        selected = false,
-                                        onClick = {
-                                            focusManager.clearFocus()
-                                            val key = "g-${genre.title.hashCode().toUInt()}"
-                                            model.genreSpecs[key] = GenreSpec(key, genre.title, genre.colorArgb, genre.params)
-                                            open("genre/$key")
+                                exploreMoods.chunked(2).forEach { row ->
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        row.forEach { genre ->
+                                            val pair = genreTileColors(genre.colorArgb, isAppLightTheme, Neutral.surface)
+                                            SearchMoodCard(
+                                                label = genre.title,
+                                                icon = exploreIcons[exploreMoods.indexOf(genre).coerceAtLeast(0) % exploreIcons.size],
+                                                background = pair.first,
+                                                contentColor = pair.second,
+                                                modifier = Modifier.weight(1f),
+                                                onClick = { openGenre(genre) }
+                                            )
                                         }
+                                        repeat(2 - row.size) { Spacer(Modifier.weight(1f)) }
+                                    }
+                                }
+                                val exploreGenres = realExploreCategories.drop(4)
+                                if (exploreGenres.isNotEmpty()) {
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        stringResource(R.string.search_genres_title),
+                                        color = Neutral.ink,
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
                                     )
+                                    androidx.compose.foundation.layout.FlowRow(
+                                        Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        exploreGenres.forEach { genre ->
+                                            WaveChip(
+                                                label = genre.title,
+                                                selected = false,
+                                                onClick = { openGenre(genre) }
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -2603,24 +2709,53 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                         if (catalogGenres.isNotEmpty()) {
                             item("search-explore-local-header") {
                                 Text(
-                                    stringResource(R.string.explore_genres_moods),
+                                    stringResource(R.string.search_moods_title),
                                     color = Neutral.ink,
                                     style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp, fontWeight = FontWeight.SemiBold),
                                     modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 12.dp)
                                 )
                             }
-                            item("search-explore-local-chips") {
-                                androidx.compose.foundation.layout.FlowRow(
+                            item("search-explore-local-moods") {
+                                Column(
                                     Modifier.fillMaxWidth().padding(horizontal = 24.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    catalogGenres.forEach { genre ->
-                                        WaveChip(
-                                            label = genre,
-                                            selected = false,
-                                            onClick = { input = genre }
-                                        )
+                                    val moodIcons = listOf(Icons.Default.Spa, Icons.Default.Bolt, Icons.Default.Headphones, Icons.Default.MusicNote)
+                                    catalogGenres.take(4).chunked(2).forEach { row ->
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                            row.forEach { genre ->
+                                                val index = catalogGenres.indexOf(genre)
+                                                val bg = lerp(Neutral.surfaceLow, Neutral.accent, .08f + (index % 2) * .04f)
+                                                SearchMoodCard(
+                                                    label = genre,
+                                                    icon = moodIcons[index % moodIcons.size],
+                                                    background = bg,
+                                                    contentColor = Neutral.ink,
+                                                    modifier = Modifier.weight(1f),
+                                                    onClick = { input = genre }
+                                                )
+                                            }
+                                            repeat(2 - row.size) { Spacer(Modifier.weight(1f)) }
+                                        }
+                                    }
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        stringResource(R.string.search_genres_title),
+                                        color = Neutral.ink,
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+                                    )
+                                    androidx.compose.foundation.layout.FlowRow(
+                                        Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        catalogGenres.forEach { genre ->
+                                            WaveChip(
+                                                label = genre,
+                                                selected = false,
+                                                onClick = { input = genre }
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -2690,6 +2825,16 @@ internal fun likedCoverStyle(accent: Color): LikedCoverStyle {
         // Preserve the existing white heart when it clears the bar; otherwise use the better
         // ink, and only narrow the white end of the gradient if neither ink can clear 3:1.
         if (lightMin >= 3f) return LikedCoverStyle(accent, end, Color.White)
+        // Near-threshold light accents can preserve the white heart with a barely deeper start.
+        if (lightMin >= 2.9f) {
+            var start = accent
+            repeat(16) {
+                if (likedHeartSamples.minOf { contrast(Color.White, lerp(start, end, it)) } >= 3f) {
+                    return LikedCoverStyle(start, end, Color.White)
+                }
+                start = lerp(start, Color.Black, .02f)
+            }
+        }
         if (darkMin >= 3f) return LikedCoverStyle(accent, end, Color.Black)
         if (whiteMix <= 0f) {
             return LikedCoverStyle(accent, end, if (lightMin >= darkMin) Color.White else Color.Black)
@@ -3057,7 +3202,7 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
             val labels = listOf(R.string.filter_all, R.string.playlists, R.string.albums, R.string.artists)
                 .map { stringResource(it) }
             LazyRow(
-                Modifier.fillMaxWidth().padding(top = LibraryLayoutTokens.sectionGap).selectableGroup(),
+                Modifier.fillMaxWidth().padding(top = LibraryLayoutTokens.sectionGap).selectableGroup().horizontalEdgeFade(),
                 contentPadding = PaddingValues(horizontal = LibraryLayoutTokens.gutter),
                 horizontalArrangement = Arrangement.spacedBy(LibraryLayoutTokens.relatedGap)
             ) {
@@ -3072,12 +3217,114 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                 }
             }
         }
-        item("library-downloads") {
-            LibraryDownloadsShortcut(
-                onDownloads = { enterCollection("downloads") },
-                count = downloaded.size,
-                offlineSizeLabel = offlineSizeLabel
-            )
+        item("library-shortcuts") {
+            Column(Modifier.padding(top = LibraryLayoutTokens.sectionGap)) {
+                if (showLikedRow) {
+                    val likedCount = favorites.size
+                    LibraryLikedShortcut(
+                        subtitle = pluralStringResource(R.plurals.library_liked_count, if (likedCount == 0) 2 else likedCount, likedCount),
+                        onClick = { enterCollection("liked") }
+                    )
+                }
+                BoxWithConstraints(
+                    Modifier.fillMaxWidth().padding(
+                        horizontal = LibraryLayoutTokens.gutter,
+                        vertical = LibraryLayoutTokens.relatedGap
+                    )
+                ) {
+                    val stack = maxWidth < 300.dp || LocalDensity.current.fontScale >= 1.5f
+                    if (stack) {
+                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            LibraryDownloadsShortcut(
+                                onDownloads = { enterCollection("downloads") },
+                                count = downloaded.size,
+                                offlineSizeLabel = offlineSizeLabel,
+                                modifier = Modifier.fillMaxWidth(),
+                                compact = true
+                            )
+                            LibraryLocalFilesShortcut(
+                                onOpen = { open("local-files") },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    } else {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            LibraryDownloadsShortcut(
+                                onDownloads = { enterCollection("downloads") },
+                                count = downloaded.size,
+                                offlineSizeLabel = offlineSizeLabel,
+                                modifier = Modifier.weight(1f),
+                                compact = true
+                            )
+                            LibraryLocalFilesShortcut(
+                                onOpen = { open("local-files") },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        if (!signedIn && visiblePlaylists.isEmpty() && visibleYtmPlaylists.isEmpty() && normalizedQuery.isEmpty()) {
+            item("library-empty-editorial") {
+                val localTones = LocalScreenTones.current
+                val cardShape = RoundedCornerShape(22.dp)
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = LibraryLayoutTokens.gutter, vertical = LibraryLayoutTokens.relatedGap)
+                        .clip(cardShape)
+                        .background(localTones.accentSoft)
+                        .border(1.dp, localTones.accent.copy(alpha = .20f), cardShape)
+                        .padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        stringResource(R.string.library_bring_collection_title),
+                        color = Neutral.ink,
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        stringResource(R.string.library_bring_collection_body),
+                        color = Neutral.inkSecondary,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    BoxWithConstraints(Modifier.fillMaxWidth()) {
+                        val stack = maxWidth < 300.dp || LocalDensity.current.fontScale >= 1.5f
+                        val connect: @Composable (Modifier) -> Unit = { m ->
+                            Button(
+                                onClick = { open("ytm-login") },
+                                modifier = m.heightIn(min = 48.dp),
+                                shape = CircleShape,
+                                colors = ButtonDefaults.buttonColors(containerColor = localTones.accent, contentColor = localTones.onAccent)
+                            ) { Text(stringResource(R.string.library_connect_account), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        }
+                        val local: @Composable (Modifier) -> Unit = { m ->
+                            FilledTonalButton(
+                                onClick = { showAddMenu = true },
+                                modifier = m.heightIn(min = 48.dp),
+                                shape = CircleShape,
+                                colors = ButtonDefaults.filledTonalButtonColors(containerColor = Neutral.surfaceLow, contentColor = Neutral.ink)
+                            ) { Text(stringResource(R.string.library_create_local), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        }
+                        if (stack) {
+                            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                connect(Modifier.fillMaxWidth())
+                                local(Modifier.fillMaxWidth())
+                            }
+                        } else {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                connect(Modifier.weight(1f))
+                                local(Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
+            }
         }
         if (offlineOnly) {
             item("offline-only-banner") {
@@ -3112,26 +3359,6 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                     alphabetical = !alphabetical
                 }
             )
-        }
-        // "Músicas curtidas" as a clean list row (56dp gradient cover with heart icon).
-        if (showLikedRow) {
-            item("library-liked-row") {
-                MisturaLibraryRow(
-                    title = stringResource(R.string.liked),
-                    subtitle = pluralStringResource(R.plurals.library_liked_count, if (favorites.size == 0) 2 else favorites.size, favorites.size),
-                    onClick = { enterCollection("liked") },
-                    artwork = {
-                        Box(
-                            Modifier.size(56.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(Brush.linearGradient(listOf(likedCover.start, likedCover.end))),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Default.Favorite, null, Modifier.size(26.dp), likedCover.ink)
-                        }
-                    }
-                )
-            }
         }
         // Local playlists
         items(visiblePlaylists, key = { "local-pl-${it.id}" }) { playlist ->

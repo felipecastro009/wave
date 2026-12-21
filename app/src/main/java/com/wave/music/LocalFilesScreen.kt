@@ -6,6 +6,10 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -183,30 +187,72 @@ internal fun LocalFilesScreen(model: MusicModel, back: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LocalFilesPermission(onAllow: () -> Unit) {
-    Column(
-        Modifier.fillMaxSize().padding(horizontal = 28.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
+    val cardShape = RoundedCornerShape(22.dp)
+    Box(
+        Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 16.dp),
+        contentAlignment = Alignment.Center
     ) {
-        Icon(Icons.Default.MusicNote, null, Modifier.size(42.dp), NeutralMuted)
-        Spacer(Modifier.height(14.dp))
-        Text(
-            stringResource(R.string.local_files_permission_title),
-            color = Neutral.ink,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold
-        )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            stringResource(R.string.local_files_permission_body),
-            color = NeutralMuted,
-            style = MaterialTheme.typography.bodyMedium
-        )
-        Spacer(Modifier.height(18.dp))
-        Button(onClick = onAllow) {
-            Text(stringResource(R.string.local_files_allow))
+        Column(
+            Modifier.fillMaxWidth().clip(cardShape).background(Neutral.surfaceLow)
+                .border(1.dp, Neutral.borderSubtle, cardShape)
+                .padding(22.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                Modifier.size(56.dp).clip(RoundedCornerShape(18.dp)).background(Neutral.accentSoft),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Default.MusicNote, null, Modifier.size(26.dp), Neutral.accentText)
+            }
+            Text(
+                stringResource(R.string.local_files_permission_title),
+                color = Neutral.ink,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+            )
+            Text(
+                stringResource(R.string.local_files_permission_body),
+                color = Neutral.inkSecondary,
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+            )
+            FlowRow(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf("FLAC", "OPUS", "MP3", "M4A").forEach { format ->
+                    Box(
+                        Modifier.clip(CircleShape).background(Neutral.surfaceMid)
+                            .border(1.dp, Neutral.borderSubtle, CircleShape)
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Text(
+                            format,
+                            color = Neutral.inkSecondary,
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(4.dp))
+            Button(
+                onClick = onAllow,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                shape = CircleShape,
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                    containerColor = Neutral.accent,
+                    contentColor = Neutral.onAccent
+                )
+            ) {
+                Text(stringResource(R.string.local_files_allow), fontWeight = FontWeight.SemiBold)
+            }
         }
     }
 }

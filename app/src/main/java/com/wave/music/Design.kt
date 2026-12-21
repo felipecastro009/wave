@@ -35,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -89,9 +90,10 @@ internal val LocalDecorativeMotionAllowed = compositionLocalOf { true }
 internal object MotionSystem {
     const val feedback = 120
     const val state = 200
-    const val color = 260
+    const val color = 360
     val easeOut = CubicBezierEasing(0.23f, 1f, 0.32f, 1f)
     val easeInOut = CubicBezierEasing(0.77f, 0f, 0.175f, 1f)
+    val colorEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
     fun reducedMotion(): Boolean = !ValueAnimator.areAnimatorsEnabled()
     fun <T> spatial(visibilityThreshold: T? = null): SpringSpec<T> =
         spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMediumLow, visibilityThreshold = visibilityThreshold)
@@ -101,6 +103,8 @@ internal object MotionSystem {
         if (reducedMotion()) snap() else spatial(visibilityThreshold)
     fun <T> tweenSpec(durationMillis: Int = state): FiniteAnimationSpec<T> =
         if (reducedMotion()) snap() else tween(durationMillis, easing = easeOut)
+    fun <T> colorSpec(): FiniteAnimationSpec<T> =
+        if (reducedMotion()) snap() else tween(color, easing = colorEasing)
 
     @Composable
     fun decorative(active: Boolean): Boolean {
@@ -159,28 +163,76 @@ internal fun ShimmerBox(
     )
 }
 
-internal data class Tones(val surface: Color, val container: Color, val ink: Color, val accent: Color, val onAccent: Color) {
+internal data class Tones(
+    val surface: Color,
+    val container: Color,
+    val ink: Color,
+    val accent: Color,
+    val onAccent: Color,
+    val surfaceMid: Color = lerp(surface, ink, if (surface.luminance() > 0.5f) 0.05f else 0.07f),
+    val surfaceHigh: Color = lerp(container, ink, if (surface.luminance() > 0.5f) 0.02f else 0.09f),
+    val inkSecondary: Color = lerp(ink, surface, 0.28f),
+    val inkMuted: Color = lerp(ink, surface, 0.40f),
+    val accentSoft: Color = lerp(container, accent, 0.16f),
+    val accentText: Color = accentText(accent, lerp(container, accent, 0.16f), ink)
+) {
+    val surfaceLow get() = container
     val selected get() = lerp(container, accent, .17f)
     val elevated get() = lerp(container, ink, .055f)
     val highlight get() = lerp(container, accent, .075f)
     val depth get() = Brush.verticalGradient(0f to container, .46f to highlight, 1f to surface)
+    val borderSubtle: Color get() = ink.copy(alpha = if (surface.luminance() > .5f) .08f else .10f)
     /** Pale tonal ink for the stroke icons of the action dock: ink nudged toward accent. */
     val strokeInk get() = lerp(ink, accent, .22f)
 }
 
 enum class ThemeMode { System, Dark, Light }
 
-internal val NeutralDark = Tones(Color(0xFF0F0E0D), Color(0xFF1C1A18), Color(0xFFF2EFE9), Color(0xFFE8DED1), Color(0xFF141210))
-internal val NeutralLight = Tones(Color(0xFFECEADF), Color(0xFFF7F5EE), Color(0xFF1A1715), Color(0xFF1D49C8), Color(0xFFFFFFFF))
-internal val NeutralSelectionDark = Color(0xFF2B2825)
-internal val NeutralSelectionLight = Color(0xFFDCD8CC)
-internal val NeutralMutedDark = Color(0xFFA8A298)
-internal val NeutralMutedLight = Color(0xFF5D5850)
+internal val NeutralDark = Tones(
+    surface = Color(0xFF101114),
+    container = Color(0xFF17191E),
+    ink = Color(0xFFF4F3F0),
+    accent = Color(0xFF74A2FF),
+    onAccent = Color(0xFF0B152B),
+    surfaceMid = Color(0xFF1F222A),
+    surfaceHigh = Color(0xFF232630),
+    inkSecondary = Color(0xFFA7ABB5),
+    inkMuted = Color(0xFF9499A7),
+    accentSoft = Color(0xFF1E2E52),
+    accentText = Color(0xFFB8CEFF)
+)
+internal val NeutralLight = Tones(
+    surface = Color(0xFFF6F4EF),
+    container = Color(0xFFFDFBF7),
+    ink = Color(0xFF141518),
+    accent = Color(0xFF0F52FF),
+    onAccent = Color(0xFFFFFFFF),
+    surfaceMid = Color(0xFFECE9E2),
+    surfaceHigh = Color(0xFFF9F7F3),
+    inkSecondary = Color(0xFF52555E),
+    inkMuted = Color(0xFF5E616A),
+    accentSoft = Color(0xFFDCE6FF),
+    accentText = Color(0xFF0B3BC2)
+)
+internal val NeutralSelectionDark = Color(0xFF1E2E52)
+internal val NeutralSelectionLight = Color(0xFFDCE6FF)
+internal val NeutralMutedDark = Color(0xFF9499A7)
+internal val NeutralMutedLight = Color(0xFF5E616A)
 
 internal var isAppLightTheme by mutableStateOf(false)
 
 /** True while the system asks for more contrast (see [systemWantsMoreContrast]); set by [WaveTheme]. */
 internal var isHighContrast by mutableStateOf(false)
+
+/** Persisted user preference: extract dynamic palettes from artwork. Set by [WaveTheme]. */
+internal var dynamicColorsActive by mutableStateOf(true)
+
+internal val stateError get() = if (isAppLightTheme) Color(0xFFB3261E) else Color(0xFFF2B8B5)
+internal val stateErrorSoft get() = if (isAppLightTheme) Color(0xFFFDECEB) else Color(0xFF411B1B)
+internal val stateWarning get() = if (isAppLightTheme) Color(0xFF8A5100) else Color(0xFFF5BE69)
+internal val stateWarningSoft get() = if (isAppLightTheme) Color(0xFFFDF3DC) else Color(0xFF3B2A10)
+internal val stateSuccess get() = if (isAppLightTheme) Color(0xFF0F6D45) else Color(0xFF7AD6A8)
+internal val stateSuccessSoft get() = if (isAppLightTheme) Color(0xFFE3F5EC) else Color(0xFF143326)
 
 internal const val AaContrast = 4.5f
 internal const val AaaContrast = 7f
@@ -191,10 +243,23 @@ internal fun accentGuard(highContrast: Boolean = isHighContrast): Float = if (hi
 /** Pure black or white, whichever contrasts more with [background]. */
 internal fun fullContrastInk(background: Color): Color = if (background.luminance() > .179f) Color.Black else Color.White
 
-/** Neutral tones with full-contrast ink and an accent that keeps 7:1 on its surface and container. */
+/** Neutral tones with full-contrast ink and an accent that keeps 7:1 on its surfaces and controls. */
 internal fun highContrastTones(base: Tones): Tones {
-    val accent = accentLadder(base.accent, fullContrastInk(base.surface), listOf(base.surface, base.container), AaaContrast)
-    return base.copy(ink = fullContrastInk(base.surface), accent = accent, onAccent = fullContrastInk(accent))
+    val surfaces = listOf(base.surface, base.container, base.surfaceMid, base.surfaceHigh)
+    val ink = fullContrastInk(base.surface)
+    val accent = accentLadder(base.accent, ink, listOf(base.surface, base.container, base.surfaceHigh), AaaContrast)
+    val onAccent = fullContrastInk(accent)
+    val accentText = accentLadder(base.accentText, ink, listOf(base.accentSoft), AaaContrast)
+    val secondary = if (surfaces.all { contrast(ink, it) >= AaaContrast }) ink else base.inkSecondary
+    val muted = if (surfaces.all { contrast(ink, it) >= AaaContrast }) ink else base.inkMuted
+    return base.copy(
+        ink = ink,
+        accent = accent,
+        onAccent = onAccent,
+        inkSecondary = secondary,
+        inkMuted = muted,
+        accentText = accentText
+    )
 }
 
 private val NeutralDarkHighContrast = highContrastTones(NeutralDark)
@@ -243,9 +308,8 @@ internal object FloatingTokens {
     val graphite = Color(0xFF22201D)
     val graphiteSelected = Color(0xFF383430)
     val graphiteInk = Color(0xFFEFECE6)
-    private val missingArtworkDark = Tones(Color(0xFF141210), graphite, graphiteInk, graphiteInk, Color(0xFF22201D))
-    private val missingArtworkLight = Tones(Color(0xFFECEADF), Color(0xFFE2DFD3), Color(0xFF1A1715), Color(0xFF1D49C8), Color.White)
-    val missingArtwork get() = if (isAppLightTheme) missingArtworkLight else missingArtworkDark
+    // Missing/neutral covers use the same Cobalt/Alabaster brand fallback as the dynamic engine.
+    val missingArtwork get() = if (isAppLightTheme) NeutralLight else NeutralDark
     val navigationHeight = 48.dp
     val navigationMaxWidth = 288.dp
     val navigationPadding = 4.dp
@@ -322,7 +386,7 @@ internal object FloatingTokens {
 }
 
 private val NeutralOutline = Color(0xFF8C857B)
-private val paletteCache = ConcurrentHashMap<Int, Tones>()
+private val paletteCache = ConcurrentHashMap<String, Tones>()
 private val remotePaletteCache = LinkedHashMap<String, Tones>()
 private val artworkCache = ConcurrentHashMap<Int, ImageBitmap>()
 
@@ -380,6 +444,21 @@ internal fun accentText(accent: Color, background: Color, ink: Color, minContras
     accentLadder(accent, ink, listOf(background), minContrast)
 
 internal val LocalScreenAccent = compositionLocalOf { Neutral.accent }
+
+/** Accent family for root screens: neutral surfaces plus the current track's safe accent. */
+internal val LocalScreenTones = compositionLocalOf { Neutral }
+
+internal fun screenTonesFor(base: Tones, accent: Color): Tones {
+    if (accent == base.accent) return base
+    val soft = lerp(base.container, accent, if (isAppLightTheme) .16f else .26f)
+    val text = accentText(accent, soft, base.ink)
+    return base.copy(
+        accent = accent,
+        onAccent = readableOn(accent),
+        accentSoft = soft,
+        accentText = text
+    )
+}
 
 internal fun contextualLight(seed: Color): Tones {
     val channelMin = minOf(seed.red, seed.green, seed.blue)
@@ -462,32 +541,28 @@ internal fun artDrawable(key: ArtKey): Int = when (key) {
     ArtKey.Focus -> R.drawable.destaque_foco
 }
 
-private fun loadTones(resources: Resources, record: Record): Tones =
-    paletteCache.computeIfAbsent(artDrawable(record.art)) { drawable ->
+private fun paletteFlagsKey(): String = "${dynamicColorsActive}:${isHighContrast}"
+
+private fun loadTones(resources: Resources, record: Record, light: Boolean): Tones {
+    val drawable = artDrawable(record.art)
+    val key = "$drawable:$light:${paletteFlagsKey()}"
+    return paletteCache.computeIfAbsent(key) {
         Trace.beginSection("Wave.palette")
         try {
             val bitmap = BitmapFactory.decodeResource(resources, drawable, BitmapFactory.Options().apply { inSampleSize = 16 })
-            if (bitmap == null) Neutral else sampleTones(bitmap, record.art == ArtKey.Mustard).also { bitmap.recycle() }
+            val seed = bitmap?.let { DynamicPaletteEngine.extractSeedColor(it) }
+            bitmap?.recycle()
+            if (!dynamicColorsActive) brandTones(light) else DynamicPaletteEngine.dynamicTones(seed, light, isHighContrast)
         } finally {
             Trace.endSection()
         }
     }
+}
 
 private fun sampleTones(bitmap: Bitmap, light: Boolean): Tones {
-    var red = 0f
-    var green = 0f
-    var blue = 0f
-    var total = 0f
-    for (y in 0 until bitmap.height) for (x in 0 until bitmap.width) {
-        val pixel = Color(bitmap.getPixel(x, y))
-        val spread = maxOf(pixel.red, pixel.green, pixel.blue) - minOf(pixel.red, pixel.green, pixel.blue)
-        val weight = (spread * spread + .02f) * pixel.alpha
-        red += pixel.red * weight
-        green += pixel.green * weight
-        blue += pixel.blue * weight
-        total += weight
-    }
-    return if (total == 0f) Neutral else contextual(Color(red / total, green / total, blue / total), light)
+    val seed = DynamicPaletteEngine.extractSeedColor(bitmap)
+    return if (!dynamicColorsActive) brandTones(light)
+    else DynamicPaletteEngine.dynamicTones(seed, light, isHighContrast)
 }
 
 @Composable
@@ -496,7 +571,7 @@ internal fun WarmCatalogArtwork(records: List<Record>) {
     LaunchedEffect(resources, records) {
         withContext(Dispatchers.Default) {
             for (record in records) {
-                loadTones(resources, record)
+                loadTones(resources, record, isAppLightTheme)
                 val drawable = artDrawable(record.art)
                 if (artworkCache[drawable] == null) {
                     Trace.beginSection("Wave.coverDecode")
@@ -605,6 +680,38 @@ internal fun Modifier.verticalEdgeFade(
         }
     }
 
+/**
+ * Horizontal edge fade for marquee rows and horizontal chip rails, mirrored in RTL.
+ */
+internal fun Modifier.horizontalEdgeFade(
+    startFade: Dp = 20.dp,
+    endFade: Dp = 20.dp,
+    enabled: Boolean = true
+): Modifier = this
+    .graphicsLayer {
+        compositingStrategy = if (enabled) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+    }
+    .drawWithContent {
+        drawContent()
+        if (enabled && size.width > 0f) {
+            val rtl = layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl
+            val leftPx = (if (rtl) endFade else startFade).toPx()
+            val rightPx = (if (rtl) startFade else endFade).toPx()
+            val w = size.width
+            val leftStop = (leftPx / w).coerceIn(0f, 0.45f)
+            val rightStop = (1f - rightPx / w).coerceIn(0.55f, 1f)
+            if (leftStop > 0f || rightStop < 1f) {
+                val brush = Brush.horizontalGradient(
+                    0f to if (leftStop > 0f) Color.Transparent else Color.Black,
+                    leftStop to Color.Black,
+                    rightStop to Color.Black,
+                    1f to if (rightStop < 1f) Color.Transparent else Color.Black
+                )
+                drawRect(brush = brush, blendMode = BlendMode.DstIn)
+            }
+        }
+    }
+
 @Composable
 internal fun CatalogArtwork(
     drawable: Int,
@@ -703,21 +810,32 @@ internal fun tones(record: Record?, fallback: Tones = Neutral, forceDark: Boolea
     val resources = LocalResources.current
     val context = LocalContext.current
     val light = if (forceDark) false else isAppLightTheme
+    val dynamic = dynamicColorsActive
+    val highContrast = isHighContrast
+    val flags = "${dynamic}:${highContrast}"
     val url = record?.artworkUrl
-    val cacheKey = url?.let { "$it:$light" }
-    val artKey: Any? = cacheKey ?: (record?.art to light)
-    val cached = if (cacheKey == null) if (light) null else record?.let { paletteCache[artDrawable(it.art)] }
+    val cacheKey = url?.let { "$it:$light:$flags" }
+    val localKey = record?.let { "${artDrawable(it.art)}:$light:$flags" }
+    val artKey: Any? = cacheKey ?: (record?.art to light to flags)
+    val cached = if (cacheKey == null) localKey?.let { paletteCache[it] }
         else synchronized(remotePaletteCache) { remotePaletteCache[cacheKey] }
-    var raw by remember(light) { mutableStateOf(cached ?: fallback) }
-    LaunchedEffect(artKey, fallback, light) {
-        raw = when {
+    // Keep the previous track's resolved palette while the next cover is loading, so changing
+    // songs transitions cover-to-cover instead of flashing brand blue first.
+    val lastResolved = remember(light, flags) { mutableStateOf<Tones?>(null) }
+    val initial = cached ?: lastResolved.value
+        ?: if (record == null) fallback else if (!dynamic) brandTones(light, highContrast) else fallback
+    var raw by remember(light, flags, record?.id, url) { mutableStateOf(initial) }
+    LaunchedEffect(artKey, fallback, light, flags, dynamic, highContrast) {
+        val resolved = when {
             cached != null -> cached
+            record == null -> fallback
+            !dynamic -> brandTones(light, highContrast)
             url != null && cacheKey != null -> {
                 val request = ImageRequest.Builder(context).data(url).size(48).allowHardware(false).build()
                 val result = context.imageLoader.execute(request) as? SuccessResult
-                if (result == null) fallback else withContext(Dispatchers.Default) {
-                    val sampled = sampleTones(result.image.toBitmap(), light = false)
-                    (if (light) contextualLight(sampled.accent) else sampled).also {
+                if (result == null) DynamicPaletteEngine.dynamicTones(null, light, highContrast) else withContext(Dispatchers.Default) {
+                    val sampled = sampleTones(result.image.toBitmap(), light)
+                    sampled.also {
                         synchronized(remotePaletteCache) {
                             if (remotePaletteCache.size >= 64) remotePaletteCache.remove(remotePaletteCache.keys.first())
                             remotePaletteCache[cacheKey] = it
@@ -725,19 +843,28 @@ internal fun tones(record: Record?, fallback: Tones = Neutral, forceDark: Boolea
                     }
                 }
             }
-            record != null -> withContext(Dispatchers.Default) {
-                if (light) NeutralLight else loadTones(resources, record)
+            else -> withContext(Dispatchers.Default) {
+                loadTones(resources, record, light)
             }
-            else -> fallback
         }
+        lastResolved.value = resolved
+        raw = resolved
     }
     if (PlaybackProbe.arm == PlaybackProbe.Arm.Color) return raw
-    return key(light) {
-        val colorSpec: AnimationSpec<Color> = if (MotionSystem.reducedMotion()) snap() else tween(MotionSystem.color)
+    return key(light, flags, record?.id, url) {
+        val colorSpec: AnimationSpec<Color> = MotionSystem.colorSpec()
         val surface by animateColorAsState(raw.surface, colorSpec, label = "surface")
         val container by animateColorAsState(raw.container, colorSpec, label = "container")
+        val ink by animateColorAsState(raw.ink, colorSpec, label = "ink")
         val accent by animateColorAsState(raw.accent, colorSpec, label = "accent")
-        Tones(surface, container, readableOn(container), accent, readableOn(accent))
+        val onAccent by animateColorAsState(raw.onAccent, colorSpec, label = "on-accent")
+        val surfaceMid by animateColorAsState(raw.surfaceMid, colorSpec, label = "surface-mid")
+        val surfaceHigh by animateColorAsState(raw.surfaceHigh, colorSpec, label = "surface-high")
+        val inkSecondary by animateColorAsState(raw.inkSecondary, colorSpec, label = "ink-secondary")
+        val inkMuted by animateColorAsState(raw.inkMuted, colorSpec, label = "ink-muted")
+        val accentSoft by animateColorAsState(raw.accentSoft, colorSpec, label = "accent-soft")
+        val accentText by animateColorAsState(raw.accentText, colorSpec, label = "accent-text")
+        Tones(surface, container, ink, accent, onAccent, surfaceMid, surfaceHigh, inkSecondary, inkMuted, accentSoft, accentText)
     }
 }
 
@@ -759,7 +886,11 @@ internal fun readableAccentText(
 }
 
 @Composable
-internal fun WaveTheme(mode: ThemeMode = ThemeMode.Dark, content: @Composable () -> Unit) {
+internal fun WaveTheme(
+    mode: ThemeMode = ThemeMode.Dark,
+    dynamicColorsEnabled: Boolean = true,
+    content: @Composable () -> Unit
+) {
     val light = when (mode) {
         ThemeMode.Light -> true
         ThemeMode.Dark -> false
@@ -767,33 +898,34 @@ internal fun WaveTheme(mode: ThemeMode = ThemeMode.Dark, content: @Composable ()
     }
     isAppLightTheme = light
     isHighContrast = systemWantsMoreContrast(LocalContext.current)
+    dynamicColorsActive = dynamicColorsEnabled
     val baseScheme = if (light) {
         lightColorScheme(
             surface = NeutralLight.surface, background = NeutralLight.surface, onSurface = NeutralLight.ink,
             onBackground = NeutralLight.ink, primary = NeutralLight.accent, onPrimary = NeutralLight.onAccent,
-            primaryContainer = NeutralSelectionLight, onPrimaryContainer = NeutralLight.ink,
-            secondary = NeutralMutedLight, onSecondary = Color.White,
-            secondaryContainer = NeutralSelectionLight, onSecondaryContainer = NeutralLight.ink,
+            primaryContainer = NeutralLight.accentSoft, onPrimaryContainer = NeutralLight.accentText,
+            secondary = NeutralLight.inkSecondary, onSecondary = Color.White,
+            secondaryContainer = NeutralLight.accentSoft, onSecondaryContainer = NeutralLight.accentText,
             tertiary = NeutralLight.accent, onTertiary = NeutralLight.onAccent,
-            tertiaryContainer = NeutralSelectionLight, onTertiaryContainer = NeutralLight.ink,
-            surfaceVariant = NeutralLight.container, onSurfaceVariant = NeutralMutedLight,
-            surfaceContainerLow = Color(0xFFF3F1E8), surfaceContainer = NeutralLight.container,
-            surfaceContainerHigh = Color(0xFFE6E2D5), surfaceContainerHighest = NeutralSelectionLight,
-            outline = Color(0xFF837D72), outlineVariant = Color(0xFFD5CFC1)
+            tertiaryContainer = NeutralLight.accentSoft, onTertiaryContainer = NeutralLight.accentText,
+            surfaceVariant = NeutralLight.surfaceMid, onSurfaceVariant = NeutralMutedLight,
+            surfaceContainerLow = NeutralLight.container, surfaceContainer = NeutralLight.surfaceMid,
+            surfaceContainerHigh = NeutralLight.surfaceHigh, surfaceContainerHighest = NeutralSelectionLight,
+            outline = NeutralMutedLight, outlineVariant = lerp(NeutralLight.surfaceMid, NeutralLight.ink, .12f)
         )
     } else {
         darkColorScheme(
             surface = NeutralDark.surface, background = NeutralDark.surface, onSurface = NeutralDark.ink,
             onBackground = NeutralDark.ink, primary = NeutralDark.accent, onPrimary = NeutralDark.onAccent,
-            primaryContainer = NeutralSelectionDark, onPrimaryContainer = NeutralDark.ink,
-            secondary = NeutralMutedDark, onSecondary = NeutralDark.surface,
-            secondaryContainer = NeutralSelectionDark, onSecondaryContainer = NeutralDark.ink,
+            primaryContainer = NeutralDark.accentSoft, onPrimaryContainer = NeutralDark.accentText,
+            secondary = NeutralDark.inkSecondary, onSecondary = NeutralDark.surface,
+            secondaryContainer = NeutralDark.accentSoft, onSecondaryContainer = NeutralDark.accentText,
             tertiary = NeutralDark.accent, onTertiary = NeutralDark.onAccent,
-            tertiaryContainer = NeutralSelectionDark, onTertiaryContainer = NeutralDark.ink,
-            surfaceVariant = NeutralDark.container, onSurfaceVariant = NeutralMutedDark,
-            surfaceContainerLow = Color(0xFF161412), surfaceContainer = NeutralDark.container,
-            surfaceContainerHigh = Color(0xFF24211E), surfaceContainerHighest = NeutralSelectionDark,
-            outline = NeutralOutline, outlineVariant = NeutralSelectionDark
+            tertiaryContainer = NeutralDark.accentSoft, onTertiaryContainer = NeutralDark.accentText,
+            surfaceVariant = NeutralDark.surfaceMid, onSurfaceVariant = NeutralMutedDark,
+            surfaceContainerLow = NeutralDark.container, surfaceContainer = NeutralDark.surfaceMid,
+            surfaceContainerHigh = NeutralDark.surfaceHigh, surfaceContainerHighest = NeutralSelectionDark,
+            outline = NeutralOutline, outlineVariant = lerp(NeutralDark.surfaceMid, NeutralDark.ink, .14f)
         )
     }
     val scheme = if (!isHighContrast) baseScheme else Neutral.let { n ->
@@ -1000,11 +1132,14 @@ internal fun WaveMark(
     size: Dp = 56.dp,
     modifier: Modifier = Modifier
 ) {
+    val markBackdrop = if (isAppLightTheme) Color.White else Neutral.surfaceLow
+    val markShape = RoundedCornerShape(percent = 24)
     Box(
         modifier = modifier
             .size(size)
-            .clip(RoundedCornerShape(percent = 24))
-            .background(colorResource(R.color.wave_launcher_background)),
+            .clip(markShape)
+            .background(markBackdrop)
+            .border(1.dp, Neutral.borderSubtle, markShape),
         contentAlignment = Alignment.Center
     ) {
         Image(
@@ -1022,22 +1157,22 @@ internal fun WaveChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
-    tones: Tones = Neutral,
+    tones: Tones = LocalScreenTones.current,
     labelWrap: Boolean = false
 ) {
     val haptics = LocalHapticFeedback.current
     val interaction = remember { MutableInteractionSource() }
     val shape = CircleShape
-    val bg = if (selected) tones.ink else tones.container
-    val fg = if (selected) tones.surface else tones.ink.copy(alpha = .86f)
-    val border = if (selected) Color.Transparent else tones.ink.copy(alpha = .09f)
+    val bg = if (selected) tones.accentSoft else tones.surfaceLow
+    val fg = if (selected) tones.accentText else tones.inkSecondary
+    val border = if (selected) tones.accent.copy(alpha = .25f) else tones.borderSubtle
     Row(
         modifier = modifier
             .heightIn(min = 48.dp)
             .tactilePress(interaction, .97f)
             .clip(shape)
             .background(bg)
-            .border(0.75.dp, border, shape)
+            .border(1.dp, border, shape)
             .clickable(interactionSource = interaction, indication = ripple(), role = androidx.compose.ui.semantics.Role.Tab) {
                 haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                 onClick()
@@ -1046,7 +1181,9 @@ internal fun WaveChip(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = if (labelWrap) Arrangement.Center else Arrangement.spacedBy(6.dp)
     ) {
-        if (icon != null) {
+        if (selected) {
+            Icon(Icons.Default.Check, null, Modifier.size(16.dp), fg)
+        } else if (icon != null) {
             Icon(icon, null, Modifier.size(16.dp), fg)
         }
         Text(
@@ -1070,6 +1207,7 @@ internal fun StudioSearchField(
     onSearch: () -> Unit,
     modifier: Modifier = Modifier,
     useOuterInsets: Boolean = true,
+    backgroundColor: Color = Neutral.surfaceMid,
     onFocusChange: (Boolean) -> Unit = {}
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -1078,7 +1216,9 @@ internal fun StudioSearchField(
         value = value,
         onValueChange = onValueChange,
         modifier = modifier.fillMaxWidth()
+            .heightIn(min = 52.dp)
             .then(if (useOuterInsets) Modifier.padding(horizontal = inset, vertical = 8.dp) else Modifier)
+            .border(1.dp, Neutral.borderSubtle, RoundedCornerShape(RadiusTokens.pill))
             .onFocusChanged {
                 focused = it.hasFocus
                 onFocusChange(it.hasFocus)
@@ -1095,8 +1235,8 @@ internal fun StudioSearchField(
         singleLine = true,
         shape = RoundedCornerShape(RadiusTokens.pill),
         colors = TextFieldDefaults.colors(
-            focusedContainerColor = NeutralSelection,
-            unfocusedContainerColor = Neutral.container,
+            focusedContainerColor = backgroundColor,
+            unfocusedContainerColor = backgroundColor,
             focusedIndicatorColor = Color.Transparent,
             unfocusedIndicatorColor = Color.Transparent
         ),
@@ -1105,8 +1245,15 @@ internal fun StudioSearchField(
     )
 }
 
-internal fun formatTime(seconds: Int) =
-    "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
+internal fun formatTime(seconds: Int): String {
+    val safe = seconds.coerceAtLeast(0)
+    val hours = safe / 3600
+    return if (hours > 0) {
+        "$hours:${((safe % 3600) / 60).toString().padStart(2, '0')}:${(safe % 60).toString().padStart(2, '0')}"
+    } else {
+        "${safe / 60}:${(safe % 60).toString().padStart(2, '0')}"
+    }
+}
 
 @Composable
 internal fun Equalizer(playing: Boolean, color: Color) {
