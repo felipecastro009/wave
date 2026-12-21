@@ -1913,15 +1913,25 @@ internal fun FloatingNavigation(
             ) {
                 Icon(
                     if (isSelected) tabIconsSelected[index] else tabIconsOutlined[index],
-                    null, Modifier.size(21.dp), tint
+                    null, Modifier.size(21.dp).testTag("nav-icon-$index"), tint
                 )
                 if (expansion > 0f) {
-                    Spacer(Modifier.width(5.dp * expansion))
                     Text(
                         label,
-                        modifier = Modifier.graphicsLayer {
-                            alpha = ((expansion - .60f) / .40f).coerceIn(0f, 1f) * (1f - activeLabelCollapse())
-                        },
+                        modifier = Modifier
+                            .layout { measurable, constraints ->
+                                // Keep the label at its final text width. Its share of the row
+                                // shrinks with the slot, so a fading label never pushes the icon back.
+                                val gap = 5.dp.roundToPx()
+                                val text = measurable.measure(constraints.copy(
+                                    minWidth = 0, maxWidth = labelRoom.roundToPx() - gap
+                                ))
+                                val width = ((text.width + gap) * expansion).roundToInt()
+                                layout(width, text.height) { text.placeRelative(gap, 0) }
+                            }
+                            .graphicsLayer {
+                                alpha = ((expansion - .60f) / .40f).coerceIn(0f, 1f) * (1f - activeLabelCollapse())
+                            },
                         color = tint,
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontSize = 12.sp,
