@@ -12,6 +12,7 @@ import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.TransferListener
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import java.io.IOException
+import kotlinx.coroutines.runBlocking
 import java.util.concurrent.TimeUnit
 import okhttp3.CookieJar
 import okhttp3.OkHttpClient
@@ -53,11 +54,10 @@ internal class ProviderAudioDataSource(
         genericSource.addTransferListener(transferListener)
     }
 
-    override fun open(dataSpec: DataSpec): Long {
-        runCatching { active?.close() }
-        val uri = dataSpec.uri
+    private fun delegateFor(spec: DataSpec): DataSource {
+        val uri = spec.uri
         val rawUri = uri.toString()
-        val delegate = when {
+        return when {
             // All googlevideo URLs (native and NewPipe fallback) use the chunked source with the
             // headers of the client that issued the URL. NewPipe URLs only ever come from
             // googlevideo; non-Google redirected hosts keep the isolated generic client.
@@ -81,8 +81,37 @@ internal class ProviderAudioDataSource(
             }
             else -> genericSource
         }
-        active = delegate
-        return delegate.open(dataSpec)
+    }
+
+    private fun httpStatusOf(error: Throwable): Int? =
+        generateSequence(error) { it.cause?.takeIf { cause -> cause !== it } }.take(16)
+            .filterIsInstance<HttpDataSource.InvalidResponseCodeException>().firstOrNull()?.responseCode
+
+    override fun open(dataSpec: DataSpec): Long {
+        runCatching { active?.close() }
+        active = null
+        var spec = dataSpec
+        var delegate = delegateFor(spec)
+        return try {
+            active = delegate
+            delegate.open(spec)
+        } catch (first: IOException) {
+            val status = httpStatusOf(first)
+            val raw = spec.uri.toString()
+            if ((status == 403 || status == 410) && isNativeGoogleVideoUri(spec.uri)) {
+                val refreshed = runCatching {
+                    runBlocking { WavePlaybackRefresh.refreshUrl(raw, status) }
+                }.getOrNull()
+                if (!refreshed.isNullOrBlank() && refreshed != raw) {
+                    runCatching { delegate.close() }
+                    spec = spec.buildUpon().setUri(Uri.parse(refreshed)).build()
+                    delegate = delegateFor(spec)
+                    active = delegate
+                    return delegate.open(spec)
+                }
+            }
+            throw first
+        }
     }
 
     override fun read(buffer: ByteArray, offset: Int, length: Int): Int =

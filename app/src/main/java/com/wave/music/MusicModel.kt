@@ -978,6 +978,9 @@ class MusicModel @JvmOverloads constructor(
         val resolved = recovered ?: resolvedAudioFor(track.id, uri)
         if (recovered != null) rememberResolvedAudio(track.id, recovered)
         if (resolved != null) lastLoadedAudioSource = resolved
+        WavePlaybackRefresh.install(track) { failedTrack, failedUri, status ->
+            refreshLoadedUri(failedTrack, failedUri, status)
+        }
         val provider = resolved?.provider ?: providerForUri(uri)
         // The loudness of a YouTube encoding does not describe a local match or another provider.
         val db = if (resolved?.provider == AudioSourceId.YouTubeMusic && resolved.streamOrigin == AudioStreamOrigin.Native) {
@@ -1004,6 +1007,57 @@ class MusicModel @JvmOverloads constructor(
         clearPrefetchedAudio()
         synchronized(pendingRecoveredAudio) { pendingRecoveredAudio.clear() }
         prefetchInvalidator?.invoke()
+    }
+
+    /**
+     * Transparent in-place URL refresh used by the DataSource when the player reopens or continues
+     * a stream and googlevideo refuses the expiring URL. It shares the same resolver, cache
+     * exclusion and refusal feedback as the recovery path, without restarting the playhead.
+     */
+    private suspend fun refreshLoadedUri(track: Track, failedUri: String, status: Int): String? {
+        if (_offlineOnlyMode.value) return null
+        val failedSource = resolvedAudioFor(track.id, failedUri)
+            ?: lastLoadedAudioSource?.takeIf { it.trackId == track.id && it.uri == failedUri }
+        invalidateRejectedUri(track, failedUri)
+        val newPipeFailed = failedSource?.streamOrigin == AudioStreamOrigin.NewPipe ||
+            NewPipeUrlRegistry.contains(failedUri)
+        if (!newPipeFailed && failedSource?.provider == AudioSourceId.YouTubeMusic &&
+            failedUri.startsWith("https://", ignoreCase = true)
+        ) {
+            val mintedRefusal = InnerTubeXResolver.onRefused(failedUri) != null
+            YouTubeStreamResolver.onPlaybackRefused(failedUri, status)
+            googleVideoClient(failedUri)?.let { client ->
+                RejectedStreamClients.reject(track.id.removePrefix(YTM_PREFIX), client)
+            }
+            if ((mintedRefusal || status == 403 || status == 410) && ipv4TrialKey == null) {
+                ipv4TrialKey = YouTubeAddressFamily.beginTrial()
+            }
+        }
+        val recovered = audioSourceResolver.resolve(
+            track,
+            audioResolveContext(
+                allowPaidSources = true,
+                allowPaidNetworkCalls = false,
+                allowNewPipeFallback = true
+            ),
+            excludeUri = failedUri
+        ) ?: return null
+        // The player already has the cache entry open for the failed URL. Only a refresh to the
+        // same Google Video format may join it; anything else goes through the normal recovery path,
+        // which discards the entry before loading the new rendition.
+        val oldTag = WaveAudioCache.formatTagFor(failedUri)
+        if (oldTag != null && isNativeGoogleVideoUri(android.net.Uri.parse(failedUri))) {
+            val newTag = WaveAudioCache.formatTagFor(recovered.uri)
+            if (newTag != oldTag || !isNativeGoogleVideoUri(android.net.Uri.parse(recovered.uri))) return null
+        }
+        synchronized(pendingRecoveredAudio) { pendingRecoveredAudio[recovered.uri] = recovered }
+        rememberResolvedAudio(track.id, recovered)
+        lastLoadedAudioSource = recovered
+        debugLog {
+            "refresh resolution id=${track.id.hashCode()} provider=${recovered.provider.key} " +
+                "origin=${recovered.streamOrigin} result=ok"
+        }
+        return recovered.uri
     }
 
     private fun invalidateRejectedUri(track: Track, uri: String) {
@@ -1381,6 +1435,7 @@ class MusicModel @JvmOverloads constructor(
 
     private fun invalidateRemoteSession() {
         YouTubeStreamResolver.onSessionChanged()
+        WavePlaybackRefresh.clear()
         lastLoadedAudioSource = null
         audioInfoOperation = null
         _currentAudioInfo.value = null

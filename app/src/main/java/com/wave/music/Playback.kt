@@ -409,6 +409,18 @@ internal class TransportPlaybackEngine(
     private var recoveryPendingStabilitySession: SessionKey? = null
     private var recoveryPendingStabilityTargetMs: Long = 0L
     private var recoveryNoticeJob: Job? = null
+    private var networkRetryAttempts = 0
+    private var decoderRetryAttempts = 0
+    /** Bounded in-place network retry (same URL/position) before spending the URL recovery budget. */
+    internal var networkRetryDelayMs: (attempt: Int) -> Long = { attempt ->
+        when (attempt) {
+            1 -> 500L
+            2 -> 2_000L
+            else -> 5_000L
+        }
+    }
+    /** Audio decoders can be released by Android in the background; replaying the same item recreates one. */
+    internal var decoderRetryDelayMs: (attempt: Int) -> Long = { 300L }
     /** Short bounded backoff; tests can replace it with a controlled zero-delay function. */
     internal var recoveryDelayMs: (attempt: Int, httpStatus: Int, retryAfterMs: Long?) -> Long =
         { attempt, httpStatus, retryAfterMs ->
@@ -465,6 +477,8 @@ internal class TransportPlaybackEngine(
                 retryPositionMs = 0L
                 recoveryPendingStabilitySession = null
                 recoveryBudget.reset()
+                networkRetryAttempts = 0
+                decoderRetryAttempts = 0
                 clearRecoveryNotice()
                 pendingRestore = null
                 recoveredVideo = null
@@ -516,6 +530,8 @@ internal class TransportPlaybackEngine(
         clearRecoveryNotice()
         recoveryPendingStabilitySession = null
         recoveryBudget.reset()
+        networkRetryAttempts = 0
+        decoderRetryAttempts = 0
         pendingSeekTargetMs = null
         pendingSeekFraction = null
         lastKnownPositionMs = 0L
@@ -544,6 +560,8 @@ internal class TransportPlaybackEngine(
         recoveryBudget.reset()
         recoveryPendingStabilitySession = null
         recoveryPendingStabilityTargetMs = 0L
+        networkRetryAttempts = 0
+        decoderRetryAttempts = 0
         pendingSeekTargetMs = null
         pendingSeekFraction = null
         lastKnownPositionMs = 0L
@@ -649,6 +667,32 @@ internal class TransportPlaybackEngine(
         pendingSeekTargetMs ?: transport.resumePositionMs.coerceAtLeast(0L).takeIf { it > 0L }
             ?: lastKnownPositionMs
 
+    /**
+     * Transient network faults and a decoder released by the OS are retried in place with the same
+     * URL and temporal position before any URL rotation. This mirrors Prism's NetworkRetry/decoder
+     * recovery and keeps a brief tunnel/background loss from spending the two-attempt URL budget.
+     */
+    private fun retryInPlace(
+        session: SessionKey,
+        track: Track,
+        uri: String,
+        delayMs: Long,
+        resumeMs: Long,
+    ): Boolean {
+        if (resolving?.isActive == true) return true
+        resolving = scope.launch {
+            if (delayMs > 0L) delay(delayMs)
+            if (!session.isCurrent()) return@launch
+            loadAudio(session, track, uri)
+            if (resumeMs > 0L) transport.seekTo(resumeMs)
+            recoveryPendingStabilitySession = session
+            recoveryPendingStabilityTargetMs = resumeMs
+            clearRecoveryNotice()
+            apply()
+        }
+        return true
+    }
+
     // At most two coordinated app recoveries per incident. The loop only runs more than once when
     // resolving one failed URL produced no usable URL; a loaded URL returns to the transport and
     // the next playback failure starts the next (budgeted) attempt.
@@ -660,6 +704,28 @@ internal class TransportPlaybackEngine(
         val status = overrideStatus ?: transport.failureHttpStatus
         val stage = if (overrideStatus != null) PlaybackFailureStage.Network else transport.failureStage
         transport.videoStreams?.let { return recoverVideoStream(it, status) }
+        if (overrideStatus == null && status == 0) {
+            val resumeMs = currentResumeMs()
+            val session = activeSession ?: currentSessionKey()
+            val uri = loaded
+            if (session != null && uri != null) {
+                if (stage == PlaybackFailureStage.Network &&
+                    networkRetryAttempts < NETWORK_RETRY_BACKOFF_MS.size &&
+                    uri.startsWith("https://", ignoreCase = true)
+                ) {
+                    val attempt = ++networkRetryAttempts
+                    if (retryInPlace(session, current.track, uri, networkRetryDelayMs(attempt).coerceAtLeast(0L), resumeMs)) {
+                        return true
+                    }
+                }
+                if (stage == PlaybackFailureStage.Decoder && decoderRetryAttempts < DECODER_RETRY_LIMIT) {
+                    val attempt = ++decoderRetryAttempts
+                    if (retryInPlace(session, current.track, uri, decoderRetryDelayMs(attempt).coerceAtLeast(0L), resumeMs)) {
+                        return true
+                    }
+                }
+            }
+        }
         val recover = recoverUri ?: return false
         val failedUri = loaded?.takeIf { it.startsWith("https://", ignoreCase = true) } ?: return false
         val resumeMs = currentResumeMs()
@@ -1052,6 +1118,8 @@ internal class TransportPlaybackEngine(
 
     private companion object {
         const val PREFETCH_URI_TTL_MS = 10L * 60L * 1_000L
+        val NETWORK_RETRY_BACKOFF_MS = listOf(500L, 2_000L, 5_000L)
+        const val DECODER_RETRY_LIMIT = 2
     }
 
     private fun cancelFade() {
@@ -1133,6 +1201,8 @@ internal class TransportPlaybackEngine(
             if (advanced || (reachedEndTarget && pos >= target - RecoverySeekToleranceMs)) {
                 recoveryPendingStabilitySession = null
                 recoveryBudget.markStable(stable.key())
+                networkRetryAttempts = 0
+                decoderRetryAttempts = 0
                 recoveredVideo = null
             }
         }

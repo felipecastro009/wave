@@ -11,6 +11,8 @@ import androidx.media3.common.C
 import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.ParserException
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.util.UnstableApi
@@ -31,10 +33,13 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Shared bridge between [Media3Transport] / [MusicModel] and [WavePlaybackService].
@@ -146,6 +151,57 @@ class WavePlaybackService : MediaLibraryService() {
         override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) = refreshButtons()
     }
 
+    /**
+     * Minimal background safety net when no MusicModel is attached (Activity destroyed while the
+     * service keeps playing). A transient/cache failure gets two bounded in-place replays with the
+     * same item, discarding a poisoned cache entry on parser/EOF faults; a full URL re-resolution
+     * still belongs to the attached playback model.
+     */
+    private var fallbackPlayer: ExoPlayer? = null
+    private var fallbackJob: Job? = null
+    private var fallbackKey: String? = null
+    private var fallbackAttempts = 0
+    private val serviceFallbackListener = object : Player.Listener {
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            fallbackJob?.cancel()
+            fallbackJob = null
+            fallbackKey = null
+            fallbackAttempts = 0
+        }
+
+        override fun onPlayerError(error: PlaybackException) {
+            if (PlaybackServiceBridge.onSetPlaying != null) return
+            val player = fallbackPlayer ?: return
+            val item = player.currentMediaItem ?: return
+            val key = item.localConfiguration?.customCacheKey ?: item.mediaId.ifBlank { "" }
+            if (key != fallbackKey) {
+                fallbackKey = key
+                fallbackAttempts = 0
+            }
+            if (fallbackAttempts >= 2) return
+            val attempt = ++fallbackAttempts
+            val position = player.currentPosition.coerceAtLeast(0L)
+            val wasPlaying = player.playWhenReady
+            val uri = item.localConfiguration?.uri?.toString()
+            val cacheFault = generateSequence(error as Throwable) { it.cause }.take(24).any {
+                it is ParserException || it is java.io.EOFException ||
+                    it.javaClass.simpleName.contains("UnexpectedLoaderException")
+            }
+            fallbackJob?.cancel()
+            fallbackJob = uiScope.launch {
+                delay(if (attempt == 1) 500L else 2_000L)
+                if (PlaybackServiceBridge.onSetPlaying != null) return@launch
+                if (player.currentMediaItem?.localConfiguration?.uri?.toString() != uri) return@launch
+                if (cacheFault && key.isNotBlank()) {
+                    withContext(Dispatchers.IO) { WaveAudioCache.discard(key) }
+                }
+                player.seekTo(position)
+                player.prepare()
+                if (wasPlaying) player.play()
+            }
+        }
+    }
+
     private fun refreshButtons() {
         val session = mediaLibrarySession ?: return
         val liked = PlaybackServiceBridge.currentLiked.value
@@ -180,6 +236,8 @@ class WavePlaybackService : MediaLibraryService() {
         setMediaNotificationProvider(provider)
 
         val basePlayer = PlaybackServiceBridge.player(this)
+        fallbackPlayer = basePlayer
+        basePlayer.addListener(serviceFallbackListener)
         // The service bridge keeps the UI queue model in sync while a model is attached; when the
         // model detaches, the native ExoPlayer queue window (current + pre-resolved next) takes
         // over so background/Bluetooth/Android Auto controls keep working.
@@ -384,6 +442,11 @@ class WavePlaybackService : MediaLibraryService() {
     }
 
     override fun onDestroy() {
+        fallbackJob?.cancel()
+        fallbackJob = null
+        fallbackPlayer?.removeListener(serviceFallbackListener)
+        fallbackPlayer = null
+        WavePlaybackRefresh.clear()
         serviceScope.cancel()
         uiScope.cancel()
         mediaLibrarySession?.player?.removeListener(metadataListener)

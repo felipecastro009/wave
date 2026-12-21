@@ -61,7 +61,7 @@ internal class ChunkedDataSource(
             try {
                 return upstream.open(dataSpec)
             } catch (e: Exception) {
-                report(dataSpec, e)
+                report(dataSpec.uri.toString(), e)
                 throw e
             }
         }
@@ -90,7 +90,7 @@ internal class ChunkedDataSource(
         } catch (e: Exception) {
             runCatching { upstream.close() }
             chunkOpen = false
-            report(spec, e)
+            report(spec.uri.toString(), e)
             throw e
         }
         chunkRemaining = length
@@ -116,10 +116,13 @@ internal class ChunkedDataSource(
         }
     }
 
-    private fun report(spec: DataSpec, e: Exception) {
+    private fun report(url: String, e: Throwable) {
         if (e is InterruptedIOException) return
-        if (e is HttpDataSource.InvalidResponseCodeException) {
-            onRefused(spec.uri.toString(), e.responseCode)
+        val invalid = generateSequence(e) { current ->
+            current.cause?.takeIf { it !== current }
+        }.take(16).filterIsInstance<HttpDataSource.InvalidResponseCodeException>().firstOrNull()
+        if (invalid != null) {
+            onRefused(url, invalid.responseCode)
         }
     }
 
@@ -133,7 +136,13 @@ internal class ChunkedDataSource(
                 closeChunk()
                 openChunk()
             }
-            val read = upstream.read(buffer, offset, minOf(length.toLong(), chunkRemaining).toInt())
+            val read = try {
+                upstream.read(buffer, offset, minOf(length.toLong(), chunkRemaining).toInt())
+            } catch (e: Exception) {
+                closeChunk()
+                report(upstream.uri?.toString() ?: baseSpec?.uri?.toString().orEmpty(), e)
+                throw e
+            }
             if (read != C.RESULT_END_OF_INPUT) {
                 if (read > 0) {
                     position += read

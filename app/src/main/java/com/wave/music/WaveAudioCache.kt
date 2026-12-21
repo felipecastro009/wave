@@ -2,6 +2,7 @@
 package com.wave.music
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.net.Uri
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
@@ -13,6 +14,7 @@ import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
 import java.io.File
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /**
  * On-disk media cache for YouTube audio (native and NewPipe). Lives in noBackupFilesDir so Android's
@@ -25,11 +27,14 @@ internal object WaveAudioCache {
     private const val MAX_BYTES = 512L * 1024L * 1024L
 
     @Volatile private var cache: SimpleCache? = null
+    @Volatile private var formatPrefs: SharedPreferences? = null
+    private val formatLock = Any()
 
     @Synchronized
     fun init(context: Context) {
         if (cache != null) return
         val app = context.applicationContext ?: return
+        formatPrefs = app.getSharedPreferences("wave_audio_cache_formats", Context.MODE_PRIVATE)
         val dir = File(app.noBackupFilesDir, CACHE_DIR_NAME)
         cache = runCatching {
             SimpleCache(dir, LeastRecentlyUsedCacheEvictor(MAX_BYTES), StandaloneDatabaseProvider(app))
@@ -51,18 +56,55 @@ internal object WaveAudioCache {
     internal fun isCacheable(spec: DataSpec): Boolean {
         val uri = spec.uri
         if (!uri.scheme.equals("https", ignoreCase = true)) return false
-        return spec.key != null && isNativeGoogleVideoUri(uri)
+        return spec.key != null && isNativeGoogleVideoUri(uri) && formatTagFor(uri.toString()) != null
     }
 
     /**
-     * Drops the cached bytes for [cacheKey]. Media3 refuses to remove an entry while a reader still
-     * holds it; callers schedule this shortly after rejecting the failed source, like Barr-Music's
-     * recovery path does, so a poisoned/partial entry cannot be served on the next retry.
+     * Identity of the exact audio file behind a googlevideo URL. Signed URLs change on every resolve,
+     * but the format/itag/length/last-modified tuple stays stable for the same rendition; joining bytes
+     * from two different tuples under one cache key produces an unreadable container.
+     */
+    internal fun formatTagFor(rawUrl: String): String? {
+        val url = rawUrl.toHttpUrlOrNull() ?: return null
+        val parts = listOf("itag", "mime", "clen", "lmt", "source").mapNotNull { key ->
+            url.queryParameter(key)?.takeIf { it.isNotBlank() }?.let { "$key=$it" }
+        }
+        return parts.takeIf { it.isNotEmpty() }?.joinToString("|")
+    }
+
+    /**
+     * Ensures [cacheKey] holds, or may hold, bytes of [formatTag]. A cached part from another format
+     * (or from an older build with no format recorded) is removed first. Returns false when the old
+     * reader still holds the entry, in which case callers bypass the cache rather than stitching files.
+     */
+    internal fun prepareFormat(cacheKey: String, formatTag: String): Boolean {
+        val current = cache ?: return false
+        synchronized(formatLock) {
+            val stored = formatPrefs?.getString(cacheKey, null)
+            if (stored == formatTag) return true
+            val existing = runCatching { current.getCachedBytes(cacheKey, 0, Long.MAX_VALUE) }.getOrDefault(0L)
+            if (existing > 0L) {
+                discard(cacheKey)
+                val remaining = runCatching { current.getCachedBytes(cacheKey, 0, Long.MAX_VALUE) }.getOrDefault(0L)
+                if (remaining > 0L) return false
+            }
+            formatPrefs?.edit()?.putString(cacheKey, formatTag)?.apply()
+            return true
+        }
+    }
+
+    /**
+     * Drops the cached bytes and recorded format for [cacheKey]. Media3 refuses to remove an entry
+     * while a reader still holds it; callers schedule this shortly after rejecting the failed source,
+     * like Barr-Music's recovery path does, so a poisoned/partial entry cannot be served on retry.
      */
     fun discard(cacheKey: String) {
-        val current = cache ?: return
         if (cacheKey.isBlank()) return
-        runCatching { current.removeResource(cacheKey) }
+        synchronized(formatLock) {
+            formatPrefs?.edit()?.remove(cacheKey)?.apply()
+            val current = cache ?: return
+            runCatching { current.removeResource(cacheKey) }
+        }
     }
 }
 
@@ -90,7 +132,13 @@ internal class WaveCachingDataSource(
 
     override fun open(dataSpec: DataSpec): Long {
         runCatching { active?.close() }
-        val useCache = cacheSource !== plain && WaveAudioCache.isCacheable(dataSpec)
+        var useCache = cacheSource !== plain && WaveAudioCache.isCacheable(dataSpec)
+        if (useCache) {
+            val key = dataSpec.key
+            val tag = WaveAudioCache.formatTagFor(dataSpec.uri.toString())
+            useCache = key != null && tag != null && WaveAudioCache.prepareFormat(key, tag)
+            if (!useCache) debugLog { "audio cache bypassed: format mismatch/locked entry" }
+        }
         val delegate = if (useCache) cacheSource else plain
         active = delegate
         return delegate.open(dataSpec)

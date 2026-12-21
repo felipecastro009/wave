@@ -140,14 +140,65 @@ class StreamRecoveryTest {
         }
     }
 
-    @Test fun decoderAndSinkErrorsDoNotReResolveRemoteMedia() {
-        for (stage in listOf(PlaybackFailureStage.Decoder, PlaybackFailureStage.Output)) {
-            engine.playEntries(listOf(TrackEntry("e", track)))
-            transport.failureStage = stage
-            transport.fail(0, 7_000L)
-            assertEquals(0, recoveries)
-            assertEquals(PlaybackPhase.Failed, engine.playback.value.phase)
+    @Test fun outputErrorsDoNotReResolveRemoteMediaAndDecoderFailuresRetryInPlace() {
+        engine.playEntries(listOf(TrackEntry("e", track)))
+        transport.failureStage = PlaybackFailureStage.Output
+        transport.fail(0, 7_000L)
+        assertEquals(0, recoveries)
+        assertEquals(PlaybackPhase.Failed, engine.playback.value.phase)
+
+        val t = FakeTransport()
+        var decoderRecoveries = 0
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        val decoderEngine = TransportPlaybackEngine(
+            scope, SimulatedPlaybackEngine(scope, Catalog, { 0L }, { false }), t
+        ) { "https://a.googlevideo.com/v?c=IOS_MUSIC" }.also { e ->
+            e.decoderRetryDelayMs = { 0L }
+            e.recoveryDelayMs = { _, _, _ -> 0L }
+            e.recoverUri = { _, _, _ -> decoderRecoveries++; healthyReplacement }
         }
+        decoderEngine.playEntries(listOf(TrackEntry("e", track)))
+        t.failureStage = PlaybackFailureStage.Decoder
+        t.fail(0, 7_000L)
+        assertEquals(0, decoderRecoveries)
+        assertEquals(PlaybackPhase.Playing, decoderEngine.playback.value.phase)
+        assertEquals(listOf("https://a.googlevideo.com/v?c=IOS_MUSIC", "https://a.googlevideo.com/v?c=IOS_MUSIC"), t.loads)
+        assertEquals(7_000L, t.seeks.last())
+        // Two in-place decoder replays, then the remote URL is not re-resolved.
+        t.fail(0, 7_000L)
+        assertEquals(PlaybackPhase.Playing, decoderEngine.playback.value.phase)
+        t.fail(0, 7_000L)
+        assertEquals(0, decoderRecoveries)
+        assertEquals(PlaybackPhase.Failed, decoderEngine.playback.value.phase)
+    }
+
+    @Test fun transientNetworkFailureRetriesInPlaceBeforeReResolving() {
+        val t = FakeTransport()
+        var networkRecoveries = 0
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        val e = TransportPlaybackEngine(scope, SimulatedPlaybackEngine(scope, Catalog, { 0L }, { false }), t) {
+            "https://a.googlevideo.com/v?c=IOS_MUSIC"
+        }.also { engine ->
+            engine.networkRetryDelayMs = { 0L }
+            engine.recoveryDelayMs = { _, _, _ -> 0L }
+            engine.recoverUri = { _, _, _ -> networkRecoveries++; healthyReplacement }
+        }
+        e.playEntries(listOf(TrackEntry("e", track)))
+        t.failureStage = PlaybackFailureStage.Network
+        t.failureHttpStatus = 0
+        t.fail(0, 12_000L)
+        assertEquals(0, networkRecoveries)
+        assertEquals(PlaybackPhase.Playing, e.playback.value.phase)
+        assertEquals(listOf("https://a.googlevideo.com/v?c=IOS_MUSIC", "https://a.googlevideo.com/v?c=IOS_MUSIC"), t.loads)
+        assertEquals(12_000L, t.seeks.last())
+        t.fail(0, 12_000L)
+        t.fail(0, 12_000L)
+        assertEquals(0, networkRecoveries)
+        assertEquals(4, t.loads.size)
+        // The fourth failure exhausts the in-place retries and only then re-resolves.
+        t.fail(0, 12_000L)
+        assertEquals(1, networkRecoveries)
+        assertEquals(healthyReplacement, t.loads.last())
     }
 
     @Test fun seekToZeroWhileReplacementIsResolvingWinsOverOldTransportPosition() {
