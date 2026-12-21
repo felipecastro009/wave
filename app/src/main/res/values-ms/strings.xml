@@ -690,4 +690,23 @@
     <string name="queue_no_upcoming">Tiada trek seterusnya dalam baris gilir</string>
     <string name="insights_no_history_in_period">Tiada sejarah pendengaran dalam tempoh ini.</string>
     <string name="library_downloads_empty_hint">Semasa dalam talian, buka menu trek yang boleh dimuat turun dan pilih %1$s.</string>
+
+    <string name="settings_account">Akaun</string>
+    <string name="settings_privacy">Privasi</string>
+    <string name="settings_sync_backup">Penyegerakan &amp; sandaran</string>
+    <string name="sync_backup_local_title">Sandaran setempat (berfungsi tanpa akaun)</string>
+    <string name="library_new">Baharu</string>
+    <plurals name="library_downloads_summary">
+        <item quantity="one">%1$d lagu · %2$s luar talian</item>
+        <item quantity="many">%1$d lagu · %2$s luar talian</item>
+        <item quantity="other">%1$d lagu · %2$s luar talian</item>
+    </plurals>
+    <plurals name="library_liked_count">
+        <item quantity="one">Disematkan · %1$d lagu</item>
+        <item quantity="many">Disematkan · %1$d lagu</item>
+        <item quantity="other">Disematkan · %1$d lagu</item>
+    </plurals>
+    <string name="podcasts_discover">Terokai</string>
+    <string name="podcasts_details">Butiran</string>
+    <string name="podcasts_more_in_progress">%1$d lagi sedang berjalan</string>
 </resources>

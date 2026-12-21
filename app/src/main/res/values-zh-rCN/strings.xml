@@ -690,4 +690,23 @@
     <string name="queue_no_upcoming">队列中没有后续曲目</string>
     <string name="insights_no_history_in_period">此时段没有收听记录。</string>
     <string name="library_downloads_empty_hint">联网后，打开可下载曲目的菜单，然后选择%1$s。</string>
+
+    <string name="settings_account">账户</string>
+    <string name="settings_privacy">隐私</string>
+    <string name="settings_sync_backup">同步与备份</string>
+    <string name="sync_backup_local_title">本地备份（无需账户即可使用）</string>
+    <string name="library_new">新建</string>
+    <plurals name="library_downloads_summary">
+        <item quantity="one">%1$d 首歌曲 · %2$s 离线</item>
+        <item quantity="many">%1$d 首歌曲 · %2$s 离线</item>
+        <item quantity="other">%1$d 首歌曲 · %2$s 离线</item>
+    </plurals>
+    <plurals name="library_liked_count">
+        <item quantity="one">已固定 · %1$d 首歌曲</item>
+        <item quantity="many">已固定 · %1$d 首歌曲</item>
+        <item quantity="other">已固定 · %1$d 首歌曲</item>
+    </plurals>
+    <string name="podcasts_discover">发现</string>
+    <string name="podcasts_details">详情</string>
+    <string name="podcasts_more_in_progress">另有 %1$d 个进行中</string>
 </resources>

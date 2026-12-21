@@ -697,4 +697,23 @@
     <string name="queue_no_upcoming">قطار میں اگلا ٹریک نہیں ہے</string>
     <string name="insights_no_history_in_period">اس مدت کے لیے سننے کی کوئی سرگزشت نہیں ہے۔</string>
     <string name="library_downloads_empty_hint">آن لائن ہونے پر ڈاؤن لوڈ کے لیے دستیاب ٹریک کا مینو کھولیں اور %1$s منتخب کریں۔</string>
+
+    <string name="settings_account">اکاؤنٹ</string>
+    <string name="settings_privacy">رازداری</string>
+    <string name="settings_sync_backup">مطابقت پذیری اور بیک اپ</string>
+    <string name="sync_backup_local_title">مقامی بیک اپ (اکاؤنٹ کے بغیر بھی کام کرتا ہے)</string>
+    <string name="library_new">نیا</string>
+    <plurals name="library_downloads_summary">
+        <item quantity="one">%1$d ٹریک · %2$s آف لائن</item>
+        <item quantity="many">%1$d ٹریک · %2$s آف لائن</item>
+        <item quantity="other">%1$d ٹریک · %2$s آف لائن</item>
+    </plurals>
+    <plurals name="library_liked_count">
+        <item quantity="one">پن شدہ · %1$d ٹریک</item>
+        <item quantity="many">پن شدہ · %1$d ٹریک</item>
+        <item quantity="other">پن شدہ · %1$d ٹریک</item>
+    </plurals>
+    <string name="podcasts_discover">دریافت کریں</string>
+    <string name="podcasts_details">تفصیلات</string>
+    <string name="podcasts_more_in_progress">مزید %1$d جاری</string>
 </resources>

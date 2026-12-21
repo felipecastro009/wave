@@ -123,9 +123,11 @@ internal fun OnboardingScreen(
 ) {
     val haptics = LocalHapticFeedback.current
     var step by rememberSaveable { mutableIntStateOf(0) }
-    val totalSteps = if (signedIn == true) 4 else 3
+    val hasSyncStep = signedIn == true
+    val maxStep = if (hasSyncStep) 3 else 2
+    val totalSteps = 3
     val progress by animateFloatAsState(
-        targetValue = (step + 1) / totalSteps.toFloat(),
+        targetValue = (minOf(step, 2) + 1) / totalSteps.toFloat(),
         animationSpec = if (MotionSystem.reducedMotion()) snap() else tween(MotionSystem.color, easing = FastOutSlowInEasing),
         label = "onboarding-progress"
     )
@@ -154,7 +156,7 @@ internal fun OnboardingScreen(
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                "0${step + 1} / 0$totalSteps",
+                "0${minOf(step, 2) + 1} / 0$totalSteps",
                 color = Neutral.accent,
                 style = MaterialTheme.typography.labelMedium.copy(
                     fontFamily = FontFamily.Monospace,
@@ -163,6 +165,19 @@ internal fun OnboardingScreen(
                     letterSpacing = 1.sp
                 )
             )
+            if (step == 3) {
+                Text(
+                    "+ ${stringResource(R.string.settings_sync).uppercase()}",
+                    color = Neutral.accent,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = .6.sp
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
             Box(
                 Modifier.weight(1f).height(3.dp).clip(CircleShape).background(Neutral.ink.copy(alpha = .10f))
             ) {
@@ -170,7 +185,7 @@ internal fun OnboardingScreen(
                     Modifier.fillMaxWidth(progress).height(3.dp).clip(CircleShape).background(Neutral.accent)
                 )
             }
-            if (step < totalSteps - 1) {
+            if (step < maxStep) {
                 TextButton(
                     onClick = {
                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -185,7 +200,7 @@ internal fun OnboardingScreen(
             }
         }
 
-        val isSyncFooter = signedIn == true && step == totalSteps - 1
+        val isSyncFooter = hasSyncStep && step == maxStep
         // Let short final content hug its actions; overflowing content scrolls above a fixed footer.
         AnimatedContent(
             targetState = step,
@@ -205,7 +220,7 @@ internal fun OnboardingScreen(
             label = "onboarding-step"
         ) { currentStep ->
             Column(
-                (if (isSyncFooter && currentStep == totalSteps - 1) Modifier.fillMaxWidth() else Modifier.fillMaxSize())
+                (if (isSyncFooter && currentStep == maxStep) Modifier.fillMaxWidth() else Modifier.fillMaxSize())
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 24.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp)
@@ -267,7 +282,7 @@ internal fun OnboardingScreen(
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), Modifier.size(20.dp), Neutral.ink)
                     }
                 }
-                if (step < totalSteps - 1) {
+                if (step < maxStep) {
                     Button(
                         onClick = {
                             haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
@@ -286,7 +301,7 @@ internal fun OnboardingScreen(
                         Spacer(Modifier.width(8.dp))
                         Icon(Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.size(18.dp))
                     }
-                } else if (signedIn == true) {
+                } else if (hasSyncStep && step == maxStep) {
                     Button(
                         onClick = {
                             haptics.performHapticFeedback(HapticFeedbackType.Confirm)

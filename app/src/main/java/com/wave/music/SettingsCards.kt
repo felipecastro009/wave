@@ -6,6 +6,7 @@ import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -53,6 +54,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -70,6 +72,48 @@ internal fun settingsSwitchColors(): SwitchColors = SwitchDefaults.colors(
     uncheckedTrackColor = Neutral.surface,
     uncheckedBorderColor = Neutral.ink.copy(alpha = .18f)
 )
+
+/** One full-row switch target (>=56dp) with a single merged semantics leaf. */
+@Composable
+internal fun SettingsToggleRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    enabled: Boolean = true,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    val colors = settingsSwitchColors()
+    Row(
+        Modifier.fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        if (icon != null) SettingsIconBadge(icon)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                title,
+                color = Neutral.ink,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Medium
+            )
+            Text(
+                subtitle,
+                color = NeutralMuted,
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+        Switch(
+            checked = checked,
+            enabled = enabled,
+            onCheckedChange = null,
+            colors = colors
+        )
+    }
+}
 
 internal fun qualityLabelRes(quality: PlaybackQualityPreference): Int = when (quality) {
     PlaybackQualityPreference.Automatic -> R.string.audio_sources_quality_auto
@@ -333,31 +377,13 @@ internal fun StorageSettingsCard(model: MusicModel, index: String, openLocalFile
                 onClick = openLocalFiles
             )
             SettingsDivider()
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                SettingsIconBadge(Icons.Default.CloudOff)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        stringResource(R.string.settings_offline_only),
-                        color = Neutral.ink,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Medium
-                    )
-                    Text(
-                        stringResource(R.string.settings_offline_only_desc),
-                        color = NeutralMuted,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-                Switch(
-                    checked = offlineOnly,
-                    onCheckedChange = { model.setOfflineOnlyMode(it) },
-                    colors = switchColors
-                )
-            }
+            SettingsToggleRow(
+                title = stringResource(R.string.settings_offline_only),
+                subtitle = stringResource(R.string.settings_offline_only_desc),
+                checked = offlineOnly,
+                icon = Icons.Default.CloudOff,
+                onCheckedChange = { model.setOfflineOnlyMode(it) }
+            )
             SettingsDivider()
             Row(
                 Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),

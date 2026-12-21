@@ -690,4 +690,23 @@
     <string name="queue_no_upcoming">佇列中沒有後續曲目</string>
     <string name="insights_no_history_in_period">這段期間沒有聆聽記錄。</string>
     <string name="library_downloads_empty_hint">連上網路後，開啟可下載曲目的選單，接著選擇%1$s。</string>
+
+    <string name="settings_account">帳戶</string>
+    <string name="settings_privacy">隱私權</string>
+    <string name="settings_sync_backup">同步與備份</string>
+    <string name="sync_backup_local_title">本機備份（無需帳戶即可使用）</string>
+    <string name="library_new">新增</string>
+    <plurals name="library_downloads_summary">
+        <item quantity="one">%1$d 首歌曲 · %2$s 離線</item>
+        <item quantity="many">%1$d 首歌曲 · %2$s 離線</item>
+        <item quantity="other">%1$d 首歌曲 · %2$s 離線</item>
+    </plurals>
+    <plurals name="library_liked_count">
+        <item quantity="one">已釘選 · %1$d 首歌曲</item>
+        <item quantity="many">已釘選 · %1$d 首歌曲</item>
+        <item quantity="other">已釘選 · %1$d 首歌曲</item>
+    </plurals>
+    <string name="podcasts_discover">探索</string>
+    <string name="podcasts_details">詳細資訊</string>
+    <string name="podcasts_more_in_progress">另有 %1$d 個進行中</string>
 </resources>

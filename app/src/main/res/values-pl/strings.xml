@@ -717,4 +717,25 @@
     <string name="queue_no_upcoming">Brak kolejnych utworów w kolejce</string>
     <string name="insights_no_history_in_period">Brak historii słuchania w tym okresie.</string>
     <string name="library_downloads_empty_hint">Po połączeniu z internetem otwórz menu utworu dostępnego do pobrania i wybierz %1$s.</string>
+
+    <string name="settings_account">Konto</string>
+    <string name="settings_privacy">Prywatność</string>
+    <string name="settings_sync_backup">Synchronizacja i kopia zapasowa</string>
+    <string name="sync_backup_local_title">Kopia lokalna (działa bez konta)</string>
+    <string name="library_new">Nowa</string>
+    <plurals name="library_downloads_summary">
+        <item quantity="one">%1$d utwór · %2$s offline</item>
+        <item quantity="many">%1$d utworów · %2$s offline</item>
+        <item quantity="other">%1$d utworów · %2$s offline</item>
+    
+        <item quantity="few">%1$d utworów · %2$s offline</item></plurals>
+    <plurals name="library_liked_count">
+        <item quantity="one">Przypięta · %1$d utwór</item>
+        <item quantity="many">Przypięte · %1$d utworów</item>
+        <item quantity="other">Przypięte · %1$d utworów</item>
+    
+        <item quantity="few">Przypięte · %1$d utworów</item></plurals>
+    <string name="podcasts_discover">Odkrywaj</string>
+    <string name="podcasts_details">Szczegóły</string>
+    <string name="podcasts_more_in_progress">%1$d więcej w toku</string>
 </resources>

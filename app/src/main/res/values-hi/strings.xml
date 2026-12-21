@@ -697,4 +697,23 @@
     <string name="queue_no_upcoming">कतार में आगे कोई ट्रैक नहीं है</string>
     <string name="insights_no_history_in_period">इस अवधि में सुनने का कोई इतिहास नहीं है।</string>
     <string name="library_downloads_empty_hint">ऑनलाइन होने पर, डाउनलोड किए जा सकने वाले ट्रैक का मेनू खोलें और %1$s चुनें।</string>
+
+    <string name="settings_account">खाता</string>
+    <string name="settings_privacy">गोपनीयता</string>
+    <string name="settings_sync_backup">सिंक और बैकअप</string>
+    <string name="sync_backup_local_title">स्थानीय बैकअप (बिना खाते के भी काम करता है)</string>
+    <string name="library_new">नया</string>
+    <plurals name="library_downloads_summary">
+        <item quantity="one">%1$d ट्रैक · %2$s ऑफ़लाइन</item>
+        <item quantity="many">%1$d ट्रैक · %2$s ऑफ़लाइन</item>
+        <item quantity="other">%1$d ट्रैक · %2$s ऑफ़लाइन</item>
+    </plurals>
+    <plurals name="library_liked_count">
+        <item quantity="one">पिन किया गया · %1$d ट्रैक</item>
+        <item quantity="many">पिन किए गए · %1$d ट्रैक</item>
+        <item quantity="other">पिन किए गए · %1$d ट्रैक</item>
+    </plurals>
+    <string name="podcasts_discover">खोजें</string>
+    <string name="podcasts_details">विवरण</string>
+    <string name="podcasts_more_in_progress">%1$d और प्रगति पर</string>
 </resources>

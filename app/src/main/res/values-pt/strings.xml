@@ -703,4 +703,23 @@
         <item quantity="one">%d item</item>
         <item quantity="other">%d itens</item>
     </plurals>
+
+    <string name="settings_account">Conta</string>
+    <string name="settings_privacy">Privacidade</string>
+    <string name="settings_sync_backup">Sincronização e backup</string>
+    <string name="sync_backup_local_title">Backup local (funciona mesmo sem conta)</string>
+    <string name="library_new">Nova</string>
+    <plurals name="library_downloads_summary">
+        <item quantity="one">%1$d faixa · %2$s offline</item>
+        <item quantity="many">%1$d de faixas · %2$s offline</item>
+        <item quantity="other">%1$d faixas · %2$s offline</item>
+    </plurals>
+    <plurals name="library_liked_count">
+        <item quantity="one">Fixada · %1$d faixa</item>
+        <item quantity="many">Fixada · %1$d de faixas</item>
+        <item quantity="other">Fixada · %1$d faixas</item>
+    </plurals>
+    <string name="podcasts_discover">Descobrir</string>
+    <string name="podcasts_details">Detalhes</string>
+    <string name="podcasts_more_in_progress">Mais %1$d em andamento</string>
 </resources>

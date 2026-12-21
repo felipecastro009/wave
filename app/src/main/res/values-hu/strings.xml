@@ -697,4 +697,23 @@
     <string name="queue_no_upcoming">Nincs több szám a lejátszási sorban</string>
     <string name="insights_no_history_in_period">Ebben az időszakban nincs hallgatási előzmény.</string>
     <string name="library_downloads_empty_hint">Ha online vagy, nyisd meg egy letölthető szám menüjét, és válaszd ezt: %1$s.</string>
+
+    <string name="settings_account">Fiók</string>
+    <string name="settings_privacy">Adatvédelem</string>
+    <string name="settings_sync_backup">Szinkronizálás és biztonsági mentés</string>
+    <string name="sync_backup_local_title">Helyi mentés (fiók nélkül is működik)</string>
+    <string name="library_new">Új</string>
+    <plurals name="library_downloads_summary">
+        <item quantity="one">%1$d szám · %2$s offline</item>
+        <item quantity="many">%1$d szám · %2$s offline</item>
+        <item quantity="other">%1$d szám · %2$s offline</item>
+    </plurals>
+    <plurals name="library_liked_count">
+        <item quantity="one">Kitűzve · %1$d szám</item>
+        <item quantity="many">Kitűzve · %1$d szám</item>
+        <item quantity="other">Kitűzve · %1$d szám</item>
+    </plurals>
+    <string name="podcasts_discover">Felfedezés</string>
+    <string name="podcasts_details">Részletek</string>
+    <string name="podcasts_more_in_progress">Még %1$d folyamatban</string>
 </resources>

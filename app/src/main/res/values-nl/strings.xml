@@ -697,4 +697,23 @@
     <string name="queue_no_upcoming">Geen volgende nummers in de wachtrij</string>
     <string name="insights_no_history_in_period">Geen luistergeschiedenis in deze periode.</string>
     <string name="library_downloads_empty_hint">Open online het menu van een nummer dat je kunt downloaden en kies %1$s.</string>
+
+    <string name="settings_account">Account</string>
+    <string name="settings_privacy">Privacy</string>
+    <string name="settings_sync_backup">Synchronisatie en back-up</string>
+    <string name="sync_backup_local_title">Lokale back-up (werkt zonder account)</string>
+    <string name="library_new">Nieuw</string>
+    <plurals name="library_downloads_summary">
+        <item quantity="one">%1$d nummer · %2$s offline</item>
+        <item quantity="many">%1$d nummers · %2$s offline</item>
+        <item quantity="other">%1$d nummers · %2$s offline</item>
+    </plurals>
+    <plurals name="library_liked_count">
+        <item quantity="one">Vastgezet · %1$d nummer</item>
+        <item quantity="many">Vastgezet · %1$d nummers</item>
+        <item quantity="other">Vastgezet · %1$d nummers</item>
+    </plurals>
+    <string name="podcasts_discover">Ontdekken</string>
+    <string name="podcasts_details">Details</string>
+    <string name="podcasts_more_in_progress">Nog %1$d bezig</string>
 </resources>

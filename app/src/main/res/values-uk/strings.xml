@@ -717,4 +717,25 @@
     <string name="queue_no_upcoming">У черзі більше немає композицій</string>
     <string name="insights_no_history_in_period">За цей період немає історії прослуховування.</string>
     <string name="library_downloads_empty_hint">Підключіться до інтернету, відкрийте меню композиції, доступної для завантаження, і виберіть %1$s.</string>
+
+    <string name="settings_account">Обліковий запис</string>
+    <string name="settings_privacy">Конфіденційність</string>
+    <string name="settings_sync_backup">Синхронізація та резервна копія</string>
+    <string name="sync_backup_local_title">Локальна копія (працює без облікового запису)</string>
+    <string name="library_new">Нова</string>
+    <plurals name="library_downloads_summary">
+        <item quantity="one">%1$d трек · %2$s офлайн</item>
+        <item quantity="many">%1$d треків · %2$s офлайн</item>
+        <item quantity="other">%1$d треків · %2$s офлайн</item>
+    
+        <item quantity="few">%1$d треків · %2$s офлайн</item></plurals>
+    <plurals name="library_liked_count">
+        <item quantity="one">Закріплено · %1$d трек</item>
+        <item quantity="many">Закріплено · %1$d треків</item>
+        <item quantity="other">Закріплено · %1$d треків</item>
+    
+        <item quantity="few">Закріплено · %1$d треків</item></plurals>
+    <string name="podcasts_discover">Огляд</string>
+    <string name="podcasts_details">Подробиці</string>
+    <string name="podcasts_more_in_progress">Ще %1$d у процесі</string>
 </resources>

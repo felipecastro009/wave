@@ -690,4 +690,23 @@
     <string name="queue_no_upcoming">Không có bài hát tiếp theo trong hàng đợi</string>
     <string name="insights_no_history_in_period">Không có lịch sử nghe trong khoảng thời gian này.</string>
     <string name="library_downloads_empty_hint">Khi có kết nối mạng, mở trình đơn của bài hát có thể tải xuống rồi chọn %1$s.</string>
+
+    <string name="settings_account">Tài khoản</string>
+    <string name="settings_privacy">Quyền riêng tư</string>
+    <string name="settings_sync_backup">Đồng bộ &amp; sao lưu</string>
+    <string name="sync_backup_local_title">Sao lưu cục bộ (hoạt động không cần tài khoản)</string>
+    <string name="library_new">Mới</string>
+    <plurals name="library_downloads_summary">
+        <item quantity="one">%1$d bài hát · %2$s ngoại tuyến</item>
+        <item quantity="many">%1$d bài hát · %2$s ngoại tuyến</item>
+        <item quantity="other">%1$d bài hát · %2$s ngoại tuyến</item>
+    </plurals>
+    <plurals name="library_liked_count">
+        <item quantity="one">Đã ghim · %1$d bài hát</item>
+        <item quantity="many">Đã ghim · %1$d bài hát</item>
+        <item quantity="other">Đã ghim · %1$d bài hát</item>
+    </plurals>
+    <string name="podcasts_discover">Khám phá</string>
+    <string name="podcasts_details">Chi tiết</string>
+    <string name="podcasts_more_in_progress">Đang xử lý thêm %1$d</string>
 </resources>

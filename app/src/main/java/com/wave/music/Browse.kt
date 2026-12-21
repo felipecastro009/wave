@@ -49,6 +49,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.layout.onSizeChanged
@@ -188,7 +189,7 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
     val feedBody: @Composable () -> Unit = {
         LazyColumn(
             Modifier.fillMaxSize().scrollAwareContinuity(list), state = list,
-            contentPadding = edge.padding(top = edge.top + 8.dp, bottom = edge.bottom + 20.dp),
+            contentPadding = edge.padding(top = edge.top + 8.dp, bottom = edge.bottom + 24.dp),
             verticalArrangement = Arrangement.spacedBy(if (realPlayback) 16.dp else 10.dp)
         ) {
         if (realPlayback) item("home-header") {
@@ -278,51 +279,19 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                     ) {
                         item("top-mood-all") {
                             val isSelected = activeTheme.isBlank()
-                            val chipInteraction = remember { MutableInteractionSource() }
-                            Box(
-                                Modifier.heightIn(min = 42.dp)
-                                    .tactilePress(chipInteraction, .95f)
-                                    .clip(RoundedCornerShape(20.dp))
-                                    .background(if (isSelected) Neutral.ink else Neutral.container)
-                                    .clickable(interactionSource = chipInteraction, indication = ripple()) {
-                                        if (!isSelected) {
-                                            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                            onSelectTheme("")
-                                        }
-                                    }
-                                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    allLabel,
-                                    color = if (isSelected) Neutral.surface else Neutral.ink,
-                                    style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium),
-                                    maxLines = 1
-                                )
-                            }
+                            WaveChip(
+                                label = allLabel,
+                                selected = isSelected,
+                                onClick = { if (!isSelected) onSelectTheme("") }
+                            )
                         }
                         items(realChips, key = { "top-mood-$it" }) { label ->
                             val isSelected = label == activeTheme
-                            val chipInteraction = remember { MutableInteractionSource() }
-                            Box(
-                                Modifier.heightIn(min = 42.dp)
-                                    .tactilePress(chipInteraction, .95f)
-                                    .clip(RoundedCornerShape(20.dp))
-                                    .background(if (isSelected) Neutral.ink else Neutral.container)
-                                    .clickable(interactionSource = chipInteraction, indication = ripple()) {
-                                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                        onSelectTheme(if (isSelected) "" else label)
-                                    }
-                                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    label,
-                                    color = if (isSelected) Neutral.surface else Neutral.ink,
-                                    style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium),
-                                    maxLines = 1
-                                )
-                            }
+                            WaveChip(
+                                label = label,
+                                selected = isSelected,
+                                onClick = { onSelectTheme(if (isSelected) "" else label) }
+                            )
                         }
                     }
                 }
@@ -331,7 +300,7 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
         if (!realPlayback) item {
             val radioInteraction = remember { MutableInteractionSource() }
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                Modifier.fillMaxWidth().padding(horizontal = 24.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -350,7 +319,7 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                         contentColor = Neutral.ink
                     ),
                     border = BorderStroke(1.dp, Neutral.ink.copy(alpha = .08f)),
-                    contentPadding = PaddingValues(horizontal = 14.dp)
+                    contentPadding = PaddingValues(horizontal = 24.dp)
                 ) {
                     Icon(Icons.Default.AutoAwesome, null, Modifier.size(16.dp), tint = ambientAccent)
                     Spacer(Modifier.width(6.dp))
@@ -371,7 +340,7 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                     if (titleRes == null && !shelf.strapline.isNullOrBlank()) {
                         Text(
                             shelf.strapline.uppercase(),
-                            Modifier.padding(horizontal = 16.dp),
+                            Modifier.padding(horizontal = 24.dp),
                             color = NeutralMuted,
                             style = MaterialTheme.typography.labelSmall,
                             letterSpacing = .8.sp,
@@ -435,7 +404,7 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                                     // Bencium Impact: Curated 2-row horizontal community cards (breaks square-carousel monotony)
                                     val pairs = remember(rowItems) { rowItems.take(8).chunked(2) }
                                     LazyRow(
-                                        contentPadding = PaddingValues(horizontal = 16.dp),
+                                        contentPadding = PaddingValues(horizontal = 24.dp),
                                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
                                         itemsIndexed(pairs, key = { idx, col -> "comm-col-$idx-${col.first().id}" }) { _, pair ->
@@ -513,7 +482,7 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                                     }
                                 } else {
                                 LazyRow(
-                                    contentPadding = PaddingValues(horizontal = 16.dp),
+                                    contentPadding = PaddingValues(horizontal = 24.dp),
                                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
                                     itemsIndexed(rowItems, key = { _, it -> "shelf-item-${shelf.title}-$rowTag-${it.id}" }) { idx, item ->
@@ -657,7 +626,7 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
             item("theme-loading") {
                 // Reserve the final row shape (56dp portrait + two lines) instead of square cards.
                 Column(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    Modifier.fillMaxWidth().padding(horizontal = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     repeat(4) {
@@ -826,7 +795,7 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                             item("ai-discovery-title") { StudioSectionTitle(idxTag, stringResource(R.string.ai_discovery_title), effectiveAmbient) }
                             item("ai-discovery-row") {
                                 LazyRow(
-                                    contentPadding = PaddingValues(horizontal = 16.dp),
+                                    contentPadding = PaddingValues(horizontal = 24.dp),
                                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
                                     items(discoveryTracks, key = { "ai-disc-${it.id}" }) { track ->
@@ -952,7 +921,7 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                 Column(Modifier.padding(top = 4.dp)) {
                     Text(
                         stringResource(R.string.artist).uppercase(),
-                        Modifier.padding(horizontal = 16.dp),
+                        Modifier.padding(horizontal = 24.dp),
                         color = NeutralMuted,
                         style = MaterialTheme.typography.labelSmall,
                         letterSpacing = .8.sp
@@ -962,7 +931,7 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
             }
             item("because-artist-albums") {
                 LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    contentPadding = PaddingValues(horizontal = 24.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     items(basedOnArtist.albums.filter { it.artworkUrl != null }.take(8), key = { "based-album-${it.id}" }) { album ->
@@ -988,7 +957,7 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
             }
         }
         items(picks.chunked(columns), key = { row -> row.joinToString { it.id } }) { row ->
-            Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.padding(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 row.forEach { record ->
                     Column(Modifier.weight(1f)) {
                         Box {
@@ -1025,7 +994,7 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
         if (pilot && innerTubeReleases.isEmpty() && realReleases.isEmpty()) item {
             when (trending) {
                 null -> LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    contentPadding = PaddingValues(horizontal = 24.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     items(3) {
@@ -1046,7 +1015,7 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
             }
         } else {
             item {
-                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                LazyRow(contentPadding = PaddingValues(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (innerTubeReleases.isNotEmpty()) itemsIndexed(innerTubeReleases, key = { _, it -> "ytm-release-${it.id}" }) { idx, record ->
                         val cardInteraction = remember { MutableInteractionSource() }
                         Column(Modifier.width(146.dp).tactilePress(cardInteraction, .96f)) {
@@ -1094,7 +1063,7 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
         item { SectionTitle(stringResource(R.string.mixes_for_you)) }
         item {
             Row(
-                Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                Modifier.padding(horizontal = 24.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp))
                     .background(Neutral.container).clickable { open("record/mostarda") }.padding(10.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -1114,7 +1083,7 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
             val mixInteraction = remember { MutableInteractionSource() }
             val mixTones = tones(mix.takeIf { it.artworkUrl != null })
             Row(
-                Modifier.padding(horizontal = 16.dp).fillMaxWidth()
+                Modifier.padding(horizontal = 24.dp).fillMaxWidth()
                     .tactilePress(mixInteraction, .975f)
                     .clip(RoundedCornerShape(18.dp))
                     .background(Neutral.container)
@@ -1142,7 +1111,7 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                 item { SectionTitle(stringResource(R.string.artists)) }
                 item {
                     LazyRow(
-                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        contentPadding = PaddingValues(horizontal = 24.dp),
                         horizontalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         items(homeFeed.artists, key = { "home-artist-${it.id}" }) { artist ->
@@ -1189,7 +1158,7 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                     }
                 }
                 if (artistNews.isNotEmpty()) item {
-                    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    LazyRow(contentPadding = PaddingValues(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(artistNews.distinctBy(Record::id), key = Record::id) { record ->
                             Column(Modifier.width(126.dp)) {
                                 val route = "mb-record/${record.id}"
@@ -1848,7 +1817,7 @@ internal fun Filters(labels: List<String>, selected: String, tones: Tones = Neut
     icons: List<androidx.compose.ui.graphics.vector.ImageVector> = emptyList(),
     selections: Set<String>? = null, onChange: (String) -> Unit
 ) {
-    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyRow(contentPadding = PaddingValues(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         itemsIndexed(labels, key = { _, title -> title }) { index, title ->
             val icon = icons.getOrNull(index)
             val isSelected = selections?.contains(title) ?: (title == selected)
@@ -2564,7 +2533,7 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                                 TextButton(
                                     onClick = model::clearSearches,
                                     colors = ButtonDefaults.textButtonColors(contentColor = accent),
-                                    modifier = Modifier.heightIn(min = 44.dp)
+                                    modifier = Modifier.heightIn(min = 48.dp)
                                 ) {
                                     Text(
                                         stringResource(R.string.clear),
@@ -2635,33 +2604,16 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 realExploreCategories.forEach { genre ->
-                                    val chipInteraction = remember { MutableInteractionSource() }
-                                    Box(
-                                        Modifier.heightIn(min = 44.dp)
-                                            .tactilePress(chipInteraction, .95f)
-                                            .clip(RoundedCornerShape(22.dp))
-                                            .background(Neutral.container)
-                                            .clickable(interactionSource = chipInteraction, indication = ripple()) {
-                                                searchHaptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                                focusManager.clearFocus()
-                                                val key = "g-${genre.title.hashCode().toUInt()}"
-                                                model.genreSpecs[key] = GenreSpec(key, genre.title, genre.colorArgb, genre.params)
-                                                open("genre/$key")
-                                            }
-                                            .padding(horizontal = 16.dp, vertical = 10.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            genre.title,
-                                            color = Neutral.ink,
-                                            style = MaterialTheme.typography.labelLarge.copy(
-                                                fontSize = 15.sp,
-                                                fontWeight = FontWeight.Medium
-                                            ),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
+                                    WaveChip(
+                                        label = genre.title,
+                                        selected = false,
+                                        onClick = {
+                                            focusManager.clearFocus()
+                                            val key = "g-${genre.title.hashCode().toUInt()}"
+                                            model.genreSpecs[key] = GenreSpec(key, genre.title, genre.colorArgb, genre.params)
+                                            open("genre/$key")
+                                        }
+                                    )
                                 }
                             }
                         }
@@ -2683,23 +2635,11 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     catalogGenres.forEach { genre ->
-                                        val chipInteraction = remember { MutableInteractionSource() }
-                                        Box(
-                                            Modifier.heightIn(min = 44.dp)
-                                                .tactilePress(chipInteraction, .95f)
-                                                .clip(RoundedCornerShape(22.dp))
-                                                .background(Neutral.container)
-                                                .clickable(interactionSource = chipInteraction, indication = ripple()) { input = genre }
-                                                .padding(horizontal = 16.dp, vertical = 10.dp),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Text(
-                                                genre,
-                                                color = Neutral.ink,
-                                                style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium),
-                                                maxLines = 1
-                                            )
-                                        }
+                                        WaveChip(
+                                            label = genre,
+                                            selected = false,
+                                            onClick = { input = genre }
+                                        )
                                     }
                                 }
                             }
@@ -2728,7 +2668,7 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                 modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp)
             )
             Spacer(Modifier.height(14.dp))
-            Box(Modifier.padding(horizontal = 8.dp)) {
+            Box(Modifier.padding(horizontal = 24.dp)) {
                 StudioSearchField(
                     value = input,
                     onValueChange = { input = it },
@@ -2739,6 +2679,7 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                         focusManager.clearFocus()
                     },
                     modifier = Modifier.testTag("campo-busca"),
+                    useOuterInsets = false,
                     onFocusChange = { focus = it }
                 )
             }
@@ -2807,8 +2748,13 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
     val accountLikedSongs by model.accountLikedSongs.collectAsStateWithLifecycle()
     val offlineTracks by model.offlineTracks.collectAsStateWithLifecycle()
     val offlineOnly by model.offlineOnlyMode.collectAsStateWithLifecycle()
+    val offlineBytes by model.offlineBytes.collectAsStateWithLifecycle()
     val list = rememberLazyListState()
     val focusManager = LocalFocusManager.current
+    val libraryContext = LocalContext.current
+    val offlineSizeLabel = remember(offlineBytes, libraryContext) {
+        android.text.format.Formatter.formatShortFileSize(libraryContext, offlineBytes.coerceAtLeast(0L))
+    }
 
     LaunchedEffect(model.realPlayback, signedIn) {
         model.ensureAccountLibraryLoaded()
@@ -3146,7 +3092,11 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
             }
         }
         item("library-downloads") {
-            LibraryDownloadsShortcut(onDownloads = { enterCollection("downloads") })
+            LibraryDownloadsShortcut(
+                onDownloads = { enterCollection("downloads") },
+                count = downloaded.size,
+                offlineSizeLabel = offlineSizeLabel
+            )
         }
         if (offlineOnly) {
             item("offline-only-banner") {
@@ -3187,16 +3137,16 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
             item("library-liked-row") {
                 MisturaLibraryRow(
                     title = stringResource(R.string.liked),
-                    subtitle = pluralStringResource(R.plurals.track_count, if (favorites.size == 0) 2 else favorites.size, favorites.size),
+                    subtitle = pluralStringResource(R.plurals.library_liked_count, if (favorites.size == 0) 2 else favorites.size, favorites.size),
                     onClick = { enterCollection("liked") },
                     artwork = {
                         Box(
-                            Modifier.size(46.dp)
-                                .clip(RoundedCornerShape(12.dp))
+                            Modifier.size(56.dp)
+                                .clip(RoundedCornerShape(14.dp))
                                 .background(Brush.linearGradient(listOf(likedCover.start, likedCover.end))),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Default.Favorite, null, Modifier.size(24.dp), likedCover.ink)
+                            Icon(Icons.Default.Favorite, null, Modifier.size(26.dp), likedCover.ink)
                         }
                     }
                 )
@@ -3209,17 +3159,18 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
             val firstTrack = remember(entries) { entries.firstOrNull()?.let { libraryTrack(it.snapshot) } }
             MisturaLibraryRow(
                 title = playlist.name,
-                subtitle = pluralStringResource(R.plurals.track_count, if (entries.size == 0) 2 else entries.size, entries.size),
+                subtitle = "${stringResource(R.string.sync_playlist_local)} · " +
+                    pluralStringResource(R.plurals.track_count, if (entries.size == 0) 2 else entries.size, entries.size),
                 onClick = { open("local-playlist/${playlist.id}") },
                 artwork = {
                     if (firstTrack != null) {
-                        PlaybackArtwork(firstTrack.artwork, Modifier.size(46.dp), 12.dp, Neutral, firstTrack.record.artworkUrl)
+                        PlaybackArtwork(firstTrack.artwork, Modifier.size(56.dp), 14.dp, Neutral, firstTrack.record.artworkUrl)
                     } else {
                         Box(
-                            Modifier.size(46.dp).clip(RoundedCornerShape(12.dp)).background(Neutral.container),
+                            Modifier.size(56.dp).clip(RoundedCornerShape(14.dp)).background(Neutral.container),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Default.LibraryMusic, null, Modifier.size(24.dp), NeutralMuted)
+                            Icon(Icons.Default.LibraryMusic, null, Modifier.size(26.dp), NeutralMuted)
                         }
                     }
                 }
@@ -3237,7 +3188,7 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                 subtitle = subtitle,
                 onClick = { open("record/${record.id}") },
                 artwork = {
-                    PlaybackArtwork(record.art, Modifier.size(46.dp), 12.dp, Neutral, record.artworkUrl)
+                    PlaybackArtwork(record.art, Modifier.size(56.dp), 14.dp, Neutral, record.artworkUrl)
                 }
             )
         }
@@ -3250,7 +3201,8 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
             // disambiguates albums; don't infer or invent an episode/track count for playlists.
             val subtitle = if (prefix == "ytm-album")
                 collectionSubtitle(item.artist, R.string.album_with, R.string.albums)
-            else if (filter == "Playlists") null else stringResource(R.string.playlists)
+            else if (filter == "Playlists") null
+            else "${stringResource(R.string.playlists)} · ${stringResource(R.string.audio_sources_youtube_signed_in)}"
             Box(Modifier.animateItem()) {
                 MisturaLibraryRow(
                     title = item.name,
@@ -3260,7 +3212,7 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                         open(route)
                     },
                     artwork = {
-                        PlaybackArtwork(ArtKey.Night, Modifier.size(46.dp), 12.dp, FloatingTokens.missingArtwork, item.artworkUrl)
+                        PlaybackArtwork(ArtKey.Night, Modifier.size(56.dp), 14.dp, FloatingTokens.missingArtwork, item.artworkUrl)
                     }
                 )
             }
@@ -3276,7 +3228,7 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                         open("ytm-artist/${artist.id}")
                     },
                     artwork = {
-                        PlaybackArtwork(ArtKey.Night, Modifier.size(46.dp), 23.dp, FloatingTokens.missingArtwork, artist.artworkUrl)
+                        PlaybackArtwork(ArtKey.Night, Modifier.size(56.dp), 28.dp, FloatingTokens.missingArtwork, artist.artworkUrl)
                     }
                 )
             }
@@ -3288,7 +3240,7 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                 subtitle = stringResource(R.string.artist),
                 onClick = { open("artist/${artist.id}") },
                 artwork = {
-                    PlaybackArtwork(artist.art, Modifier.size(46.dp), 23.dp, Neutral, artist.artworkUrl)
+                    PlaybackArtwork(artist.art, Modifier.size(56.dp), 28.dp, Neutral, artist.artworkUrl)
                 }
             )
         }
@@ -3302,7 +3254,7 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                 Column(Modifier.padding(horizontal = 24.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     repeat(4) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                            ShimmerBox(Modifier.size(46.dp), shape = RoundedCornerShape(12.dp))
+                            ShimmerBox(Modifier.size(56.dp), shape = RoundedCornerShape(14.dp))
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 ShimmerBox(Modifier.fillMaxWidth(.55f).height(16.dp), shape = RoundedCornerShape(8.dp))
                                 ShimmerBox(Modifier.fillMaxWidth(.35f).height(12.dp), shape = RoundedCornerShape(6.dp))

@@ -697,4 +697,23 @@
     <string name="queue_no_upcoming">Δεν υπάρχουν άλλα κομμάτια στην ουρά</string>
     <string name="insights_no_history_in_period">Δεν υπάρχει ιστορικό ακρόασης για αυτή την περίοδο.</string>
     <string name="library_downloads_empty_hint">Όταν είσαι συνδεδεμένος στο διαδίκτυο, άνοιξε το μενού ενός κομματιού που επιτρέπει λήψη και επίλεξε %1$s.</string>
+
+    <string name="settings_account">Λογαριασμός</string>
+    <string name="settings_privacy">Απόρρητο</string>
+    <string name="settings_sync_backup">Συγχρονισμός &amp; αντίγραφα</string>
+    <string name="sync_backup_local_title">Τοπικό αντίγραφο (λειτουργεί χωρίς λογαριασμό)</string>
+    <string name="library_new">Νέο</string>
+    <plurals name="library_downloads_summary">
+        <item quantity="one">%1$d κομμάτι · %2$s εκτός σύνδεσης</item>
+        <item quantity="many">%1$d κομμάτια · %2$s εκτός σύνδεσης</item>
+        <item quantity="other">%1$d κομμάτια · %2$s εκτός σύνδεσης</item>
+    </plurals>
+    <plurals name="library_liked_count">
+        <item quantity="one">Καρφωμένο · %1$d κομμάτι</item>
+        <item quantity="many">Καρφωμένα · %1$d κομμάτια</item>
+        <item quantity="other">Καρφωμένα · %1$d κομμάτια</item>
+    </plurals>
+    <string name="podcasts_discover">Ανακάλυψη</string>
+    <string name="podcasts_details">Λεπτομέρειες</string>
+    <string name="podcasts_more_in_progress">%1$d ακόμα σε εξέλιξη</string>
 </resources>

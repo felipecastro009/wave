@@ -706,4 +706,21 @@
         <item quantity="one">%d item</item>
         <item quantity="other">%d items</item>
     </plurals>
+
+    <string name="settings_account">Account</string>
+    <string name="settings_privacy">Privacy</string>
+    <string name="settings_sync_backup">Sync &amp; backup</string>
+    <string name="sync_backup_local_title">Local backup (works without an account)</string>
+    <string name="library_new">New</string>
+    <plurals name="library_downloads_summary">
+        <item quantity="one">%1$d track · %2$s offline</item>
+        <item quantity="other">%1$d tracks · %2$s offline</item>
+    </plurals>
+    <plurals name="library_liked_count">
+        <item quantity="one">Pinned · %1$d track</item>
+        <item quantity="other">Pinned · %1$d tracks</item>
+    </plurals>
+    <string name="podcasts_discover">Discover</string>
+    <string name="podcasts_details">Details</string>
+    <string name="podcasts_more_in_progress">%1$d more in progress</string>
 </resources>

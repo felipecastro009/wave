@@ -690,4 +690,23 @@
     <string name="queue_no_upcoming">ไม่มีเพลงถัดไปในคิว</string>
     <string name="insights_no_history_in_period">ไม่มีประวัติการฟังในช่วงเวลานี้</string>
     <string name="library_downloads_empty_hint">เมื่อออนไลน์ ให้เปิดเมนูของเพลงที่ดาวน์โหลดได้แล้วเลือก %1$s</string>
+
+    <string name="settings_account">บัญชี</string>
+    <string name="settings_privacy">ความเป็นส่วนตัว</string>
+    <string name="settings_sync_backup">ซิงก์และสำรองข้อมูล</string>
+    <string name="sync_backup_local_title">สำรองข้อมูลในเครื่อง (ใช้งานได้โดยไม่ต้องมีบัญชี)</string>
+    <string name="library_new">ใหม่</string>
+    <plurals name="library_downloads_summary">
+        <item quantity="one">%1$d แทร็ก · %2$s ออฟไลน์</item>
+        <item quantity="many">%1$d แทร็ก · %2$s ออฟไลน์</item>
+        <item quantity="other">%1$d แทร็ก · %2$s ออฟไลน์</item>
+    </plurals>
+    <plurals name="library_liked_count">
+        <item quantity="one">ปักหมุด · %1$d แทร็ก</item>
+        <item quantity="many">ปักหมุด · %1$d แทร็ก</item>
+        <item quantity="other">ปักหมุด · %1$d แทร็ก</item>
+    </plurals>
+    <string name="podcasts_discover">ค้นพบ</string>
+    <string name="podcasts_details">รายละเอียด</string>
+    <string name="podcasts_more_in_progress">กำลังดำเนินการอีก %1$d รายการ</string>
 </resources>

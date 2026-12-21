@@ -697,4 +697,23 @@
     <string name="queue_no_upcoming">Sırada başka parça yok</string>
     <string name="insights_no_history_in_period">Bu dönemde dinleme geçmişi yok.</string>
     <string name="library_downloads_empty_hint">Çevrimiçiyken indirilebilen bir parçanın menüsünü açıp %1$s seçeneğini seç.</string>
+
+    <string name="settings_account">Hesap</string>
+    <string name="settings_privacy">Gizlilik</string>
+    <string name="settings_sync_backup">Eşitleme ve yedekleme</string>
+    <string name="sync_backup_local_title">Yerel yedek (hesap olmadan da çalışır)</string>
+    <string name="library_new">Yeni</string>
+    <plurals name="library_downloads_summary">
+        <item quantity="one">%1$d parça · %2$s çevrimdışı</item>
+        <item quantity="many">%1$d parça · %2$s çevrimdışı</item>
+        <item quantity="other">%1$d parça · %2$s çevrimdışı</item>
+    </plurals>
+    <plurals name="library_liked_count">
+        <item quantity="one">Sabitlendi · %1$d parça</item>
+        <item quantity="many">Sabitlendi · %1$d parça</item>
+        <item quantity="other">Sabitlendi · %1$d parça</item>
+    </plurals>
+    <string name="podcasts_discover">Keşfet</string>
+    <string name="podcasts_details">Ayrıntılar</string>
+    <string name="podcasts_more_in_progress">%1$d daha devam ediyor</string>
 </resources>

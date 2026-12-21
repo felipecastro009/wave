@@ -690,4 +690,23 @@
     <string name="queue_no_upcoming">Tidak ada lagu berikutnya dalam antrean</string>
     <string name="insights_no_history_in_period">Tidak ada riwayat mendengarkan pada periode ini.</string>
     <string name="library_downloads_empty_hint">Saat online, buka menu lagu yang dapat diunduh, lalu pilih %1$s.</string>
+
+    <string name="settings_account">Akun</string>
+    <string name="settings_privacy">Privasi</string>
+    <string name="settings_sync_backup">Sinkronisasi &amp; cadangan</string>
+    <string name="sync_backup_local_title">Cadangan lokal (berfungsi tanpa akun)</string>
+    <string name="library_new">Baru</string>
+    <plurals name="library_downloads_summary">
+        <item quantity="one">%1$d lagu · %2$s offline</item>
+        <item quantity="many">%1$d lagu · %2$s offline</item>
+        <item quantity="other">%1$d lagu · %2$s offline</item>
+    </plurals>
+    <plurals name="library_liked_count">
+        <item quantity="one">Disematkan · %1$d lagu</item>
+        <item quantity="many">Disematkan · %1$d lagu</item>
+        <item quantity="other">Disematkan · %1$d lagu</item>
+    </plurals>
+    <string name="podcasts_discover">Jelajahi</string>
+    <string name="podcasts_details">Detail</string>
+    <string name="podcasts_more_in_progress">%1$d lainnya sedang berjalan</string>
 </resources>

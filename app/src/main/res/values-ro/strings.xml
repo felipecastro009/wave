@@ -707,4 +707,25 @@
     <string name="queue_no_upcoming">Nu mai sunt melodii în coadă</string>
     <string name="insights_no_history_in_period">Nu există istoric de ascultare pentru această perioadă.</string>
     <string name="library_downloads_empty_hint">Când ești online, deschide meniul unei melodii care poate fi descărcată și alege %1$s.</string>
+
+    <string name="settings_account">Cont</string>
+    <string name="settings_privacy">Confidențialitate</string>
+    <string name="settings_sync_backup">Sincronizare și backup</string>
+    <string name="sync_backup_local_title">Backup local (funcționează fără cont)</string>
+    <string name="library_new">Nouă</string>
+    <plurals name="library_downloads_summary">
+        <item quantity="one">%1$d piesă · %2$s offline</item>
+        <item quantity="many">%1$d piese · %2$s offline</item>
+        <item quantity="other">%1$d piese · %2$s offline</item>
+    
+        <item quantity="few">%1$d piese · %2$s offline</item></plurals>
+    <plurals name="library_liked_count">
+        <item quantity="one">Fixată · %1$d piesă</item>
+        <item quantity="many">Fixate · %1$d piese</item>
+        <item quantity="other">Fixate · %1$d piese</item>
+    
+        <item quantity="few">Fixate · %1$d piese</item></plurals>
+    <string name="podcasts_discover">Descoperă</string>
+    <string name="podcasts_details">Detalii</string>
+    <string name="podcasts_more_in_progress">Încă %1$d în curs</string>
 </resources>

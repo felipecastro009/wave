@@ -1033,7 +1033,7 @@ internal fun WaveChip(
     val border = if (selected) Color.Transparent else tones.ink.copy(alpha = .09f)
     Row(
         modifier = modifier
-            .heightIn(min = 38.dp)
+            .heightIn(min = 48.dp)
             .tactilePress(interaction, .97f)
             .clip(shape)
             .background(bg)

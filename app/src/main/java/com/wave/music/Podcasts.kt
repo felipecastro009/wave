@@ -346,7 +346,7 @@ internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String
         LazyColumn(
             Modifier.fillMaxSize().scrollAwareContinuity(list),
             state = list,
-            contentPadding = edge.padding(bottom = edge.bottom + 28.dp)
+            contentPadding = edge.padding(bottom = edge.bottom + 24.dp)
         ) {
             item("podcasts-header") {
                 Column(Modifier.fillMaxWidth()) {
@@ -360,12 +360,13 @@ internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String
                         modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 12.dp)
                             .semantics { heading() }
                     )
-                    Box(Modifier.padding(horizontal = 8.dp)) {
+                    Box(Modifier.padding(horizontal = 24.dp)) {
                         StudioSearchField(
                             value = query,
                             onValueChange = { query = it },
                             hint = stringResource(R.string.podcasts_search_hint),
-                            onSearch = { focusManager.clearFocus() }
+                            onSearch = { focusManager.clearFocus() },
+                            useOuterInsets = false
                         )
                     }
                 }
@@ -386,7 +387,7 @@ internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String
                         )
                     }
                 } else {
-                    items(searchResults.chunked(3), key = { row -> "pod-search-row-${row.joinToString { it.id }}" }) { row ->
+                    items(searchResults.chunked(2), key = { row -> "pod-search-row-${row.joinToString { it.id }}" }) { row ->
                         Row(
                             Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 6.dp),
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -399,7 +400,7 @@ internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String
                                     }
                                 }
                             }
-                            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                            repeat(2 - row.size) { Spacer(Modifier.weight(1f)) }
                         }
                     }
                 }
@@ -412,19 +413,116 @@ internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String
                         )
                     }
                 }
-                val editorialTrack = leadResume?.toTrack() ?: leadEpisode
+                val leadResumeTrack = leadResume?.toTrack()
+                val editorialTrack = leadResumeTrack ?: leadEpisode
                 val editorialShow = if (editorialTrack == null && !offline) featuredShows.firstOrNull() else null
-                if (editorialTrack != null) {
-                    item("podcasts-editorial-lead") {
-                        PodcastEditorialLead(editorialTrack, leadResume) { playEpisode(editorialTrack) }
+                val moreInProgress = visibleProgress.count { it.id != leadResume?.trackId }
+
+                // 01 Continuar ouvindo
+                if (leadResumeTrack != null && leadResume != null) {
+                    item("podcasts-continue-title") {
+                        PodcastEditorialHeading(
+                            stringResource(R.string.podcasts_continue),
+                            index = "01",
+                            trailing = moreInProgress.takeIf { it > 0 }?.let {
+                                stringResource(R.string.podcasts_more_in_progress, it)
+                            }
+                        )
                     }
-                } else if (editorialShow != null) {
-                    item("podcasts-editorial-show") {
-                        PodcastEditorialShowLead(editorialShow) { openShow(editorialShow) }
+                    item("podcasts-editorial-lead") {
+                        PodcastEditorialLead(
+                            leadResumeTrack, leadResume,
+                            onPlay = { playEpisode(leadResumeTrack) },
+                            onDetails = { openEpisode(leadResumeTrack) }
+                        )
+                    }
+                } else if (editorialTrack != null) {
+                    // No resume progress yet: keep the spotlight episode at the top without inventing a resume.
+                    item("podcasts-editorial-lead") {
+                        PodcastEditorialLead(
+                            editorialTrack, null,
+                            onPlay = { playEpisode(editorialTrack) },
+                            onDetails = { openEpisode(editorialTrack) }
+                        )
                     }
                 }
 
+                // 02 Seus programas — navigation first, never buried below the episode feed.
+                if (myShows.isNotEmpty()) {
+                    item("podcasts-my-shows-title") {
+                        PodcastEditorialHeading(stringResource(R.string.podcasts_my_shows), index = "02")
+                    }
+                    item("podcasts-my-shows-row") {
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 24.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            items(myShows, key = { "pod-my-${it.id}" }) { show ->
+                                Box(Modifier.width(104.dp)) {
+                                    MisturaPodcastShowTile(show) { openShow(show) }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 03 Descobrir — editorial discovery grid (2 columns keeps 175% readable).
                 val showFeaturedPlaceholder = loading && feed.shelves.isEmpty() && !offline
+                val discoveryGrid = featuredShows.filterNot { it.id == editorialShow?.id }
+                if (!offline && (showFeaturedPlaceholder || discoveryGrid.isNotEmpty() || editorialShow != null || extraShowShelves.isNotEmpty())) {
+                    item("podcasts-featured-title") {
+                        PodcastEditorialHeading(stringResource(R.string.podcasts_discover), index = "03")
+                    }
+                    if (editorialShow != null) {
+                        item("podcasts-editorial-show") {
+                            PodcastEditorialShowLead(editorialShow) { openShow(editorialShow) }
+                        }
+                    }
+                    if (showFeaturedPlaceholder) {
+                        item("podcasts-featured-shimmer") { MisturaPodcastGridShimmer() }
+                    } else if (discoveryGrid.isNotEmpty()) {
+                        items(discoveryGrid.chunked(2), key = { row -> "pod-featured-row-${row.joinToString { it.id }}" }) { row ->
+                            Row(
+                                Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                row.forEach { show ->
+                                    Box(Modifier.weight(1f)) {
+                                        MisturaPodcastShowTile(show) {
+                                            model.remoteRecords[show.id] = show
+                                            open("ytm-podcast/${show.id}")
+                                        }
+                                    }
+                                }
+                                repeat(2 - row.size) { Spacer(Modifier.weight(1f)) }
+                            }
+                        }
+                    }
+                    if (!offline && !showFeaturedPlaceholder) {
+                        extraShowShelves.forEachIndexed { shelfIndex, (shelfTitle, shelfShows) ->
+                            item("podcasts-extra-title-$shelfIndex") {
+                                PodcastEditorialHeading(shelfTitle)
+                            }
+                            item("podcasts-extra-row-$shelfIndex") {
+                                LazyRow(
+                                    contentPadding = PaddingValues(horizontal = 24.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    items(shelfShows, key = { "pod-extra-$shelfIndex-${it.id}" }) { show ->
+                                        Box(Modifier.width(116.dp)) {
+                                            MisturaPodcastShowTile(show) {
+                                                model.remoteRecords[show.id] = show
+                                                open("ytm-podcast/${show.id}")
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 04 Novos episódios — filters and episode feed last.
                 val filters = buildList {
                     add(0 to R.string.filter_all)
                     if (visibleProgress.isNotEmpty()) add(1 to R.string.podcasts_filter_in_progress)
@@ -444,12 +542,15 @@ internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String
                     shown.filter { it.id == editorialTrack?.id }
                 if (listed.isNotEmpty() || filters.size > 1) {
                     item("podcasts-episode-title") {
-                        PodcastEditorialHeading(stringResource(when {
-                            selectedFilter == 1 -> R.string.podcasts_filter_in_progress
-                            selectedFilter == 2 || offline -> R.string.downloads
-                            selectedFilter == 3 -> R.string.following
-                            else -> R.string.podcasts_new_episodes
-                        }))
+                        PodcastEditorialHeading(
+                            stringResource(when {
+                                selectedFilter == 1 -> R.string.podcasts_filter_in_progress
+                                selectedFilter == 2 || offline -> R.string.downloads
+                                selectedFilter == 3 -> R.string.following
+                                else -> R.string.podcasts_new_episodes
+                            }),
+                            index = "04"
+                        )
                     }
                     if (filters.size > 1) {
                         item("podcasts-episode-filters") {
@@ -481,53 +582,6 @@ internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String
                     }
                 }
 
-                // The followed shelf is navigation, not a second episode feed.
-                if (myShows.isNotEmpty()) {
-                    item("podcasts-my-shows-title") {
-                        PodcastEditorialHeading(stringResource(R.string.podcasts_my_shows))
-                    }
-                    item("podcasts-my-shows-row") {
-                        LazyRow(
-                            contentPadding = PaddingValues(horizontal = 24.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            items(myShows, key = { "pod-my-${it.id}" }) { show ->
-                                Box(Modifier.width(104.dp)) {
-                                    MisturaPodcastShowTile(show) { openShow(show) }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Programas em destaque (3-column square cover grid, deduplicated from Seus programas).
-                val discoveryGrid = featuredShows.filterNot { it.id == editorialShow?.id }
-                if (!offline && (showFeaturedPlaceholder || discoveryGrid.isNotEmpty())) {
-                    item("podcasts-featured-title") {
-                        PodcastEditorialHeading(stringResource(R.string.podcasts_featured_shows))
-                    }
-                    if (showFeaturedPlaceholder) {
-                        item("podcasts-featured-shimmer") { MisturaPodcastGridShimmer() }
-                    } else {
-                        items(discoveryGrid.chunked(3), key = { row -> "pod-featured-row-${row.joinToString { it.id }}" }) { row ->
-                            Row(
-                                Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 6.dp),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                row.forEach { show ->
-                                    Box(Modifier.weight(1f)) {
-                                        MisturaPodcastShowTile(show) {
-                                            model.remoteRecords[show.id] = show
-                                            open("ytm-podcast/${show.id}")
-                                        }
-                                    }
-                                }
-                                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
-                            }
-                        }
-                    }
-                }
-
                 if (!offline && !showFeaturedPlaceholder && feed.shelves.isEmpty() &&
                     featuredShows.isEmpty() && feedEpisodes.isEmpty() && myShows.isEmpty() && leadResume == null) {
                     item("podcasts-feed-empty") {
@@ -549,28 +603,6 @@ internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String
                                 }; Unit
                             })
                         )
-                    }
-                } else if (!offline && !showFeaturedPlaceholder) {
-                    // Curated regional podcast shelves directly from YouTube Music (deduplicated).
-                    extraShowShelves.forEachIndexed { shelfIndex, (shelfTitle, shelfShows) ->
-                        item("podcasts-extra-title-$shelfIndex") {
-                            PodcastEditorialHeading(shelfTitle)
-                        }
-                        item("podcasts-extra-row-$shelfIndex") {
-                            LazyRow(
-                                contentPadding = PaddingValues(horizontal = 24.dp),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                items(shelfShows, key = { "pod-extra-$shelfIndex-${it.id}" }) { show ->
-                                    Box(Modifier.width(116.dp)) {
-                                        MisturaPodcastShowTile(show) {
-                                            model.remoteRecords[show.id] = show
-                                            open("ytm-podcast/${show.id}")
-                                        }
-                                    }
-                                }
-                            }
-                        }
                     }
                 }
             }
@@ -636,6 +668,18 @@ private fun MisturaPodcastShowTile(show: Record, onClick: () -> Unit) {
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 8.dp)
         )
+        val showMeta = show.artist.takeIf { it.isNotBlank() && it != show.name }
+            ?: show.genre.takeIf { it.isNotBlank() && it != show.name }
+        if (showMeta != null) {
+            Text(
+                showMeta,
+                color = NeutralMuted,
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 2.dp)
+            )
+        }
     }
 }
 
@@ -1057,7 +1101,7 @@ private fun MisturaPodcastGridShimmer() {
         Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        repeat(3) {
+        repeat(2) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ShimmerBox(Modifier.fillMaxWidth().aspectRatio(1f), shape = RoundedCornerShape(16.dp))
                 ShimmerBox(Modifier.fillMaxWidth(.75f).height(12.dp), shape = RoundedCornerShape(6.dp))

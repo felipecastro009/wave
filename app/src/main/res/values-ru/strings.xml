@@ -717,4 +717,25 @@
     <string name="queue_no_upcoming">В очереди больше нет треков</string>
     <string name="insights_no_history_in_period">За этот период нет истории прослушивания.</string>
     <string name="library_downloads_empty_hint">Подключитесь к интернету, откройте меню трека, доступного для скачивания, и выберите %1$s.</string>
+
+    <string name="settings_account">Аккаунт</string>
+    <string name="settings_privacy">Конфиденциальность</string>
+    <string name="settings_sync_backup">Синхронизация и резервная копия</string>
+    <string name="sync_backup_local_title">Локальная копия (работает без аккаунта)</string>
+    <string name="library_new">Новая</string>
+    <plurals name="library_downloads_summary">
+        <item quantity="one">%1$d трек · %2$s офлайн</item>
+        <item quantity="many">%1$d треков · %2$s офлайн</item>
+        <item quantity="other">%1$d треков · %2$s офлайн</item>
+    
+        <item quantity="few">%1$d треков · %2$s офлайн</item></plurals>
+    <plurals name="library_liked_count">
+        <item quantity="one">Закреплено · %1$d трек</item>
+        <item quantity="many">Закреплено · %1$d треков</item>
+        <item quantity="other">Закреплено · %1$d треков</item>
+    
+        <item quantity="few">Закреплено · %1$d треков</item></plurals>
+    <string name="podcasts_discover">Обзор</string>
+    <string name="podcasts_details">Подробности</string>
+    <string name="podcasts_more_in_progress">Ещё %1$d в процессе</string>
 </resources>

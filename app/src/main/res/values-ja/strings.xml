@@ -690,4 +690,23 @@
     <string name="queue_no_upcoming">キューに次の曲がありません</string>
     <string name="insights_no_history_in_period">この期間の再生履歴はありません。</string>
     <string name="library_downloads_empty_hint">オンラインでダウンロード可能な曲のメニューを開き、%1$sを選択してください。</string>
+
+    <string name="settings_account">アカウント</string>
+    <string name="settings_privacy">プライバシー</string>
+    <string name="settings_sync_backup">同期とバックアップ</string>
+    <string name="sync_backup_local_title">ローカルバックアップ（アカウントなしで動作）</string>
+    <string name="library_new">新規</string>
+    <plurals name="library_downloads_summary">
+        <item quantity="one">%1$d 曲 · %2$s オフライン</item>
+        <item quantity="many">%1$d 曲 · %2$s オフライン</item>
+        <item quantity="other">%1$d 曲 · %2$s オフライン</item>
+    </plurals>
+    <plurals name="library_liked_count">
+        <item quantity="one">固定 · %1$d 曲</item>
+        <item quantity="many">固定 · %1$d 曲</item>
+        <item quantity="other">固定 · %1$d 曲</item>
+    </plurals>
+    <string name="podcasts_discover">見つける</string>
+    <string name="podcasts_details">詳細</string>
+    <string name="podcasts_more_in_progress">他 %1$d 件進行中</string>
 </resources>

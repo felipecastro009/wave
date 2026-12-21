@@ -717,4 +717,25 @@
     <string name="queue_no_upcoming">Ve frontě nejsou další skladby</string>
     <string name="insights_no_history_in_period">V tomto období není žádná historie poslechu.</string>
     <string name="library_downloads_empty_hint">Až budete online, otevřete nabídku skladby, kterou lze stáhnout, a vyberte %1$s.</string>
+
+    <string name="settings_account">Účet</string>
+    <string name="settings_privacy">Soukromí</string>
+    <string name="settings_sync_backup">Synchronizace a záloha</string>
+    <string name="sync_backup_local_title">Místní záloha (funguje i bez účtu)</string>
+    <string name="library_new">Nové</string>
+    <plurals name="library_downloads_summary">
+        <item quantity="one">%1$d skladba · %2$s offline</item>
+        <item quantity="many">%1$d skladeb · %2$s offline</item>
+        <item quantity="other">%1$d skladeb · %2$s offline</item>
+    
+        <item quantity="few">%1$d skladeb · %2$s offline</item></plurals>
+    <plurals name="library_liked_count">
+        <item quantity="one">Připnuto · %1$d skladba</item>
+        <item quantity="many">Připnuto · %1$d skladeb</item>
+        <item quantity="other">Připnuto · %1$d skladeb</item>
+    
+        <item quantity="few">Připnuto · %1$d skladeb</item></plurals>
+    <string name="podcasts_discover">Prozkoumat</string>
+    <string name="podcasts_details">Podrobnosti</string>
+    <string name="podcasts_more_in_progress">Další %1$d rozpracované</string>
 </resources>

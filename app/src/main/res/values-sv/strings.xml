@@ -697,4 +697,23 @@
     <string name="queue_no_upcoming">Inga fler låtar i kön</string>
     <string name="insights_no_history_in_period">Ingen lyssningshistorik för den här perioden.</string>
     <string name="library_downloads_empty_hint">När du är online öppnar du menyn för en låt som kan laddas ner och väljer %1$s.</string>
+
+    <string name="settings_account">Konto</string>
+    <string name="settings_privacy">Integritet</string>
+    <string name="settings_sync_backup">Synk och säkerhetskopiering</string>
+    <string name="sync_backup_local_title">Lokal säkerhetskopia (fungerar utan konto)</string>
+    <string name="library_new">Ny</string>
+    <plurals name="library_downloads_summary">
+        <item quantity="one">%1$d låt · %2$s offline</item>
+        <item quantity="many">%1$d låtar · %2$s offline</item>
+        <item quantity="other">%1$d låtar · %2$s offline</item>
+    </plurals>
+    <plurals name="library_liked_count">
+        <item quantity="one">Fäst · %1$d låt</item>
+        <item quantity="many">Fästa · %1$d låtar</item>
+        <item quantity="other">Fästa · %1$d låtar</item>
+    </plurals>
+    <string name="podcasts_discover">Upptäck</string>
+    <string name="podcasts_details">Detaljer</string>
+    <string name="podcasts_more_in_progress">%1$d till pågår</string>
 </resources>

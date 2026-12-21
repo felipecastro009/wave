@@ -737,4 +737,29 @@
     <string name="queue_no_upcoming">لا توجد مقاطع تالية في قائمة الانتظار</string>
     <string name="insights_no_history_in_period">لا يوجد سجل استماع في هذه الفترة.</string>
     <string name="library_downloads_empty_hint">عند الاتصال بالإنترنت، افتح قائمة مقطع متاح للتنزيل واختر %1$s.</string>
+
+    <string name="settings_account">الحساب</string>
+    <string name="settings_privacy">الخصوصية</string>
+    <string name="settings_sync_backup">المزامنة والنسخ الاحتياطي</string>
+    <string name="sync_backup_local_title">نسخة احتياطية محلية (تعمل بدون حساب)</string>
+    <string name="library_new">جديد</string>
+    <plurals name="library_downloads_summary">
+        <item quantity="one">%1$d مقطع · %2$s دون اتصال</item>
+        <item quantity="many">%1$d مقاطع · %2$s دون اتصال</item>
+        <item quantity="other">%1$d مقاطع · %2$s دون اتصال</item>
+    
+        <item quantity="zero">%1$d مقاطع · %2$s دون اتصال</item>
+        <item quantity="two">%1$d مقاطع · %2$s دون اتصال</item>
+        <item quantity="few">%1$d مقاطع · %2$s دون اتصال</item></plurals>
+    <plurals name="library_liked_count">
+        <item quantity="one">مثبتة · %1$d مقطع</item>
+        <item quantity="many">مثبتة · %1$d مقاطع</item>
+        <item quantity="other">مثبتة · %1$d مقاطع</item>
+    
+        <item quantity="zero">مثبتة · %1$d مقاطع</item>
+        <item quantity="two">مثبتة · %1$d مقاطع</item>
+        <item quantity="few">مثبتة · %1$d مقاطع</item></plurals>
+    <string name="podcasts_discover">اكتشف</string>
+    <string name="podcasts_details">التفاصيل</string>
+    <string name="podcasts_more_in_progress">المزيد %1$d قيد التقدم</string>
 </resources>

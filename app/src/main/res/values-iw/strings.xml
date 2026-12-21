@@ -707,4 +707,25 @@
     <string name="queue_no_upcoming">אין עוד רצועות בתור</string>
     <string name="insights_no_history_in_period">אין היסטוריית האזנה בתקופה זו.</string>
     <string name="library_downloads_empty_hint">כשיש חיבור לאינטרנט, יש לפתוח את התפריט של רצועה הזמינה להורדה ולבחור באפשרות %1$s.</string>
+
+    <string name="settings_account">חשבון</string>
+    <string name="settings_privacy">פרטיות</string>
+    <string name="settings_sync_backup">סנכרון וגיבוי</string>
+    <string name="sync_backup_local_title">גיבוי מקומי (עובד גם בלי חשבון)</string>
+    <string name="library_new">חדש</string>
+    <plurals name="library_downloads_summary">
+        <item quantity="one">%1$d רצועה · %2$s לא מקוון</item>
+        <item quantity="many">%1$d רצועות · %2$s לא מקוון</item>
+        <item quantity="other">%1$d רצועות · %2$s לא מקוון</item>
+    
+        <item quantity="two">%1$d רצועות · %2$s לא מקוון</item></plurals>
+    <plurals name="library_liked_count">
+        <item quantity="one">מוצמדת · %1$d רצועה</item>
+        <item quantity="many">מוצמדות · %1$d רצועות</item>
+        <item quantity="other">מוצמדות · %1$d רצועות</item>
+    
+        <item quantity="two">מוצמדות · %1$d רצועות</item></plurals>
+    <string name="podcasts_discover">גלה</string>
+    <string name="podcasts_details">פרטים</string>
+    <string name="podcasts_more_in_progress">%1$d נוספים בתהליך</string>
 </resources>

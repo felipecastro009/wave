@@ -14,6 +14,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -95,6 +96,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -228,6 +230,10 @@ internal object AppLanguages {
             sectionIndex += 1
             return sectionIndex.toString().padStart(2, '0')
         }
+        val isSignedIn = signedIn == true
+        val avatarUrl = accountProfile?.avatarUrl?.takeIf { isSignedIn && it.startsWith("https://") }
+        val profileName = accountProfile?.name?.takeIf { isSignedIn && it.isNotBlank() }
+        val profileHandle = accountProfile?.handle?.takeIf { isSignedIn && it.isNotBlank() }
 
         Column(
             Modifier.fillMaxSize()
@@ -243,62 +249,64 @@ internal object AppLanguages {
             ) {
                 val accountIdx = nextIndex()
                 item("account-card") {
-                    val isSignedIn = signedIn == true
-                    val avatarUrl = accountProfile?.avatarUrl?.takeIf { isSignedIn && it.startsWith("https://") }
-                    val profileName = accountProfile?.name?.takeIf { isSignedIn && it.isNotBlank() }
-                    val profileHandle = accountProfile?.handle?.takeIf { isSignedIn && it.isNotBlank() }
+                    SettingsSection(stringResource(R.string.settings_account), index = accountIdx) {
+                        SettingsAccountIdentity(
+                            signedIn = isSignedIn, avatarUrl = avatarUrl,
+                            title = profileName ?: "YouTube Music",
+                            subtitle = profileHandle ?: stringResource(
+                                if (isSignedIn) R.string.ytm_signed_in else R.string.ytm_signed_out),
+                            signIn = signIn, signOut = signOut
+                        )
+                    }
+                }
+
+                val privacyIdx = nextIndex()
+                item("privacy-card") {
                     val privateSession by model.privateSession.collectAsStateWithLifecycle()
                     val privateLabel = stringResource(R.string.settings_private_session)
                     val privateHint = stringResource(R.string.settings_private_session_desc)
-                    SettingsSection(stringResource(R.string.settings_account_sync), index = accountIdx) {
-                        Column {
-                            SettingsAccountIdentity(
-                                signedIn = isSignedIn, avatarUrl = avatarUrl,
-                                title = profileName ?: "YouTube Music",
-                                subtitle = profileHandle ?: stringResource(
-                                    if (isSignedIn) R.string.ytm_signed_in else R.string.ytm_signed_out),
-                                signIn = signIn, signOut = signOut
-                            )
-                            SettingsDivider()
-                            Box(Modifier.fillMaxWidth()) {
-                                Row(
-                                    Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                                        .clearAndSetSemantics { }
-                                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                                ) {
-                                    SettingsIconBadge(Icons.Default.VisibilityOff)
-                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Text(
-                                            privateLabel,
-                                            color = Neutral.ink,
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.Medium
-                                        )
-                                        Text(
-                                            privateHint,
-                                            color = NeutralMuted,
-                                            style = MaterialTheme.typography.bodySmall
-                                        )
-                                    }
-                                    Switch(
-                                        checked = privateSession,
-                                        onCheckedChange = null,
-                                        colors = settingsSwitchColors()
+                    SettingsSection(stringResource(R.string.settings_privacy), index = privacyIdx) {
+                        Box(Modifier.fillMaxWidth()) {
+                            Row(
+                                Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                                    .clearAndSetSemantics { }
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                SettingsIconBadge(Icons.Default.VisibilityOff)
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        privateLabel,
+                                        color = Neutral.ink,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                    Text(
+                                        privateHint,
+                                        color = NeutralMuted,
+                                        style = MaterialTheme.typography.bodySmall
                                     )
                                 }
-                                // Give Android one actual leaf for the whole row, rather than a focusable
-                                // toggle and a separate virtual child carrying only its spoken label.
-                                Spacer(Modifier.matchParentSize()
-                                    .toggleable(value = privateSession, role = Role.Switch, onValueChange = model::setPrivateSession)
-                                    .semantics { contentDescription = "$privateLabel. $privateHint" })
+                                Switch(
+                                    checked = privateSession,
+                                    onCheckedChange = null,
+                                    colors = settingsSwitchColors()
+                                )
                             }
-                            if (isSignedIn) {
-                                SettingsDivider()
-                                SyncSettingsContent(model)
-                            }
+                            // Give Android one actual leaf for the whole row, rather than a focusable
+                            // toggle and a separate virtual child carrying only its spoken label.
+                            Spacer(Modifier.matchParentSize()
+                                .toggleable(value = privateSession, role = Role.Switch, onValueChange = model::setPrivateSession)
+                                .semantics { contentDescription = "$privateLabel. $privateHint" })
                         }
+                    }
+                }
+
+                val syncIdx = nextIndex()
+                item("sync-card") {
+                    SettingsSection(stringResource(R.string.settings_sync_backup), index = syncIdx) {
+                        SyncSettingsContent(model, signedIn = isSignedIn)
                     }
                 }
 
@@ -320,49 +328,41 @@ internal object AppLanguages {
                             val segSpec: androidx.compose.animation.core.AnimationSpec<Color> =
                                 if (MotionSystem.reducedMotion()) androidx.compose.animation.core.snap()
                                 else androidx.compose.animation.core.tween(MotionSystem.state)
-                            Row(
-                                Modifier.fillMaxWidth()
-                                    .clip(RoundedCornerShape(RadiusTokens.pill))
-                                    .background(Neutral.surface)
-                                    .padding(4.dp),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                modes.forEach { (mode, label, icon) ->
-                                    val selected = themeMode == mode
-                                    val interaction = remember { MutableInteractionSource() }
-                                    val bgColor by androidx.compose.animation.animateColorAsState(
-                                        if (selected) Neutral.selected else Neutral.surface,
-                                        segSpec,
-                                        label = "theme-seg-bg"
-                                    )
-                                    val fgColor by androidx.compose.animation.animateColorAsState(
-                                        if (selected) Neutral.accent else Neutral.ink.copy(alpha = .78f),
-                                        segSpec,
-                                        label = "theme-seg-fg"
-                                    )
+                            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                                val stacked = maxWidth < 220.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+                                if (stacked) {
+                                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        modes.forEach { (mode, label, icon) ->
+                                            ThemeChoicePill(
+                                                label = label, icon = icon,
+                                                selected = themeMode == mode, stacked = true,
+                                                spec = segSpec, modifier = Modifier.fillMaxWidth(),
+                                                onSelect = {
+                                                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                                    selectTheme(mode)
+                                                }
+                                            )
+                                        }
+                                    }
+                                } else {
                                     Row(
-                                        Modifier.weight(1f)
-                                            .heightIn(min = 48.dp)
-                                            .tactilePress(interaction, .96f)
+                                        Modifier.fillMaxWidth()
                                             .clip(RoundedCornerShape(RadiusTokens.pill))
-                                            .background(bgColor)
-                                            .selectable(selected, interactionSource = interaction, indication = ripple(), role = Role.RadioButton) {
-                                                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                                selectTheme(mode)
-                                            }
-                                            .padding(horizontal = 8.dp, vertical = 10.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-                                        verticalAlignment = Alignment.CenterVertically
+                                            .background(Neutral.surface)
+                                            .padding(4.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
-                                        Icon(icon, null, Modifier.size(18.dp), fgColor)
-                                        Text(
-                                            label,
-                                            color = fgColor,
-                                            style = MaterialTheme.typography.labelMedium,
-                                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
+                                        modes.forEach { (mode, label, icon) ->
+                                            ThemeChoicePill(
+                                                label = label, icon = icon,
+                                                selected = themeMode == mode, stacked = false,
+                                                spec = segSpec, modifier = Modifier.weight(1f),
+                                                onSelect = {
+                                                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                                    selectTheme(mode)
+                                                }
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -930,6 +930,52 @@ internal object AppLanguages {
             }
         }
         if (showRegions) RegionPickerSheet(market, selectMarket) { showRegions = false }
+    }
+}
+
+@Composable
+private fun ThemeChoicePill(
+    label: String,
+    icon: ImageVector,
+    selected: Boolean,
+    stacked: Boolean,
+    spec: androidx.compose.animation.core.AnimationSpec<Color>,
+    modifier: Modifier = Modifier,
+    onSelect: () -> Unit
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val bgColor by androidx.compose.animation.animateColorAsState(
+        if (selected) Neutral.selected else Neutral.surface,
+        spec,
+        label = "theme-seg-bg"
+    )
+    val fgColor by androidx.compose.animation.animateColorAsState(
+        if (selected) Neutral.accent else Neutral.ink.copy(alpha = .78f),
+        spec,
+        label = "theme-seg-fg"
+    )
+    Row(
+        modifier
+            .heightIn(min = 48.dp)
+            .tactilePress(interaction, .96f)
+            .clip(RoundedCornerShape(RadiusTokens.pill))
+            .background(bgColor)
+            .selectable(selected, interactionSource = interaction, indication = ripple(), role = Role.RadioButton, onClick = onSelect)
+            .padding(horizontal = if (stacked) 14.dp else 8.dp, vertical = 10.dp),
+        horizontalArrangement = if (stacked) Arrangement.Start else Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(icon, null, Modifier.size(18.dp), fgColor)
+        if (stacked) Spacer(Modifier.width(10.dp)) else Spacer(Modifier.width(0.dp))
+        Text(
+            label,
+            color = fgColor,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            maxLines = if (stacked) 2 else 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = if (stacked) Modifier.weight(1f) else Modifier
+        )
     }
 }
 

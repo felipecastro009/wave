@@ -19,6 +19,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -278,7 +279,8 @@ internal fun EditorialHero(
                     )
                     if (subtitle.isNotBlank()) {
                         val action = if (onSubtitle == null) Modifier.padding(top = 2.dp)
-                        else Modifier.clickable(onClick = onSubtitle).padding(vertical = 4.dp, horizontal = 8.dp)
+                        else Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onSubtitle)
+                            .padding(horizontal = 8.dp)
                         Row(
                             action,
                             verticalAlignment = Alignment.CenterVertically,

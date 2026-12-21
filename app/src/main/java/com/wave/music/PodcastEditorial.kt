@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -41,19 +42,52 @@ internal fun podcastEditorialDownloads(
     .distinctBy(Track::id)
 
 @Composable
-internal fun PodcastEditorialHeading(title: String, top: Int = 20) {
-    Text(
-        title, color = Neutral.ink,
-        style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp, lineHeight = 26.sp,
-            fontWeight = FontWeight.SemiBold, letterSpacing = (-.35).sp),
-        modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = top.dp, bottom = 6.dp)
-            .semantics { heading() }
-    )
+internal fun PodcastEditorialHeading(
+    title: String,
+    top: Int = 20,
+    index: String? = null,
+    trailing: String? = null
+) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = top.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.Bottom,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        if (!index.isNullOrBlank()) {
+            Text(
+                index,
+                color = LocalScreenAccent.current,
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    fontFeatureSettings = "tnum"
+                ),
+                modifier = Modifier.padding(bottom = 2.dp)
+            )
+        }
+        Text(
+            title, color = Neutral.ink, modifier = Modifier.weight(1f).semantics { heading() },
+            style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp, lineHeight = 26.sp,
+                fontWeight = FontWeight.SemiBold, letterSpacing = (-.35).sp),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+        if (!trailing.isNullOrBlank()) {
+            Text(
+                trailing,
+                color = NeutralMuted,
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(bottom = 2.dp)
+            )
+        }
+    }
 }
 
 @Composable
 internal fun PodcastEditorialLead(
-    track: Track, progress: PodcastProgress? = null, onPlay: () -> Unit
+    track: Track, progress: PodcastProgress? = null, onDetails: (() -> Unit)? = null, onPlay: () -> Unit
 ) {
     val resume = progress?.takeIf { it.fraction.isFinite() && it.fraction > 0f && it.fraction < 1f }
     val remaining = resume?.takeIf { it.durationSeconds > 0 }?.let {
@@ -70,7 +104,7 @@ internal fun PodcastEditorialLead(
     PodcastEditorialCard(
         title = track.title, byline = show, detail = detail,
         artwork = track.artwork, artworkUrl = track.record.artworkUrl,
-        progress = resume?.fraction, resultsLead = false, onAction = onPlay
+        progress = resume?.fraction, resultsLead = false, onAction = onPlay, onDetails = onDetails
     )
 }
 
@@ -86,10 +120,10 @@ internal fun PodcastEditorialShowLead(show: Record, onOpen: () -> Unit) {
 @Composable
 private fun PodcastEditorialCard(
     title: String, byline: String?, detail: String?, artwork: ArtKey?, artworkUrl: String?,
-    progress: Float?, resultsLead: Boolean, onAction: () -> Unit
+    progress: Float?, resultsLead: Boolean, onAction: () -> Unit, onDetails: (() -> Unit)? = null
 ) {
     val accent = LocalScreenAccent.current
-    val tinted = lerp(Neutral.container, accent, .18f)
+    val tinted = lerp(Neutral.container, accent, .08f)
     val frame = RoundedCornerShape(24.dp)
     val actionLabel = stringResource(when {
         resultsLead -> R.string.open_collection
@@ -147,20 +181,64 @@ private fun PodcastEditorialCard(
                     trackColor = Neutral.ink.copy(alpha = .16f)
                 )
             }
-            FilledTonalButton(
-                onClick = onAction,
-                modifier = Modifier.heightIn(min = 48.dp).semantics {
-                    if (playLabel != actionLabel) contentDescription = playLabel
-                },
-                colors = ButtonDefaults.filledTonalButtonColors(containerColor = accent, contentColor = readableOn(accent))
-            ) {
-                if (!resultsLead) {
-                    Icon(Icons.Default.PlayArrow, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(5.dp))
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val stackActions = onDetails != null &&
+                    maxWidth < 240.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+                val primary: @Composable (Modifier) -> Unit = { modifier ->
+                    FilledTonalButton(
+                        onClick = onAction,
+                        modifier = modifier.heightIn(min = 48.dp).semantics {
+                            if (playLabel != actionLabel) contentDescription = playLabel
+                        },
+                        colors = ButtonDefaults.filledTonalButtonColors(containerColor = accent, contentColor = readableOn(accent))
+                    ) {
+                        if (!resultsLead) {
+                            Icon(Icons.Default.PlayArrow, null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(5.dp))
+                        }
+                        // The long item title is already displayed above; keep the actual action concise.
+                        Text(actionLabel,
+                            style = MaterialTheme.typography.labelLarge)
+                    }
                 }
-                // The long item title is already displayed above; keep the actual action concise.
-                Text(actionLabel,
-                    style = MaterialTheme.typography.labelLarge)
+                val details: @Composable (Modifier) -> Unit = { modifier ->
+                    if (onDetails != null) {
+                        TextButton(
+                            onClick = onDetails,
+                            modifier = modifier.heightIn(min = 48.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                stringResource(R.string.podcasts_details),
+                                color = accentText(accent, tinted, Neutral.ink),
+                                style = MaterialTheme.typography.labelLarge,
+                                maxLines = 1
+                            )
+                            Spacer(Modifier.width(2.dp))
+                            Icon(
+                                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                null,
+                                Modifier.size(18.dp),
+                                accentText(accent, tinted, Neutral.ink)
+                            )
+                        }
+                    }
+                }
+                if (stackActions) {
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        primary(Modifier.fillMaxWidth())
+                        details(Modifier.fillMaxWidth())
+                    }
+                } else {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        primary(Modifier)
+                        details(Modifier)
+                    }
+                }
             }
         }
     }

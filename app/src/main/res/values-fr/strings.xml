@@ -703,4 +703,23 @@
     <string name="queue_no_upcoming">Aucun autre titre dans la file</string>
     <string name="insights_no_history_in_period">Aucun historique d’écoute pour cette période.</string>
     <string name="library_downloads_empty_hint">Une fois en ligne, ouvrez le menu d’un titre disponible au téléchargement et choisissez %1$s.</string>
+
+    <string name="settings_account">Compte</string>
+    <string name="settings_privacy">Confidentialité</string>
+    <string name="settings_sync_backup">Synchronisation et sauvegarde</string>
+    <string name="sync_backup_local_title">Sauvegarde locale (fonctionne sans compte)</string>
+    <string name="library_new">Nouvelle</string>
+    <plurals name="library_downloads_summary">
+        <item quantity="one">%1$d piste · %2$s hors ligne</item>
+        <item quantity="many">%1$d pistes · %2$s hors ligne</item>
+        <item quantity="other">%1$d pistes · %2$s hors ligne</item>
+    </plurals>
+    <plurals name="library_liked_count">
+        <item quantity="one">Épinglée · %1$d piste</item>
+        <item quantity="many">Épinglées · %1$d pistes</item>
+        <item quantity="other">Épinglées · %1$d pistes</item>
+    </plurals>
+    <string name="podcasts_discover">Découvrir</string>
+    <string name="podcasts_details">Détails</string>
+    <string name="podcasts_more_in_progress">%1$d autres en cours</string>
 </resources>

@@ -703,4 +703,23 @@
     <string name="queue_no_upcoming">No hay más canciones en la cola</string>
     <string name="insights_no_history_in_period">No hay historial de escucha en este periodo.</string>
     <string name="library_downloads_empty_hint">Con conexión, abre el menú de una canción que se pueda descargar y elige %1$s.</string>
+
+    <string name="settings_account">Cuenta</string>
+    <string name="settings_privacy">Privacidad</string>
+    <string name="settings_sync_backup">Sincronización y copia</string>
+    <string name="sync_backup_local_title">Copia local (funciona sin cuenta)</string>
+    <string name="library_new">Nueva</string>
+    <plurals name="library_downloads_summary">
+        <item quantity="one">%1$d pista · %2$s sin conexión</item>
+        <item quantity="many">%1$d pistas · %2$s sin conexión</item>
+        <item quantity="other">%1$d pistas · %2$s sin conexión</item>
+    </plurals>
+    <plurals name="library_liked_count">
+        <item quantity="one">Fijada · %1$d pista</item>
+        <item quantity="many">Fijadas · %1$d pistas</item>
+        <item quantity="other">Fijadas · %1$d pistas</item>
+    </plurals>
+    <string name="podcasts_discover">Descubrir</string>
+    <string name="podcasts_details">Detalles</string>
+    <string name="podcasts_more_in_progress">%1$d más en curso</string>
 </resources>

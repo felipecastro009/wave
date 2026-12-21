@@ -697,4 +697,23 @@
     <string name="queue_no_upcoming">Keine weiteren Titel in der Warteschlange</string>
     <string name="insights_no_history_in_period">Für diesen Zeitraum gibt es keinen Hörverlauf.</string>
     <string name="library_downloads_empty_hint">Öffne online das Menü eines Titels, der sich herunterladen lässt, und wähle %1$s.</string>
+
+    <string name="settings_account">Konto</string>
+    <string name="settings_privacy">Privatsphäre</string>
+    <string name="settings_sync_backup">Sync &amp; Backup</string>
+    <string name="sync_backup_local_title">Lokales Backup (funktioniert auch ohne Konto)</string>
+    <string name="library_new">Neu</string>
+    <plurals name="library_downloads_summary">
+        <item quantity="one">%1$d Titel · %2$s offline</item>
+        <item quantity="many">%1$d Titel · %2$s offline</item>
+        <item quantity="other">%1$d Titel · %2$s offline</item>
+    </plurals>
+    <plurals name="library_liked_count">
+        <item quantity="one">Angepinnt · %1$d Titel</item>
+        <item quantity="many">Angepinnt · %1$d Titel</item>
+        <item quantity="other">Angepinnt · %1$d Titel</item>
+    </plurals>
+    <string name="podcasts_discover">Entdecken</string>
+    <string name="podcasts_details">Details</string>
+    <string name="podcasts_more_in_progress">%1$d weitere in Arbeit</string>
 </resources>
