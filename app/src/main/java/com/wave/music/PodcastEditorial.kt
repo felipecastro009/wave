@@ -3,6 +3,7 @@ package com.wave.music
 import android.text.format.DateUtils
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -11,6 +12,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.automirrored.outlined.QueueMusic
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -119,6 +121,69 @@ internal fun PodcastEditorialShowLead(show: Record, onOpen: () -> Unit) {
         detail = stringResource(R.string.podcast_singular), artwork = show.art,
         artworkUrl = show.artworkUrl, progress = null, resultsLead = true, onAction = onOpen
     )
+}
+
+@Composable
+internal fun PodcastEditorialResumeRow(
+    track: Track,
+    progress: PodcastProgress,
+    onOpen: () -> Unit,
+    onPlay: () -> Unit
+) {
+    val coverTones = tones(
+        Record("podcast-resume-row", track.title, track.artistLabel, "Podcast", track.artwork ?: ArtKey.Focus, track.record.artworkUrl),
+        LocalScreenTones.current
+    )
+    val remaining = progress.takeIf { it.fraction.isFinite() && it.fraction > 0f && it.fraction < 1f && it.durationSeconds > 0 }?.let {
+        ((1f - it.fraction) * it.durationSeconds).toLong().coerceAtLeast(1L)
+    }
+    val detail = remaining?.let { stringResource(R.string.time_remaining, DateUtils.formatElapsedTime(it)) }
+        ?: cleanPodcastByline(track.record.name.takeIf { it.isNotBlank() && it != track.title })
+        ?: track.seconds.takeIf { it > 0 }?.let(::formatPodcastBadgeDuration)
+    val shape = RoundedCornerShape(20.dp)
+    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    Row(
+        Modifier.padding(horizontal = 24.dp, vertical = 2.dp)
+            .fillMaxWidth()
+            .heightIn(min = 68.dp)
+            .tactilePress(interaction, .98f)
+            .clip(shape)
+            .background(Neutral.surfaceMid)
+            .clickable(interactionSource = interaction, indication = ripple(), role = androidx.compose.ui.semantics.Role.Button, onClick = onOpen)
+            .padding(start = 12.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        PlaybackArtwork(track.artwork, Modifier.size(48.dp), 12.dp, FloatingTokens.missingArtwork, track.record.artworkUrl)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                track.title,
+                color = Neutral.ink,
+                style = MaterialTheme.typography.titleSmall.copy(
+                    fontSize = 15.sp,
+                    lineHeight = 19.sp,
+                    fontWeight = FontWeight.SemiBold
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (!detail.isNullOrBlank()) {
+                Text(
+                    detail,
+                    color = NeutralMuted,
+                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        TonalPlayButton(
+            colors = coverTones,
+            onClick = onPlay,
+            label = stringResource(R.string.podcasts_resume),
+            playing = false
+        )
+    }
 }
 
 @Composable
