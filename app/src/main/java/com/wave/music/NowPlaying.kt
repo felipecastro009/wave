@@ -302,9 +302,7 @@ internal fun MiniPlayer(
                     )
                 }
             }
-            Row(Modifier.clip(CircleShape).background(FloatingTokens.orbitalSurface(colors))
-                .border(1.dp, colors.ink.copy(alpha = .055f), CircleShape).testTag("orbital-capsule"),
-                verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.testTag("orbital-capsule"), verticalAlignment = Alignment.CenterVertically) {
                 val haptics = LocalHapticFeedback.current
                 val toggleInteraction = remember { MutableInteractionSource() }
                 val toggleLabel = stringResource(playbackToggleLabelRes(playback.playing, failed))
@@ -439,6 +437,7 @@ internal fun Player(
     val pillBg = ink.copy(alpha = .12f)
     val topCircleBg = Color.Black.copy(alpha = .32f)
 
+    val stageTopInset = if (drawBehindTop) LocalSurfaceContinuity.current.top else 0.dp
     BoxWithConstraints(
         Modifier.fillMaxSize()
             .then(panelClip)
@@ -448,21 +447,23 @@ internal fun Player(
             .then(if (hideSemantics) Modifier.clearAndSetSemantics { hideFromAccessibility() } else Modifier)
     ) {
         val viewportHeight = maxHeight
-        val coverHeight = (viewportHeight * 0.555f).coerceIn(260.dp, 490.dp)
+        val coverSize = (maxWidth - 32.dp)
+            .coerceAtMost((viewportHeight * 0.46f).coerceAtMost(420.dp))
+            .coerceAtLeast(200.dp)
+        val coverShape = RoundedCornerShape(24.dp)
 
-        // Full-bleed edge-to-edge artwork stage melting into the dark palette surface (B-Player).
+        // Clean square cover card; the page gradient carries the palette around it.
         Box(
-            Modifier.fillMaxWidth()
-                .height(coverHeight)
+            Modifier.padding(top = stageTopInset + 8.dp)
+                .size(coverSize)
                 .align(Alignment.TopCenter)
-                .padding(start = 12.dp, end = 12.dp, top = 8.dp)
                 .graphicsLayer {
                     scaleX = queueDepthScale
                     scaleY = queueDepthScale
                     alpha = queueDepthAlpha
                 }
-                .shadow(10.dp, RoundedCornerShape(24.dp), clip = false)
-                .clip(RoundedCornerShape(24.dp))
+                .shadow(10.dp, coverShape, clip = false)
+                .clip(coverShape)
                 .pointerInput(Unit) {
                     var artSettleJob: kotlinx.coroutines.Job? = null
                     var artArmed = false
@@ -607,29 +608,11 @@ internal fun Player(
                     .graphicsLayer { alpha = playerChromeAlpha(progress.value) }
                     .background(
                         Brush.verticalGradient(
-                            0f to Color.Black.copy(alpha = .36f),
+                            0f to Color.Black.copy(alpha = .44f),
                             1f to Color.Transparent
                         )
                     )
             )
-            // Smooth bottom melt from artwork into dark palette surface. When the art is shared,
-            // MainActivity draws this scrim with the moving art instead, so it must not stay fixed here.
-            if (!sharedArtwork) {
-                Box(
-                    Modifier.fillMaxWidth()
-                        .fillMaxHeight(0.54f)
-                        .align(Alignment.BottomCenter)
-                        .graphicsLayer { alpha = playerChromeAlpha(progress.value) }
-                        .background(
-                            Brush.verticalGradient(
-                                0f to Color.Transparent,
-                                0.42f to surface.copy(alpha = .46f),
-                                0.78f to surface.copy(alpha = .92f),
-                                1f to surface
-                            )
-                        )
-                )
-            }
         }
 
         // Foreground layout: top bar + bottom-anchored B-Player content stack.

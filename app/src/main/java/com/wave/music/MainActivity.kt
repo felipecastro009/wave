@@ -431,8 +431,19 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                 if (MotionSystem.reducedMotion()) snap() else tween(frameDuration)
             val frameSurface by animateColorAsState(rawFrame.surface, frameSpec, label = "frame-surface")
             val frameContainer by animateColorAsState(rawFrame.container, frameSpec, label = "frame-container")
+            val frameInk by animateColorAsState(rawFrame.ink, frameSpec, label = "frame-ink")
             val frameAccent by animateColorAsState(rawFrame.accent, frameSpec, label = "frame-accent")
-            Tones(frameSurface, frameContainer, readableOn(frameContainer), frameAccent, readableOn(frameAccent))
+            val frameOnAccent by animateColorAsState(rawFrame.onAccent, frameSpec, label = "frame-on-accent")
+            val frameMid by animateColorAsState(rawFrame.surfaceMid, frameSpec, label = "frame-mid")
+            val frameHigh by animateColorAsState(rawFrame.surfaceHigh, frameSpec, label = "frame-high")
+            val frameSecondary by animateColorAsState(rawFrame.inkSecondary, frameSpec, label = "frame-secondary")
+            val frameMuted by animateColorAsState(rawFrame.inkMuted, frameSpec, label = "frame-muted")
+            val frameAccentSoft by animateColorAsState(rawFrame.accentSoft, frameSpec, label = "frame-accent-soft")
+            val frameAccentText by animateColorAsState(rawFrame.accentText, frameSpec, label = "frame-accent-text")
+            Tones(
+                frameSurface, frameContainer, frameInk, frameAccent, frameOnAccent,
+                frameMid, frameHigh, frameSecondary, frameMuted, frameAccentSoft, frameAccentText
+            )
         }
     val hasDetailContext = detailRecord != null || editorialTones != null
     val density = LocalDensity.current
@@ -1774,6 +1785,15 @@ internal fun unifiedDockSurface(
     lerp(context.surfaceHigh, music.accent, .06f)
 } else context.surfaceHigh
 
+/** Active-tab pigment follows the playing cover on root tabs, instead of staying brand blue. */
+internal fun unifiedDockNavigationContext(
+    context: Tones,
+    music: Tones,
+    rootContext: Boolean,
+    hasTrack: Boolean,
+    dynamicColors: Boolean = dynamicColorsActive
+): Tones = if (rootContext && dynamicColors && hasTrack) music else context
+
 internal data class UnifiedDockPlayColors(val background: Color, val tint: Color, val retry: Boolean)
 
 internal fun unifiedDockPlayColors(failed: Boolean, music: Tones, light: Boolean = isAppLightTheme): UnifiedDockPlayColors =
@@ -1885,7 +1905,7 @@ private fun UnifiedBottomDock(
             }
             UnifiedNavigationRow(
                 selected = visibleTab,
-                context = context,
+                context = unifiedDockNavigationContext(context, music, rootContext, hasTrack),
                 enabled = interactive,
                 navigationWidthPx = navigationWidthPx,
                 modifier = navigationModifier.graphicsLayer { translationX = contentShift },

@@ -308,9 +308,8 @@ internal object FloatingTokens {
     val graphite = Color(0xFF22201D)
     val graphiteSelected = Color(0xFF383430)
     val graphiteInk = Color(0xFFEFECE6)
-    private val missingArtworkDark = Tones(Color(0xFF141210), graphite, graphiteInk, graphiteInk, Color(0xFF22201D))
-    private val missingArtworkLight = Tones(Color(0xFFECEADF), Color(0xFFE2DFD3), Color(0xFF1A1715), Color(0xFF1D49C8), Color.White)
-    val missingArtwork get() = if (isAppLightTheme) missingArtworkLight else missingArtworkDark
+    // Missing/neutral covers use the same Cobalt/Alabaster brand fallback as the dynamic engine.
+    val missingArtwork get() = if (isAppLightTheme) NeutralLight else NeutralDark
     val navigationHeight = 48.dp
     val navigationMaxWidth = 288.dp
     val navigationPadding = 4.dp
@@ -805,10 +804,14 @@ internal fun tones(record: Record?, fallback: Tones = Neutral, forceDark: Boolea
     val artKey: Any? = cacheKey ?: (record?.art to light to flags)
     val cached = if (cacheKey == null) localKey?.let { paletteCache[it] }
         else synchronized(remotePaletteCache) { remotePaletteCache[cacheKey] }
-    val initial = cached ?: if (record == null) fallback else if (!dynamic) brandTones(light, highContrast) else fallback
+    // Keep the previous track's resolved palette while the next cover is loading, so changing
+    // songs transitions cover-to-cover instead of flashing brand blue first.
+    val lastResolved = remember(light, flags) { mutableStateOf<Tones?>(null) }
+    val initial = cached ?: lastResolved.value
+        ?: if (record == null) fallback else if (!dynamic) brandTones(light, highContrast) else fallback
     var raw by remember(light, flags, record?.id, url) { mutableStateOf(initial) }
     LaunchedEffect(artKey, fallback, light, flags, dynamic, highContrast) {
-        raw = when {
+        val resolved = when {
             cached != null -> cached
             record == null -> fallback
             !dynamic -> brandTones(light, highContrast)
@@ -829,6 +832,8 @@ internal fun tones(record: Record?, fallback: Tones = Neutral, forceDark: Boolea
                 loadTones(resources, record, light)
             }
         }
+        lastResolved.value = resolved
+        raw = resolved
     }
     if (PlaybackProbe.arm == PlaybackProbe.Arm.Color) return raw
     return key(light, flags, record?.id, url) {

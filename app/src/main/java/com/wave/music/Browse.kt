@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.testTag
@@ -322,70 +323,6 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                                 onClick = { onSelectTheme(if (isSelected) "" else label) }
                             )
                         }
-                    }
-                }
-            }
-        }
-        if (realPlayback && activeTheme.isBlank()) {
-            val listenAgainTrack = listenAgain.firstOrNull()
-            if (listenAgainTrack != null) item("home-listen-again") {
-                val cardTones = tones(listenAgainTrack.record.takeIf { it.artworkUrl != null }, Neutral)
-                val cardInteraction = remember { MutableInteractionSource() }
-                val shape = RoundedCornerShape(20.dp)
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 24.dp)
-                        .heightIn(min = 72.dp)
-                        .tactilePress(cardInteraction, .98f)
-                        .clip(shape)
-                        .background(cardTones.accentSoft)
-                        .border(1.dp, cardTones.accent.copy(alpha = .20f), shape)
-                        .clickable(interactionSource = cardInteraction, indication = ripple()) { playTrack(listenAgainTrack) }
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    PlaybackArtwork(
-                        listenAgainTrack.artwork,
-                        Modifier.size(48.dp),
-                        10.dp,
-                        cardTones,
-                        listenAgainTrack.record.artworkUrl,
-                        decodePx = 144
-                    )
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            stringResource(R.string.listen_again),
-                            color = cardTones.accentText,
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = .8.sp),
-                            maxLines = 1
-                        )
-                        Text(
-                            listenAgainTrack.title,
-                            color = cardTones.ink,
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            displayArtist(listenAgainTrack),
-                            color = cardTones.inkSecondary,
-                            style = MaterialTheme.typography.bodySmall,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    val playShape = CircleShape
-                    Box(
-                        Modifier.size(48.dp).clip(playShape)
-                            .background(cardTones.accent)
-                            .clickable(role = androidx.compose.ui.semantics.Role.Button,
-                                onClickLabel = stringResource(R.string.play_item, listenAgainTrack.title)) {
-                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                playTrack(listenAgainTrack)
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Default.PlayArrow, null, Modifier.size(24.dp), tint = cardTones.onAccent)
                     }
                 }
             }
@@ -1500,29 +1437,24 @@ private fun QuickGridHero(
     val haptics = LocalHapticFeedback.current
     val interaction = remember { MutableInteractionSource() }
     val tone = tones(track.record, Neutral)
-    val direction = LocalLayoutDirection.current
     val fontScale = LocalDensity.current.fontScale
+    val compact = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp <= 360
+    val coverSize = minOf(if (compact) QuickGridCompactHeroArtSize else QuickGridHeroArtSize, 48.dp)
+    val shape = RoundedCornerShape(20.dp)
     BoxWithConstraints(
         Modifier.fillMaxWidth().padding(
             start = QuickGridBackgroundStartInset,
             end = QuickGridBackgroundEndInset
         )
     ) {
-        val compact = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp <= 360
-        val widthPx = with(LocalDensity.current) { maxWidth.toPx() }
-        val base = Neutral.surface
-        val tinted = lerp(base, tone.accent, if (isAppLightTheme) .15f else .20f)
-        val activeColor = readableAccentText(ambient, tinted)
-        val brush = Brush.linearGradient(
-            colors = listOf(tinted, base),
-            start = if (direction == LayoutDirection.Rtl) Offset(widthPx, 0f) else Offset.Zero,
-            end = if (direction == LayoutDirection.Rtl) Offset(0f, widthPx * .35f) else Offset(widthPx, widthPx * .35f)
-        )
+        val playInteraction = remember { MutableInteractionSource() }
+        val playLabel = stringResource(R.string.play_item, track.title)
         Row(
             Modifier.fillMaxWidth()
                 .heightIn(min = QuickGridHeroMinHeight)
-                .clip(RoundedCornerShape(21.dp))
-                .background(brush)
+                .clip(shape)
+                .background(tone.accentSoft)
+                .border(1.dp, tone.accent.copy(alpha = .20f), shape)
                 .tactilePress(interaction, .98f)
                 .combinedClickable(
                     interactionSource = interaction,
@@ -1537,27 +1469,28 @@ private fun QuickGridHero(
                 )
                 .padding(
                     start = QuickGridHeroContentStartInset,
-                    end = QuickGridHeroContentEndInset,
+                    end = QuickGridHeroContentEndInset + 12.dp,
                     top = QuickGridHeroVerticalPadding,
                     bottom = QuickGridHeroVerticalPadding
                 ),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             PlaybackArtwork(
                 track.artwork,
-                Modifier.size(if (compact) QuickGridCompactHeroArtSize else QuickGridHeroArtSize),
-                14.dp,
+                Modifier.size(coverSize),
+                10.dp,
                 tone,
-                track.record.artworkUrl
+                track.record.artworkUrl,
+                decodePx = 144
             )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     track.title,
-                    color = if (active) activeColor else Neutral.ink,
+                    color = tone.ink,
                     style = MaterialTheme.typography.titleLarge.copy(
-                        fontSize = if (compact) 15.sp else 18.sp,
-                        lineHeight = if (compact) 18.sp else 20.sp,
+                        fontSize = 18.sp,
+                        lineHeight = 22.sp,
                         fontWeight = FontWeight.SemiBold
                     ),
                     maxLines = titleLinesForFontScale(fontScale, baseLines = 2),
@@ -1565,19 +1498,26 @@ private fun QuickGridHero(
                 )
                 Text(
                     quickArtistSubtitle(track, active, isPlaying),
-                    color = NeutralMuted,
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = if (compact) 12.sp else 13.sp),
+                    color = tone.inkSecondary,
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            if (onLongPress != null) {
-                TrackAction(
-                    Icons.Default.MoreVert,
-                    stringResource(R.string.options_for, track.title),
-                    NeutralMuted,
-                    onLongPress
-                )
+            Box(
+                Modifier.size(48.dp)
+                    .tactilePress(playInteraction, .92f)
+                    .clip(CircleShape)
+                    .background(tone.accent)
+                    .clickable(interactionSource = playInteraction, indication = ripple(), role = androidx.compose.ui.semantics.Role.Button) {
+                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                        onPlay()
+                    }
+                    .semantics { contentDescription = playLabel },
+                contentAlignment = Alignment.Center
+            ) {
+                if (active && isPlaying) Equalizer(true, tone.onAccent)
+                else Icon(Icons.Default.PlayArrow, null, Modifier.size(24.dp), tint = tone.onAccent)
             }
         }
     }

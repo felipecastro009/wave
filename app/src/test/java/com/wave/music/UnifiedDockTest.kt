@@ -46,6 +46,19 @@ class UnifiedDockTest {
         assertEquals(NeutralLight.surfaceHigh, unifiedDockSurface(NeutralLight, music, rootContext = true, hasTrack = true, dynamicColors = false))
     }
 
+    @Test fun dockTabPigmentFollowsNowPlayingOnRootTabs() {
+        val context = NeutralLight
+        val music = Tones(
+            surface = Color(0xFF101114), container = Color(0xFF17191E),
+            ink = Color(0xFFF4F3F0), accent = Color(0xFF74A2FF), onAccent = Color(0xFF0B152B),
+            accentSoft = Color(0xFF1E2E52), accentText = Color(0xFFB8CEFF)
+        )
+        assertEquals(music, unifiedDockNavigationContext(context, music, rootContext = true, hasTrack = true, dynamicColors = true))
+        assertEquals(context, unifiedDockNavigationContext(context, music, rootContext = true, hasTrack = true, dynamicColors = false))
+        assertEquals(context, unifiedDockNavigationContext(context, music, rootContext = false, hasTrack = true, dynamicColors = true))
+        assertEquals(context, unifiedDockNavigationContext(context, music, rootContext = true, hasTrack = false, dynamicColors = true))
+    }
+
     @Test fun failedStateUsesErrorRetryFace() {
         val music = NeutralLight
         val normal = unifiedDockPlayColors(failed = false, music = music, light = true)
