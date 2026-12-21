@@ -1441,7 +1441,7 @@ private fun QuickGridHero(
     val compact = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp <= 360
     val coverSize = minOf(if (compact) QuickGridCompactHeroArtSize else QuickGridHeroArtSize, 48.dp)
     val shape = RoundedCornerShape(20.dp)
-    BoxWithConstraints(
+    Box(
         Modifier.fillMaxWidth().padding(
             start = QuickGridBackgroundStartInset,
             end = QuickGridBackgroundEndInset
