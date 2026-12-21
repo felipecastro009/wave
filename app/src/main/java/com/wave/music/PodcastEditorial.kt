@@ -143,7 +143,7 @@ internal fun PodcastEditorialResumeRow(
     val shape = RoundedCornerShape(20.dp)
     val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Row(
-        Modifier.padding(horizontal = 24.dp, vertical = 2.dp)
+        Modifier.padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 10.dp)
             .fillMaxWidth()
             .heightIn(min = 68.dp)
             .tactilePress(interaction, .98f)

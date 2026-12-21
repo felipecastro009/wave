@@ -509,7 +509,7 @@ internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String
                     item("podcasts-continue-title") {
                         PodcastEditorialHeading(
                             stringResource(R.string.podcasts_continue),
-                            top = 18,
+                            top = 28,
                             trailing = moreInProgress.takeIf { it > 0 }?.let {
                                 stringResource(R.string.podcasts_more_in_progress, it)
                             }
