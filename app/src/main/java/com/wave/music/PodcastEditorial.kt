@@ -1,24 +1,21 @@
 package com.wave.music
 
 import android.text.format.DateUtils
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.automirrored.outlined.QueueMusic
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -44,6 +41,23 @@ internal fun podcastEditorialDownloads(
     .filter { it.isPodcast && it.id in downloaded }
     .distinctBy(Track::id)
 
+/** Compact editorial duration for podcast pills (e.g. "58 min", "2h 51m"). */
+private fun formatPodcastBadgeDuration(seconds: Int): String {
+    val mins = ((seconds + 30) / 60).coerceAtLeast(1)
+    val h = mins / 60
+    val m = mins % 60
+    return when {
+        h > 0 && m > 0 -> "${h}h ${m}m"
+        h > 0 -> "${h}h"
+        else -> "$m min"
+    }
+}
+
+private val viewCountNoisePattern = Regex("""(?i)\b\d[\d.,\s]*(?:mil|k|m|mi)?\s*(?:visualiza[çc][õo]es|views?|vistas|visualizaciones|vues)\b""")
+
+private fun cleanPodcastByline(raw: String?): String? =
+    raw?.trim()?.takeIf { it.isNotBlank() && !viewCountNoisePattern.containsMatchIn(it) }
+
 @Composable
 internal fun PodcastEditorialHeading(
     title: String,
@@ -51,7 +65,7 @@ internal fun PodcastEditorialHeading(
     trailing: String? = null
 ) {
     Row(
-        Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = top.dp, bottom = 6.dp),
+        Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = top.dp, bottom = 10.dp),
         verticalAlignment = Alignment.Bottom,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -84,19 +98,19 @@ internal fun PodcastEditorialLead(
     val remaining = resume?.takeIf { it.durationSeconds > 0 }?.let {
         ((1f - it.fraction) * it.durationSeconds).toLong().coerceAtLeast(1L)
     }
-    val duration = track.durationLabel.takeIf { track.seconds > 0 }
+    val duration = track.seconds.takeIf { it > 0 }?.let(::formatPodcastBadgeDuration)
     val detail = when {
         remaining != null -> stringResource(R.string.time_remaining, DateUtils.formatElapsedTime(remaining))
         resume != null -> null
         else -> duration
     }
-    val show = track.record.name.takeIf { it.isNotBlank() && it != track.title }
-        ?: track.artistLabel.takeIf(String::isNotBlank)
+    val show = cleanPodcastByline(track.record.name.takeIf { it.isNotBlank() && it != track.title })
+        ?: cleanPodcastByline(track.artistLabel)
     PodcastEditorialCard(
         title = track.title, byline = show, detail = detail,
         artwork = track.artwork, artworkUrl = track.record.artworkUrl,
         progress = resume?.fraction, resultsLead = false, onAction = onPlay, onDetails = onDetails,
-        onQueue = onQueue, durationBadge = track.durationLabel.takeIf { track.seconds > 0 }
+        onQueue = onQueue, durationBadge = duration
     )
 }
 
@@ -110,15 +124,77 @@ internal fun PodcastEditorialShowLead(show: Record, onOpen: () -> Unit) {
 }
 
 @Composable
+internal fun PodcastEditorialResumeRow(
+    track: Track,
+    progress: PodcastProgress,
+    onOpen: () -> Unit,
+    onPlay: () -> Unit
+) {
+    val coverTones = tones(
+        Record("podcast-resume-row", track.title, track.artistLabel, "Podcast", track.artwork ?: ArtKey.Focus, track.record.artworkUrl),
+        LocalScreenTones.current
+    )
+    val remaining = progress.takeIf { it.fraction.isFinite() && it.fraction > 0f && it.fraction < 1f && it.durationSeconds > 0 }?.let {
+        ((1f - it.fraction) * it.durationSeconds).toLong().coerceAtLeast(1L)
+    }
+    val detail = remaining?.let { stringResource(R.string.time_remaining, DateUtils.formatElapsedTime(it)) }
+        ?: cleanPodcastByline(track.record.name.takeIf { it.isNotBlank() && it != track.title })
+        ?: track.seconds.takeIf { it > 0 }?.let(::formatPodcastBadgeDuration)
+    val shape = RoundedCornerShape(20.dp)
+    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    Row(
+        Modifier.padding(horizontal = 24.dp, vertical = 2.dp)
+            .fillMaxWidth()
+            .heightIn(min = 68.dp)
+            .tactilePress(interaction, .98f)
+            .clip(shape)
+            .background(Neutral.surfaceMid)
+            .clickable(interactionSource = interaction, indication = ripple(), role = androidx.compose.ui.semantics.Role.Button, onClick = onOpen)
+            .padding(start = 12.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        PlaybackArtwork(track.artwork, Modifier.size(48.dp), 12.dp, FloatingTokens.missingArtwork, track.record.artworkUrl)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                track.title,
+                color = Neutral.ink,
+                style = MaterialTheme.typography.titleSmall.copy(
+                    fontSize = 15.sp,
+                    lineHeight = 19.sp,
+                    fontWeight = FontWeight.SemiBold
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (!detail.isNullOrBlank()) {
+                Text(
+                    detail,
+                    color = NeutralMuted,
+                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        TonalPlayButton(
+            colors = coverTones,
+            onClick = onPlay,
+            label = stringResource(R.string.podcasts_resume),
+            playing = false
+        )
+    }
+}
+
+@Composable
 private fun PodcastEditorialCard(
     title: String, byline: String?, detail: String?, artwork: ArtKey?, artworkUrl: String?,
     progress: Float?, resultsLead: Boolean, onAction: () -> Unit, onDetails: (() -> Unit)? = null,
     onQueue: (() -> Unit)? = null, durationBadge: String? = null
 ) {
-    val coverTones = tones(Record("podcast-editorial", title, byline.orEmpty(), "Podcast", artwork ?: ArtKey.Focus, artworkUrl), Neutral)
+    val coverTones = tones(Record("podcast-editorial", title, byline.orEmpty(), "Podcast", artwork ?: ArtKey.Focus, artworkUrl), LocalScreenTones.current)
     val accent = coverTones.accent
     val tinted = lerp(Neutral.container, accent, .08f)
-    val cardStart = lerp(tinted, accent, .16f)
     val frame = RoundedCornerShape(24.dp)
     val actionLabel = stringResource(when {
         resultsLead -> R.string.open_collection
@@ -126,72 +202,81 @@ private fun PodcastEditorialCard(
         else -> R.string.play
     })
     val playLabel = if (progress == null && !resultsLead) stringResource(R.string.play_item, title) else actionLabel
+    val eyebrow = stringResource(if (progress != null) R.string.podcasts_resume else R.string.podcasts_spotlight_tag).uppercase()
     BoxWithConstraints(
-        Modifier.padding(horizontal = 24.dp, vertical = 7.dp).fillMaxWidth().clip(frame)
-            .background(Brush.linearGradient(listOf(cardStart, Neutral.container)))
+        Modifier.padding(horizontal = 24.dp, vertical = 2.dp).fillMaxWidth().clip(frame)
+            .background(Neutral.surfaceLow)
+            .border(1.dp, Neutral.borderSubtle, frame)
     ) {
-        // Cover-tinted editorial treatment; no animated layers or new artwork requests.
-        Canvas(Modifier.matchParentSize()) {
-            val origin = Offset(size.width * .94f, size.height * .08f)
-            repeat(4) { ring ->
-                drawCircle(accent.copy(alpha = .12f), size.width * (.21f + ring * .1f),
-                    origin, style = Stroke(width = 1.dp.toPx()))
-            }
-        }
-        if (!durationBadge.isNullOrBlank()) {
-            Box(
-                Modifier.align(Alignment.TopEnd).padding(14.dp)
-                    .clip(CircleShape).background(coverTones.accentSoft)
-                    .border(1.dp, coverTones.accent.copy(alpha = .24f), CircleShape)
-                    .padding(horizontal = 10.dp, vertical = 4.dp)
-            ) {
-                Text(
-                    durationBadge,
-                    color = coverTones.accentText,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFeatureSettings = "tnum",
-                        fontWeight = FontWeight.Bold
-                    ),
-                    maxLines = 1
-                )
-            }
-        }
         val stack = maxWidth < 260.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
         val art: @Composable (Int) -> Unit = { size ->
             PlaybackArtwork(artwork, Modifier.size(size.dp), 16.dp, FloatingTokens.missingArtwork, artworkUrl)
         }
         val labels: @Composable (Modifier) -> Unit = { modifier ->
             Column(modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(title, style = MaterialTheme.typography.titleLarge.copy(
-                    fontWeight = FontWeight.SemiBold, letterSpacing = (-.4).sp
-                ), color = Neutral.ink, maxLines = if (stack) 4 else 3, overflow = TextOverflow.Ellipsis)
-                if (byline != null) {
-                    Text(byline, style = MaterialTheme.typography.bodySmall,
-                        color = NeutralMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(title, style = MaterialTheme.typography.titleMedium.copy(
+                    fontSize = 17.sp, lineHeight = 22.sp,
+                    fontWeight = FontWeight.Bold, letterSpacing = (-.3).sp
+                ), color = Neutral.ink, maxLines = if (stack) 3 else 2, overflow = TextOverflow.Ellipsis)
+                val meta = listOfNotNull(byline, detail).joinToString(" · ")
+                if (meta.isNotBlank()) {
+                    Text(meta, style = MaterialTheme.typography.bodySmall.copy(
+                        fontFeatureSettings = "tnum"
+                    ), color = NeutralMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
-                if (!detail.isNullOrBlank()) Text(detail,
-                    color = NeutralMuted, style = MaterialTheme.typography.bodySmall)
             }
         }
-        Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(stringResource(if (progress != null) R.string.podcasts_continue else R.string.podcasts_spotlight_tag),
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                color = accentText(accent, tinted, Neutral.ink), modifier = Modifier.semantics { heading() })
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    eyebrow,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 11.sp,
+                        letterSpacing = 0.8.sp,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = accentText(accent, tinted, Neutral.ink),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).semantics { heading() }
+                )
+                if (!durationBadge.isNullOrBlank()) {
+                    Box(
+                        Modifier.clip(CircleShape)
+                            .background(coverTones.accentSoft)
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            durationBadge,
+                            color = coverTones.accentText,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFeatureSettings = "tnum",
+                                fontWeight = FontWeight.SemiBold
+                            ),
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
             if (stack) {
                 art(56)
                 labels(Modifier.fillMaxWidth())
             } else {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    art(76)
+                Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    art(72)
                     labels(Modifier.weight(1f))
                 }
             }
             if (progress != null) {
                 LinearProgressIndicator(
                     progress = { progress.coerceIn(0f, 1f) },
-                    modifier = Modifier.fillMaxWidth().height(4.dp),
-                    color = accentText(accent, tinted, Neutral.ink),
-                    trackColor = Neutral.ink.copy(alpha = .16f)
+                    modifier = Modifier.fillMaxWidth().height(3.dp).clip(CircleShape),
+                    color = coverTones.accent,
+                    trackColor = coverTones.accentSoft
                 )
             }
             BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -203,18 +288,20 @@ private fun PodcastEditorialCard(
                         modifier = modifier.heightIn(min = 48.dp).semantics {
                             if (playLabel != actionLabel) contentDescription = playLabel
                         },
+                        shape = CircleShape,
                         colors = ButtonDefaults.filledTonalButtonColors(
                             containerColor = coverTones.accent,
                             contentColor = coverTones.onAccent
-                        )
+                        ),
+                        contentPadding = PaddingValues(horizontal = 18.dp)
                     ) {
                         if (!resultsLead) {
                             Icon(Icons.Default.PlayArrow, null, Modifier.size(18.dp))
                             Spacer(Modifier.width(5.dp))
                         }
-                        // The long item title is already displayed above; keep the actual action concise.
                         Text(actionLabel,
                             style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis)
                     }
@@ -224,11 +311,12 @@ private fun PodcastEditorialCard(
                         FilledTonalButton(
                             onClick = onQueue,
                             modifier = modifier.heightIn(min = 48.dp),
+                            shape = CircleShape,
                             colors = ButtonDefaults.filledTonalButtonColors(
                                 containerColor = coverTones.accentSoft,
                                 contentColor = coverTones.accentText
                             ),
-                            contentPadding = PaddingValues(horizontal = 12.dp)
+                            contentPadding = PaddingValues(horizontal = 14.dp)
                         ) {
                             Icon(Icons.AutoMirrored.Outlined.QueueMusic, null, Modifier.size(18.dp))
                             Spacer(Modifier.width(5.dp))
@@ -246,26 +334,20 @@ private fun PodcastEditorialCard(
                         TextButton(
                             onClick = onDetails,
                             modifier = modifier.heightIn(min = 48.dp),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
                         ) {
                             Text(
                                 stringResource(R.string.podcasts_details),
-                                color = accentText(accent, cardStart, Neutral.ink),
+                                color = coverTones.accentText,
                                 style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
                                 maxLines = 1
-                            )
-                            Spacer(Modifier.width(2.dp))
-                            Icon(
-                                Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                null,
-                                Modifier.size(18.dp),
-                                accentText(accent, cardStart, Neutral.ink)
                             )
                         }
                     }
                 }
                 if (stackActions) {
-                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         primary(Modifier.fillMaxWidth())
                         if (onQueue != null && onDetails != null) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -283,8 +365,9 @@ private fun PodcastEditorialCard(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        primary(Modifier.weight(1f))
+                        primary(Modifier)
                         queue(Modifier)
+                        Spacer(Modifier.weight(1f))
                         details(Modifier)
                     }
                 }
