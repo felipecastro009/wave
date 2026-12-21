@@ -517,7 +517,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                     playerMix = artistBarsMixState.value
                 )
                 route == "lyrics" -> frame.container
-                else -> lerp(frame.surface, NeutralDark.surface, p)
+                else -> lerp(frame.surface, playerTones.surface, p)
             }
         }
     }
@@ -646,12 +646,16 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
             val emphasizedExit = remember { CubicBezierEasing(0.23f, 1f, 0.32f, 1f) }
             val targetAccent = remember(playerTones, mediaLoaded, isAppLightTheme) { screenAccent(playerTones, mediaLoaded) }
             val screenAccentColor by animateColorAsState(targetAccent, MotionSystem.tweenSpec(MotionSystem.color), label = "acento da tela")
+            val screenTones = remember(screenAccentColor, isAppLightTheme, isHighContrast) {
+                screenTonesFor(Neutral, screenAccentColor)
+            }
             Box(Modifier.fillMaxSize().onGloballyPositioned { rootOffset = it.positionInRoot() }) {
                 Box(Modifier.fillMaxSize().then(
                     if (playerContentHidden) Modifier.clearAndSetSemantics { hideFromAccessibility() } else Modifier
                 )) {
                     CompositionLocalProvider(
                         LocalScreenAccent provides screenAccentColor,
+                        LocalScreenTones provides screenTones,
                         LocalEditorialPhoto provides publishEditorialPhoto
                     ) {
                     SharedTransitionLayout(Modifier.fillMaxSize()) {

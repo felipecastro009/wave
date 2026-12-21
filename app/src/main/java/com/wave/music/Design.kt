@@ -445,6 +445,21 @@ internal fun accentText(accent: Color, background: Color, ink: Color, minContras
 
 internal val LocalScreenAccent = compositionLocalOf { Neutral.accent }
 
+/** Accent family for root screens: neutral surfaces plus the current track's safe accent. */
+internal val LocalScreenTones = compositionLocalOf { Neutral }
+
+internal fun screenTonesFor(base: Tones, accent: Color): Tones {
+    if (accent == base.accent) return base
+    val soft = lerp(base.container, accent, if (isAppLightTheme) .16f else .26f)
+    val text = accentText(accent, soft, base.ink)
+    return base.copy(
+        accent = accent,
+        onAccent = readableOn(accent),
+        accentSoft = soft,
+        accentText = text
+    )
+}
+
 internal fun contextualLight(seed: Color): Tones {
     val channelMin = minOf(seed.red, seed.green, seed.blue)
     val channelMax = maxOf(seed.red, seed.green, seed.blue)
@@ -1142,7 +1157,7 @@ internal fun WaveChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
-    tones: Tones = Neutral,
+    tones: Tones = LocalScreenTones.current,
     labelWrap: Boolean = false
 ) {
     val haptics = LocalHapticFeedback.current
@@ -1217,15 +1232,16 @@ internal fun StudioSearchField(
                     onValueChange("")
                 }
             } else if (onPasteLink != null) {
+                val chipTones = LocalScreenTones.current
                 IconButton(
                     onClick = onPasteLink,
-                    modifier = Modifier.size(48.dp).clip(CircleShape).background(Neutral.accentSoft)
+                    modifier = Modifier.size(48.dp).clip(CircleShape).background(chipTones.accentSoft)
                 ) {
                     Icon(
                         Icons.Default.Link,
                         androidx.compose.ui.res.stringResource(R.string.paste_link),
                         Modifier.size(20.dp),
-                        tint = Neutral.accentText
+                        tint = chipTones.accentText
                     )
                 }
             }
@@ -1243,8 +1259,15 @@ internal fun StudioSearchField(
     )
 }
 
-internal fun formatTime(seconds: Int) =
-    "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
+internal fun formatTime(seconds: Int): String {
+    val safe = seconds.coerceAtLeast(0)
+    val hours = safe / 3600
+    return if (hours > 0) {
+        "$hours:${((safe % 3600) / 60).toString().padStart(2, '0')}:${(safe % 60).toString().padStart(2, '0')}"
+    } else {
+        "${safe / 60}:${(safe % 60).toString().padStart(2, '0')}"
+    }
+}
 
 @Composable
 internal fun Equalizer(playing: Boolean, color: Color) {

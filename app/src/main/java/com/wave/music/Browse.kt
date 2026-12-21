@@ -1859,7 +1859,7 @@ private fun SearchMoodCard(
 }
 
 @Composable
-internal fun Filters(labels: List<String>, selected: String, tones: Tones = Neutral,
+internal fun Filters(labels: List<String>, selected: String, tones: Tones = LocalScreenTones.current,
     icons: List<androidx.compose.ui.graphics.vector.ImageVector> = emptyList(),
     selections: Set<String>? = null, onChange: (String) -> Unit
 ) {
@@ -2641,6 +2641,7 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                     }
                     if (model.realPlayback && realExploreCategories.isNotEmpty()) {
                         val exploreMoods = realExploreCategories.take(4)
+                        val exploreIcons = listOf(Icons.Default.Spa, Icons.Default.Bolt, Icons.Default.Headphones, Icons.Default.Explore)
                         val openGenre: (RemoteMoodGenre) -> Unit = { genre ->
                             focusManager.clearFocus()
                             val key = "g-${genre.title.hashCode().toUInt()}"
@@ -2669,7 +2670,7 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                                             val pair = genreTileColors(genre.colorArgb, isAppLightTheme, Neutral.surface)
                                             SearchMoodCard(
                                                 label = genre.title,
-                                                icon = Icons.Default.Explore,
+                                                icon = exploreIcons[exploreMoods.indexOf(genre).coerceAtLeast(0) % exploreIcons.size],
                                                 background = pair.first,
                                                 contentColor = pair.second,
                                                 modifier = Modifier.weight(1f),
@@ -3280,12 +3281,13 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
         }
         if (!signedIn && visiblePlaylists.isEmpty() && visibleYtmPlaylists.isEmpty() && normalizedQuery.isEmpty()) {
             item("library-empty-editorial") {
+                val localTones = LocalScreenTones.current
                 val cardShape = RoundedCornerShape(22.dp)
                 Column(
                     Modifier.fillMaxWidth().padding(horizontal = LibraryLayoutTokens.gutter, vertical = LibraryLayoutTokens.relatedGap)
                         .clip(cardShape)
-                        .background(Neutral.accentSoft)
-                        .border(1.dp, Neutral.accent.copy(alpha = .20f), cardShape)
+                        .background(localTones.accentSoft)
+                        .border(1.dp, localTones.accent.copy(alpha = .20f), cardShape)
                         .padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
@@ -3308,7 +3310,7 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                                 onClick = { open("ytm-login") },
                                 modifier = m.heightIn(min = 48.dp),
                                 shape = CircleShape,
-                                colors = ButtonDefaults.buttonColors(containerColor = Neutral.accent, contentColor = Neutral.onAccent)
+                                colors = ButtonDefaults.buttonColors(containerColor = localTones.accent, contentColor = localTones.onAccent)
                             ) { Text(stringResource(R.string.library_connect_account), maxLines = 1, overflow = TextOverflow.Ellipsis) }
                         }
                         val local: @Composable (Modifier) -> Unit = { m ->
