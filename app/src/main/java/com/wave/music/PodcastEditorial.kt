@@ -16,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -61,11 +62,11 @@ private fun cleanPodcastByline(raw: String?): String? =
 @Composable
 internal fun PodcastEditorialHeading(
     title: String,
-    top: Int = 20,
+    top: Int = 24,
     trailing: String? = null
 ) {
     Row(
-        Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = top.dp, bottom = 10.dp),
+        Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = top.dp, bottom = 8.dp),
         verticalAlignment = Alignment.Bottom,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -137,51 +138,90 @@ internal fun PodcastEditorialResumeRow(
     val remaining = progress.takeIf { it.fraction.isFinite() && it.fraction > 0f && it.fraction < 1f && it.durationSeconds > 0 }?.let {
         ((1f - it.fraction) * it.durationSeconds).toLong().coerceAtLeast(1L)
     }
-    val detail = remaining?.let { stringResource(R.string.time_remaining, DateUtils.formatElapsedTime(it)) }
-        ?: cleanPodcastByline(track.record.name.takeIf { it.isNotBlank() && it != track.title })
+    val show = cleanPodcastByline(track.record.name.takeIf { it.isNotBlank() && it != track.title })
+        ?: cleanPodcastByline(track.artistLabel)
+    val remainingText = remaining?.let { stringResource(R.string.time_remaining, DateUtils.formatElapsedTime(it)) }
         ?: track.seconds.takeIf { it > 0 }?.let(::formatPodcastBadgeDuration)
+    val detail = listOfNotNull(show, remainingText).joinToString(" · ")
     val shape = RoundedCornerShape(20.dp)
     val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    Row(
+    val playInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val playLabel = stringResource(R.string.podcasts_resume)
+    Column(
         Modifier.padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 10.dp)
             .fillMaxWidth()
-            .heightIn(min = 68.dp)
-            .tactilePress(interaction, .98f)
             .clip(shape)
-            .background(Neutral.surfaceMid)
-            .clickable(interactionSource = interaction, indication = ripple(), role = androidx.compose.ui.semantics.Role.Button, onClick = onOpen)
-            .padding(start = 12.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        PlaybackArtwork(track.artwork, Modifier.size(48.dp), 12.dp, FloatingTokens.missingArtwork, track.record.artworkUrl)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                track.title,
-                color = Neutral.ink,
-                style = MaterialTheme.typography.titleSmall.copy(
-                    fontSize = 15.sp,
-                    lineHeight = 19.sp,
-                    fontWeight = FontWeight.SemiBold
-                ),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+            .background(coverTones.accentSoft)
+            .border(1.dp, coverTones.accent.copy(alpha = .20f), shape)
+            .tactilePress(interaction, .98f)
+            .clickable(
+                interactionSource = interaction,
+                indication = ripple(),
+                role = androidx.compose.ui.semantics.Role.Button,
+                onClick = onOpen
             )
-            if (!detail.isNullOrBlank()) {
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            PlaybackArtwork(
+                track.artwork,
+                Modifier.size(56.dp),
+                14.dp,
+                coverTones,
+                track.record.artworkUrl,
+                decodePx = 144
+            )
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    detail,
-                    color = NeutralMuted,
-                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                    maxLines = 1,
+                    track.title,
+                    color = coverTones.ink,
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontSize = 17.sp,
+                        lineHeight = 21.sp,
+                        fontWeight = FontWeight.SemiBold
+                    ),
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
+                if (detail.isNotBlank()) {
+                    Text(
+                        detail,
+                        color = coverTones.inkSecondary,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontSize = 13.sp,
+                            fontFeatureSettings = "tnum"
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            Box(
+                Modifier.size(48.dp)
+                    .tactilePress(playInteraction, .92f)
+                    .clip(CircleShape)
+                    .background(coverTones.accent)
+                    .clickable(
+                        interactionSource = playInteraction,
+                        indication = ripple(),
+                        role = androidx.compose.ui.semantics.Role.Button,
+                        onClick = onPlay
+                    )
+                    .semantics { contentDescription = playLabel },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Default.PlayArrow, null, Modifier.size(24.dp), tint = coverTones.onAccent)
             }
         }
-        TonalPlayButton(
-            colors = coverTones,
-            onClick = onPlay,
-            label = stringResource(R.string.podcasts_resume),
-            playing = false
+        LinearProgressIndicator(
+            progress = { progress.fraction.coerceIn(0f, 1f) },
+            modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp)
+                .height(3.dp).clip(CircleShape),
+            color = coverTones.accent,
+            trackColor = coverTones.accent.copy(alpha = .18f)
         )
     }
 }
@@ -205,24 +245,25 @@ private fun PodcastEditorialCard(
     val eyebrow = stringResource(if (progress != null) R.string.podcasts_resume else R.string.podcasts_spotlight_tag).uppercase()
     BoxWithConstraints(
         Modifier.padding(horizontal = 24.dp, vertical = 2.dp).fillMaxWidth().clip(frame)
-            .background(Neutral.surfaceLow)
-            .border(1.dp, Neutral.borderSubtle, frame)
+            .background(Brush.verticalGradient(listOf(coverTones.accentSoft, tinted)))
+            .border(1.dp, coverTones.accent.copy(alpha = .20f), frame)
     ) {
         val stack = maxWidth < 260.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
         val art: @Composable (Int) -> Unit = { size ->
-            PlaybackArtwork(artwork, Modifier.size(size.dp), 16.dp, FloatingTokens.missingArtwork, artworkUrl)
+            PlaybackArtwork(artwork, Modifier.size(size.dp), 20.dp, coverTones, artworkUrl, decodePx = 192)
         }
         val labels: @Composable (Modifier) -> Unit = { modifier ->
             Column(modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(title, style = MaterialTheme.typography.titleMedium.copy(
-                    fontSize = 17.sp, lineHeight = 22.sp,
-                    fontWeight = FontWeight.Bold, letterSpacing = (-.3).sp
-                ), color = Neutral.ink, maxLines = if (stack) 3 else 2, overflow = TextOverflow.Ellipsis)
+                Text(title, style = MaterialTheme.typography.titleLarge.copy(
+                    fontSize = 18.sp, lineHeight = 22.sp,
+                    fontWeight = FontWeight.SemiBold, letterSpacing = (-.25).sp
+                ), color = coverTones.ink, maxLines = if (stack) 3 else 2, overflow = TextOverflow.Ellipsis)
                 val meta = listOfNotNull(byline, detail).joinToString(" · ")
                 if (meta.isNotBlank()) {
                     Text(meta, style = MaterialTheme.typography.bodySmall.copy(
+                        fontSize = 13.sp,
                         fontFeatureSettings = "tnum"
-                    ), color = NeutralMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    ), color = coverTones.inkSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -239,7 +280,7 @@ private fun PodcastEditorialCard(
                         letterSpacing = 0.8.sp,
                         fontWeight = FontWeight.Bold
                     ),
-                    color = accentText(accent, tinted, Neutral.ink),
+                    color = coverTones.accentText,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f).semantics { heading() }
@@ -247,7 +288,7 @@ private fun PodcastEditorialCard(
                 if (!durationBadge.isNullOrBlank()) {
                     Box(
                         Modifier.clip(CircleShape)
-                            .background(coverTones.accentSoft)
+                            .background(Neutral.container.copy(alpha = .82f))
                             .padding(horizontal = 10.dp, vertical = 4.dp)
                     ) {
                         Text(
@@ -263,11 +304,11 @@ private fun PodcastEditorialCard(
                 }
             }
             if (stack) {
-                art(56)
+                art(64)
                 labels(Modifier.fillMaxWidth())
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    art(72)
+                    art(92)
                     labels(Modifier.weight(1f))
                 }
             }
@@ -276,7 +317,7 @@ private fun PodcastEditorialCard(
                     progress = { progress.coerceIn(0f, 1f) },
                     modifier = Modifier.fillMaxWidth().height(3.dp).clip(CircleShape),
                     color = coverTones.accent,
-                    trackColor = coverTones.accentSoft
+                    trackColor = coverTones.accent.copy(alpha = .18f)
                 )
             }
             BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -313,7 +354,7 @@ private fun PodcastEditorialCard(
                             modifier = modifier.heightIn(min = 48.dp),
                             shape = CircleShape,
                             colors = ButtonDefaults.filledTonalButtonColors(
-                                containerColor = coverTones.accentSoft,
+                                containerColor = Neutral.container.copy(alpha = .86f),
                                 contentColor = coverTones.accentText
                             ),
                             contentPadding = PaddingValues(horizontal = 14.dp)
@@ -365,9 +406,8 @@ private fun PodcastEditorialCard(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        primary(Modifier)
+                        primary(Modifier.weight(1f))
                         queue(Modifier)
-                        Spacer(Modifier.weight(1f))
                         details(Modifier)
                     }
                 }

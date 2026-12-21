@@ -703,23 +703,29 @@ internal fun MisturaSectionTitle(title: String, accent: Color = LocalScreenAccen
 @Composable
 private fun MisturaPodcastShowTile(show: Record, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
+    val artShape = RoundedCornerShape(16.dp)
     Column(
         Modifier.fillMaxWidth()
             .tactilePress(interaction, .96f)
-            .clip(RoundedCornerShape(18.dp))
+            .clip(artShape)
             .clickable(interactionSource = interaction, indication = ripple(), role = Role.Button, onClick = onClick)
     ) {
-        PlaybackArtwork(
-            ArtKey.Focus,
-            Modifier.fillMaxWidth().aspectRatio(1.32f),
-            18.dp,
-            FloatingTokens.missingArtwork,
-            show.artworkUrl
-        )
+        Box(
+            Modifier.fillMaxWidth().aspectRatio(1.32f).clip(artShape)
+                .border(0.75.dp, Neutral.ink.copy(alpha = .08f), artShape)
+        ) {
+            PlaybackArtwork(
+                ArtKey.Focus,
+                Modifier.fillMaxSize(),
+                16.dp,
+                FloatingTokens.missingArtwork,
+                show.artworkUrl
+            )
+        }
         Text(
             show.name,
             color = Neutral.ink,
-            style = MaterialTheme.typography.bodyMedium.copy(
+            style = MaterialTheme.typography.titleMedium.copy(
                 fontSize = 15.sp,
                 lineHeight = 19.sp,
                 fontWeight = FontWeight.SemiBold
