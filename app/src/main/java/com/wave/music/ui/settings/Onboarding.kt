@@ -581,63 +581,6 @@ private fun SetupPreferencesStep(
                 Icon(Icons.Default.ChevronRight, null, tint = NeutralMuted)
             }
         }
-        // Language selector (immediate switch)
-        Column(
-            Modifier.fillMaxWidth()
-                .clip(cardShape)
-                .background(Neutral.container)
-                .border(1.dp, Neutral.ink.copy(alpha = .07f), cardShape)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(
-                stringResource(R.string.language),
-                color = Neutral.ink,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold
-            )
-            val langOptions = listOf("" to stringResource(R.string.system_language)) + AppLanguages.languages.toList()
-            FlowRow(
-                Modifier.fillMaxWidth().verticalEdgeFade(topFade = 0.dp, bottomFade = 32.dp).padding(bottom = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                langOptions.forEach { (tag, label) ->
-                    val selected = activeLang == tag
-                    val chipShape = RoundedCornerShape(RadiusTokens.pill)
-                    Row(
-                        Modifier.heightIn(min = 48.dp)
-                            .clip(chipShape)
-                            .background(if (selected) Neutral.accentSoft else Neutral.surfaceLow)
-                            .border(
-                                1.dp,
-                                if (selected) Neutral.accent.copy(alpha = .25f) else Neutral.borderSubtle,
-                                chipShape
-                            )
-                            .clickable(role = Role.RadioButton) {
-                                if (!selected) {
-                                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                    AppLanguages.select(activity, tag)
-                                }
-                            }
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        if (selected) {
-                            Icon(Icons.Default.Check, null, Modifier.size(15.dp), Neutral.accentText)
-                        }
-                        Text(
-                            label,
-                            color = if (selected) Neutral.accentText else Neutral.inkSecondary,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
-                        )
-                    }
-                }
-            }
-        }
-
         // Preferred audio quality selector
         Column(
             Modifier.fillMaxWidth()
@@ -706,6 +649,63 @@ private fun SetupPreferencesStep(
                 color = NeutralMuted,
                 style = MaterialTheme.typography.bodySmall
             )
+        }
+
+        // Language selector (immediate switch)
+        Column(
+            Modifier.fillMaxWidth()
+                .clip(cardShape)
+                .background(Neutral.container)
+                .border(1.dp, Neutral.ink.copy(alpha = .07f), cardShape)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                stringResource(R.string.language),
+                color = Neutral.ink,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold
+            )
+            val langOptions = listOf("" to stringResource(R.string.system_language)) + AppLanguages.languages.toList()
+            FlowRow(
+                Modifier.fillMaxWidth().verticalEdgeFade(topFade = 0.dp, bottomFade = 32.dp).padding(bottom = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                langOptions.forEach { (tag, label) ->
+                    val selected = activeLang == tag
+                    val chipShape = RoundedCornerShape(RadiusTokens.pill)
+                    Row(
+                        Modifier.heightIn(min = 48.dp)
+                            .clip(chipShape)
+                            .background(if (selected) Neutral.accentSoft else Neutral.surfaceLow)
+                            .border(
+                                1.dp,
+                                if (selected) Neutral.accent.copy(alpha = .25f) else Neutral.borderSubtle,
+                                chipShape
+                            )
+                            .clickable(role = Role.RadioButton) {
+                                if (!selected) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                    AppLanguages.select(activity, tag)
+                                }
+                            }
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        if (selected) {
+                            Icon(Icons.Default.Check, null, Modifier.size(15.dp), Neutral.accentText)
+                        }
+                        Text(
+                            label,
+                            color = if (selected) Neutral.accentText else Neutral.inkSecondary,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                        )
+                    }
+                }
+            }
         }
 
     }
