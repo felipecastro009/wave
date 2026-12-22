@@ -26,12 +26,22 @@ internal enum class AudioSourceId(val key: String) {
     }
 }
 
+internal fun ensureQobuzBeforeYouTube(order: List<AudioSourceId>): List<AudioSourceId> {
+    val qIdx = order.indexOf(AudioSourceId.Qobuz)
+    val yIdx = order.indexOf(AudioSourceId.YouTubeMusic)
+    if (qIdx < 0 || yIdx < 0 || qIdx < yIdx) return order
+    val updated = order.toMutableList()
+    updated.removeAt(qIdx)
+    updated.add(yIdx, AudioSourceId.Qobuz)
+    return updated
+}
+
 internal data class AudioSourceSettings(
     val order: List<AudioSourceId> = listOf(
         AudioSourceId.Downloads,
         AudioSourceId.LocalFiles,
-        AudioSourceId.YouTubeMusic,
         AudioSourceId.Qobuz,
+        AudioSourceId.YouTubeMusic,
         AudioSourceId.MuzoData
     ),
     val enabled: Set<AudioSourceId> = setOf(
@@ -63,7 +73,7 @@ internal class AudioSourceSettingsStore(context: Context, prefsName: String = "a
 
     fun setOrder(order: List<AudioSourceId>) {
         val existing = _settings.value
-        val merged = order.distinct() + existing.order.filterNot { it in order }
+        val merged = ensureQobuzBeforeYouTube(order.distinct() + existing.order.filterNot { it in order })
         if (merged == existing.order) return
         update { it.copy(order = merged) }
     }
@@ -95,8 +105,12 @@ internal class AudioSourceSettingsStore(context: Context, prefsName: String = "a
         val storedOrder = prefs.getString("order", null)?.split(',')
             ?.mapNotNull(AudioSourceId::fromKey)
             .orEmpty()
-        val order = (storedOrder + defaults.order).distinct()
+        val rawOrder = (storedOrder + defaults.order).distinct()
             .ifEmpty { defaults.order }
+        val order = ensureQobuzBeforeYouTube(rawOrder)
+        if (storedOrder.isNotEmpty() && order != rawOrder) {
+            prefs.edit().putString("order", order.joinToString(",") { it.key }).apply()
+        }
         val storedEnabled = prefs.getStringSet("enabled", null)
             ?.mapNotNull(AudioSourceId::fromKey)
             ?.toSet()

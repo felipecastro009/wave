@@ -40,4 +40,18 @@ class NavigationRoutingTest {
         assertEquals("settings", tabScopedDestination("settings", selectedTab = 2))
         assertEquals("listening-insights", tabScopedDestination("listening-insights", selectedTab = 2))
     }
+
+    @Test
+    fun typedWaveRouteRoundTripsAndClassifiesPlayerOverlays() {
+        assertEquals(WaveRoute.globalRoutes.size, WaveRoute.globalRoutes.map(WaveRoute::route).toSet().size)
+        WaveRoute.globalRoutes.forEach { target ->
+            assertEquals(target, WaveRoute.parseGlobal(target.route))
+            assertEquals(target.route, WaveRoute.tabScopedDestination(target.route, selectedTab = 1))
+        }
+        assertEquals(true, WaveRoute.isPlayerOverlay("queue"))
+        assertEquals(true, WaveRoute.isPlayerOverlay("lyrics"))
+        assertEquals(false, WaveRoute.isPlayerOverlay("settings"))
+        assertEquals(false, WaveRoute.isPlayerOverlay("record/123"))
+        assertEquals(null, WaveRoute.parseGlobal("unknown-route"))
+    }
 }

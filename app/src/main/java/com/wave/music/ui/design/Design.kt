@@ -1060,7 +1060,7 @@ internal fun MusicActionGroup(
         if (primaryIcon == StrokeIcons.Pause) R.string.pause else R.string.play
     )
     // Narrow screens give the icon group a larger share (still fixed) so four icons keep fitting.
-    val narrow = LocalConfiguration.current.screenWidthDp < 360
+    val narrow = isNarrowPhoneWidth(windowWidthDp())
     // Action Bar Pill: tonal dock, primary pill with a fixed width share (label changes never resize it)
     // and the secondary stroke icons evenly distributed over the remaining width.
     Row(

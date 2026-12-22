@@ -306,15 +306,8 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** Destinations that live inside the selected tab's catalog navigation graph. */
-private val TAB_SCOPED_FAMILIES = setOf(
-    "record", "artist", "popular", "mb-record", "mb-artist", "local-playlist",
-    "ytm-playlist", "ytm-album", "ytm-artist", "podcasts", "ytm-podcast", "podcast-episode",
-    "track-detail", "personal-mix", "station", "genre"
-)
-
 internal fun tabScopedDestination(destination: String, selectedTab: Int): String =
-    if (destination.substringBefore('/') in TAB_SCOPED_FAMILIES) "catalog/$selectedTab/$destination" else destination
+    WaveRoute.tabScopedDestination(destination, selectedTab)
 
 private val tabs = listOf(R.string.nav_home, R.string.nav_search, R.string.nav_library)
 private val tabIconsOutlined = listOf(Icons.Outlined.Home, Icons.Outlined.Search, Icons.Outlined.LibraryMusic)
@@ -353,7 +346,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
     var collapsePlayer: () -> Unit = {}
     val open: (String) -> Unit = { destination ->
         val family = destination.substringBefore('/')
-        if (family !in listOf("queue", "lyrics")) collapsePlayer()
+        if (!WaveRoute.isPlayerOverlay(destination)) collapsePlayer()
         if (family == "tab") selectTab(destination.substringAfter('/').toInt())
         else {
             val target = tabScopedDestination(destination, selected ?: 0)
@@ -1290,7 +1283,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                 }
                             }
                             }
-                            composable("settings") {
+                            composable(WaveRoute.Settings.route) {
                                 val session = model.ytmSession
                                 val market by model.market.collectAsStateWithLifecycle()
                                 val themeMode by model.themeMode.collectAsStateWithLifecycle()
@@ -1328,7 +1321,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                     model = model
                                 )
                             }
-                            composable("onboarding") {
+                            composable(WaveRoute.Onboarding.route) {
                                 val themeMode by model.themeMode.collectAsStateWithLifecycle()
                                 val onboardingMarket by model.market.collectAsStateWithLifecycle()
                                 val session = model.ytmSession
@@ -1336,6 +1329,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                 val profile by model.accountProfile.collectAsStateWithLifecycle()
                                 val initialAutoSync by model.syncAutoEnabled.collectAsStateWithLifecycle()
                                 val initialHistory by model.syncHistoryEnabled.collectAsStateWithLifecycle()
+                                val audioSourcesState by model.audioSourceSettings.settings.collectAsStateWithLifecycle()
                                 LaunchedEffect(signedInState) {
                                     model.refreshAccountProfile(signedInState == true)
                                 }
@@ -1353,6 +1347,8 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                     initialAutoSync = initialAutoSync,
                                     initialHistory = initialHistory,
                                     onSaveSyncPreferences = model::setSyncPreferences,
+                                    preferredQuality = audioSourcesState.quality,
+                                    selectPreferredQuality = model::setPlaybackQualityPreference,
                                     onFinish = {
                                         OnboardingPrefs.markCompleted(activity)
                                         if (!nav.popBackStack()) {
@@ -1363,25 +1359,25 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                     }
                                 )
                             }
-                            composable("ytm-login") { model.ytmSession?.let { YouTubeMusicLogin(it, back) } }
-                            composable("listening-insights") { ListeningInsightsScreen(model, openExplore = { open("tab/1") }, back = back) }
-                            composable("local-files") { LocalFilesScreen(model, back) }
-                            composable("download-health") { DownloadHealthScreen(model, back) }
-                            composable("lyric-phrase-search") { LyricPhraseSearchScreen(model, playback, saved, open, back) }
-                            composable("smart-radio") { SmartRadioScreen(model, playback, back) }
-                            composable("audio-sources") { AudioSourcesScreen(
+                            composable(WaveRoute.YtmLogin.route) { model.ytmSession?.let { YouTubeMusicLogin(it, back) } }
+                            composable(WaveRoute.ListeningInsights.route) { ListeningInsightsScreen(model, openExplore = { open("tab/1") }, back = back) }
+                            composable(WaveRoute.LocalFiles.route) { LocalFilesScreen(model, back) }
+                            composable(WaveRoute.DownloadHealth.route) { DownloadHealthScreen(model, back) }
+                            composable(WaveRoute.LyricPhraseSearch.route) { LyricPhraseSearchScreen(model, playback, saved, open, back) }
+                            composable(WaveRoute.SmartRadio.route) { SmartRadioScreen(model, playback, back) }
+                            composable(WaveRoute.AudioSources.route) { AudioSourcesScreen(
                                 model = model,
-                                back = backTo("settings"),
-                                openLocalFiles = { open("local-files") },
-                                openYouTubeMusicSource = { open("youtube-music-source") },
-                                openMuzoData = { open("muzo-data") }
+                                back = backTo(WaveRoute.Settings.route),
+                                openLocalFiles = { open(WaveRoute.LocalFiles.route) },
+                                openYouTubeMusicSource = { open(WaveRoute.YouTubeMusicSource.route) },
+                                openMuzoData = { open(WaveRoute.MuzoData.route) }
                             ) }
-                            composable("youtube-music-source") { YouTubeMusicSourceScreen(model, backTo("audio-sources")) }
-                            composable("muzo-data") { MuzoDataScreen(model, backTo("audio-sources")) }
-                            composable("sound-transitions") { SoundTransitionsScreen(model, backTo("settings")) }
-                            composable("scrobbling") { ScrobblingScreen(model, back) }
-                            composable("queue") { if (mediaLoaded) QueueScreen(model, playback, back) }
-                            composable("lyrics") {
+                            composable(WaveRoute.YouTubeMusicSource.route) { YouTubeMusicSourceScreen(model, backTo(WaveRoute.AudioSources.route)) }
+                            composable(WaveRoute.MuzoData.route) { MuzoDataScreen(model, backTo(WaveRoute.AudioSources.route)) }
+                            composable(WaveRoute.SoundTransitions.route) { SoundTransitionsScreen(model, backTo(WaveRoute.Settings.route)) }
+                            composable(WaveRoute.Scrobbling.route) { ScrobblingScreen(model, back) }
+                            composable(WaveRoute.Queue.route) { if (mediaLoaded) QueueScreen(model, playback, back) }
+                            composable(WaveRoute.Lyrics.route) {
                                 if (mediaLoaded) LyricsScreen(model, playback, { if (!nav.popBackStack()) open("tab/0") }, frame,
                                     when (fixture) {
                                         "lyrics-plain" -> LyricsPresentation.Plain
@@ -1389,7 +1385,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                         else -> null
                                     })
                             }
-                            composable("fixture") {
+                            composable(WaveRoute.Fixture.route) {
                                 DataReadinessScreen(fixture.orEmpty(), model, playback, { open("tab/0") })
                             }
                         }

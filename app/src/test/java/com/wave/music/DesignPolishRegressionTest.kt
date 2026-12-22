@@ -113,7 +113,7 @@ class DesignPolishRegressionTest {
 
     @Test fun crossScreenTargetsAndOnboardingProgressAreStable() {
         val design = MainSource.read("Design.kt")
-        val browse = MainSource.read("Browse.kt")
+        val search = MainSource.read("SearchScreen.kt")
         val detail = MainSource.read("EditorialDetail.kt")
         val onboarding = MainSource.read("Onboarding.kt")
         val chipStart = design.indexOf("internal fun WaveChip(")
@@ -123,9 +123,9 @@ class DesignPolishRegressionTest {
             detail.indexOf("val action = if (onSubtitle == null)"), detail.indexOf("val action = if (onSubtitle == null)") + 260
         ))
         // Search clear action and genre chips no longer use the old 44dp minimum.
-        val searchStart = browse.indexOf("internal fun Search(")
+        val searchStart = search.indexOf("internal fun Search(")
         assertTrue(searchStart >= 0)
-        assertTrue("heightIn(min = 44.dp)" !in browse.substring(searchStart))
+        assertTrue("heightIn(min = 44.dp)" !in search.substring(searchStart))
         assertTrue("val totalSteps = 3" in onboarding)
         assertTrue("step < maxStep" in onboarding)
         assertTrue("hasSyncStep" in onboarding)

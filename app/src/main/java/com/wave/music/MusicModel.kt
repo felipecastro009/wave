@@ -36,7 +36,7 @@ enum class HomeModule(val key: String) {
 
     companion object {
         val defaultOrder: List<HomeModule> = listOf(
-            QuickGrid, EditorialHero, Stations, Releases, Discovery, MusicVideos, DailyDiscover, Community
+            EditorialHero, QuickGrid, Stations, Releases, Discovery, MusicVideos, DailyDiscover, Community
         )
         fun fromKey(key: String): HomeModule? = entries.firstOrNull { it.key == key }
     }
@@ -180,26 +180,12 @@ class MusicModel @JvmOverloads constructor(
     val marketChosen: Boolean get() = homePreferences.contains("market")
     private val _rhythms = MutableStateFlow(homePreferences.getStringSet("rhythms", emptySet()).orEmpty().toSet())
     val rhythms = _rhythms.asStateFlow()
-    private val _themeMode = MutableStateFlow(
-        runCatching { ThemeMode.valueOf(homePreferences.getString("theme_mode", ThemeMode.Dark.name).orEmpty()) }
-            .getOrDefault(ThemeMode.Dark)
-    )
-    val themeMode = _themeMode.asStateFlow()
+    private val appearanceState = AppearanceSettingsState(homePreferences)
+    val themeMode = appearanceState.themeMode
+    fun setThemeMode(mode: ThemeMode) = appearanceState.setThemeMode(mode)
 
-    fun setThemeMode(mode: ThemeMode) {
-        if (mode == _themeMode.value) return
-        homePreferences.edit().putString("theme_mode", mode.name).apply()
-        _themeMode.value = mode
-    }
-
-    private val _dynamicColorsEnabled = MutableStateFlow(homePreferences.getBoolean("dynamic_colors", true))
-    val dynamicColorsEnabled = _dynamicColorsEnabled.asStateFlow()
-
-    fun setDynamicColorsEnabled(enabled: Boolean) {
-        if (enabled == _dynamicColorsEnabled.value) return
-        homePreferences.edit().putBoolean("dynamic_colors", enabled).apply()
-        _dynamicColorsEnabled.value = enabled
-    }
+    val dynamicColorsEnabled = appearanceState.dynamicColorsEnabled
+    fun setDynamicColorsEnabled(enabled: Boolean) = appearanceState.setDynamicColorsEnabled(enabled)
 
     private val _audioQuality get() = playbackResolver.audioQuality
     val audioQuality get() = playbackResolver.audioQuality
@@ -209,49 +195,23 @@ class MusicModel @JvmOverloads constructor(
         audioResolutionChanged()
     }
 
-    private val _skipSilence = MutableStateFlow(homePreferences.getBoolean("skip_silence", false))
-    val skipSilence = _skipSilence.asStateFlow()
-
-    fun setSkipSilence(enabled: Boolean) {
-        if (enabled == _skipSilence.value) return
-        homePreferences.edit().putBoolean("skip_silence", enabled).apply()
-        _skipSilence.value = enabled
-        transport?.setSkipSilence(enabled)
-    }
-
-    private val _equalizerPreset = MutableStateFlow(
-        runCatching { EqualizerPreset.valueOf(homePreferences.getString("eq_preset", EqualizerPreset.Off.name).orEmpty()) }
-            .getOrDefault(EqualizerPreset.Off)
+    private val soundState = SoundSettingsState(
+        preferences = homePreferences,
+        onSkipSilenceChanged = { enabled -> transport?.setSkipSilence(enabled) },
+        onAudioEffectsChanged = { preset, normalize -> transport?.setAudioEffects(preset, normalize) },
+        onCrossfadeChanged = { clamped -> (engine as? TransportPlaybackEngine)?.crossfadeSeconds = clamped }
     )
-    val equalizerPreset = _equalizerPreset.asStateFlow()
+    val skipSilence = soundState.skipSilence
+    fun setSkipSilence(enabled: Boolean) = soundState.setSkipSilence(enabled)
 
-    fun setEqualizerPreset(preset: EqualizerPreset) {
-        if (preset == _equalizerPreset.value) return
-        homePreferences.edit().putString("eq_preset", preset.name).apply()
-        _equalizerPreset.value = preset
-        transport?.setAudioEffects(preset, _normalizeLoudness.value)
-    }
+    val equalizerPreset = soundState.equalizerPreset
+    fun setEqualizerPreset(preset: EqualizerPreset) = soundState.setEqualizerPreset(preset)
 
-    private val _normalizeLoudness = MutableStateFlow(homePreferences.getBoolean("normalize_loudness", false))
-    val normalizeLoudness = _normalizeLoudness.asStateFlow()
+    val normalizeLoudness = soundState.normalizeLoudness
+    fun setNormalizeLoudness(enabled: Boolean) = soundState.setNormalizeLoudness(enabled)
 
-    fun setNormalizeLoudness(enabled: Boolean) {
-        if (enabled == _normalizeLoudness.value) return
-        homePreferences.edit().putBoolean("normalize_loudness", enabled).apply()
-        _normalizeLoudness.value = enabled
-        transport?.setAudioEffects(_equalizerPreset.value, enabled)
-    }
-
-    private val _crossfadeSeconds = MutableStateFlow(homePreferences.getInt("crossfade_seconds", 0).coerceIn(0, 12))
-    val crossfadeSeconds = _crossfadeSeconds.asStateFlow()
-
-    fun setCrossfadeSeconds(seconds: Int) {
-        val clamped = seconds.coerceIn(0, 12)
-        if (clamped == _crossfadeSeconds.value) return
-        homePreferences.edit().putInt("crossfade_seconds", clamped).apply()
-        _crossfadeSeconds.value = clamped
-        (engine as? TransportPlaybackEngine)?.crossfadeSeconds = clamped
-    }
+    val crossfadeSeconds = soundState.crossfadeSeconds
+    fun setCrossfadeSeconds(seconds: Int) = soundState.setCrossfadeSeconds(seconds)
 
     private val _offlineOnlyMode get() = playbackResolver.offlineOnlyMode
     val offlineOnlyMode get() = playbackResolver.offlineOnlyMode
@@ -267,51 +227,12 @@ class MusicModel @JvmOverloads constructor(
     private val _currentAudioInfo = MutableStateFlow<AudioStreamInfo?>(null)
     internal val currentAudioInfo = _currentAudioInfo.asStateFlow()
 
-    private val _homeModuleOrder = MutableStateFlow(
-        homePreferences.getString("home_module_order", null)
-            ?.split(",")
-            ?.mapNotNull(HomeModule::fromKey)
-            ?.let { saved -> (saved + HomeModule.defaultOrder).distinct() }
-            ?: HomeModule.defaultOrder
-    )
-    val homeModuleOrder = _homeModuleOrder.asStateFlow()
-
-    private val _hiddenHomeModules = MutableStateFlow(
-        homePreferences.getStringSet("home_hidden_modules", emptySet())
-            .orEmpty()
-            .mapNotNull(HomeModule::fromKey)
-            .toSet()
-    )
-    val hiddenHomeModules = _hiddenHomeModules.asStateFlow()
-
-    fun moveHomeModule(module: HomeModule, delta: Int) {
-        val list = _homeModuleOrder.value.toMutableList()
-        val idx = list.indexOf(module)
-        if (idx < 0) return
-        val target = (idx + delta).coerceIn(0, list.lastIndex)
-        if (target == idx) return
-        list.removeAt(idx)
-        list.add(target, module)
-        _homeModuleOrder.value = list
-        homePreferences.edit().putString("home_module_order", list.joinToString(",") { it.key }).apply()
-    }
-
-    fun toggleHomeModule(module: HomeModule) {
-        val current = _hiddenHomeModules.value
-        val next = if (module in current) current - module else current + module
-        if (next.size >= HomeModule.entries.size) return // Keep at least one module visible
-        _hiddenHomeModules.value = next
-        homePreferences.edit().putStringSet("home_hidden_modules", next.mapTo(mutableSetOf()) { it.key }).apply()
-    }
-
-    fun resetHomeLayout() {
-        _homeModuleOrder.value = HomeModule.defaultOrder
-        _hiddenHomeModules.value = emptySet()
-        homePreferences.edit()
-            .remove("home_module_order")
-            .remove("home_hidden_modules")
-            .apply()
-    }
+    private val homeLayoutState = HomeLayoutState(homePreferences)
+    val homeModuleOrder = homeLayoutState.order
+    val hiddenHomeModules = homeLayoutState.hidden
+    fun moveHomeModule(module: HomeModule, delta: Int) = homeLayoutState.move(module, delta)
+    fun toggleHomeModule(module: HomeModule) = homeLayoutState.toggle(module)
+    fun resetHomeLayout() = homeLayoutState.reset()
 
     fun clearCaches() {
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
@@ -414,100 +335,41 @@ class MusicModel @JvmOverloads constructor(
         }
     }
 
-    private val scrobbleStore = if (simulatedFixture) null else ScrobbleSecretsStore(application.noBackupFilesDir)
-    @Volatile private var scrobbleSecrets: ScrobbleSecrets? = null
-    private val _listenBrainzConfigured = MutableStateFlow(false)
-    val listenBrainzConfigured = _listenBrainzConfigured.asStateFlow()
-    private val _lastFmConfigured = MutableStateFlow(false)
-    val lastFmConfigured = _lastFmConfigured.asStateFlow()
-    private val _listenBrainzEnabled = MutableStateFlow(homePreferences.getBoolean("listenbrainz_enabled", false))
-    val listenBrainzEnabled = _listenBrainzEnabled.asStateFlow()
-    private val _lastFmEnabled = MutableStateFlow(homePreferences.getBoolean("lastfm_enabled", false))
-    val lastFmEnabled = _lastFmEnabled.asStateFlow()
+    private val scrobbleState = ScrobbleState(
+        preferences = homePreferences,
+        store = if (simulatedFixture) null else ScrobbleSecretsStore(application.noBackupFilesDir)
+    )
+    val listenBrainzConfigured = scrobbleState.listenBrainzConfigured
+    val lastFmConfigured = scrobbleState.lastFmConfigured
+    val listenBrainzEnabled = scrobbleState.listenBrainzEnabled
+    val lastFmEnabled = scrobbleState.lastFmEnabled
 
     init {
-        if (scrobbleStore != null) {
+        if (!simulatedFixture) {
             viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                val loaded = scrobbleStore.read()
-                scrobbleSecrets = loaded
-                applyScrobbleStatus(loaded)
+                scrobbleState.loadSecrets()
             }
         }
     }
 
-    private fun applyScrobbleStatus(secrets: ScrobbleSecrets?) {
-        _listenBrainzConfigured.value = secrets?.hasListenBrainz == true
-        _lastFmConfigured.value = secrets?.hasLastFm == true
-    }
-
-    fun setListenBrainzEnabled(enabled: Boolean) {
-        if (enabled == _listenBrainzEnabled.value) return
-        homePreferences.edit().putBoolean("listenbrainz_enabled", enabled).apply()
-        _listenBrainzEnabled.value = enabled
-    }
-
-    fun setLastFmEnabled(enabled: Boolean) {
-        if (enabled == _lastFmEnabled.value) return
-        homePreferences.edit().putBoolean("lastfm_enabled", enabled).apply()
-        _lastFmEnabled.value = enabled
-    }
-
-    fun saveListenBrainzToken(token: String): Boolean {
-        val updated = (scrobbleSecrets ?: ScrobbleSecrets()).copy(listenBrainzToken = token)
-        val ok = scrobbleStore?.write(updated) == true
-        if (ok) {
-            scrobbleSecrets = updated
-            applyScrobbleStatus(updated)
-        }
-        return ok
-    }
-
-    fun clearListenBrainzToken() {
-        val current = scrobbleSecrets ?: return
-        val updated = current.copy(listenBrainzToken = "")
-        val ok = scrobbleStore?.write(updated) == true
-        if (ok) {
-            scrobbleSecrets = updated
-            applyScrobbleStatus(updated)
-            setListenBrainzEnabled(false)
-        }
-    }
-
-    fun saveLastFmCredentials(apiKey: String, sharedSecret: String, sessionKey: String): Boolean {
-        val updated = (scrobbleSecrets ?: ScrobbleSecrets()).copy(
-            lastFmApiKey = apiKey,
-            lastFmSharedSecret = sharedSecret,
-            lastFmSessionKey = sessionKey
-        )
-        val ok = scrobbleStore?.write(updated) == true
-        if (ok) {
-            scrobbleSecrets = updated
-            applyScrobbleStatus(updated)
-        }
-        return ok
-    }
-
-    fun clearLastFmCredentials() {
-        val current = scrobbleSecrets ?: return
-        val updated = current.copy(lastFmApiKey = "", lastFmSharedSecret = "", lastFmSessionKey = "")
-        val ok = scrobbleStore?.write(updated) == true
-        if (ok) {
-            scrobbleSecrets = updated
-            applyScrobbleStatus(updated)
-            setLastFmEnabled(false)
-        }
-    }
+    fun setListenBrainzEnabled(enabled: Boolean) = scrobbleState.setListenBrainzEnabled(enabled)
+    fun setLastFmEnabled(enabled: Boolean) = scrobbleState.setLastFmEnabled(enabled)
+    fun saveListenBrainzToken(token: String): Boolean = scrobbleState.saveListenBrainzToken(token)
+    fun clearListenBrainzToken() = scrobbleState.clearListenBrainzToken()
+    fun saveLastFmCredentials(apiKey: String, sharedSecret: String, sessionKey: String): Boolean =
+        scrobbleState.saveLastFmCredentials(apiKey, sharedSecret, sessionKey)
+    fun clearLastFmCredentials() = scrobbleState.clearLastFmCredentials()
 
     private fun scrobbleCompleted(track: Track, startedAtMs: Long) {
-        val secrets = scrobbleSecrets ?: return
+        val secrets = scrobbleState.currentSecrets() ?: return
         val startedAtEpochSec = startedAtMs / 1_000L
-        if (_listenBrainzEnabled.value && secrets.hasListenBrainz) {
+        if (listenBrainzEnabled.value && secrets.hasListenBrainz) {
             val token = secrets.listenBrainzToken
             viewModelScope.launch {
                 runCatching { ListenBrainzClient.submitListen(token, track, startedAtEpochSec) }
             }
         }
-        if (_lastFmEnabled.value && secrets.hasLastFm) {
+        if (lastFmEnabled.value && secrets.hasLastFm) {
             val apiKey = secrets.lastFmApiKey
             val sharedSecret = secrets.lastFmSharedSecret
             val sessionKey = secrets.lastFmSessionKey
@@ -953,10 +815,10 @@ class MusicModel @JvmOverloads constructor(
         if (runtime != null) {
             runtime.attach(runtimeUiHooks)
             runtime.applySettings(
-                skipSilence = _skipSilence.value,
-                equalizerPreset = _equalizerPreset.value,
-                normalizeLoudness = _normalizeLoudness.value,
-                crossfadeSeconds = _crossfadeSeconds.value,
+                skipSilence = skipSilence.value,
+                equalizerPreset = equalizerPreset.value,
+                normalizeLoudness = normalizeLoudness.value,
+                crossfadeSeconds = crossfadeSeconds.value,
             )
         }
         viewModelScope.launch {

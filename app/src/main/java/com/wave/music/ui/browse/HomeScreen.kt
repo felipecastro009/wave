@@ -1465,7 +1465,7 @@ private fun QuickGridHero(
     val interaction = remember { MutableInteractionSource() }
     val tone = tones(track.record, Neutral)
     val fontScale = LocalDensity.current.fontScale
-    val compact = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp <= 360
+    val compact = isCompactPhoneWidth(windowWidthDp())
     val coverSize = minOf(if (compact) QuickGridCompactHeroArtSize else QuickGridHeroArtSize, SpacingTokens.x48)
     val shape = RoundedCornerShape(SpacingTokens.x20)
     Box(
