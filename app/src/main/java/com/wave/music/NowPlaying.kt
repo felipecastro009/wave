@@ -384,6 +384,19 @@ internal fun MiniPlayer(
     }
 }
 
+/** Largest square the expanded player gives the artwork. */
+internal val PlayerCoverMaxSide = 390.dp
+
+/** Height the artwork keeps when the player is too short and has to scroll instead. */
+internal val PlayerCoverMinHeight = 120.dp
+
+/** Below this viewport height the player scrolls rather than squeezing the artwork further. */
+internal val PlayerScrollFallbackHeight = 520.dp
+
+/** Square side the artwork may use inside its slot: never wider than the column, never taller than the slot. */
+internal fun playerCoverSide(slotWidth: Dp, slotHeight: Dp): Dp =
+    minOf(slotWidth - SpacingTokens.x40, slotHeight, PlayerCoverMaxSide).coerceAtLeast(0.dp)
+
 @Composable
 internal fun Player(
     model: MusicModel, playback: Playback, saved: Set<String>,
@@ -483,14 +496,14 @@ internal fun Player(
             .then(if (hideSemantics) Modifier.clearAndSetSemantics { hideFromAccessibility() } else Modifier)
     ) {
         val viewportHeight = maxHeight
-        val coverSize = (maxWidth - SpacingTokens.x40)
-            .coerceAtMost((viewportHeight * 0.43f).coerceAtMost(390.dp))
-            .coerceAtLeast(200.dp)
+        // Very short viewports (split screen, oversized display size) scroll instead of losing the footer.
+        val scrollable = viewportHeight < PlayerScrollFallbackHeight
         val coverShape = RoundedCornerShape(SpacingTokens.x24)
 
         // Foreground layout: top bar cleanly above the centered square cover, then controls below.
         Column(
             Modifier.fillMaxSize()
+                .then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier)
                 .graphicsLayer {
                     scaleX = queueDepthScale
                     scaleY = queueDepthScale
@@ -558,12 +571,20 @@ internal fun Player(
                 }
             }
 
-            Spacer(Modifier.weight(1f))
-
+            // The artwork takes the height the metadata, controls and footer leave behind, so the
+            // Lyrics/Queue/Sound row can never be pushed off-screen by a tall cover.
+            BoxWithConstraints(
+                modifier = if (scrollable) {
+                    Modifier.fillMaxWidth().height(PlayerCoverMinHeight).padding(vertical = SpacingTokens.x8)
+                } else {
+                    Modifier.fillMaxWidth().weight(1f)
+                },
+                contentAlignment = Alignment.Center
+            ) {
+            val coverSide = playerCoverSide(maxWidth, maxHeight)
             // Clean square cover card positioned between the top bar and metadata stack.
             Box(
-                Modifier.size(coverSize)
-                    .align(Alignment.CenterHorizontally)
+                Modifier.size(coverSide)
                     .shadow(SpacingTokens.x12, coverShape, clip = false)
                     .clip(coverShape)
                     .pointerInput(Unit) {
@@ -704,8 +725,7 @@ internal fun Player(
                     }
                 }
             }
-
-            Spacer(Modifier.weight(1f))
+            }
 
             Column(
                 Modifier.fillMaxWidth()

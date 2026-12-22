@@ -20,4 +20,34 @@ class PlayerLayoutTest {
         assertEquals(14f, gaps.coverTitle.value, .01f)
         assertEquals(0f, gaps.top.value, .01f)
     }
+
+    @Test
+    fun coverIsCappedWhenThereIsRoomToSpare() {
+        assertEquals(PlayerCoverMaxSide, playerCoverSide(slotWidth = 430.dp, slotHeight = 700.dp))
+    }
+
+    @Test
+    fun coverYieldsToAShortSlotInsteadOfOverflowing() {
+        // The case that used to push Lyrics/Queue/Sound off-screen.
+        assertEquals(240.dp, playerCoverSide(slotWidth = 430.dp, slotHeight = 240.dp))
+        assertEquals(PlayerCoverMinHeight, playerCoverSide(slotWidth = 430.dp, slotHeight = 120.dp))
+    }
+
+    @Test
+    fun coverKeepsTheHorizontalGutterOnNarrowScreens() {
+        assertEquals(320.dp, playerCoverSide(slotWidth = 360.dp, slotHeight = 700.dp))
+    }
+
+    @Test
+    fun coverNeverBecomesNegativeOnATinyWindow() {
+        assertEquals(0.dp, playerCoverSide(slotWidth = 20.dp, slotHeight = 100.dp))
+    }
+
+    @Test
+    fun scrollFallbackOnlyKicksInBelowItsThreshold() {
+        assertTrue(PlayerScrollFallbackHeight > PlayerCoverMinHeight * 4)
+        assertEquals(520.dp, PlayerScrollFallbackHeight)
+        assertEquals(120.dp, PlayerCoverMinHeight)
+        assertEquals(390.dp, PlayerCoverMaxSide)
+    }
 }
