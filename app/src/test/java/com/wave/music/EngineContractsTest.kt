@@ -54,7 +54,7 @@ class EngineContractsTest {
     }
 
     @Test fun simulatedPlaybackLabelUsesTranslatedResource() {
-        val source = File("src/main/java/com/wave/music/NowPlaying.kt").readText()
+        val source = MainSource.read("NowPlaying.kt")
         assertTrue(source.contains("stringResource(R.string.simulation)"))
         assertFalse(source.contains("\"Reprodução simulada · sem áudio\""))
         val locales = File("src/main/res").listFiles { file -> file.name.startsWith("values") }.orEmpty()

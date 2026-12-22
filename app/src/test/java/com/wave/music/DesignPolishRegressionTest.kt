@@ -7,7 +7,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DesignPolishRegressionTest {
-    private val base = File("src/main/java/com/wave/music")
 
     @Test fun newVisualCopyExistsInBaseBrazilianAndEuropeanPortuguese() {
         val keys = listOf(
@@ -29,9 +28,9 @@ class DesignPolishRegressionTest {
     }
 
     @Test fun settingsUsesAgreedOrderWithoutNumbersAndKeepsLocalBackup() {
-        val app = File(base, "AppLanguages.kt").readText()
-        val sync = File(base, "SyncScreens.kt").readText()
-        val cards = File(base, "SettingsCards.kt").readText()
+        val app = MainSource.read("AppLanguages.kt")
+        val sync = MainSource.read("SyncScreens.kt")
+        val cards = MainSource.read("SettingsCards.kt")
         assertTrue("R.string.settings_account" in app)
         assertTrue("R.string.settings_privacy" in app)
         assertTrue("R.string.settings_sync_backup" in app)
@@ -54,8 +53,8 @@ class DesignPolishRegressionTest {
     }
 
     @Test fun podcastHierarchyIsOrderedAndResponsive() {
-        val podcasts = File(base, "Podcasts.kt").readText()
-        val editorial = File(base, "PodcastEditorial.kt").readText()
+        val podcasts = MainSource.read("Podcasts.kt")
+        val editorial = MainSource.read("PodcastEditorial.kt")
         val pLead = podcasts.indexOf("item(\"podcasts-editorial-lead\")")
         val pDiscover = podcasts.indexOf("item(\"podcasts-featured-title\")")
         val pContinue = podcasts.indexOf("item(\"podcasts-continue-title\")")
@@ -81,8 +80,8 @@ class DesignPolishRegressionTest {
     }
 
     @Test fun libraryHeaderDownloadsAndStackingFollowTheBrief() {
-        val library = File(base, "LibraryEditorial.kt").readText()
-        val browse = File(base, "Browse.kt").readText()
+        val library = MainSource.read("LibraryEditorial.kt")
+        val browse = MainSource.read("Browse.kt")
         assertTrue("LibraryAddPill" in library && "R.string.library_new" in library)
         assertTrue("R.string.create_or_import_playlist" in library)
         assertTrue("onClick = onAdd" in library)
@@ -95,8 +94,8 @@ class DesignPolishRegressionTest {
     }
 
     @Test fun decorativeNumbersAreGoneFromHomeAndSettingsScreens() {
-        val app = File(base, "AppLanguages.kt").readText()
-        val browse = File(base, "Browse.kt").readText()
+        val app = MainSource.read("AppLanguages.kt")
+        val browse = MainSource.read("Browse.kt")
         assertFalse("no index counter in settings", "sectionIndex" in app)
         assertFalse("no numbered home section helper", "nextSectionIndex" in browse)
         assertFalse("no numbered home title parameter", "indexTag" in browse)
@@ -113,10 +112,10 @@ class DesignPolishRegressionTest {
     }
 
     @Test fun crossScreenTargetsAndOnboardingProgressAreStable() {
-        val design = File(base, "Design.kt").readText()
-        val browse = File(base, "Browse.kt").readText()
-        val detail = File(base, "EditorialDetail.kt").readText()
-        val onboarding = File(base, "Onboarding.kt").readText()
+        val design = MainSource.read("Design.kt")
+        val browse = MainSource.read("Browse.kt")
+        val detail = MainSource.read("EditorialDetail.kt")
+        val onboarding = MainSource.read("Onboarding.kt")
         val chipStart = design.indexOf("internal fun WaveChip(")
         assertTrue(chipStart >= 0)
         assertTrue("heightIn(min = 48.dp)" in design.substring(chipStart, chipStart + 900))

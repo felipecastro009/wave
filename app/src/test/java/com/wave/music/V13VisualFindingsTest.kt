@@ -50,7 +50,7 @@ class V13VisualFindingsTest {
                 assertTrue("$key ausente em ${file.parentFile.name}", "name=\"$key\"" in xml)
             }
         }
-        val player = File("src/main/java/com/wave/music/NowPlaying.kt").readText()
+        val player = MainSource.read("NowPlaying.kt")
         assertFalse("Letra fictícia · reprodução simulada" in player)
         assertTrue("onClickLabel = stringResource(R.string.seek_to_verse), role = Role.Button" in player)
     }

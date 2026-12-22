@@ -38,7 +38,7 @@ class MotionPerformanceTest {
     }
 
     @Test fun hotKeyframeEvaluatorDoesNotAllocateCoefficientArrays() {
-        val source = File("src/main/java/com/wave/music/MiniCollapse.kt").readText()
+        val source = MainSource.read("MiniCollapse.kt")
         val body = source.substring(
             source.indexOf("internal fun keyframeValue("),
             source.indexOf("private fun keyframeSlope(")
@@ -50,7 +50,7 @@ class MotionPerformanceTest {
     }
 
     @Test fun hiddenMiniIsNotMeasuredAfterTheContentFade() {
-        val source = File("src/main/java/com/wave/music/MiniMorph.kt").readText()
+        val source = MainSource.read("MiniMorph.kt")
         assertTrue(source.contains("if (frame.miniAlpha > 0f) {"))
         val measureStart = source.indexOf("val miniPlaceable = if (frame.miniAlpha > 0f)")
         val measureEnd = source.indexOf("} else {", measureStart)

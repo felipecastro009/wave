@@ -87,7 +87,7 @@ class SplashTimelineTest {
     }
 
     @Test fun splashCarriesNoWordmarkAndUsesTheSharedGeometry() {
-        val overlay = File("src/main/java/com/wave/music/WaveSplashOverlay.kt").readText()
+        val overlay = MainSource.read("WaveSplashOverlay.kt")
         assertFalse(overlay.contains("Text("))
         assertFalse(overlay.contains("stringResource"))
         assertTrue(overlay.contains("WaveStartRenderer"))

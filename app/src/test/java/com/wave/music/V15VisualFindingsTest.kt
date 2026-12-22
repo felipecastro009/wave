@@ -9,7 +9,7 @@ import org.junit.Test
 import java.io.File
 
 class V15VisualFindingsTest {
-    private val browse = File("src/main/java/com/wave/music/Browse.kt").readText()
+    private val browse = MainSource.read("Browse.kt")
 
     /** V14-07-F06: a capa do Álbum mantém os quatro cantos e o título não encosta nela. */
     @Test
@@ -24,7 +24,7 @@ class V15VisualFindingsTest {
     /** V9-04-F08: toda chamada de SearchTrackItem com faixa ativa usa a paleta da faixa sobre fundo discreto. */
     @Test
     fun activeSearchTrackUsesTrackPalette() {
-        val sources = listOf("Browse.kt", "DataReadiness.kt").map { File("src/main/java/com/wave/music/$it").readText() }
+        val sources = listOf("Browse.kt", "DataReadiness.kt").map { MainSource.read(it) }
         sources.forEach { source ->
             Regex("SearchTrackItem\\(([^,]+), ([^,]+),").findAll(source).forEach { call ->
                 val active = call.groupValues[2].trim()
@@ -52,7 +52,7 @@ class V15VisualFindingsTest {
     /** V9-07-F03: versos clicáveis anunciam papel de botão e rótulo de ação vindo de string resource. */
     @Test
     fun lyricVersesExposeButtonRoleAndLabel() {
-        val player = File("src/main/java/com/wave/music/NowPlaying.kt").readText()
+        val player = MainSource.read("NowPlaying.kt")
         assertTrue("onClickLabel = stringResource(R.string.seek_to_verse), role = Role.Button" in player)
         assertTrue("name=\"seek_to_verse\"" in File("src/main/res/values/strings.xml").readText())
     }

@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OnboardingOrderTest {
-    private val source = File("src/main/java/com/wave/music/Onboarding.kt").readText()
+    private val source = MainSource.read("Onboarding.kt")
 
     @Test fun setupCardsAreThemeRegionThenLanguage() {
         val theme = source.indexOf("// Theme selector (live preview!)")

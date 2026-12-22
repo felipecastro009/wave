@@ -6,7 +6,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PlayerCoverStyleRemovalTest {
-    private val sourceDir = File("src/main/java/com/wave/music")
     private val blockers = listOf(
         "PlayerCoverStyle",
         "playerCoverStyle",
@@ -19,7 +18,7 @@ class PlayerCoverStyleRemovalTest {
     )
 
     @Test fun noSourceOrResourceReferencesRemain() {
-        val files = sourceDir.listFiles { file -> file.extension == "kt" }.orEmpty().toList() +
+        val files = MainSource.files().toList() +
             File("src/main/res").listFiles { file -> file.name.startsWith("values") }.orEmpty()
                 .map { File(it, "strings.xml") }
                 .filter { it.isFile }
@@ -45,7 +44,7 @@ class PlayerCoverStyleRemovalTest {
     }
 
     @Test fun appearanceCardKeepsOnlyThemeAndPlaybackStillFollows() {
-        val settings = File(sourceDir, "AppLanguages.kt").readText()
+        val settings = MainSource.read("AppLanguages.kt")
         val appearance = settings.substringAfter("item(\"appearance-card\")")
             .substringBefore("item(\"region-card\")")
         assertTrue(appearance.contains("settings_app_theme"))

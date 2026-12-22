@@ -74,7 +74,7 @@ class FloatingBarLocaleContractTest {
     }
 
     private fun appLanguageTags(): Set<String> {
-        val source = File("src/main/java/com/wave/music/AppLanguages.kt").readText()
+        val source = MainSource.read("AppLanguages.kt")
         val registry = source.substringAfter("internal val languages = linkedMapOf(").substringBefore("\n    )")
         return Regex("""\"([^\"]+)\"\s+to\s+\"""").findAll(registry).map { it.groupValues[1] }.toSet()
     }
