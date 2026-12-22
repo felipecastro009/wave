@@ -574,6 +574,8 @@
     <string name="audio_sources_manage_local">Gérer les fichiers locaux</string>
     <string name="audio_sources_update_index">Mettre à jour l\'index local</string>
     <string name="audio_sources_preferences">Préférences</string>
+    <string name="audio_sources_qobuz_info_label">À propos de l’extension Qobuz</string>
+    <string name="audio_sources_qobuz_info_body">L’audio sans perte provient d’une extension Qobuz gratuite gérée par la communauté et partagée par tous les utilisateurs de Wave, elle peut donc refuser des requêtes aux heures de pointe.\n\nLe cas échéant, Wave bascule immédiatement sur YouTube Music et revient à l’extension dès qu’elle accepte de nouveau les requêtes. Les téléchargements, les fichiers locaux et YouTube Music continuent de fonctionner.</string>
     <string name="audio_sources_lossless_wifi">Sans perte uniquement sur Wi-Fi</string>
     <string name="audio_sources_allow_fallback">Autoriser une source alternative</string>
     <string name="audio_sources_fast_start">Privilégiez un démarrage rapide</string>
@@ -690,10 +692,6 @@
     <string name="muzo_state_disabled">désactivé</string>
     <string name="muzo_state_credits_allowed">autorisé</string>
     <string name="muzo_state_credits_blocked">bloqué</string>
-    <string name="muzo_lossless_consent_title">Autoriser la recherche Lossless payante</string>
-    <string name="muzo_lossless_consent_desc">En mode Lossless, Wave peut interroger Muzo avant YouTube Music, y compris pour les changements de morceau automatiques. Cela peut consommer des crédits même si aucun fichier FLAC n’est trouvé. Autoriser d’abord l’utilisation des crédits.</string>
-    <string name="muzo_lossless_consent_locked">Autoriser d\'abord les dépenses de crédit.</string>
-    <string name="muzo_status_lossless">Recherche sans perte</string>
     <string name="audio_info_reason">Raison</string>
     <string name="audio_reason_no_lossless">Aucune version sans perte n’a été trouvée dans les sources consultées.</string>
     <string name="audio_reason_provider">Une source a échoué ou a renvoyé une erreur d\'accès.</string>

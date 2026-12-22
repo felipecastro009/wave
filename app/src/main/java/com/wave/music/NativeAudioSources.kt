@@ -212,7 +212,7 @@ internal class MuzoDataAudioSource(private val manager: MuzoDataManager) : Audio
 
     override suspend fun resolve(request: AudioSourceRequest): ResolvedAudioSource? {
         if (!manager.isConfigured() || !manager.isConnected() || !manager.isCreditConsentGranted() || !request.allowNetwork) return null
-        if (request.requiresPaidLosslessPromotion && !manager.isLosslessPromotionConsentGranted()) return null
+        if (request.requiresPaidLosslessPromotion && !manager.isCreditConsentGranted()) return null
         if (!request.track.id.startsWith(YTM_PREFIX)) return null
         // Lossless-capable Muzo is a mixed source. Outside Wi-Fi, when lossless is restricted,
         // ask for its compressed representation instead of requesting FLAC and discarding it.

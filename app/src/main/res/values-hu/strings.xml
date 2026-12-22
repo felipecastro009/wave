@@ -568,6 +568,8 @@
     <string name="audio_sources_manage_local">Helyi fájlok kezelése</string>
     <string name="audio_sources_update_index">Helyi index frissítése</string>
     <string name="audio_sources_preferences">Preferences</string>
+    <string name="audio_sources_qobuz_info_label">A Qobuz kiegészítőről</string>
+    <string name="audio_sources_qobuz_info_body">A veszteségmentes hang egy ingyenes, közösség által működtetett Qobuz-kiegészítőből származik, amelyet a Wave minden felhasználója használ, ezért csúcsidőben elutasíthatja a kéréseket.\n\nIlyenkor a Wave azonnal a YouTube Musicra vált, és visszatér a kiegészítőhöz, amint az ismét fogad kéréseket. A letöltések, a helyi fájlok és a YouTube Music továbbra is működnek.</string>
     <string name="audio_sources_lossless_wifi">Veszteségmentes csak Wi-Fi-n</string>
     <string name="audio_sources_allow_fallback">Alternatív forrás engedélyezése</string>
     <string name="audio_sources_fast_start">A gyors indítás előnyben részesítése</string>
@@ -684,10 +686,6 @@
     <string name="muzo_state_disabled">letiltva</string>
     <string name="muzo_state_credits_allowed">felhatalmazott</string>
     <string name="muzo_state_credits_blocked">zárolt</string>
-    <string name="muzo_lossless_consent_title">Fizetős veszteségmentes keresés engedélyezése</string>
-    <string name="muzo_lossless_consent_desc">A veszteségmentes módban a Wave a YouTube Music előtt lekérdezheti a Muzót, beleértve az automatikus számmódosításokat is. Ez akkor is felhasználhatja a krediteket, ha nem talál FLAC-fájlt. Először engedélyezze a kreditek felhasználását.</string>
-    <string name="muzo_lossless_consent_locked">Engedélyezd először a kreditköltést.</string>
-    <string name="muzo_status_lossless">Veszteségmentes keresés</string>
     <string name="audio_info_reason">Indoklás</string>
     <string name="audio_reason_no_lossless">A megtekintett forrásokban nem található veszteségmentes verzió.</string>
     <string name="audio_reason_provider">Egy forrás meghibásodott, vagy hozzáférési hibát jelzett.</string>

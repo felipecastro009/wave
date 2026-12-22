@@ -580,6 +580,8 @@
     <string name="audio_sources_manage_local">Zarządzaj plikami lokalnymi</string>
     <string name="audio_sources_update_index">Zaktualizuj indeks lokalny</string>
     <string name="audio_sources_preferences">Preferencje</string>
+    <string name="audio_sources_qobuz_info_label">O dodatku Qobuz</string>
+    <string name="audio_sources_qobuz_info_body">Dźwięk bezstratny pochodzi z darmowego dodatku Qobuz prowadzonego przez społeczność i współdzielonego przez wszystkich użytkowników Wave, więc w godzinach szczytu może odrzucać żądania.\n\nGdy tak się stanie, Wave od razu przełącza się na YouTube Music i wraca do dodatku, gdy tylko znów przyjmie żądania. Pobrane pliki, pliki lokalne i YouTube Music działają nadal normalnie.</string>
     <string name="audio_sources_lossless_wifi">Bezstratny tylko w Wi-Fi</string>
     <string name="audio_sources_allow_fallback">Zezwól na alternatywne źródło</string>
     <string name="audio_sources_fast_start">Priorytetem jest szybki start</string>
@@ -702,10 +704,6 @@
     <string name="muzo_state_disabled">wyłączony</string>
     <string name="muzo_state_credits_allowed">upoważniony</string>
     <string name="muzo_state_credits_blocked">zablokowany</string>
-    <string name="muzo_lossless_consent_title">Zezwól na płatne wyszukiwanie Lossless</string>
-    <string name="muzo_lossless_consent_desc">W trybie Lossless Wave może odpytać Muzo przed YouTube Music, także przy automatycznej zmianie utworu. Może to zużyć kredyty, nawet jeśli nie znaleziono FLAC. Najpierw zezwól na wydawanie kredytów.</string>
-    <string name="muzo_lossless_consent_locked">Najpierw zezwól na wydawanie kredytów.</string>
-    <string name="muzo_status_lossless">Wyszukiwanie Lossless</string>
     <string name="audio_info_reason">Powód</string>
     <string name="audio_reason_no_lossless">Nie znaleziono wersji bez strat w przeszukanych źródłach.</string>
     <string name="audio_reason_provider">Źródło nie odpowiedziało lub zwróciło błąd dostępu.</string>

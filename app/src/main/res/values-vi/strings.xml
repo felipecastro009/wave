@@ -562,6 +562,8 @@
     <string name="audio_sources_manage_local">Quản lý tập tin cục bộ</string>
     <string name="audio_sources_update_index">Cập nhật chỉ mục cục bộ</string>
     <string name="audio_sources_preferences">Tùy chọn</string>
+    <string name="audio_sources_qobuz_info_label">Giới thiệu tiện ích Qobuz</string>
+    <string name="audio_sources_qobuz_info_body">Âm thanh không mất dữ liệu đến từ tiện ích Qobuz miễn phí do cộng đồng vận hành và mọi người dùng Wave cùng chia sẻ, nên nó có thể từ chối yêu cầu vào giờ cao điểm.\n\nKhi điều đó xảy ra, Wave chuyển ngay sang YouTube Music và quay lại tiện ích ngay khi tiện ích nhận yêu cầu trở lại. Bản tải xuống, tệp cục bộ và YouTube Music vẫn hoạt động bình thường.</string>
     <string name="audio_sources_lossless_wifi">Lossless chỉ trên Wi-Fi</string>
     <string name="audio_sources_allow_fallback">Cho phép nguồn thay thế</string>
     <string name="audio_sources_fast_start">Ưu tiên khởi động nhanh</string>
@@ -678,10 +680,6 @@
     <string name="muzo_state_disabled">tàn tật</string>
     <string name="muzo_state_credits_allowed">được ủy quyền</string>
     <string name="muzo_state_credits_blocked">bị chặn</string>
-    <string name="muzo_lossless_consent_title">Cho phép tra Lossless trả phí</string>
-    <string name="muzo_lossless_consent_desc">Ở chế độ Lossless, Wave có thể truy vấn Muzo trước YouTube Music, kể cả khi tự động chuyển bài. Việc này có thể tốn tín dụng ngay cả khi không tìm thấy FLAC. Hãy cho phép chi tiêu tín dụng trước.</string>
-    <string name="muzo_lossless_consent_locked">Hãy cho phép chi tiêu tín dụng trước.</string>
-    <string name="muzo_status_lossless">Tra Lossless</string>
     <string name="audio_info_reason">Lý do</string>
     <string name="audio_reason_no_lossless">Không tìm thấy phiên bản không mất dữ liệu trong các nguồn đã kiểm tra.</string>
     <string name="audio_reason_provider">Một nguồn đã thất bại hoặc trả về lỗi truy cập.</string>

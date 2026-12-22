@@ -562,6 +562,8 @@
     <string name="audio_sources_manage_local">จัดการไฟล์ในเครื่อง</string>
     <string name="audio_sources_update_index">อัปเดตดัชนีท้องถิ่น</string>
     <string name="audio_sources_preferences">การตั้งค่า</string>
+    <string name="audio_sources_qobuz_info_label">เกี่ยวกับส่วนเสริม Qobuz</string>
+    <string name="audio_sources_qobuz_info_body">เสียงแบบไม่สูญเสียมาจากส่วนเสริม Qobuz ฟรีที่ชุมชนดูแลและผู้ใช้ Wave ทุกคนใช้ร่วมกัน จึงอาจปฏิเสธคำขอในช่วงเวลาที่มีผู้ใช้หนาแน่น\n\nเมื่อเกิดขึ้น Wave จะสลับไปใช้ YouTube Music ทันทีและกลับไปใช้ส่วนเสริมอีกครั้งเมื่อส่วนเสริมรับคำขอได้ตามปกติ การดาวน์โหลด ไฟล์ในเครื่อง และ YouTube Music ยังทำงานได้ตามปกติ</string>
     <string name="audio_sources_lossless_wifi">ไม่สูญเสียข้อมูลเฉพาะบน Wi-Fi</string>
     <string name="audio_sources_allow_fallback">อนุญาตแหล่งอื่น</string>
     <string name="audio_sources_fast_start">จัดลำดับความสำคัญการเริ่มต้นอย่างรวดเร็ว</string>
@@ -678,10 +680,6 @@
     <string name="muzo_state_disabled">พิการ</string>
     <string name="muzo_state_credits_allowed">ได้รับอนุญาต</string>
     <string name="muzo_state_credits_blocked">ถูกบล็อก</string>
-    <string name="muzo_lossless_consent_title">อนุญาตการค้นหา Lossless แบบชำระเงิน</string>
-    <string name="muzo_lossless_consent_desc">ในโหมด Lossless Wave อาจสอบถาม Muzo ก่อน YouTube Music รวมถึงเมื่อเปลี่ยนเพลงอัตโนมัติ ซึ่งอาจใช้เครดิตแม้ไม่พบ FLAC โปรดอนุญาตการใช้เครดิตก่อน</string>
-    <string name="muzo_lossless_consent_locked">โปรดอนุญาตการใช้เครดิตก่อน</string>
-    <string name="muzo_status_lossless">การค้นหา Lossless</string>
     <string name="audio_info_reason">เหตุผล</string>
     <string name="audio_reason_no_lossless">ไม่พบเวอร์ชันแบบไม่สูญเสียในแหล่งที่ตรวจสอบ</string>
     <string name="audio_reason_provider">แหล่งเสียงล้มเหลวหรือส่งข้อผิดพลาดการเข้าถึง</string>

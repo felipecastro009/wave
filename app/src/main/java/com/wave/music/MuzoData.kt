@@ -47,7 +47,6 @@ internal data class MuzoAccountState(
     /** Explicit permission for the next eligible paid stream lookup; never implied by the key or source switch. */
     val creditConsent: Boolean = false,
     /** Separate contextual permission to consult Muzo before an earlier free source in Lossless. */
-    val losslessPromotionConsent: Boolean = false,
     val usage: MuzoUsage? = null,
     val failure: MuzoFailureReason? = null
 )
@@ -441,7 +440,6 @@ internal class MuzoDataManager(
     suspend fun initialize() {
         val stored = runCatching { store.read() }.getOrNull()
         val consent = stored?.let { runCatching { store.readCreditConsent(it) }.getOrDefault(false) } == true
-        val promotion = stored?.let { runCatching { store.readLosslessPromotionConsent(it) }.getOrDefault(false) } == true
         key = stored
         generation.incrementAndGet()
         MuzoStreamAuth.setKey(stored)
@@ -450,21 +448,18 @@ internal class MuzoDataManager(
         _state.value = MuzoAccountState(
             configured = stored != null,
             connected = stored != null,
-            creditConsent = stored != null && consent,
-            losslessPromotionConsent = stored != null && consent && promotion
+            creditConsent = stored != null && consent
         )
     }
 
     fun isConfigured(): Boolean = !key.isNullOrBlank()
     fun isConnected(): Boolean = _state.value.connected
     fun isCreditConsentGranted(): Boolean = _state.value.creditConsent
-    fun isLosslessPromotionConsentGranted(): Boolean =
-        _state.value.connected && _state.value.creditConsent && _state.value.losslessPromotionConsent
     fun currentKeyForDisplay(): String? = key
 
     /** Non-secret identity for resolver caches; includes credential/consent generation. */
     fun cacheTag(): String = "muzo:${if (isConfigured()) 1 else 0}${if (isConnected()) 1 else 0}" +
-        "${if (isCreditConsentGranted()) 1 else 0}${if (isLosslessPromotionConsentGranted()) 1 else 0}:${generation.get()}"
+        "${if (isCreditConsentGranted()) 1 else 0}:${generation.get()}"
 
     suspend fun validateAndSave(candidate: String): MuzoResult<MuzoUsage> {
         val clean = candidate.trim()
@@ -479,8 +474,7 @@ internal class MuzoDataManager(
                 // the same key keeps an explicit consent only; a new key always starts off.
                 val sameKey = clean == key
                 val keepConsent = sameKey && _state.value.creditConsent
-                val keepPromotion = sameKey && keepConsent && _state.value.losslessPromotionConsent
-                val saved = store.write(clean, keepConsent, keepPromotion)
+                val saved = store.write(clean, keepConsent)
                 if (!saved) {
                     _state.update { it.copy(testing = false, failure = MuzoFailureReason.Unknown) }
                     MuzoResult.Failure(MuzoFailureReason.Unknown)
@@ -494,7 +488,6 @@ internal class MuzoDataManager(
                         configured = true,
                         connected = true,
                         creditConsent = keepConsent,
-                        losslessPromotionConsent = keepPromotion,
                         usage = result.value
                     )
                     result
@@ -534,33 +527,13 @@ internal class MuzoDataManager(
         val apiKey = key ?: return false
         if (!_state.value.connected) return false
         if (_state.value.creditConsent == granted) return true
-        // Revoking the general spending permission also revokes the contextual promotion
-        // permission; it must be explicitly confirmed again.
-        val promotion = granted && _state.value.losslessPromotionConsent
-        val saved = runCatching { store.write(apiKey, granted, promotion) }.getOrDefault(false)
+        val saved = runCatching { store.write(apiKey, granted) }.getOrDefault(false)
         if (!saved) {
             _state.update { it.copy(failure = MuzoFailureReason.Unknown) }
             return false
         }
         generation.incrementAndGet()
-        _state.update { it.copy(creditConsent = granted, losslessPromotionConsent = promotion) }
-        return true
-    }
-
-    suspend fun setLosslessPromotionConsent(granted: Boolean): Boolean {
-        val apiKey = key ?: return false
-        if (!_state.value.connected) return false
-        if (granted && !_state.value.creditConsent) return false
-        if (_state.value.losslessPromotionConsent == granted) return true
-        val saved = runCatching {
-            store.write(apiKey, creditConsent = _state.value.creditConsent, losslessPromotionConsent = granted)
-        }.getOrDefault(false)
-        if (!saved) {
-            _state.update { it.copy(failure = MuzoFailureReason.Unknown) }
-            return false
-        }
-        generation.incrementAndGet()
-        _state.update { it.copy(losslessPromotionConsent = granted) }
+        _state.update { it.copy(creditConsent = granted) }
         return true
     }
 
@@ -589,7 +562,7 @@ internal class MuzoDataManager(
         val apiKey = key ?: return MuzoResult.Failure(MuzoFailureReason.InvalidKey)
         if (!_state.value.connected) return MuzoResult.Failure(MuzoFailureReason.Unavailable)
         if (!_state.value.creditConsent) return MuzoResult.Failure(MuzoFailureReason.ConsentRequired)
-        if (requireLosslessPromotionConsent && !isLosslessPromotionConsentGranted()) {
+        if (requireLosslessPromotionConsent && !isCreditConsentGranted()) {
             return MuzoResult.Failure(MuzoFailureReason.ConsentRequired)
         }
         val videoId = trackId.removePrefix(YTM_PREFIX)
@@ -599,7 +572,7 @@ internal class MuzoDataManager(
             val cached = streamCache[videoId]
             if (cached != null && cached.expiresAtMs > nowMs) {
                 if (generation.get() != startGeneration) return MuzoResult.Failure(MuzoFailureReason.ConsentRequired)
-                if (requireLosslessPromotionConsent && !isLosslessPromotionConsentGranted()) {
+                if (requireLosslessPromotionConsent && !isCreditConsentGranted()) {
                     return MuzoResult.Failure(MuzoFailureReason.ConsentRequired)
                 }
                 MuzoStreamAuth.setKey(apiKey)
@@ -616,7 +589,7 @@ internal class MuzoDataManager(
             is MuzoResult.Success -> {
                 if (generation.get() != startGeneration || key != apiKey || !_state.value.connected ||
                     !_state.value.creditConsent ||
-                    (requireLosslessPromotionConsent && !_state.value.losslessPromotionConsent)
+                    (requireLosslessPromotionConsent && !_state.value.creditConsent)
                 ) {
                     return MuzoResult.Failure(MuzoFailureReason.ConsentRequired)
                 }

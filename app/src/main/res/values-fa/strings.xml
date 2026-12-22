@@ -568,6 +568,8 @@
     <string name="audio_sources_manage_local">فایل های محلی را مدیریت کنید</string>
     <string name="audio_sources_update_index">به روز رسانی فهرست محلی</string>
     <string name="audio_sources_preferences">ترجیحات</string>
+    <string name="audio_sources_qobuz_info_label">درباره افزونه Qobuz</string>
+    <string name="audio_sources_qobuz_info_body">صدای بدون افت از یک افزونه رایگان Qobuz می‌آید که جامعه آن را اداره می‌کند و همه کاربران Wave از آن استفاده می‌کنند، بنابراین ممکن است در ساعات شلوغ درخواست‌ها را رد کند.\n\nدر این حالت، Wave بی‌درنگ به YouTube Music می‌رود و به‌محض پذیرش دوباره درخواست‌ها به افزونه برمی‌گردد. دانلودها، فایل‌های محلی و YouTube Music همچنان کار می‌کنند.</string>
     <string name="audio_sources_lossless_wifi">بدون ضرر فقط در وای فای</string>
     <string name="audio_sources_allow_fallback">منبع جایگزین را مجاز کنید</string>
     <string name="audio_sources_fast_start">شروع سریع را در اولویت قرار دهید</string>
@@ -684,10 +686,6 @@
     <string name="muzo_state_disabled">از کار افتاده است</string>
     <string name="muzo_state_credits_allowed">مجاز است</string>
     <string name="muzo_state_credits_blocked">مسدود شده است</string>
-    <string name="muzo_lossless_consent_title">اجازه جستجوی Lossless پولی</string>
-    <string name="muzo_lossless_consent_desc">در حالت Lossless، Wave ممکن است قبل از YouTube Music از Muzo درخواست کند، از جمله تغییر خودکار تراک‌ها. این کار می‌تواند حتی بدون یافتن FLAC، باعث مصرف اعتبار شود. ابتدا اجازه خرج کردن اعتبار را بدهید.</string>
-    <string name="muzo_lossless_consent_locked">ابتدا اجازه خرج کردن کردیت را بدهید.</string>
-    <string name="muzo_status_lossless">جستجوی بدون افت کیفیت</string>
     <string name="audio_info_reason">دلایل</string>
     <string name="audio_reason_no_lossless">هیچ نسخه بدون افت کیفیتی در منابع مورد بررسی یافت نشد.</string>
     <string name="audio_reason_provider">یک منبع دچار نقص شد یا خطای دسترسی را نشان داد.</string>

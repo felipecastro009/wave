@@ -4,6 +4,7 @@ import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.withTimeoutOrNull
 
 internal enum class AudioFileFormat(val label: String, val lossless: Boolean) {
     FLAC("FLAC", true),
@@ -128,7 +129,12 @@ internal data class AudioSourceResolveContext(
     /** Separate contextual permission to promote a paid lossless lookup over an earlier free source. */
     val allowPaidLosslessPromotion: Boolean = false,
     val allowNewPipeFallback: Boolean = false,
-    val forceNewPipeFallback: Boolean = false
+    val forceNewPipeFallback: Boolean = false,
+    /**
+     * The caller is not waiting (background prefetch), so a lossless source may take as long as its
+     * own timeouts allow. Without this, a slow-but-healthy provider could never warm the next track.
+     */
+    val allowSlowLossless: Boolean = false
 )
 
 internal enum class AudioResolutionReason {
@@ -142,7 +148,15 @@ internal enum class AudioResolutionReason {
 
 internal data class AudioResolution(
     val source: ResolvedAudioSource?,
-    val issue: AudioResolutionReason? = null
+    val issue: AudioResolutionReason? = null,
+    /** The only reason nothing was found is that a source asked to be left alone for a while. */
+    val deferred: Boolean = false,
+    /**
+     * A lossless attempt ran out of its start budget and the caller got a compressed fallback.
+     * This is a decision made under time pressure, not a verdict about the track, so it is cached
+     * briefly and retried soon instead of pinning the track to the fallback for the whole TTL.
+     */
+    val losslessBudgetExpired: Boolean = false
 )
 
 internal data class AudioSourceCacheStats(
@@ -207,6 +221,17 @@ internal class AudioSourceHealth(private val baseCooldownMs: Long = 30_000L, pri
         val exponential = (baseCooldownMs shl (count - 1).coerceAtMost(4)).coerceAtMost(maxCooldownMs)
         val delay = maxOf(exponential, retryAfterMs ?: 0L).coerceAtMost(maxCooldownMs)
         failures[id] = Failure(count, nowMs + delay)
+    }
+
+    /**
+     * Flow control requested by the source itself (a rate limit). Extends the window to the moment
+     * it asked for without touching the failure count, so a long queue cannot escalate a source
+     * that is merely busy into a multi-minute outage.
+     */
+    fun defer(id: AudioSourceId, untilMs: Long) {
+        val previous = failures[id]
+        if (previous != null && previous.untilMs >= untilMs) return
+        failures[id] = Failure(previous?.count ?: 0, untilMs)
     }
 
     fun clear() = failures.clear()
@@ -277,7 +302,9 @@ internal class AudioSourceResolver(
     private val registry: AudioSourceRegistry,
     private val cache: AudioSourceCache = AudioSourceCache(),
     private val health: AudioSourceHealth = AudioSourceHealth(),
-    private val now: () -> Long = { System.currentTimeMillis() }
+    private val now: () -> Long = { System.currentTimeMillis() },
+    /** Time one network source may spend trying to prove it has lossless before the caller is released. */
+    private val losslessBudgetMs: Long = LOSSLESS_BUDGET_MS
 ) {
     private val inFlight = ConcurrentHashMap<String, CompletableDeferred<AudioResolution>>()
     private val rejectedUris = object : LinkedHashMap<String, Long>(32, 0.75f, true) {
@@ -334,7 +361,7 @@ internal class AudioSourceResolver(
         return try {
             val resolution = resolveUncached(track, context, excludeUri, prefetched)
             val result = resolution.source
-            val expiresAt = when {
+            val fullTtl = when {
                 result == null -> nowMs + NEGATIVE_TTL_MS
                 result.isLocal -> nowMs + LOCAL_TTL_MS
                 else -> {
@@ -345,12 +372,22 @@ internal class AudioSourceResolver(
                     minOf(nowMs + REMOTE_TTL_MS, byMedia)
                 }
             }
+            // A compressed fallback chosen because the lossless ladder ran out of time is a decision
+            // under pressure, not a verdict: keep it only briefly so a later play retries lossless.
+            val expiresAt = if (resolution.losslessBudgetExpired) {
+                minOf(fullTtl, nowMs + LOSSY_BUDGET_TTL_MS)
+            } else {
+                fullTtl
+            }
             // Recovery/prefetched probes must not poison the normal resolution cache with a
             // negative result; they only publish a positive replacement when one is found.
-            if (result != null || (excludeUri == null && prefetched == null)) {
+            // A deferral is not an answer about this track either: caching it would hold the track
+            // on the fallback after the source's window reopened.
+            val cacheNegative = excludeUri == null && prefetched == null && !resolution.deferred
+            if (result != null || cacheNegative) {
                 cache.put(key, result, expiresAt)
             }
-            if (result == null && excludeUri == null && prefetched == null) {
+            if (result == null && cacheNegative) {
                 synchronized(failureEntries) { failureEntries[key] = resolution.issue to expiresAt }
             } else if (result != null) {
                 synchronized(failureEntries) { failureEntries.remove(key) }
@@ -441,7 +478,7 @@ internal class AudioSourceResolver(
                     )
                 }
             }
-            return AudioResolution(null, resolutionIssue(stats, context, losslessMode = false))
+            return noSource(stats, context, losslessMode = false)
         }
 
         // Lossless, pass 1: only confirmed lossless results, in the user's manual order. Sources
@@ -449,6 +486,17 @@ internal class AudioSourceResolver(
         // call; compressed results are kept only as candidates for pass 2.
         val compressed = LinkedHashMap<AudioSourceId, ResolvedAudioSource>()
         val attempted = HashSet<AudioSourceId>()
+        // Set when a network source could not prove lossless inside its start budget. The fallback
+        // is still returned, but it is a decision made under time pressure, not a verdict.
+        var losslessBudgetExpired = false
+        fun fallback(candidate: ResolvedAudioSource) = AudioResolution(
+            candidate.copy(
+                qualityPreference = PlaybackQualityPreference.Lossless,
+                fallbackReason = fallbackReason(stats, context)
+            ),
+            null,
+            losslessBudgetExpired = losslessBudgetExpired
+        )
         for ((index, id) in order.withIndex()) {
             val source = registry.source(id) ?: continue
             if (!networkEligible(source, context)) {
@@ -491,17 +539,27 @@ internal class AudioSourceResolver(
             }
             if (!health.isAvailable(id, now())) continue
             attempted += id
-            val result = attempt(
-                source,
-                request(
-                    track, context, PlaybackQualityPreference.Lossless, excludeUri,
-                    settings.allowFallback, promotionRequired
-                ),
-                track,
-                excludeUri,
-                stats
-            )
-            if (result == null) continue
+            val bounded = attemptWithinBudget(
+                if (source.requiresNetwork && !context.allowSlowLossless) losslessBudgetMs else null
+            ) {
+                attempt(
+                    source,
+                    request(
+                        track, context, PlaybackQualityPreference.Lossless, excludeUri,
+                        settings.allowFallback, promotionRequired
+                    ),
+                    track,
+                    excludeUri,
+                    stats
+                )
+            }
+            if (bounded.timedOut) {
+                // Release the caller now: pass 2 falls back to a compressed source. A rate-limit
+                // deferral is not a spend of this budget, so it is not marked here.
+                losslessBudgetExpired = true
+                continue
+            }
+            val result = bounded.value ?: continue
             if (isLossless(result)) {
                 return AudioResolution(
                     result.copy(qualityPreference = PlaybackQualityPreference.Lossless, fallbackReason = null),
@@ -512,7 +570,7 @@ internal class AudioSourceResolver(
         }
 
         if (!settings.allowFallback) {
-            return AudioResolution(null, resolutionIssue(stats, context, losslessMode = true))
+            return noSource(stats, context, losslessMode = true, losslessBudgetExpired = losslessBudgetExpired)
         }
 
         // Lossless, pass 2: walk the same manual order and use the first valid compressed
@@ -539,13 +597,7 @@ internal class AudioSourceResolver(
                     stats.creditsBlocked = true
                     continue
                 }
-                return AudioResolution(
-                    candidate.copy(
-                        qualityPreference = PlaybackQualityPreference.Lossless,
-                        fallbackReason = fallbackReason(stats, context)
-                    ),
-                    null
-                )
+                return fallback(candidate)
             }
             if (id in attempted) continue
             // A paid source that was not consulted in pass 1 must not be charged again merely
@@ -570,22 +622,17 @@ internal class AudioSourceResolver(
                     null
                 )
             }
-            return AudioResolution(
-                result.copy(
-                    qualityPreference = PlaybackQualityPreference.Lossless,
-                    fallbackReason = fallbackReason(stats, context)
-                ),
-                null
-            )
+            return fallback(result)
         }
-        return AudioResolution(null, resolutionIssue(stats, context, losslessMode = true))
+        return noSource(stats, context, losslessMode = true, losslessBudgetExpired = losslessBudgetExpired)
     }
 
     private data class ResolutionStats(
         var providerError: Boolean = false,
         var creditsBlocked: Boolean = false,
         var networkRestricted: Boolean = false,
-        var offlineBlocked: Boolean = false
+        var offlineBlocked: Boolean = false,
+        var deferred: Boolean = false
     )
 
     private fun networkEligible(source: AudioSource, context: AudioSourceResolveContext): Boolean =
@@ -648,6 +695,14 @@ internal class AudioSourceResolver(
             val retryAfter = (e as? SyncHttpException)?.retryAfterMs
                 ?: (e as? MuzoApiException)?.retryAfterMs
                 ?: (e as? QobuzAddonTransientException)?.retryAfterMs
+            // The source asked us to wait (HTTP 429, or a quiet window this client already learned).
+            // That is flow control, not a failure: honour the window it requested instead of
+            // escalating a failure count that a long queue would drive to the cap within a few tracks.
+            if (isFlowControl(e)) {
+                health.defer(source.id, nowMs + (retryAfter ?: RATE_LIMIT_DEFER_MS))
+                stats.deferred = true
+                return null
+            }
             health.recordFailure(source.id, nowMs, retryAfter)
             when (e) {
                 is MuzoApiException -> when (e.reason) {
@@ -664,6 +719,29 @@ internal class AudioSourceResolver(
         if (!validResult(result, source, track, excludeUri, now())) return null
         health.recordSuccess(source.id)
         return result
+    }
+
+    /** A rate limit from a source, in either the community addon or the paid catalogue. */
+    private fun isFlowControl(e: Throwable): Boolean =
+        e is QobuzAddonRateLimitedException ||
+            (e is MuzoApiException && e.reason == MuzoFailureReason.RateLimited)
+
+    private data class BoundedAttempt(val value: ResolvedAudioSource?, val timedOut: Boolean)
+    private data class Probe(val value: ResolvedAudioSource?)
+
+    /**
+     * Runs one attempt under a start budget. A budget only bounds how long the caller waits for an
+     * answer; the source keeps its own timeouts, so a slow answer is abandoned, not failed.
+     */
+    private suspend fun attemptWithinBudget(
+        budgetMs: Long?,
+        block: suspend () -> ResolvedAudioSource?
+    ): BoundedAttempt {
+        if (budgetMs == null) return BoundedAttempt(block(), timedOut = false)
+        // Wrapped in [Probe] so "the source produced nothing" stays distinct from "we stopped waiting".
+        val probe = withTimeoutOrNull(budgetMs.coerceAtLeast(1L)) { Probe(block()) }
+            ?: return BoundedAttempt(null, timedOut = true)
+        return BoundedAttempt(probe.value, timedOut = false)
     }
 
     private fun validResult(
@@ -710,6 +788,20 @@ internal class AudioSourceResolver(
             it == AudioQualityClass.Lossless || it == AudioQualityClass.HiRes
         }
 
+    /** No source produced audio, and nothing was resolved. Carries why, plus whether a source
+     *  merely asked to be left alone (which must not be cached as a negative). */
+    private fun noSource(
+        stats: ResolutionStats,
+        context: AudioSourceResolveContext,
+        losslessMode: Boolean,
+        losslessBudgetExpired: Boolean = false
+    ): AudioResolution = AudioResolution(
+        source = null,
+        issue = resolutionIssue(stats, context, losslessMode),
+        deferred = stats.deferred,
+        losslessBudgetExpired = losslessBudgetExpired
+    )
+
     private fun resolutionIssue(
         stats: ResolutionStats,
         context: AudioSourceResolveContext,
@@ -749,5 +841,17 @@ internal class AudioSourceResolver(
         const val REMOTE_TTL_MS = 10L * 60L * 1_000L
         const val NEGATIVE_TTL_MS = 60L * 1_000L
         const val REJECTED_URI_TTL_MS = 10L * 60L * 1_000L
+        /** Window used when a source rate-limits without saying for how long. */
+        const val RATE_LIMIT_DEFER_MS = 15_000L
+        /**
+         * How long a single network source may spend answering "do you have lossless?" before the
+         * player is released with a compressed fallback. The old path let the whole lossless ladder
+         * run with plain HTTP timeouts (manifest + search + up to three stream candidates at 10s
+         * each, then the paid catalogue at 25s), so a degraded provider held the playhead for tens
+         * of seconds before the same fallback. Local sources are never bounded.
+         */
+        const val LOSSLESS_BUDGET_MS = 2_000L
+        /** A fallback chosen under time pressure is retried soon instead of being cached as final. */
+        const val LOSSY_BUDGET_TTL_MS = 60L * 1_000L
     }
 }

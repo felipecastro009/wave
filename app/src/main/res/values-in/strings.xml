@@ -562,6 +562,8 @@
     <string name="audio_sources_manage_local">Kelola file lokal</string>
     <string name="audio_sources_update_index">Perbarui indeks lokal</string>
     <string name="audio_sources_preferences">Preferensi</string>
+    <string name="audio_sources_qobuz_info_label">Tentang addon Qobuz</string>
+    <string name="audio_sources_qobuz_info_body">Audio lossless berasal dari addon Qobuz gratis yang dikelola komunitas dan dipakai semua pengguna Wave, jadi addon ini bisa menolak permintaan pada jam sibuk.\n\nSaat itu terjadi, Wave langsung beralih ke YouTube Music dan kembali ke addon begitu addon menerima permintaan lagi. Unduhan, file lokal, dan YouTube Music tetap berjalan normal.</string>
     <string name="audio_sources_lossless_wifi">Lossless hanya di Wi-Fi</string>
     <string name="audio_sources_allow_fallback">Izinkan sumber alternatif</string>
     <string name="audio_sources_fast_start">Prioritaskan mulai cepat</string>
@@ -678,10 +680,6 @@
     <string name="muzo_state_disabled">dengan disabilitas</string>
     <string name="muzo_state_credits_allowed">berwenang</string>
     <string name="muzo_state_credits_blocked">diblokir</string>
-    <string name="muzo_lossless_consent_title">Izinkan pencarian Lossless berbayar</string>
-    <string name="muzo_lossless_consent_desc">Dalam mode Lossless, Wave dapat melakukan kueri ke Muzo sebelum YouTube Music, termasuk perubahan trek otomatis. Ini dapat menghabiskan kredit bahkan tanpa menemukan FLAC. Izinkan penggunaan kredit terlebih dahulu.</string>
-    <string name="muzo_lossless_consent_locked">Izinkan penggunaan kredit terlebih dahulu.</string>
-    <string name="muzo_status_lossless">Pencarian tanpa kehilangan data</string>
     <string name="audio_info_reason">Alasan</string>
     <string name="audio_reason_no_lossless">Tidak ditemukan versi tanpa kehilangan kualitas di sumber-sumber yang dirujuk.</string>
     <string name="audio_reason_provider">Sumber gagal atau menampilkan kesalahan akses.</string>

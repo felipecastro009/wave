@@ -568,6 +568,8 @@
     <string name="audio_sources_manage_local">Lokale Dateien verwalten</string>
     <string name="audio_sources_update_index">Lokalen Index aktualisieren</string>
     <string name="audio_sources_preferences">Präferenzen</string>
+    <string name="audio_sources_qobuz_info_label">Zum Qobuz-Addon</string>
+    <string name="audio_sources_qobuz_info_body">Verlustfreies Audio kommt von einem kostenlosen, von der Community betriebenen Qobuz-Addon, das alle Wave-Nutzer gemeinsam verwenden. Zu Stoßzeiten kann es Anfragen ablehnen.\n\nDann wechselt Wave sofort zu YouTube Music und kehrt zum Addon zurück, sobald es wieder Anfragen annimmt. Downloads, lokale Dateien und YouTube Music funktionieren weiterhin.</string>
     <string name="audio_sources_lossless_wifi">Verlustfrei nur über WLAN</string>
     <string name="audio_sources_allow_fallback">Alternative Quelle zulassen</string>
     <string name="audio_sources_fast_start">Priorisieren Sie den Schnellstart</string>
@@ -684,10 +686,6 @@
     <string name="muzo_state_disabled">deaktiviert</string>
     <string name="muzo_state_credits_allowed">autorisiert</string>
     <string name="muzo_state_credits_blocked">blockiert</string>
-    <string name="muzo_lossless_consent_title">Kostenpflichtige verlustfreie Suche zulassen</string>
-    <string name="muzo_lossless_consent_desc">Im verlustfreien Modus kann Wave Muzo vor YouTube Music abfragen, einschließlich automatischer Titelwechsel. Dies kann Credits verbrauchen, auch wenn keine FLAC-Datei gefunden wird. Zuerst das Ausgeben von Credits zulassen.</string>
-    <string name="muzo_lossless_consent_locked">Zuerst das Ausgeben von Guthaben zulassen.</string>
-    <string name="muzo_status_lossless">Verlustfreie Suche</string>
     <string name="audio_info_reason">Anlass</string>
     <string name="audio_reason_no_lossless">In den konsultierten Quellen wurde keine verlustfreie Version gefunden.</string>
     <string name="audio_reason_provider">Eine Quelle ist ausgefallen oder hat einen Zugriffsfehler zurückgegeben.</string>

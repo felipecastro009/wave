@@ -568,6 +568,8 @@
     <string name="audio_sources_manage_local">স্থানীয় ফাইল পরিচালনা করুন</string>
     <string name="audio_sources_update_index">স্থানীয় সূচক আপডেট করুন</string>
     <string name="audio_sources_preferences">পছন্দসমূহ</string>
+    <string name="audio_sources_qobuz_info_label">Qobuz অ্যাডন সম্পর্কে</string>
+    <string name="audio_sources_qobuz_info_body">লসলেস অডিও আসে একটি বিনামূল্যের Qobuz অ্যাডন থেকে, যা কমিউনিটি চালায় এবং Wave-এর সব ব্যবহারকারী শেয়ার করে, তাই ব্যস্ত সময়ে এটি অনুরোধ প্রত্যাখ্যান করতে পারে।\n\nএমন হলে Wave সাথে সাথে YouTube Music-এ চলে যায় এবং অ্যাডন আবার অনুরোধ নিতে শুরু করলে ফিরে আসে। ডাউনলোড, লোকাল ফাইল ও YouTube Music স্বাভাবিকভাবে কাজ করতে থাকে।</string>
     <string name="audio_sources_lossless_wifi">শুধুমাত্র Wi-Fi-এ লসলেস</string>
     <string name="audio_sources_allow_fallback">বিকল্প উৎসের অনুমতি দিন</string>
     <string name="audio_sources_fast_start">দ্রুত শুরুকে অগ্রাধিকার দিন</string>
@@ -684,10 +686,6 @@
     <string name="muzo_state_disabled">অক্ষম</string>
     <string name="muzo_state_credits_allowed">অনুমোদিত</string>
     <string name="muzo_state_credits_blocked">অবরুদ্ধ</string>
-    <string name="muzo_lossless_consent_title">পেইড লসলেস লুকআপের অনুমতি দিন</string>
-    <string name="muzo_lossless_consent_desc">লসলেস-এ, Wave স্বয়ংক্রিয় ট্র্যাক পরিবর্তন সহ YouTube Music-এর আগে Muzo-কে জিজ্ঞাসা করতে পারে। এটি FLAC না খুঁজেও ক্রেডিট খরচ করতে পারে। প্রথমে ক্রেডিট খরচ করার অনুমতি দিন।</string>
-    <string name="muzo_lossless_consent_locked">প্রথমে ক্রেডিট খরচ করার অনুমতি দিন।</string>
-    <string name="muzo_status_lossless">লসলেস লুকআপ</string>
     <string name="audio_info_reason">কারণ</string>
     <string name="audio_reason_no_lossless">পরামর্শ নেওয়া উৎসগুলিতে কোনও লসলেস ভার্সন পাওয়া যায়নি।</string>
     <string name="audio_reason_provider">একটি সোর্স ব্যর্থ হয়েছে বা একটি অ্যাক্সেস ত্রুটি ফিরিয়ে দিয়েছে।</string>

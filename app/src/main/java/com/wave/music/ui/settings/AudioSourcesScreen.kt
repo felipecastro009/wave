@@ -3,6 +3,7 @@ package com.wave.music
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,10 +25,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DragIndicator
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -40,6 +44,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -79,6 +84,9 @@ internal fun AudioSourcesScreen(
 ) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
+    // The Qobuz row is the only lossless source, and it depends on a shared community addon.
+    // Its disclosure has to be reachable from the row itself, not from a wiki.
+    var qobuzAddonInfoOpen by rememberSaveable { mutableStateOf(false) }
     val settings by model.audioSourceSettings.settings.collectAsStateWithLifecycle()
     val offlineOnly by model.offlineOnlyMode.collectAsStateWithLifecycle()
     val downloaded by model.downloaded.collectAsStateWithLifecycle()
@@ -426,6 +434,22 @@ internal fun AudioSourcesScreen(
                                                         )
                                                     }
                                                 }
+                                                if (id == AudioSourceId.Qobuz) {
+                                                    IconButton(
+                                                        onClick = {
+                                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                            qobuzAddonInfoOpen = !qobuzAddonInfoOpen
+                                                        },
+                                                        modifier = Modifier.size(40.dp)
+                                                    ) {
+                                                        Icon(
+                                                            Icons.Default.Info,
+                                                            contentDescription = stringResource(R.string.audio_sources_qobuz_info_label),
+                                                            tint = if (qobuzAddonInfoOpen) Neutral.accentText else NeutralMuted,
+                                                            modifier = Modifier.size(18.dp)
+                                                        )
+                                                    }
+                                                }
                                                 if (hasDetails) {
                                                     SettingsChevron(NeutralMuted)
                                                 }
@@ -437,6 +461,44 @@ internal fun AudioSourcesScreen(
                                                 maxLines = 2,
                                                 overflow = TextOverflow.Ellipsis
                                             )
+                                            AnimatedVisibility(
+                                                visible = id == AudioSourceId.Qobuz && qobuzAddonInfoOpen,
+                                                enter = if (MotionSystem.reducedMotion()) {
+                                                    androidx.compose.animation.fadeIn(androidx.compose.animation.core.snap())
+                                                } else {
+                                                    androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(MotionSystem.state)) +
+                                                        androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(MotionSystem.state))
+                                                },
+                                                exit = if (MotionSystem.reducedMotion()) {
+                                                    androidx.compose.animation.fadeOut(androidx.compose.animation.core.snap())
+                                                } else {
+                                                    androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(MotionSystem.feedback)) +
+                                                        androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(MotionSystem.feedback))
+                                                }
+                                            ) {
+                                                val tipShape = RoundedCornerShape(14.dp)
+                                                Column(
+                                                    Modifier.fillMaxWidth()
+                                                        .padding(top = 6.dp)
+                                                        .clip(tipShape)
+                                                        .background(Neutral.surface)
+                                                        .border(1.dp, Neutral.accent.copy(alpha = .24f), tipShape)
+                                                        .padding(14.dp),
+                                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                                ) {
+                                                    Text(
+                                                        stringResource(R.string.audio_sources_qobuz_info_label),
+                                                        color = Neutral.accentText,
+                                                        style = MaterialTheme.typography.labelLarge,
+                                                        fontWeight = FontWeight.SemiBold
+                                                    )
+                                                    Text(
+                                                        stringResource(R.string.audio_sources_qobuz_info_body),
+                                                        color = NeutralMuted,
+                                                        style = MaterialTheme.typography.bodySmall
+                                                    )
+                                                }
+                                            }
                                         }
                                         Switch(
                                             checked = enabled,

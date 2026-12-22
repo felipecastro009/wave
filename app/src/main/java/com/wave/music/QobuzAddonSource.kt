@@ -43,10 +43,20 @@ internal object StreamManifestRegistry {
     @Synchronized fun clear() = byUri.clear()
 }
 
-internal class QobuzAddonTransientException(
+internal open class QobuzAddonTransientException(
     message: String,
-    val retryAfterMs: Long? = null
+    open val retryAfterMs: Long? = null
 ) : IOException(message)
+
+/**
+ * The addon refused work for a while (HTTP 429, or a quiet window this client already observed).
+ * This is flow control, not a broken source: the resolver extends the window it asked for instead
+ * of counting a provider failure and escalating its own cooldown.
+ */
+internal class QobuzAddonRateLimitedException(
+    message: String,
+    override val retryAfterMs: Long
+) : QobuzAddonTransientException(message, retryAfterMs)
 
 internal data class QobuzHttpResponse(
     val code: Int,
@@ -347,14 +357,20 @@ internal class QobuzAddonAudioSource(
 
         val nowMs = now()
         if (quietUntilMs > nowMs) {
-            throw QobuzAddonTransientException("Qobuz addon rate limited", retryAfterMs = quietUntilMs - nowMs)
+            throw QobuzAddonRateLimitedException(
+                "Qobuz addon quiet window",
+                retryAfterMs = quietUntilMs - nowMs
+            )
         }
 
         val allowLosslessStream = !(request.losslessOnlyOnWifi && !request.onWifi)
-        val tier = when {
-            request.qualityPreference == PlaybackQualityPreference.Lossless && allowLosslessStream -> TIER_LOSSLESS
-            request.qualityPreference == PlaybackQualityPreference.High && allowLosslessStream -> TIER_LOSSLESS
-            else -> TIER_HIGH
+        // Only an explicit Lossless request asks the addon for lossless. "High quality" means a
+        // stable compressed stream: requesting FLAC there spent the community addon's shared quota
+        // and made the fallback to Opus visible to users who never asked for lossless.
+        val tier = if (request.qualityPreference == PlaybackQualityPreference.Lossless && allowLosslessStream) {
+            TIER_LOSSLESS
+        } else {
+            TIER_HIGH
         }
         val flightKey = "${request.track.id}|$tier|${request.excludeUri.orEmpty().hashCode()}"
         val existing = inFlight[flightKey]
@@ -580,7 +596,7 @@ internal class QobuzAddonAudioSource(
             response.code == 429 -> {
                 val retryAfter = parseRetryAfterMs(response.retryAfterHeader) ?: RATE_LIMIT_COOLDOWN_MS
                 quietUntilMs = now() + retryAfter
-                throw QobuzAddonTransientException("Qobuz rate limited (429)", retryAfterMs = retryAfter)
+                throw QobuzAddonRateLimitedException("Qobuz rate limited (429)", retryAfterMs = retryAfter)
             }
             response.code >= 500 -> {
                 throw QobuzAddonTransientException("Qobuz server error (${response.code})")

@@ -568,6 +568,8 @@
     <string name="audio_sources_manage_local">Yerel dosyaları yönet</string>
     <string name="audio_sources_update_index">Yerel dizini güncelle</string>
     <string name="audio_sources_preferences">Tercihler</string>
+    <string name="audio_sources_qobuz_info_label">Qobuz eklentisi hakkında</string>
+    <string name="audio_sources_qobuz_info_body">Kayıpsız ses, topluluk tarafından yürütülen ve tüm Wave kullanıcılarının paylaştığı ücretsiz bir Qobuz eklentisinden gelir; bu yüzden yoğun saatlerde istekleri reddedebilir.\n\nBu olduğunda Wave anında YouTube Music’e geçer ve eklenti istekleri yeniden kabul eder etmez ona geri döner. İndirmeler, yerel dosyalar ve YouTube Music bu sırada normal çalışmaya devam eder.</string>
     <string name="audio_sources_lossless_wifi">Yalnızca Wi-Fi\'de kayıpsız</string>
     <string name="audio_sources_allow_fallback">Alternatif kaynağa izin ver</string>
     <string name="audio_sources_fast_start">Hızlı başlatmaya öncelik verin</string>
@@ -684,10 +686,6 @@
     <string name="muzo_state_disabled">engelli</string>
     <string name="muzo_state_credits_allowed">yetkili</string>
     <string name="muzo_state_credits_blocked">engellendi</string>
-    <string name="muzo_lossless_consent_title">Ücretli Lossless aramasına izin ver</string>
-    <string name="muzo_lossless_consent_desc">Lossless\'ta Wave, otomatik şarkı değişimleri dahil YouTube Music\'ten önce Muzo\'yu sorgulayabilir. Bu, FLAC bulunmasa bile kredi harcayabilir. Önce kredi harcamasına izin verin.</string>
-    <string name="muzo_lossless_consent_locked">Önce kredi harcamasına izin verin.</string>
-    <string name="muzo_status_lossless">Lossless araması</string>
     <string name="audio_info_reason">Neden</string>
     <string name="audio_reason_no_lossless">Sorgulanan kaynaklarda kayıpsız sürüm bulunamadı.</string>
     <string name="audio_reason_provider">Bir kaynak başarısız oldu veya erişim hatası döndürdü.</string>

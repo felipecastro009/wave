@@ -562,6 +562,8 @@
     <string name="audio_sources_manage_local">管理本地文件</string>
     <string name="audio_sources_update_index">更新本地索引</string>
     <string name="audio_sources_preferences">偏好设置</string>
+    <string name="audio_sources_qobuz_info_label">关于 Qobuz 插件</string>
+    <string name="audio_sources_qobuz_info_body">无损音频来自一个由社区维护、所有 Wave 用户共用的免费 Qobuz 插件，因此它可能在高峰时段拒绝请求。\n\n出现这种情况时，Wave 会立即切换到 YouTube Music，并在插件重新接受请求后自动切回。下载内容、本地文件和 YouTube Music 始终可以正常使用。</string>
     <string name="audio_sources_lossless_wifi">仅在 Wi-Fi 下无损</string>
     <string name="audio_sources_allow_fallback">允许替代来源</string>
     <string name="audio_sources_fast_start">优先考虑快速启动</string>
@@ -678,10 +680,6 @@
     <string name="muzo_state_disabled">残疾人</string>
     <string name="muzo_state_credits_allowed">授权的</string>
     <string name="muzo_state_credits_blocked">被阻止</string>
-    <string name="muzo_lossless_consent_title">允许付费 Lossless 查询</string>
-    <string name="muzo_lossless_consent_desc">在 Lossless 下，Wave 可能在 YouTube Music 之前查询 Muzo，包括自动切歌。即使没有找到 FLAC，这也可能消耗点数。请先允许消耗点数。</string>
-    <string name="muzo_lossless_consent_locked">请先允许消耗点数。</string>
-    <string name="muzo_status_lossless">Lossless 查询</string>
     <string name="audio_info_reason">原因</string>
     <string name="audio_reason_no_lossless">在已查询的音源中未找到无损版本。</string>
     <string name="audio_reason_provider">某个音源失败或返回了访问错误。</string>

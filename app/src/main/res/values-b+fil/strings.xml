@@ -568,6 +568,8 @@
     <string name="audio_sources_manage_local">Pamahalaan ang mga lokal na file</string>
     <string name="audio_sources_update_index">I-update ang lokal na index</string>
     <string name="audio_sources_preferences">Mga Kagustuhan</string>
+    <string name="audio_sources_qobuz_info_label">Tungkol sa Qobuz addon</string>
+    <string name="audio_sources_qobuz_info_body">Ang lossless na audio ay nagmumula sa libreng Qobuz addon na pinapatakbo ng komunidad at ginagamit ng lahat ng gumagamit ng Wave, kaya maaari itong tumanggi sa mga kahilingan kapag abala.\n\nKapag nangyari iyon, agad na lumilipat ang Wave sa YouTube Music at bumabalik sa addon sa sandaling tumanggap ito muli ng mga kahilingan. Patuloy na gumagana ang mga download, lokal na file at YouTube Music.</string>
     <string name="audio_sources_lossless_wifi">Lossless lang sa Wi-Fi</string>
     <string name="audio_sources_allow_fallback">Payagan ang alternatibong pinagmulan</string>
     <string name="audio_sources_fast_start">Unahin ang mabilis na pagsisimula</string>
@@ -684,10 +686,6 @@
     <string name="muzo_state_disabled">may kapansanan</string>
     <string name="muzo_state_credits_allowed">pinahintulutan</string>
     <string name="muzo_state_credits_blocked">hinarangan</string>
-    <string name="muzo_lossless_consent_title">Payagan ang bayad na Lossless lookup</string>
-    <string name="muzo_lossless_consent_desc">Sa Lossless, maaaring mag-query ang Wave sa Muzo bago sa YouTube Music, kabilang ang mga awtomatikong pagpapalit ng track. Puwede itong gumamit ng mga credit kahit na hindi makahanap ng FLAC. Payagan muna ang paggamit ng credit.</string>
-    <string name="muzo_lossless_consent_locked">Payagan munang gamitin ang credit.</string>
-    <string name="muzo_status_lossless">Paghahanap ng Lossless</string>
     <string name="audio_info_reason">Rason</string>
     <string name="audio_reason_no_lossless">Walang lossless na bersyon na natagpuan sa mga pinagkunan na kinonsulta.</string>
     <string name="audio_reason_provider">Nagkaproblema sa isang source o nagbalik ito ng error sa pag-access.</string>

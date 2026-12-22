@@ -562,6 +562,8 @@
     <string name="audio_sources_manage_local">ローカルファイルを管理する</string>
     <string name="audio_sources_update_index">ローカルインデックスを更新する</string>
     <string name="audio_sources_preferences">設定</string>
+    <string name="audio_sources_qobuz_info_label">Qobuzアドオンについて</string>
+    <string name="audio_sources_qobuz_info_body">ロスレス音声は、コミュニティが運営しWaveの全ユーザーが共有する無料のQobuzアドオンから提供されるため、混雑時にはリクエストが拒否されることがあります。\n\nその場合、WaveはすぐにYouTube Musicに切り替え、アドオンが再びリクエストを受け付けると自動で戻ります。ダウンロード、ローカルファイル、YouTube Musicはその間も通常どおり動作します。</string>
     <string name="audio_sources_lossless_wifi">Wi-Fiのみロスレス</string>
     <string name="audio_sources_allow_fallback">代替ソースを許可する</string>
     <string name="audio_sources_fast_start">高速起動を優先する</string>
@@ -678,10 +680,6 @@
     <string name="muzo_state_disabled">無効</string>
     <string name="muzo_state_credits_allowed">認可された</string>
     <string name="muzo_state_credits_blocked">ブロックされました</string>
-    <string name="muzo_lossless_consent_title">有料の Lossless 検索を許可</string>
-    <string name="muzo_lossless_consent_desc">Lossless では、自動トラック切り替えを含め、Wave が YouTube Music より先に Muzo に問い合わせることがあります。FLAC が見つからない場合でもクレジットを消費することがあります。先にクレジットの使用を許可してください。</string>
-    <string name="muzo_lossless_consent_locked">先にクレジットの使用を許可してください。</string>
-    <string name="muzo_status_lossless">Lossless 検索</string>
     <string name="audio_info_reason">理由</string>
     <string name="audio_reason_no_lossless">確認したソースにロスレス版が見つかりませんでした。</string>
     <string name="audio_reason_provider">ソースが失敗したか、アクセスエラーを返しました。</string>

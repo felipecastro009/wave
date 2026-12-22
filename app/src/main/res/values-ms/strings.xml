@@ -562,6 +562,8 @@
     <string name="audio_sources_manage_local">Urus fail tempatan</string>
     <string name="audio_sources_update_index">Kemas kini indeks setempat</string>
     <string name="audio_sources_preferences">Keutamaan</string>
+    <string name="audio_sources_qobuz_info_label">Tentang tambahan Qobuz</string>
+    <string name="audio_sources_qobuz_info_body">Audio lossless datang daripada tambahan Qobuz percuma yang dikendalikan komuniti dan dikongsi semua pengguna Wave, jadi ia mungkin menolak permintaan pada waktu sibuk.\n\nApabila itu berlaku, Wave beralih ke YouTube Music serta-merta dan kembali kepada tambahan sebaik sahaja ia menerima permintaan semula. Muat turun, fail setempat dan YouTube Music terus berfungsi seperti biasa.</string>
     <string name="audio_sources_lossless_wifi">Lossless hanya pada Wi-Fi</string>
     <string name="audio_sources_allow_fallback">Benarkan sumber alternatif</string>
     <string name="audio_sources_fast_start">Utamakan permulaan yang cepat</string>
@@ -678,10 +680,6 @@
     <string name="muzo_state_disabled">kurang upaya</string>
     <string name="muzo_state_credits_allowed">diberi kuasa</string>
     <string name="muzo_state_credits_blocked">disekat</string>
-    <string name="muzo_lossless_consent_title">Benarkan carian Lossless berbayar</string>
-    <string name="muzo_lossless_consent_desc">Dalam Lossless, Wave boleh bertanya kepada Muzo sebelum YouTube Music, termasuk pertukaran lagu automatik. Ini boleh menggunakan kredit walaupun tanpa menemui FLAC. Benarkan perbelanjaan kredit dahulu.</string>
-    <string name="muzo_lossless_consent_locked">Benarkan perbelanjaan kredit dahulu.</string>
-    <string name="muzo_status_lossless">Carian Lossless</string>
     <string name="audio_info_reason">Sebab</string>
     <string name="audio_reason_no_lossless">Tiada versi tanpa kehilangan ditemui dalam sumber yang dirujuk.</string>
     <string name="audio_reason_provider">Sumber gagal atau mengembalikan ralat akses.</string>

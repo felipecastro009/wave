@@ -574,6 +574,8 @@
     <string name="audio_sources_manage_local">Administrar archivos locales</string>
     <string name="audio_sources_update_index">Actualizar índice local</string>
     <string name="audio_sources_preferences">Preferencias</string>
+    <string name="audio_sources_qobuz_info_label">Acerca del complemento Qobuz</string>
+    <string name="audio_sources_qobuz_info_body">El audio sin pérdida proviene de un complemento Qobuz gratuito gestionado por la comunidad y compartido por todos los usuarios de Wave, así que puede rechazar solicitudes en horas punta.\n\nCuando eso ocurre, Wave pasa a YouTube Music al instante y vuelve al complemento en cuanto acepta solicitudes de nuevo. Las descargas, los archivos locales y YouTube Music siguen funcionando con normalidad.</string>
     <string name="audio_sources_lossless_wifi">Sin pérdidas solo en Wi-Fi</string>
     <string name="audio_sources_allow_fallback">Permitir fuente alternativa</string>
     <string name="audio_sources_fast_start">Priorizar el inicio rápido</string>
@@ -690,10 +692,6 @@
     <string name="muzo_state_disabled">desactivado</string>
     <string name="muzo_state_credits_allowed">autorizado</string>
     <string name="muzo_state_credits_blocked">obstruido</string>
-    <string name="muzo_lossless_consent_title">Permitir la búsqueda de pistas sin pérdidas de pago</string>
-    <string name="muzo_lossless_consent_desc">En Lossless, Wave puede consultar Muzo antes que YouTube Music, incluidos los cambios automáticos de pista. Esto puede consumir créditos incluso sin encontrar FLAC. Permitir primero el gasto de créditos.</string>
-    <string name="muzo_lossless_consent_locked">Permitir primero el gasto con crédito.</string>
-    <string name="muzo_status_lossless">Búsqueda sin pérdidas</string>
     <string name="audio_info_reason">Razón</string>
     <string name="audio_reason_no_lossless">No se ha encontrado ninguna versión sin pérdidas en las fuentes consultadas.</string>
     <string name="audio_reason_provider">Una fuente ha fallado o ha devuelto un error de acceso.</string>

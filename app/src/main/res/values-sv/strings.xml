@@ -568,6 +568,8 @@
     <string name="audio_sources_manage_local">Hantera lokala filer</string>
     <string name="audio_sources_update_index">Uppdatera lokalt index</string>
     <string name="audio_sources_preferences">Inställningar</string>
+    <string name="audio_sources_qobuz_info_label">Om Qobuz-tillägget</string>
+    <string name="audio_sources_qobuz_info_body">Förlustfritt ljud kommer från ett gratis Qobuz-tillägg som drivs av communityn och delas av alla Wave-användare, så det kan neka förfrågningar vid högtrafik.\n\nNär det händer byter Wave omedelbart till YouTube Music och återgår till tillägget så snart det tar emot förfrågningar igen. Nedladdningar, lokala filer och YouTube Music fungerar som vanligt under tiden.</string>
     <string name="audio_sources_lossless_wifi">Förlustfri endast på Wi-Fi</string>
     <string name="audio_sources_allow_fallback">Tillåt alternativ källa</string>
     <string name="audio_sources_fast_start">Prioritera snabb start</string>
@@ -684,10 +686,6 @@
     <string name="muzo_state_disabled">funktionshindrade</string>
     <string name="muzo_state_credits_allowed">auktoriserad</string>
     <string name="muzo_state_credits_blocked">blockerad</string>
-    <string name="muzo_lossless_consent_title">Tillåt betald Lossless-sökning</string>
-    <string name="muzo_lossless_consent_desc">I Lossless kan Wave fråga Muzo före YouTube Music, även vid automatiska låtbyten. Detta kan förbruka krediter även utan att FLAC hittas. Tillåt kreditförbrukning först.</string>
-    <string name="muzo_lossless_consent_locked">Tillåt kreditförbrukning först.</string>
-    <string name="muzo_status_lossless">Lossless-sökning</string>
     <string name="audio_info_reason">Orsak</string>
     <string name="audio_reason_no_lossless">Ingen förlustfri version hittades i de undersökta källorna.</string>
     <string name="audio_reason_provider">En källa misslyckades eller returnerade ett åtkomstfel.</string>

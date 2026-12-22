@@ -592,6 +592,8 @@
     <string name="audio_sources_manage_local">إدارة الملفات المحلية</string>
     <string name="audio_sources_update_index">تحديث الفهرس المحلي</string>
     <string name="audio_sources_preferences">التفضيلات</string>
+    <string name="audio_sources_qobuz_info_label">حول إضافة Qobuz</string>
+    <string name="audio_sources_qobuz_info_body">يأتي الصوت عديم الفقد من إضافة Qobuz مجانية يديرها المجتمع ويستخدمها كل مستخدمي Wave، لذا قد ترفض الطلبات في أوقات الذروة.\n\nعندما يحدث ذلك، ينتقل Wave إلى YouTube Music فورًا ويعود إلى الإضافة بمجرد أن تقبل الطلبات مرة أخرى. تظل التنزيلات والملفات المحلية وYouTube Music تعمل كالمعتاد.</string>
     <string name="audio_sources_lossless_wifi">ضياع فقط على شبكة Wi-Fi</string>
     <string name="audio_sources_allow_fallback">السماح بمصدر بديل</string>
     <string name="audio_sources_fast_start">إعطاء الأولوية للبدء السريع</string>
@@ -720,10 +722,6 @@
     <string name="muzo_state_disabled">عاجز</string>
     <string name="muzo_state_credits_allowed">أذن</string>
     <string name="muzo_state_credits_blocked">محظور</string>
-    <string name="muzo_lossless_consent_title">السماح بالبحث المدفوع بدون فقدان الجودة</string>
-    <string name="muzo_lossless_consent_desc">في وضع Lossless، قد يستعلم Wave من Muzo قبل YouTube Music، بما في ذلك التغييرات التلقائية للمقطوعات الموسيقية. قد يؤدي ذلك إلى استهلاك الأرصدة حتى دون العثور على FLAC. اسمح بإنفاق الرصيد أولاً.</string>
-    <string name="muzo_lossless_consent_locked">السماح بإنفاق الرصيد أولاً.</string>
-    <string name="muzo_status_lossless">بحث بدون فقدان</string>
     <string name="audio_info_reason">السبب</string>
     <string name="audio_reason_no_lossless">لم يتم العثور على نسخة بدون فقدان للجودة في المصادر التي تمت الرجوع إليها.</string>
     <string name="audio_reason_provider">فشل مصدر أو أرجع خطأ وصول.</string>

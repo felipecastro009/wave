@@ -574,6 +574,8 @@
     <string name="audio_sources_manage_local">נהל קבצים מקומיים</string>
     <string name="audio_sources_update_index">עדכן את האינדקס המקומי</string>
     <string name="audio_sources_preferences">העדפות</string>
+    <string name="audio_sources_qobuz_info_label">אודות תוסף Qobuz</string>
+    <string name="audio_sources_qobuz_info_body">שמע ללא אובדן מגיע מתוסף Qobuz חינמי שמנוהל על ידי הקהילה ומשותף לכל משתמשי Wave, ולכן הוא עשוי לדחות בקשות בשעות עומס.\n\nכשזה קורה, Wave עובר מיד ל-YouTube Music וחוזר לתוסף ברגע שהוא מקבל בקשות שוב. הורדות, קבצים מקומיים ו-YouTube Music ממשיכים לעבוד כרגיל.</string>
     <string name="audio_sources_lossless_wifi">ללא אובדן רק ב-Wi-Fi</string>
     <string name="audio_sources_allow_fallback">אפשר מקור חלופי</string>
     <string name="audio_sources_fast_start">תעדוף התחלה מהירה</string>
@@ -693,10 +695,6 @@
     <string name="muzo_state_disabled">נָכֶה</string>
     <string name="muzo_state_credits_allowed">מוּסמָך</string>
     <string name="muzo_state_credits_blocked">חָסוּם</string>
-    <string name="muzo_lossless_consent_title">אפשר חיפוש Lossless בתשלום</string>
-    <string name="muzo_lossless_consent_desc">במצב Lossless, Wave עשוי לבצע שאילתה ב-Muzo לפני YouTube Music, כולל החלפות רצועות אוטומטיות. פעולה זו עלולה לצרוך נקודות זיכוי גם אם לא נמצא קובץ FLAC. יש לאפשר תחילה ניצול נקודות זיכוי.</string>
-    <string name="muzo_lossless_consent_locked">לאפשר הוצאה של נקודות זיכוי תחילה.</string>
-    <string name="muzo_status_lossless">חיפוש ללא אובדן נתונים</string>
     <string name="audio_info_reason">סיבת</string>
     <string name="audio_reason_no_lossless">לא נמצאה גרסה ללא אובדן נתונים במקורות שנבדקו.</string>
     <string name="audio_reason_provider">מקור נכשל או החזיר שגיאת גישה.</string>

@@ -609,7 +609,9 @@
     <string name="audio_quality_tier_unknown">Unknown</string>
     <string name="muzo_title">Muzo Data</string>
     <string name="audio_sources_qobuz" translatable="false">Qobuz</string>
-    <string name="audio_sources_qobuz_desc" translatable="false">FLAC · Hi-Res · Lossless</string>
+    <string name="audio_sources_qobuz_desc" translatable="false">FLAC · Hi-Res · Community addon</string>
+    <string name="audio_sources_qobuz_info_label">About the Qobuz addon</string>
+    <string name="audio_sources_qobuz_info_body">Lossless audio comes from a free, community-run Qobuz addon shared by everyone using Wave, so it can refuse requests at peak times.\n\nWhen that happens, Wave falls back to YouTube Music right away and returns to the addon as soon as it accepts requests again — no restart needed. Downloads, local files and YouTube Music keep working normally throughout.</string>
     <string name="muzo_subtitle">Use your own API key to access the audio formats available in your account. Availability varies by track.</string>
     <string name="muzo_api_key">API key</string>
     <string name="muzo_show">Show</string>
@@ -685,10 +687,6 @@
     <string name="audio_sources_muzo_credits_off">Credits not authorized</string>
     <string name="settings_quality_sources_none">%1$s · No sources enabled</string>
     <string name="settings_sound_effects_disabled">Effects off</string>
-    <string name="muzo_lossless_consent_title">Allow paid Lossless lookup</string>
-    <string name="muzo_lossless_consent_desc">In Lossless, Wave may query Muzo before YouTube Music, including automatic track changes. This can consume credits even without finding FLAC. Allow credit spending first.</string>
-    <string name="muzo_lossless_consent_locked">Allow credit spending first.</string>
-    <string name="muzo_status_lossless">Lossless lookup</string>
     <string name="audio_info_reason">Reason</string>
     <string name="audio_reason_no_lossless">No lossless version found in the sources consulted.</string>
     <string name="audio_reason_provider">A source failed or returned an access error.</string>

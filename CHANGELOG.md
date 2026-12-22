@@ -5,6 +5,16 @@ This project adheres to [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+### Playback and audio sources
+- **A Qobuz rate limit no longer strands playback on Opus.** A `429` — or the addon's own quiet window — was being counted as a provider failure, so a few skipped tracks escalated the cooldown to five minutes even after the addon had recovered. It is now treated as flow control: the source rests for exactly the window it asked for, returns as soon as it accepts requests again, and its absence is no longer cached as a verdict about the track.
+- **High quality no longer asks the addon for FLAC.** Only an explicit **Lossless** preference requests lossless from the Qobuz addon; **High** now gets a stable compressed stream instead of a lossless request that could fall back mid-queue.
+- **Quality & sources is honest about where lossless comes from.** The Qobuz row reads `FLAC · Hi-Res · Community addon` and carries an inline explanation that lossless comes from a free shared addon, what happens when it refuses requests, and that Wave returns to it automatically once it accepts again.
+- **The same rate-limit rule now covers Muzo.** A `429` from the paid catalogue is flow control too, so it rests for the window the service asked for instead of escalating a failure count and surfacing as a provider error.
+- **Muzo can repair a stream it already sold.** Playback recovery may spend one paid lookup on the first attempt to restore a track the user is already playing, and an expiring paid URL is refreshed from cached variants; speculative prefetch still never spends credits.
+- **One spending permission instead of two.** Allowing Muzo credit spending now also allows the lossless paid lookup. The separate "allow paid lossless lookup" switch and its status line are gone, and revoking the single permission still closes both paths immediately.
+- **A slow lossless provider can no longer stall the start of a track.** Each network source now gets a 2-second budget to prove it has lossless before the player is released with the compressed fallback. Previously the whole ladder ran under plain HTTP timeouts — manifest, search and up to three stream candidates at 10s each, then the paid catalogue at 25s — so a degraded provider held the playhead for tens of seconds before landing on the very same fallback. The budget bounds waiting, not the source: nothing is marked as failed, local files are never bounded, and background prefetch is exempt so a slow-but-healthy provider can still warm the next track.
+- **A fallback chosen under time pressure is not cached as final.** When the lossless ladder runs out of budget the compressed answer is cached for 60 seconds instead of the full remote TTL, so a later play asks for lossless again rather than staying on Opus.
+
 ## [v1.0.0-beta.11] - 2026-12-22
 
 ### What's new

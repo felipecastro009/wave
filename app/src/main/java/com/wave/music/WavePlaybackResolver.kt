@@ -191,7 +191,8 @@ internal class WavePlaybackResolver(
         allowPaidSources: Boolean = false,
         allowPaidNetworkCalls: Boolean = allowPaidSources,
         allowNewPipeFallback: Boolean = false,
-        forceNewPipeFallback: Boolean = false
+        forceNewPipeFallback: Boolean = false,
+        allowSlowLossless: Boolean = false
     ): AudioSourceResolveContext = AudioSourceResolveContext(
         settings = audioSourceSettings.settings.value,
         offlineOnly = _offlineOnlyMode.value,
@@ -201,20 +202,29 @@ internal class WavePlaybackResolver(
         allowPaidSources = allowPaidSources,
         allowPaidNetworkCalls = allowPaidNetworkCalls,
         allowPaidCredits = muzoData.isCreditConsentGranted(),
-        allowPaidLosslessPromotion = muzoData.isLosslessPromotionConsentGranted(),
+        // One spending permission covers both ordinary and lossless paid lookups.
+        allowPaidLosslessPromotion = muzoData.isCreditConsentGranted(),
         allowNewPipeFallback = allowNewPipeFallback,
-        forceNewPipeFallback = forceNewPipeFallback
+        forceNewPipeFallback = forceNewPipeFallback,
+        allowSlowLossless = allowSlowLossless
     )
 
     private suspend fun resolvePlaybackSource(
         track: Track,
         allowPaidSources: Boolean = false,
-        allowNewPipeFallback: Boolean = false
+        allowNewPipeFallback: Boolean = false,
+        forPrefetch: Boolean = false
     ): AudioResolution {
         val seed = if (allowPaidSources) takePrefetchedAudio(track.id) else null
         val resolution = audioSourceResolver.resolveDetailed(
             track,
-            audioResolveContext(allowPaidSources, allowPaidSources, allowNewPipeFallback),
+            audioResolveContext(
+                allowPaidSources,
+                allowPaidSources,
+                allowNewPipeFallback,
+                // Background warming is not holding the playhead, so it may wait out a slow provider.
+                allowSlowLossless = forPrefetch
+            ),
             prefetched = seed
         )
         if (resolution.source != null) {
@@ -230,7 +240,8 @@ internal class WavePlaybackResolver(
         val resolution = resolvePlaybackSource(
             track,
             allowPaidSources = !forPrefetch,
-            allowNewPipeFallback = !forPrefetch
+            allowNewPipeFallback = !forPrefetch,
+            forPrefetch = forPrefetch
         )
         val resolved = resolution.source
         if (forPrefetch && resolved != null) {
@@ -318,12 +329,6 @@ internal class WavePlaybackResolver(
         return changed
     }
 
-    suspend fun setMuzoLosslessPromotionConsent(granted: Boolean): Boolean {
-        val changed = muzoData.setLosslessPromotionConsent(granted)
-        if (changed) onMuzoConnectionChanged()
-        return changed
-    }
-
     suspend fun resolveDownloadSource(track: Track): ResolvedAudioSource? =
         if (!track.id.startsWith(YTM_PREFIX)) null else downloadAudioSource.resolve(
             AudioSourceRequest(
@@ -383,7 +388,9 @@ internal class WavePlaybackResolver(
             track,
             audioResolveContext(
                 allowPaidSources = true,
-                allowPaidNetworkCalls = false,
+                // Repairing a track the user already started is worth one paid lookup; repeating it
+                // across the whole recovery ladder is not. Speculative prefetch stays free.
+                allowPaidNetworkCalls = attempt == 1,
                 allowNewPipeFallback = attempt >= 2,
                 forceNewPipeFallback = forceNewPipeOnFinalAttempt(
                     attempt,
@@ -439,7 +446,9 @@ internal class WavePlaybackResolver(
             track,
             audioResolveContext(
                 allowPaidSources = true,
-                allowPaidNetworkCalls = false,
+                // The user already paid for this stream and it only needs a fresh URL. The paid
+                // manager serves this from its cached variants, so it is usually not a new charge.
+                allowPaidNetworkCalls = true,
                 allowNewPipeFallback = true
             ),
             excludeUri = failedUri

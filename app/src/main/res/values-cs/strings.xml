@@ -580,6 +580,8 @@
     <string name="audio_sources_manage_local">Spravujte místní soubory</string>
     <string name="audio_sources_update_index">Aktualizujte místní index</string>
     <string name="audio_sources_preferences">Předvolby</string>
+    <string name="audio_sources_qobuz_info_label">O doplňku Qobuz</string>
+    <string name="audio_sources_qobuz_info_body">Bezztrátový zvuk pochází z bezplatného doplňku Qobuz, který provozuje komunita a sdílí jej všichni uživatelé Wave, takže ve špičce může požadavky odmítat.\n\nKdyž se to stane, Wave okamžitě přejde na YouTube Music a vrátí se k doplňku, jakmile požadavky znovu přijme. Stahování, místní soubory a YouTube Music fungují dál.</string>
     <string name="audio_sources_lossless_wifi">Bezeztrátové pouze na Wi-Fi</string>
     <string name="audio_sources_allow_fallback">Povolit alternativní zdroj</string>
     <string name="audio_sources_fast_start">Upřednostněte rychlý start</string>
@@ -702,10 +704,6 @@
     <string name="muzo_state_disabled">zakázáno</string>
     <string name="muzo_state_credits_allowed">autorizovaný</string>
     <string name="muzo_state_credits_blocked">zablokováno</string>
-    <string name="muzo_lossless_consent_title">Povolit placené vyhledávání bezztrátového zvuku</string>
-    <string name="muzo_lossless_consent_desc">V režimu bezztrátového zvuku může Wave odeslat dotaz do služby Muzo dříve než do služby YouTube Music, včetně automatických změn skladeb. Tímto způsobem mohou být kredity spotřebovány, i když se nepodaří najít FLAC. Nejprve povolte utrácení kreditů.</string>
-    <string name="muzo_lossless_consent_locked">Nejprve povolit útratu kreditu.</string>
-    <string name="muzo_status_lossless">Vyhledávání bez ztráty kvality</string>
     <string name="audio_info_reason">Důvod</string>
     <string name="audio_reason_no_lossless">V prostudovaných zdrojích nebyla nalezena žádná verze bez ztráty kvality.</string>
     <string name="audio_reason_provider">Zdroj selhal nebo vrátil chybu přístupu.</string>

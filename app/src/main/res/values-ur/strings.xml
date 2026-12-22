@@ -568,6 +568,8 @@
     <string name="audio_sources_manage_local">مقامی فائلوں کا نظم کریں۔</string>
     <string name="audio_sources_update_index">مقامی انڈیکس کو اپ ڈیٹ کریں۔</string>
     <string name="audio_sources_preferences">ترجیحات</string>
+    <string name="audio_sources_qobuz_info_label">Qobuz ایڈ آن کے بارے میں</string>
+    <string name="audio_sources_qobuz_info_body">بے نقصان آڈیو ایک مفت Qobuz ایڈ آن سے آتی ہے جسے کمیونٹی چلاتی ہے اور Wave کے تمام صارفین اسے مشترکہ طور پر استعمال کرتے ہیں، اس لیے مصروف اوقات میں یہ درخواستیں مسترد کر سکتا ہے۔\n\nایسا ہونے پر Wave فوراً YouTube Music پر منتقل ہو جاتا ہے اور جیسے ہی ایڈ آن دوبارہ درخواستیں قبول کرتا ہے واپس آ جاتا ہے۔ ڈاؤن لوڈز، مقامی فائلیں اور YouTube Music معمول کے مطابق کام کرتے رہتے ہیں۔</string>
     <string name="audio_sources_lossless_wifi">بغیر کسی نقصان کے صرف وائی فائی پر</string>
     <string name="audio_sources_allow_fallback">متبادل ذریعہ کی اجازت دیں۔</string>
     <string name="audio_sources_fast_start">تیز شروعات کو ترجیح دیں۔</string>
@@ -684,10 +686,6 @@
     <string name="muzo_state_disabled">معذور</string>
     <string name="muzo_state_credits_allowed">مجاز</string>
     <string name="muzo_state_credits_blocked">مسدود</string>
-    <string name="muzo_lossless_consent_title">ادا شدہ Lossless تلاش کی اجازت دیں</string>
-    <string name="muzo_lossless_consent_desc">Lossless میں Wave خودکار ٹریک تبدیلی سمیت YouTube Music سے پہلے Muzo سے پوچھ سکتا ہے۔ یہ FLAC نہ ملنے پر بھی کریڈٹ خرچ کر سکتا ہے۔ پہلے کریڈٹ خرچ کرنے کی اجازت دیں۔</string>
-    <string name="muzo_lossless_consent_locked">پہلے کریڈٹ خرچ کرنے کی اجازت دیں۔</string>
-    <string name="muzo_status_lossless">Lossless تلاش</string>
     <string name="audio_info_reason">وجہ</string>
     <string name="audio_reason_no_lossless">جانچے گئے ذرائع میں بغیر نقصان والا ورژن نہیں ملا۔</string>
     <string name="audio_reason_provider">کوئی ذریعہ ناکام ہوا یا رسائی کی خرابی دی۔</string>

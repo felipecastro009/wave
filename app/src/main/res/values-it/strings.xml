@@ -574,6 +574,8 @@
     <string name="audio_sources_manage_local">Gestisci i file locali</string>
     <string name="audio_sources_update_index">Aggiorna l\'indice locale</string>
     <string name="audio_sources_preferences">Preferenze</string>
+    <string name="audio_sources_qobuz_info_label">Informazioni sul componente aggiuntivo Qobuz</string>
+    <string name="audio_sources_qobuz_info_body">L’audio senza perdita proviene da un componente aggiuntivo Qobuz gratuito gestito dalla community e condiviso da tutti gli utenti di Wave, quindi può rifiutare richieste nelle ore di punta.\n\nIn quel caso Wave passa subito a YouTube Music e torna al componente aggiuntivo appena questo accetta di nuovo richieste. Download, file locali e YouTube Music continuano a funzionare.</string>
     <string name="audio_sources_lossless_wifi">Senza perdite solo su Wi-Fi</string>
     <string name="audio_sources_allow_fallback">Consenti fonte alternativa</string>
     <string name="audio_sources_fast_start">Dai priorità all\'avvio rapido</string>
@@ -690,10 +692,6 @@
     <string name="muzo_state_disabled">disabilitato</string>
     <string name="muzo_state_credits_allowed">autorizzato</string>
     <string name="muzo_state_credits_blocked">bloccato</string>
-    <string name="muzo_lossless_consent_title">Consenti la ricerca Lossless a pagamento</string>
-    <string name="muzo_lossless_consent_desc">In Lossless, Wave potrebbe interrogare Muzo prima di YouTube Music, inclusi i cambi di brano automatici. Ciò può comportare l\'utilizzo di crediti anche se non viene trovato alcun file FLAC. Consenti prima l\'utilizzo dei crediti.</string>
-    <string name="muzo_lossless_consent_locked">Consenti prima di spendere il credito.</string>
-    <string name="muzo_status_lossless">Ricerca senza perdite</string>
     <string name="audio_info_reason">Motivo</string>
     <string name="audio_reason_no_lossless">Nessuna versione senza perdita di dati trovata nelle fonti consultate.</string>
     <string name="audio_reason_provider">Un\'origine non ha funzionato correttamente o ha restituito un errore di accesso.</string>

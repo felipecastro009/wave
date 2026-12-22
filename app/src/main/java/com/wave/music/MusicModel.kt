@@ -686,9 +686,6 @@ class MusicModel @JvmOverloads constructor(
     internal suspend fun setMuzoCreditConsent(granted: Boolean): Boolean =
         playbackResolver.setMuzoCreditConsent(granted)
 
-    internal suspend fun setMuzoLosslessPromotionConsent(granted: Boolean): Boolean =
-        playbackResolver.setMuzoLosslessPromotionConsent(granted)
-
     private suspend fun resolveDownloadSource(track: Track): ResolvedAudioSource? =
         playbackResolver.resolveDownloadSource(track)
 

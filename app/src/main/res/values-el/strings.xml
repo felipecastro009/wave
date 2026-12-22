@@ -568,6 +568,8 @@
     <string name="audio_sources_manage_local">Διαχείριση τοπικών αρχείων</string>
     <string name="audio_sources_update_index">Ενημέρωση τοπικού ευρετηρίου</string>
     <string name="audio_sources_preferences">Προτιμήσεις</string>
+    <string name="audio_sources_qobuz_info_label">Σχετικά με το πρόσθετο Qobuz</string>
+    <string name="audio_sources_qobuz_info_body">Ο ήχος χωρίς απώλειες προέρχεται από ένα δωρεάν πρόσθετο Qobuz που το διαχειρίζεται η κοινότητα και το μοιράζονται όλοι οι χρήστες του Wave, οπότε μπορεί να απορρίπτει αιτήματα σε ώρες αιχμής.\n\nΌταν συμβεί αυτό, το Wave περνά αμέσως στο YouTube Music και επιστρέφει στο πρόσθετο μόλις δεχτεί ξανά αιτήματα. Οι λήψεις, τα τοπικά αρχεία και το YouTube Music συνεχίζουν κανονικά.</string>
     <string name="audio_sources_lossless_wifi">Χωρίς απώλειες μόνο σε Wi-Fi</string>
     <string name="audio_sources_allow_fallback">Επιτρέψτε εναλλακτική πηγή</string>
     <string name="audio_sources_fast_start">Δώστε προτεραιότητα στη γρήγορη εκκίνηση</string>
@@ -684,10 +686,6 @@
     <string name="muzo_state_disabled">ανάπηρος</string>
     <string name="muzo_state_credits_allowed">εξουσιοδοτημένος</string>
     <string name="muzo_state_credits_blocked">μπλοκαριστεί</string>
-    <string name="muzo_lossless_consent_title">Να επιτρέπεται η αναζήτηση με πληρωμή για αρχεία χωρίς απώλειες ποιότητας</string>
-    <string name="muzo_lossless_consent_desc">Στη λειτουργία Lossless, το Wave ενδέχεται να στείλει ερώτημα στο Muzo πριν από το YouTube Music, συμπεριλαμβανομένων των αυτόματων αλλαγών κομματιών. Αυτό μπορεί να καταναλώσει μονάδες ακόμη και αν δεν βρεθεί αρχείο FLAC. Να επιτρέπεται πρώτα η χρήση των μονάδων.</string>
-    <string name="muzo_lossless_consent_locked">Να επιτρέπεται πρώτα η δαπάνη της πίστωσης.</string>
-    <string name="muzo_status_lossless">Αναζήτηση χωρίς απώλειες</string>
     <string name="audio_info_reason">Αιτιολογία</string>
     <string name="audio_reason_no_lossless">Δεν βρέθηκε έκδοση χωρίς απώλειες στις πηγές που αναζητήθηκαν.</string>
     <string name="audio_reason_provider">Μια πηγή απέτυχε ή επέστρεψε σφάλμα πρόσβασης.</string>

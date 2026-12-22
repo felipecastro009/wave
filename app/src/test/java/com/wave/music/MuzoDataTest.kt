@@ -203,7 +203,6 @@ class MuzoDataTest {
         assertTrue(manager.validateAndSave(replacement) is MuzoResult.Success)
         assertEquals(replacement, store.value)
         assertFalse(manager.state.value.creditConsent)
-        assertFalse(manager.state.value.losslessPromotionConsent)
         assertFalse(store.consent)
         assertFalse(store.promotion)
         assertTrue(manager.isConfigured())
@@ -382,28 +381,16 @@ class MuzoDataTest {
         allowPaidLosslessPromotion = true
     )
 
-    @Test fun losslessPromotionConsentIsSeparateAndLegacyConsentDoesNotCoverIt() = runBlocking {
+    @Test fun oneSpendingPermissionCoversLosslessPaidLookups() = runBlocking {
+        // There is no second, nested permission: allowing credits allows the lossless paid lookup.
+        // The gate still exists so revoking consent mid-session stops lossless promotion.
         val store = MemoryCredentialStore(key, consent = true, promotion = false)
         val both = """{"id":"dQw4w9WgXcQ","losslessUrl":"https://cdn-a.example.test/muzo/cdn/flac/lossless/dQw4w9WgXcQ","m4aUrl":"https://cdn-a.example.test/muzo/cdn/m4a/stream/dQw4w9WgXcQ","cdnInstances":["https://cdn-a.example.test"]}"""
         val transport = FakeTransport { _, _ -> MuzoHttpResponse(200, both) }
         val manager = MuzoDataManager(store, MuzoClient(transport = transport))
         manager.initialize()
         assertTrue(manager.isCreditConsentGranted())
-        assertFalse(manager.isLosslessPromotionConsentGranted())
-        assertEquals(
-            MuzoResult.Failure(MuzoFailureReason.ConsentRequired),
-            manager.resolveStream(
-                "ytm:dQw4w9WgXcQ", true, true, null,
-                allowNetwork = true, requireLosslessPromotionConsent = true
-            )
-        )
-        assertEquals(0, transport.requests.size)
 
-        assertTrue(manager.setLosslessPromotionConsent(true))
-        assertTrue(manager.isLosslessPromotionConsentGranted())
-        val saved = MuzoDataManager(store, MuzoClient(transport = transport))
-        saved.initialize()
-        assertTrue(saved.isLosslessPromotionConsentGranted())
         val first = manager.resolveStream(
             "ytm:dQw4w9WgXcQ", true, true, null,
             allowNetwork = true, requireLosslessPromotionConsent = true
@@ -411,11 +398,8 @@ class MuzoDataTest {
         assertTrue(first is MuzoResult.Success)
         assertEquals(1, transport.requests.size)
 
-        // Revoking the general permission invalidates the contextual promotion permission.
+        // Revoking the single permission closes the lossless path immediately.
         assertTrue(manager.setCreditConsent(false))
-        assertFalse(manager.isLosslessPromotionConsentGranted())
-        assertTrue(manager.setCreditConsent(true))
-        assertFalse(manager.isLosslessPromotionConsentGranted())
         assertEquals(
             MuzoResult.Failure(MuzoFailureReason.ConsentRequired),
             manager.resolveStream(
@@ -423,7 +407,6 @@ class MuzoDataTest {
                 allowNetwork = true, requireLosslessPromotionConsent = true
             )
         )
-        assertEquals(1, transport.requests.size)
     }
 
     @Test fun promotionConsentRevokedMidFlightIsDiscardedBeforeCaching() = runBlocking {
@@ -448,7 +431,7 @@ class MuzoDataTest {
             )
         }
         started.await()
-        assertTrue(manager.setLosslessPromotionConsent(false))
+        assertTrue(manager.setCreditConsent(false))
         release.complete(Unit)
         assertEquals(MuzoResult.Failure(MuzoFailureReason.ConsentRequired), job.await())
         assertEquals(1, transport.requests.size)
@@ -516,7 +499,6 @@ class MuzoDataTest {
         val manager = MuzoDataManager(store, MuzoClient(transport = transport))
         manager.initialize()
         assertTrue(manager.setCreditConsent(true))
-        assertTrue(manager.setLosslessPromotionConsent(true))
         val youtube = CountingYoutube()
         val resolver = AudioSourceResolver(
             AudioSourceRegistry(listOf(youtube, MuzoDataAudioSource(manager)))

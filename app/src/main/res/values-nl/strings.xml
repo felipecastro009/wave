@@ -568,6 +568,8 @@
     <string name="audio_sources_manage_local">Beheer lokale bestanden</string>
     <string name="audio_sources_update_index">Lokale index bijwerken</string>
     <string name="audio_sources_preferences">Voorkeuren</string>
+    <string name="audio_sources_qobuz_info_label">Over de Qobuz-add-on</string>
+    <string name="audio_sources_qobuz_info_body">Verliesvrije audio komt van een gratis, door de community beheerde Qobuz-add-on die alle Wave-gebruikers delen, dus tijdens piekmomenten kan die verzoeken weigeren.\n\nGebeurt dat, dan schakelt Wave meteen over naar YouTube Music en keert terug naar de add-on zodra die weer verzoeken accepteert. Downloads, lokale bestanden en YouTube Music blijven gewoon werken.</string>
     <string name="audio_sources_lossless_wifi">Alleen verliesvrij via wifi</string>
     <string name="audio_sources_allow_fallback">Alternatieve bron toestaan</string>
     <string name="audio_sources_fast_start">Geef prioriteit aan een snelle start</string>
@@ -684,10 +686,6 @@
     <string name="muzo_state_disabled">gehandicapt</string>
     <string name="muzo_state_credits_allowed">geautoriseerd</string>
     <string name="muzo_state_credits_blocked">geblokkeerd</string>
-    <string name="muzo_lossless_consent_title">Betaalde Lossless-opzoeking toestaan</string>
-    <string name="muzo_lossless_consent_desc">Bij Lossless kan Wave Muzo raadplegen vóór YouTube Music, ook bij automatische nummerwissels. Dit kan tegoed verbruiken, zelfs zonder FLAC te vinden. Sta eerst tegoedgebruik toe.</string>
-    <string name="muzo_lossless_consent_locked">Sta eerst tegoedgebruik toe.</string>
-    <string name="muzo_status_lossless">Lossless-opzoeking</string>
     <string name="audio_info_reason">Reden</string>
     <string name="audio_reason_no_lossless">Geen verliesloze versie gevonden in de geraadpleegde bronnen.</string>
     <string name="audio_reason_provider">Een bron is mislukt of gaf een toegangsfout terug.</string>
