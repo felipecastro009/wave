@@ -289,18 +289,39 @@ internal class MuzoClient(
 
 /** In-memory allowlist for the authenticated Muzo CDN. The API key is never placed in a URL or a cached object. */
 internal object MuzoStreamAuth {
+    /** A CDN rotates through a handful of hosts; keeping every host ever seen leaks memory for the process lifetime. */
+    private const val MAX_ALLOWED_HOSTS = 32
+
     @Volatile private var key: String? = null
     @Volatile private var allowedHosts: Set<String> = emptySet()
+    private val lock = Any()
 
     fun setKey(value: String?) { key = value?.takeIf(String::isNotBlank) }
     fun currentKey(): String? = key
     fun rememberHosts(hosts: Set<String>) {
-        val clean = hosts.mapNotNull { it.lowercase().takeIf(::isSafeHost) }.toSet()
-        if (clean.isNotEmpty()) allowedHosts = allowedHosts + clean
+        val clean = hosts.mapNotNull { it.lowercase().takeIf(MuzoHostPolicy::isPublicHost) }.toSet()
+        if (clean.isEmpty()) return
+        synchronized(lock) {
+            val next = LinkedHashSet(allowedHosts)
+            next.addAll(clean)
+            val overflow = next.size - MAX_ALLOWED_HOSTS
+            if (overflow > 0) {
+                val iterator = next.iterator()
+                repeat(overflow) {
+                    if (iterator.hasNext()) {
+                        iterator.next()
+                        iterator.remove()
+                    }
+                }
+            }
+            allowedHosts = next
+        }
     }
     fun isAllowedHost(host: String?, scheme: String?): Boolean {
         val clean = host?.lowercase() ?: return false
-        return scheme.equals("https", ignoreCase = true) && clean in allowedHosts && isSafeHost(clean)
+        return scheme.equals("https", ignoreCase = true) &&
+            clean in allowedHosts &&
+            MuzoHostPolicy.isPublicHost(clean)
     }
     fun isAllowedHost(uri: android.net.Uri): Boolean = isAllowedHost(uri.host, uri.scheme)
     fun authorizationFor(uri: android.net.Uri): String? {
@@ -309,11 +330,94 @@ internal object MuzoStreamAuth {
     }
     fun clear() {
         key = null
-        allowedHosts = emptySet()
+        synchronized(lock) { allowedHosts = emptySet() }
     }
-    private fun isSafeHost(host: String): Boolean =
-        host.isNotBlank() && host != "localhost" && !host.matches(Regex("^(127\\.|10\\.|192\\.168\\.|172\\.(1[6-9]|2[0-9]|3[01])\\.|0\\.|\\[?::1\\]?$)"))
 }
+
+/**
+ * Decides whether a host that came out of a Muzo API response is allowed to receive the account's
+ * API key. The old check string-matched four prefixes, so `169.254.0.0/16` (cloud metadata),
+ * `100.64.0.0/10` (CGNAT), `fc00::/7` (ULA) and every IPv4-mapped IPv6 form passed through.
+ *
+ * Classification is done on the parsed address bytes, not on the text, and it never resolves DNS: a
+ * literal is parsed locally and a name is only checked for the shapes that cannot be public.
+ */
+internal object MuzoHostPolicy {
+    private val DNS_NAME = Regex("^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$")
+    private val IPV4_LITERAL = Regex("^(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)(\\.(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)){3}$")
+    private val IPV6_LITERAL = Regex("^[0-9a-f:.]+$")
+
+    /** Suffixes that only exist on a local network; none of them can host a public CDN. */
+    private val LOCAL_SUFFIXES = listOf(".localhost", ".local", ".internal", ".home.arpa", ".lan")
+
+    fun isPublicHost(raw: String): Boolean {
+        val host = raw.trim().trim('[', ']').lowercase().substringBefore('%')
+        if (host.isEmpty()) return false
+        if (IPV4_LITERAL.matches(host) || (':' in host && IPV6_LITERAL.matches(host))) {
+            return isPublicLiteral(host)
+        }
+        if (!DNS_NAME.matches(host)) return false
+        if (LOCAL_SUFFIXES.any { host.endsWith(it) }) return false
+        return true
+    }
+
+    private fun isPublicLiteral(host: String): Boolean {
+        // `getByName` performs no lookup for a textual IP literal, so this cannot touch the network.
+        val address = runCatching { java.net.InetAddress.getByName(host) }.getOrNull() ?: return false
+        val bytes = address.address
+        return when (bytes.size) {
+            4 -> isPublicIpv4(bytes)
+            16 -> isPublicIpv6(bytes)
+            else -> false
+        }
+    }
+
+    private fun isPublicIpv4(bytes: ByteArray): Boolean {
+        val a = bytes[0].toInt() and 0xFF
+        val b = bytes[1].toInt() and 0xFF
+        return when {
+            a == 0 -> false                       // "this network"
+            a == 10 -> false                      // RFC1918
+            a == 127 -> false                     // loopback
+            a == 100 && b in 64..127 -> false     // CGNAT 100.64.0.0/10
+            a == 169 && b == 254 -> false         // link-local, incl. cloud metadata
+            a == 172 && b in 16..31 -> false      // RFC1918
+            a == 192 && b == 0 && (bytes[2].toInt() and 0xFF) == 0 -> false // IETF protocol assignments 192.0.0.0/24
+            a == 192 && b == 168 -> false         // RFC1918
+            a == 198 && b in 18..19 -> false      // benchmarking 198.18.0.0/15
+            a == 198 && b == 51 && (bytes[2].toInt() and 0xFF) == 100 -> false // documentation
+            a == 203 && b == 0 && (bytes[2].toInt() and 0xFF) == 113 -> false  // documentation
+            a >= 224 -> false                     // multicast, reserved and broadcast
+            else -> true
+        }
+    }
+
+    private fun isPublicIpv6(bytes: ByteArray): Boolean {
+        val first = bytes[0].toInt() and 0xFF
+        val second = bytes[1].toInt() and 0xFF
+        if ((first and 0xFE) == 0xFC) return false              // ULA fc00::/7
+        if (first == 0xFE && (second and 0xC0) == 0x80) return false // link-local fe80::/10
+        if (first == 0xFF) return false                         // multicast ff00::/8
+        if (first == 0xFE && (second and 0xC0) == 0xC0) return false // site-local (deprecated) fec0::/10
+
+        // An embedded IPv4 address is judged by the IPv4 rules: ::ffff:a.b.c.d and ::a.b.c.d
+        var compatible = true
+        var mapped = true
+        for (index in 0 until 12) {
+            if (bytes[index] != 0.toByte()) {
+                compatible = false
+                if (index < 10 || bytes[index] != 0xFF.toByte()) mapped = false
+            }
+        }
+        if (compatible || mapped) {
+            val v4 = bytes.copyOfRange(12, 16)
+            if (v4.all { it == 0.toByte() }) return false // :: and ::ffff:0.0.0.0
+            return isPublicIpv4(v4)
+        }
+        return true
+    }
+}
+
 
 /** Encrypted Muzo credential store. The file lives in noBackupFilesDir and never contains plaintext keys. */
 internal interface MuzoCredentialStore {
@@ -462,7 +566,18 @@ internal class MuzoDataManager(
     fun isConfigured(): Boolean = !key.isNullOrBlank()
     fun isConnected(): Boolean = _state.value.connected
     fun isCreditConsentGranted(): Boolean = _state.value.creditConsent
-    fun currentKeyForDisplay(): String? = key
+    /**
+     * Safe to render anywhere: the stored key never leaves this manager as a plain string through the
+     * display accessor. Settings can show what account is configured without handing every UI caller a
+     * credential; the reveal toggle uses [currentKeyForReveal] instead.
+     */
+    fun currentKeyForDisplay(): String? = key?.let(::maskKey)
+
+    /**
+     * The raw stored key. Narrow on purpose: only the settings screen's explicit reveal toggle may use
+     * it, and only while the toggle is on.
+     */
+    fun currentKeyForReveal(): String? = key
 
     /** Non-secret identity for resolver caches; includes credential/consent generation. */
     fun cacheTag(): String = "muzo:${if (isConfigured()) 1 else 0}${if (isConnected()) 1 else 0}" +
@@ -683,3 +798,10 @@ internal class MuzoDataManager(
         const val STREAM_CACHE_MS = 30L * 60L * 1_000L
     }
 }
+
+/**
+ * Renders a credential without giving it away: enough to tell two keys apart, never enough to use one.
+ * Short values are masked entirely so a truncated key cannot become a guessable prefix.
+ */
+internal fun maskKey(value: String): String =
+    if (value.length <= 12) "•".repeat(8) else value.take(3) + "…" + value.takeLast(4)

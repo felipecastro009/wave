@@ -4,12 +4,27 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Contracts that cannot be exercised on a JVM: the installer launch needs a real `Context` and
- * package manager. Asserted on the source so removing the protection fails the build instead of
- * shipping quietly.
+ * Contracts that cannot be exercised on a JVM: one guards a WebView we cannot instantiate here, the
+ * other guards an installer launch that needs a real `Context` and package manager. Both are asserted
+ * on the source so removing the protection fails the build instead of shipping quietly.
  */
 class SecurityHardeningTest {
+    private val tokenWebView = MainSource.read("WavePoTokenWebView.kt")
     private val updateController = MainSource.read("UpdateController.kt")
+
+    @Test fun thePoTokenWebViewCannotReachTheFilesystem() {
+        val init = tokenWebView.substringAfter("val webViewSettings = webView.settings")
+            .substringBefore("webView.addJavascriptInterface")
+        assertTrue("network loads must stay blocked", init.contains("blockNetworkLoads = true"))
+        assertTrue("the hardening call must actually run at init", init.contains("hardenFilesystemAccess(webViewSettings)"))
+
+        val hardening = tokenWebView.substringAfter("private fun hardenFilesystemAccess")
+            .substringBefore("@JavascriptInterface")
+        assertTrue(hardening.contains("allowFileAccess = false"))
+        assertTrue(hardening.contains("allowContentAccess = false"))
+        assertTrue(hardening.contains("setAllowFileAccessFromFileURLs(false)"))
+        assertTrue(hardening.contains("setAllowUniversalAccessFromFileURLs(false)"))
+    }
 
     @Test fun theInstallerOnlyReceivesAReVerifiedApk() {
         val installNow = updateController.substringAfter("fun installNow(")

@@ -63,7 +63,12 @@ internal fun MuzoDataScreen(model: MusicModel, back: () -> Unit) {
         focusedTextColor = Neutral.ink,
         unfocusedTextColor = Neutral.ink
     )
-    val shownValue = if (editing) input else currentKey
+    val shownValue = when {
+        editing -> input
+        // The raw key is read only while the reveal toggle is on; everywhere else the masked form.
+        revealed -> model.muzoData.currentKeyForReveal().orEmpty()
+        else -> currentKey
+    }
     val visual = if (revealed) VisualTransformation.None else PasswordVisualTransformation()
 
     fun errorRes(reason: MuzoFailureReason): Int = when (reason) {

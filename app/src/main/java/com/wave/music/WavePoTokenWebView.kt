@@ -69,6 +69,7 @@ class PoTokenWebView private constructor(
         webViewSettings.javaScriptEnabled = true
         webViewSettings.userAgentString = USER_AGENT
         webViewSettings.blockNetworkLoads = true // the WebView does not need internet access
+        hardenFilesystemAccess(webViewSettings)
 
         // so that we can run async functions and get back the result
         webView.addJavascriptInterface(this, JS_INTERFACE)
@@ -390,6 +391,20 @@ class PoTokenWebView private constructor(
                 handleResponseBody(body)
             }
         }
+    }
+
+    /**
+     * The page is a bundled static asset that runs Google's remotely-served BotGuard code and gets a
+     * JavaScript bridge back into the app, so it must not be able to read the filesystem, reach a
+     * content provider, or let one file origin widen that to another. `allowFileAccess` still defaults
+     * to true on API 26–29, so relying on the platform default is exactly the gap this closes.
+     */
+    @Suppress("DEPRECATION")
+    private fun hardenFilesystemAccess(settings: android.webkit.WebSettings) {
+        settings.allowFileAccess = false
+        settings.allowContentAccess = false
+        settings.setAllowFileAccessFromFileURLs(false)
+        settings.setAllowUniversalAccessFromFileURLs(false)
     }
 
     private fun onInitializationErrorCloseAndCancel(error: Throwable) {
