@@ -370,16 +370,58 @@ internal object UpdateController {
         _sheetVisible.value = false
     }
 
+    /**
+     * The installer is the one place where a file we verified becomes an app, and
+     * `UpdateInstaller.createInstallIntent` only checks that the file sits inside the updates
+     * directory. That left the verified hash unenforced at the boundary that actually matters, so the
+     * APK is checked again here against the hash held by `ReadyToInstall` immediately before launch.
+     * On any mismatch the staged file is wiped and the existing failure state is shown.
+     */
     fun installNow(context: Context, apkFile: File) {
         if (!UpdateInstaller.canRequestPackageInstalls(context)) {
             val release = _availableRelease.value ?: return
             _state.value = UpdateUiState.NeedsInstallPermission(release)
             return
         }
+        val ready = _state.value as? UpdateUiState.ReadyToInstall ?: return
+        val staged = runCatching { ready.apkFile.canonicalFile }.getOrNull()
+        val candidate = runCatching { apkFile.canonicalFile }.getOrNull()
+        if (staged == null || candidate == null || staged != candidate) {
+            rejectStagedInstall(context, ready, UpdateVerifyError.HASH_MISMATCH)
+            return
+        }
+        // `expectedSizeBytes` is 0 because the UI state does not keep the asset size; the SHA-256
+        // comparison below covers the content and the signature/version checks follow it.
+        val verified = UpdateVerifier.verifyApk(
+            context = context,
+            apkFile = apkFile,
+            expectedSha256 = ready.sha256,
+            expectedSizeBytes = 0L
+        )
+        if (verified !is UpdateVerifyResult.Valid) {
+            rejectStagedInstall(context, ready, (verified as UpdateVerifyResult.Invalid).reason)
+            return
+        }
+        if (verified.versionCode != ready.versionCode) {
+            rejectStagedInstall(context, ready, UpdateVerifyError.INVALID_ARCHIVE)
+            return
+        }
         val launched = UpdateInstaller.launchInstaller(context, apkFile)
         if (!launched) {
-            _state.value = UpdateUiState.Error(_availableRelease.value, UpdateUiErrorKind.DOWNLOAD_FAILED)
+            _state.value = UpdateUiState.Error(ready.release, UpdateUiErrorKind.DOWNLOAD_FAILED)
         }
+    }
+
+    private fun rejectStagedInstall(
+        context: Context,
+        ready: UpdateUiState.ReadyToInstall,
+        reason: UpdateVerifyError
+    ) {
+        UpdateDownloader.discardPendingUpdates(context.applicationContext.cacheDir)
+        _state.value = UpdateUiState.Error(
+            ready.release,
+            mapError(UpdateDownloadError.VERIFY_FAILED, reason)
+        )
     }
 
     fun openGitHub(context: Context, rawUrl: String) {
