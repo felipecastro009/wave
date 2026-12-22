@@ -534,153 +534,181 @@ internal class AudioSourceResolver(
             null,
             losslessBudgetExpired = losslessBudgetExpired
         )
-        for ((index, id) in order.withIndex()) {
-            val source = registry.source(id) ?: continue
-            if (!networkEligible(source, context)) {
-                if (source.requiresNetwork && context.offlineOnly) stats.offlineBlocked = true
-                continue
-            }
-            if (!paidAllowed(source, context)) {
-                if (source.costsCredits) stats.creditsBlocked = true
-                continue
-            }
-            val seed = validatedSeed?.takeIf { it.provider == id }
-            if (source.requiresNetwork && !allowLosslessStream) {
-                stats.networkRestricted = true
-                if (seed != null && !isLossless(seed) && settings.allowFallback) compressed[id] = seed
-                continue
-            }
-            // Sources that cannot produce lossless are skipped in pass 1. Downloads declares
-            // support because a real downloaded FLAC is playable, and mixed sources declare
-            // it as well; their actual result is still confirmed by AudioQualityVerifier.
-            if (!source.capabilities.supportsLossless) {
-                if (seed != null && !isLossless(seed)) compressed[id] = seed
-                continue
-            }
-            val promotionRequired = paidLosslessPromotionRequired(order, index, context)
-            if (source.costsCredits && promotionRequired && !context.allowPaidLosslessPromotion) {
-                stats.creditsBlocked = true
-                continue
-            }
-            if (seed != null) {
-                attempted += id
-                if (isLossless(seed)) {
-                    health.recordSuccess(id)
-                    return AudioResolution(
-                        seed.copy(qualityPreference = PlaybackQualityPreference.Lossless, fallbackReason = null),
-                        null
-                    )
-                }
-                compressed[id] = seed
-                continue
-            }
-            if (!health.isAvailable(id, now())) continue
-            attempted += id
-            // Local files are never budgeted: their answer is local and cannot be made faster by
-            // giving up on it.
-            val remainingMs = if (source.requiresNetwork) {
-                ladderDeadlineMs?.minus(monotonicMs())?.coerceAtLeast(0L)
-            } else null
-            if (remainingMs != null && remainingMs <= 0L) {
-                // The ladder's deadline is gone: release the caller instead of starting another hunt.
-                losslessBudgetExpired = true
-                continue
-            }
-            val bounded = attemptWithinBudget(remainingMs) {
-                attempt(
-                    source,
-                    request(
-                        track, context, PlaybackQualityPreference.Lossless, excludeUri,
-                        settings.allowFallback, promotionRequired
-                    ),
-                    track,
-                    excludeUri,
-                    stats
-                )
-            }
-            if (bounded.timedOut) {
-                // Release the caller now: pass 2 falls back to a compressed source. A rate-limit
-                // deferral is not a spend of this budget, so it is not marked here.
-                losslessBudgetExpired = true
-                continue
-            }
-            val result = bounded.value ?: continue
-            if (isLossless(result)) {
-                return AudioResolution(
-                    result.copy(qualityPreference = PlaybackQualityPreference.Lossless, fallbackReason = null),
-                    null
-                )
-            }
-            compressed[id] = result
-        }
-
-        if (!settings.allowFallback) {
-            return noSource(stats, context, losslessMode = true, losslessBudgetExpired = losslessBudgetExpired)
-        }
-
-        // Lossless, pass 2: walk the same manual order and use the first valid compressed
-        // candidate. Never create a fresh paid lookup just to fill a compressed fallback.
-        // This pass has its own deadline: YouTube Music is skipped by pass 1, so an unbudgeted
-        // pass 2 was exactly the path that froze the player for over a minute (search, up to three
-        // stream candidates and the catalog probe, each with its own 10s timeout).
-        // Out of time in pass 1 with an answer already in hand: hand it back instead of adding work.
-        val candidatesOnly = losslessBudgetExpired && compressed.isNotEmpty()
-        for ((index, id) in order.withIndex()) {
-            val source = registry.source(id) ?: continue
-            if (!networkEligible(source, context)) {
-                if (source.requiresNetwork && context.offlineOnly) stats.offlineBlocked = true
-                continue
-            }
-            if (source.costsCredits && (!context.allowPaidSources || !context.allowPaidCredits)) {
-                stats.creditsBlocked = true
-                continue
-            }
-            val candidate = compressed[id]
-            if (candidate != null) {
-                if (!validResult(candidate, source, track, excludeUri, now())) {
-                    compressed.remove(id)
-                    continue
-                }
-                if (source.costsCredits && paidLosslessPromotionRequired(order, index, context) &&
-                    !context.allowPaidLosslessPromotion
-                ) {
-                    stats.creditsBlocked = true
-                    continue
-                }
-                return fallback(candidate)
-            }
-            if (id in attempted) continue
-            // A paid source that was not consulted in pass 1 must not be charged again merely
-            // to obtain a compressed fallback in Lossless mode.
-            if (source.costsCredits) continue
-            // The ladder ran out of time and a compressed answer is already in hand: return it
-            // rather than spending the user's wait on one more resolution.
-            if (candidatesOnly) continue
-            if (!health.isAvailable(id, now())) continue
-            attempted += id
-            val budgetMs = if (source.requiresNetwork && !context.allowSlowLossless) fallbackBudgetMs else null
-            val result = attemptWithinBudget(budgetMs) {
-                attempt(
-                    source,
+        // The compressed answer starts at the same moment as the lossless hunt instead of after it
+        // fails: a slow addon used to make the user pay both waits in series (the 2s ladder and then
+        // ~3.5s of YouTube Music, the measured 5.5s band). If lossless wins inside the budget, the
+        // arm is abandoned; if the budget expires, the arm's answer is already on its way.
+        val speculativeArm = if (settings.allowFallback) {
+            speculativeCompressedSource(order, context, prefetched, validatedSeed)?.let { id ->
+                launchSpeculativeArm(
+                    registry.source(id)!!,
                     request(
                         track, context, PlaybackQualityPreference.Lossless, excludeUri,
                         allowFallback = true, requiresPaidLosslessPromotion = false
-                    ),
-                    track,
-                    excludeUri,
-                    stats
-                )
-            }.value
-            if (result == null) continue
-            if (isLossless(result)) {
-                return AudioResolution(
-                    result.copy(qualityPreference = PlaybackQualityPreference.Lossless, fallbackReason = null),
-                    null
+                    )
                 )
             }
-            return fallback(result)
+        } else null
+        var armConsumed = false
+        try {
+            for ((index, id) in order.withIndex()) {
+                val source = registry.source(id) ?: continue
+                if (!networkEligible(source, context)) {
+                    if (source.requiresNetwork && context.offlineOnly) stats.offlineBlocked = true
+                    continue
+                }
+                if (!paidAllowed(source, context)) {
+                    if (source.costsCredits) stats.creditsBlocked = true
+                    continue
+                }
+                val seed = validatedSeed?.takeIf { it.provider == id }
+                if (source.requiresNetwork && !allowLosslessStream) {
+                    stats.networkRestricted = true
+                    if (seed != null && !isLossless(seed) && settings.allowFallback) compressed[id] = seed
+                    continue
+                }
+                // Sources that cannot produce lossless are skipped in pass 1. Downloads declares
+                // support because a real downloaded FLAC is playable, and mixed sources declare
+                // it as well; their actual result is still confirmed by AudioQualityVerifier.
+                if (!source.capabilities.supportsLossless) {
+                    if (seed != null && !isLossless(seed)) compressed[id] = seed
+                    continue
+                }
+                val promotionRequired = paidLosslessPromotionRequired(order, index, context)
+                if (source.costsCredits && promotionRequired && !context.allowPaidLosslessPromotion) {
+                    stats.creditsBlocked = true
+                    continue
+                }
+                if (seed != null) {
+                    attempted += id
+                    if (isLossless(seed)) {
+                        health.recordSuccess(id)
+                        return AudioResolution(
+                            seed.copy(qualityPreference = PlaybackQualityPreference.Lossless, fallbackReason = null),
+                            null
+                        )
+                    }
+                    compressed[id] = seed
+                    continue
+                }
+                if (!health.isAvailable(id, now())) continue
+                attempted += id
+                // Local files are never budgeted: their answer is local and cannot be made faster by
+                // giving up on it.
+                val remainingMs = if (source.requiresNetwork) {
+                    ladderDeadlineMs?.minus(monotonicMs())?.coerceAtLeast(0L)
+                } else null
+                if (remainingMs != null && remainingMs <= 0L) {
+                    // The ladder's deadline is gone: release the caller instead of starting another hunt.
+                    losslessBudgetExpired = true
+                    continue
+                }
+                val bounded = attemptWithinBudget(remainingMs) {
+                    attempt(
+                        source,
+                        request(
+                            track, context, PlaybackQualityPreference.Lossless, excludeUri,
+                            settings.allowFallback, promotionRequired
+                        ),
+                        track,
+                        excludeUri,
+                        stats
+                    )
+                }
+                if (bounded.timedOut) {
+                    // Release the caller now: pass 2 falls back to a compressed source. A rate-limit
+                    // deferral is not a spend of this budget, so it is not marked here.
+                    losslessBudgetExpired = true
+                    continue
+                }
+                val result = bounded.value ?: continue
+                if (isLossless(result)) {
+                    return AudioResolution(
+                        result.copy(qualityPreference = PlaybackQualityPreference.Lossless, fallbackReason = null),
+                        null
+                    )
+                }
+                compressed[id] = result
+            }
+
+            if (!settings.allowFallback) {
+                return noSource(stats, context, losslessMode = true, losslessBudgetExpired = losslessBudgetExpired)
+            }
+
+            // Lossless, pass 2: walk the same manual order and use the first valid compressed
+            // candidate. Never create a fresh paid lookup just to fill a compressed fallback.
+            // This pass has its own deadline: YouTube Music is skipped by pass 1, so an unbudgeted
+            // pass 2 was exactly the path that froze the player for over a minute (search, up to three
+            // stream candidates and the catalog probe, each with its own 10s timeout).
+            // Out of time in pass 1 with an answer already in hand: hand it back instead of adding work.
+            val candidatesOnly = losslessBudgetExpired && compressed.isNotEmpty()
+            for ((index, id) in order.withIndex()) {
+                val source = registry.source(id) ?: continue
+                if (!networkEligible(source, context)) {
+                    if (source.requiresNetwork && context.offlineOnly) stats.offlineBlocked = true
+                    continue
+                }
+                if (source.costsCredits && (!context.allowPaidSources || !context.allowPaidCredits)) {
+                    stats.creditsBlocked = true
+                    continue
+                }
+                val candidate = compressed[id]
+                if (candidate != null) {
+                    if (!validResult(candidate, source, track, excludeUri, now())) {
+                        compressed.remove(id)
+                        continue
+                    }
+                    if (source.costsCredits && paidLosslessPromotionRequired(order, index, context) &&
+                        !context.allowPaidLosslessPromotion
+                    ) {
+                        stats.creditsBlocked = true
+                        continue
+                    }
+                    return fallback(candidate)
+                }
+                if (id in attempted) continue
+                // A paid source that was not consulted in pass 1 must not be charged again merely
+                // to obtain a compressed fallback in Lossless mode.
+                if (source.costsCredits) continue
+                // The ladder ran out of time and a compressed answer is already in hand: return it
+                // rather than spending the user's wait on one more resolution.
+                if (candidatesOnly) continue
+                if (!health.isAvailable(id, now())) continue
+                attempted += id
+                val budgetMs = if (source.requiresNetwork && !context.allowSlowLossless) fallbackBudgetMs else null
+                // The speculative arm is this exact resolve, already running: consume it instead of
+                // firing a second, identical request.
+                val result = if (speculativeArm != null && speculativeArm.sourceId == id && !armConsumed) {
+                    armConsumed = true
+                    consumeSpeculativeArm(speculativeArm, source, track, excludeUri, stats)
+                } else {
+                    attemptWithinBudget(budgetMs) {
+                        attempt(
+                            source,
+                            request(
+                                track, context, PlaybackQualityPreference.Lossless, excludeUri,
+                                allowFallback = true, requiresPaidLosslessPromotion = false
+                            ),
+                            track,
+                            excludeUri,
+                            stats
+                        )
+                    }.value
+                }
+                if (result == null) continue
+                if (isLossless(result)) {
+                    return AudioResolution(
+                        result.copy(qualityPreference = PlaybackQualityPreference.Lossless, fallbackReason = null),
+                        null
+                    )
+                }
+                return fallback(result)
+            }
+            return noSource(stats, context, losslessMode = true, losslessBudgetExpired = losslessBudgetExpired)
+        } finally {
+            // Whatever answered, a speculative arm that was not consumed has no owner: stop it.
+            speculativeArm?.deferred?.cancel()
         }
-        return noSource(stats, context, losslessMode = true, losslessBudgetExpired = losslessBudgetExpired)
     }
 
     private data class ResolutionStats(
@@ -690,6 +718,124 @@ internal class AudioSourceResolver(
         var offlineBlocked: Boolean = false,
         var deferred: Boolean = false
     )
+
+    /** A compressed resolve started alongside the lossless hunt. */
+    private class SpeculativeArm(
+        val sourceId: AudioSourceId,
+        val deferred: kotlinx.coroutines.Deferred<ArmOutcome>,
+        val deadlineMs: Long
+    )
+
+    private class ArmOutcome(val value: ResolvedAudioSource?, val error: Exception?)
+
+    /**
+     * The source pass 2 would go to when the lossless hunt fails. Only a free, compressed-only
+     * source is suitable: a lossless source is exactly what pass 1 is already asking (asking it
+     * twice would be double work), and a paid source must never be spent on a guess.
+     */
+    private fun speculativeCompressedSource(
+        order: List<AudioSourceId>,
+        context: AudioSourceResolveContext,
+        prefetched: ResolvedAudioSource?,
+        seed: ResolvedAudioSource?
+    ): AudioSourceId? {
+        // Background prefetch is not holding the playhead and must not add speculative traffic.
+        if (context.allowSlowLossless) return null
+        val index = order.indexOfFirst { id ->
+            val source = registry.source(id) ?: return@indexOfFirst false
+            source.requiresNetwork &&
+                !source.costsCredits &&
+                networkEligible(source, context) &&
+                !source.capabilities.supportsLossless &&
+                prefetched?.provider != id &&
+                seed?.provider != id &&
+                health.isAvailable(id, now())
+        }
+        if (index < 0) return null
+        // A local file or a download earlier in the order answers in milliseconds and wins: asking
+        // the network in parallel would spend a request (and mobile data) on an answer nobody wants.
+        val localAhead = order.take(index).any { id ->
+            registry.source(id)?.requiresNetwork == false && id in context.settings.enabled
+        }
+        return if (localAhead) null else order[index]
+    }
+
+    private fun launchSpeculativeArm(source: AudioSource, request: AudioSourceRequest): SpeculativeArm {
+        val deadlineMs = monotonicMs() + fallbackBudgetMs
+        val deferred = attemptScope.async {
+            try {
+                ArmOutcome(source.resolve(request), null)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // No health or stats here: an abandoned arm is not evidence about the source, and
+                // abandoning it must never count as a failure or as a deferral.
+                ArmOutcome(null, e)
+            }
+        }
+        return SpeculativeArm(source.id, deferred, deadlineMs)
+    }
+
+    /**
+     * Takes the speculative arm's answer when the caller still wants it. Never joins an abandoned
+     * arm: the caller gets the answer or the arm is left behind and cancelled.
+     */
+    private suspend fun consumeSpeculativeArm(
+        arm: SpeculativeArm,
+        source: AudioSource,
+        track: Track,
+        excludeUri: String?,
+        stats: ResolutionStats
+    ): ResolvedAudioSource? {
+        val remainingMs = (arm.deadlineMs - monotonicMs()).coerceAtLeast(1L)
+        val outcome = try {
+            withTimeoutOrNull(remainingMs) { arm.deferred.await() }
+        } catch (e: CancellationException) {
+            arm.deferred.cancel()
+            throw e
+        }
+        if (outcome == null) {
+            arm.deferred.cancel()
+            return null
+        }
+        outcome.error?.let { error ->
+            // The answer arrived while the caller still wanted it, so it is evidence now: honour a
+            // rate limit and count a real failure.
+            recordAttemptFailure(source, error, stats)
+            return null
+        }
+        val value = outcome.value ?: return null
+        if (!validResult(value, source, track, excludeUri, now())) return null
+        health.recordSuccess(source.id)
+        return value
+    }
+
+    /**
+     * One place decides what a failure means: flow control (a rate limit) rests the source for the
+     * window it asked for and is never cached as a verdict; anything else is a provider failure.
+     */
+    private fun recordAttemptFailure(source: AudioSource, e: Exception, stats: ResolutionStats) {
+        val nowMs = now()
+        val retryAfter = (e as? SyncHttpException)?.retryAfterMs
+            ?: (e as? MuzoApiException)?.retryAfterMs
+            ?: (e as? QobuzAddonTransientException)?.retryAfterMs
+        if (isFlowControl(e)) {
+            health.defer(source.id, nowMs + (retryAfter ?: RATE_LIMIT_DEFER_MS))
+            stats.deferred = true
+            return
+        }
+        health.recordFailure(source.id, nowMs, retryAfter)
+        when (e) {
+            is MuzoApiException -> when (e.reason) {
+                MuzoFailureReason.ConsentRequired,
+                MuzoFailureReason.InvalidKey,
+                MuzoFailureReason.PlanRequired,
+                MuzoFailureReason.QuotaExhausted -> stats.creditsBlocked = true
+                else -> stats.providerError = true
+            }
+            else -> stats.providerError = true
+        }
+    }
 
     private fun networkEligible(source: AudioSource, context: AudioSourceResolveContext): Boolean =
         !(source.requiresNetwork && context.offlineOnly)
@@ -742,34 +888,13 @@ internal class AudioSourceResolver(
         excludeUri: String?,
         stats: ResolutionStats
     ): ResolvedAudioSource? {
-        val nowMs = now()
         val result = try {
             source.resolve(request)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            val retryAfter = (e as? SyncHttpException)?.retryAfterMs
-                ?: (e as? MuzoApiException)?.retryAfterMs
-                ?: (e as? QobuzAddonTransientException)?.retryAfterMs
-            // The source asked us to wait (HTTP 429, or a quiet window this client already learned).
-            // That is flow control, not a failure: honour the window it requested instead of
-            // escalating a failure count that a long queue would drive to the cap within a few tracks.
-            if (isFlowControl(e)) {
-                health.defer(source.id, nowMs + (retryAfter ?: RATE_LIMIT_DEFER_MS))
-                stats.deferred = true
-                return null
-            }
-            health.recordFailure(source.id, nowMs, retryAfter)
-            when (e) {
-                is MuzoApiException -> when (e.reason) {
-                    MuzoFailureReason.ConsentRequired,
-                    MuzoFailureReason.InvalidKey,
-                    MuzoFailureReason.PlanRequired,
-                    MuzoFailureReason.QuotaExhausted -> stats.creditsBlocked = true
-                    else -> stats.providerError = true
-                }
-                else -> stats.providerError = true
-            }
+            // A rate limit is flow control, not a failure; [recordAttemptFailure] owns that rule.
+            recordAttemptFailure(source, e, stats)
             return null
         } ?: return null
         if (!validResult(result, source, track, excludeUri, now())) return null

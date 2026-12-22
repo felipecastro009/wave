@@ -167,7 +167,9 @@ class LosslessSelectionRegressionTest {
         val resolved = resolver.resolve(track, context(order = listOf(AudioSourceId.YouTubeMusic, AudioSourceId.MuzoData)))
         assertEquals(AudioSourceId.MuzoData, resolved?.provider)
         assertEquals(AudioFileFormat.FLAC, resolved?.format)
-        assertEquals(0, youtube.calls)
+        // YouTube is asked once by the speculative compressed arm that runs alongside the hunt; its
+        // Opus answer still cannot end the lossless search, which is what this test is about.
+        assertEquals(1, youtube.calls)
         assertEquals(1, muzo.calls)
     }
 
@@ -363,7 +365,8 @@ class LosslessSelectionRegressionTest {
         assertEquals(AudioSourceId.MuzoData, first.await()?.provider)
         assertEquals(AudioSourceId.MuzoData, second.await()?.provider)
         assertEquals(1, muzo.calls)
-        assertEquals(0, youtube.calls)
+        // One shared resolution, so one speculative compressed request — never two.
+        assertEquals(1, youtube.calls)
     }
 
     @Test
@@ -377,7 +380,9 @@ class LosslessSelectionRegressionTest {
         assertEquals(AudioSourceId.MuzoData, first?.provider)
         assertEquals(first, second)
         assertEquals(1, muzo.calls)
-        assertEquals(0, youtube.calls)
+        // The cached answer is served without resolving again: the speculative arm runs once, when
+        // the first resolution happens, and never on a cache hit.
+        assertEquals(1, youtube.calls)
     }
 
     @Test
@@ -470,7 +475,8 @@ class LosslessSelectionRegressionTest {
         val active = resolver.resolve(track, context(order = order))
         assertEquals(AudioSourceId.MuzoData, active?.provider)
         assertEquals(1, muzo.calls)
-        assertEquals(1, youtube.calls)
+        // The active resolution asks the compressed source once more, in parallel with the hunt.
+        assertEquals(2, youtube.calls)
     }
 
     @Test

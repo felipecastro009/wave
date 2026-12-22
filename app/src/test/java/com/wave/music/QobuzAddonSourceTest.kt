@@ -157,7 +157,9 @@ class QobuzAddonSourceTest {
         val qobuzFirst = resolver.resolve(track, resolveContext(listOf(AudioSourceId.Qobuz, AudioSourceId.MuzoData, AudioSourceId.YouTubeMusic)))
         assertEquals(AudioSourceId.Qobuz, qobuzFirst?.provider)
         assertEquals(0, muzo.calls.get())
-        assertEquals(0, yt.calls.get())
+        // The free compressed source is asked once by the speculative arm that runs alongside the
+        // lossless hunt; the paid one still spends nothing.
+        assertEquals(1, yt.calls.get())
 
         // User drags Muzo > Qobuz > YouTube: Muzo wins.
         resolver.invalidate()

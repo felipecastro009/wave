@@ -119,7 +119,9 @@ class LosslessStartBudgetTest {
 
         assertEquals(AudioSourceId.Qobuz, resolution.source?.provider)
         assertFalse(resolution.losslessBudgetExpired)
-        assertEquals(0, youtube.calls)
+        // The compressed arm starts with the hunt (see ParallelLosslessArmTest): it is asked once
+        // and its answer is discarded because lossless won. No paid source is ever speculated.
+        assertEquals(1, youtube.calls)
     }
 
     @Test

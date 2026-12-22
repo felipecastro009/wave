@@ -1,0 +1,181 @@
+package com.wave.music
+
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * In Lossless mode the compressed answer must not wait for the lossless hunt to fail: the hunt
+ * costs its full budget and the compressed source its own resolve time, and the two used to run one
+ * after the other (the measured 5.5s band on a real device).
+ */
+class ParallelLosslessArmTest {
+    private val track = Track(
+        id = "${YTM_PREFIX}parallel1",
+        title = "Starboy",
+        record = Record("r1", "Starboy", "The Weeknd", "Pop", ArtKey.entries.first()),
+        seconds = 230,
+        artists = listOf("The Weeknd")
+    )
+
+    private class StubSource(
+        override val id: AudioSourceId,
+        override val requiresNetwork: Boolean,
+        override val capabilities: AudioSourceCapabilities,
+        private val costs: Boolean = false,
+        private val delayMs: Long = 0L,
+        private val failure: Exception? = null,
+        private val format: AudioFileFormat = AudioFileFormat.OPUS
+    ) : AudioSource {
+        @Volatile var calls = 0
+        override val costsCredits: Boolean get() = costs
+
+        override suspend fun resolve(request: AudioSourceRequest): ResolvedAudioSource? {
+            calls++
+            if (delayMs > 0L) delay(delayMs)
+            failure?.let { throw it }
+            return ResolvedAudioSource(
+                trackId = request.track.id,
+                uri = "https://cdn.test/${id.key}/${request.track.id}",
+                provider = id,
+                format = format,
+                codec = if (format == AudioFileFormat.FLAC) "FLAC" else "OPUS"
+            )
+        }
+    }
+
+    private fun caps(lossless: Boolean) = AudioSourceCapabilities(
+        streaming = true,
+        downloadAllowed = false,
+        formats = if (lossless) setOf(AudioFileFormat.FLAC) else setOf(AudioFileFormat.OPUS),
+        supportsLossless = lossless
+    )
+
+    private fun context(order: List<AudioSourceId> = listOf(AudioSourceId.Qobuz, AudioSourceId.YouTubeMusic)) =
+        AudioSourceResolveContext(
+            settings = AudioSourceSettings(
+                order = order,
+                enabled = order.toSet(),
+                quality = PlaybackQualityPreference.Lossless,
+                allowFallback = true,
+                losslessOnlyOnWifi = false,
+                prioritizeFastStart = true
+            ),
+            offlineOnly = false,
+            onWifi = true,
+            youtubeQuality = AudioQuality.High,
+            cacheScope = "test-account|BR|pt-BR",
+            allowPaidSources = true,
+            allowPaidCredits = true
+        )
+
+    @Test
+    fun theCompressedArmRunsAlongsideTheLosslessHunt() = runBlocking {
+        val qobuz = StubSource(AudioSourceId.Qobuz, true, caps(true), delayMs = 5_000L, format = AudioFileFormat.FLAC)
+        val youtube = StubSource(AudioSourceId.YouTubeMusic, true, caps(false), delayMs = 900L)
+        val resolver = AudioSourceResolver(
+            AudioSourceRegistry(listOf(qobuz, youtube)),
+            now = { 1_000L },
+            losslessBudgetMs = 300L,
+            fallbackBudgetMs = 5_000L
+        )
+
+        val started = System.nanoTime()
+        val resolution = resolver.resolveDetailed(track, context())
+        val elapsedMs = (System.nanoTime() - started) / 1_000_000L
+
+        assertEquals(AudioSourceId.YouTubeMusic, resolution.source?.provider)
+        assertTrue("the fallback must be marked as chosen under time pressure", resolution.losslessBudgetExpired)
+        assertTrue(
+            "resolve waited ${elapsedMs}ms: the compressed arm must start with the hunt, not after it",
+            elapsedMs < 1_100L
+        )
+    }
+
+    @Test
+    fun aLosslessAnswerAbandonsTheCompressedArm() = runBlocking {
+        val qobuz = StubSource(AudioSourceId.Qobuz, true, caps(true), format = AudioFileFormat.FLAC)
+        val youtube = StubSource(AudioSourceId.YouTubeMusic, true, caps(false), delayMs = 3_000L)
+        val resolver = AudioSourceResolver(
+            AudioSourceRegistry(listOf(qobuz, youtube)),
+            now = { 1_000L },
+            losslessBudgetMs = 1_000L,
+            fallbackBudgetMs = 5_000L
+        )
+
+        val started = System.nanoTime()
+        val resolution = resolver.resolveDetailed(track, context())
+        val elapsedMs = (System.nanoTime() - started) / 1_000_000L
+
+        assertEquals(AudioSourceId.Qobuz, resolution.source?.provider)
+        assertFalse(resolution.losslessBudgetExpired)
+        assertEquals("the arm is started with the hunt, so the source is asked once", 1, youtube.calls)
+        assertTrue("lossless must not wait for the abandoned arm, waited ${elapsedMs}ms", elapsedMs < 800L)
+    }
+
+    @Test
+    fun anAbandonedArmIsNotCountedAsAProviderFailure() = runBlocking {
+        val qobuz = StubSource(AudioSourceId.Qobuz, true, caps(true), format = AudioFileFormat.FLAC)
+        // The arm fails loudly; nobody consumed it, so it says nothing about the source.
+        val youtube = StubSource(
+            AudioSourceId.YouTubeMusic, true, caps(false), delayMs = 50L,
+            failure = java.io.IOException("speculative arm abandoned")
+        )
+        val health = AudioSourceHealth()
+        val resolver = AudioSourceResolver(
+            AudioSourceRegistry(listOf(qobuz, youtube)),
+            health = health,
+            now = { 1_000L },
+            losslessBudgetMs = 1_000L
+        )
+
+        val resolution = resolver.resolveDetailed(track, context())
+
+        assertEquals(AudioSourceId.Qobuz, resolution.source?.provider)
+        assertTrue("an abandoned arm must not cool the source down", health.isAvailable(AudioSourceId.YouTubeMusic, 1_000L))
+    }
+
+    @Test
+    fun theSpeculativeArmNeverSpendsCredits() = runBlocking {
+        val muzo = StubSource(AudioSourceId.MuzoData, true, caps(false), costs = true)
+        val qobuz = StubSource(AudioSourceId.Qobuz, true, caps(true), delayMs = 5_000L, format = AudioFileFormat.FLAC)
+        val youtube = StubSource(AudioSourceId.YouTubeMusic, true, caps(false))
+        val resolver = AudioSourceResolver(
+            AudioSourceRegistry(listOf(muzo, qobuz, youtube)),
+            now = { 1_000L },
+            losslessBudgetMs = 200L,
+            fallbackBudgetMs = 2_000L
+        )
+
+        val resolution = resolver.resolveDetailed(
+            track,
+            context(order = listOf(AudioSourceId.MuzoData, AudioSourceId.Qobuz, AudioSourceId.YouTubeMusic))
+        )
+
+        assertEquals(0, muzo.calls)
+        assertEquals(AudioSourceId.YouTubeMusic, resolution.source?.provider)
+    }
+
+    @Test
+    fun highQualityNeverStartsASpeculativeArm() = runBlocking {
+        // Compressed quality has nothing to hunt for, so the single-pass path stays exactly as it was.
+        val qobuz = StubSource(AudioSourceId.Qobuz, true, caps(true), format = AudioFileFormat.FLAC)
+        val youtube = StubSource(AudioSourceId.YouTubeMusic, true, caps(false))
+        val resolver = AudioSourceResolver(
+            AudioSourceRegistry(listOf(qobuz, youtube)),
+            now = { 1_000L },
+            losslessBudgetMs = 1_000L
+        )
+
+        val high = context().copy(
+            settings = context().settings.copy(quality = PlaybackQualityPreference.High)
+        )
+        val resolution = resolver.resolveDetailed(track, high)
+
+        assertEquals(AudioSourceId.Qobuz, resolution.source?.provider)
+        assertEquals("High must ask the first source only", 0, youtube.calls)
+    }
+}
