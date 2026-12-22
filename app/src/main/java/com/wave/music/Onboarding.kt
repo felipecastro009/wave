@@ -82,7 +82,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -169,7 +168,7 @@ internal fun OnboardingScreen(
                 "0${minOf(step, 2) + 1} / 0$totalSteps",
                 color = Neutral.accent,
                 style = MaterialTheme.typography.labelMedium.copy(
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = WaveMono,
                     fontFeatureSettings = "tnum",
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.sp
@@ -180,7 +179,7 @@ internal fun OnboardingScreen(
                     "+ ${stringResource(R.string.settings_sync).uppercase()}",
                     color = Neutral.accent,
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = WaveMono,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = .6.sp
                     ),
@@ -875,7 +874,7 @@ private fun OnboardingEyebrow(text: String) {
             text.uppercase(),
             color = Neutral.accent,
             style = MaterialTheme.typography.labelSmall.copy(
-                fontFamily = FontFamily.Monospace,
+                fontFamily = WaveMono,
                 letterSpacing = 1.6.sp,
                 fontWeight = FontWeight.SemiBold
             )

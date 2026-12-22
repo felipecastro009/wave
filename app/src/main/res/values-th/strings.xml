@@ -799,4 +799,5 @@
     <string name="smart_radio_source_track">วิทยุจากเพลง</string>
     <string name="smart_radio_source_mix">วิทยุมิกซ์</string>
     <string name="artist_singles_eps">ซิงเกิลและอีพี</string>
+    <string name="loading">กำลังโหลด…</string>
 </resources>

@@ -806,4 +806,5 @@
     <string name="smart_radio_source_track">Nummerradio</string>
     <string name="smart_radio_source_mix">Mixradio</string>
     <string name="artist_singles_eps">Singles en EP’s</string>
+    <string name="loading">Laden…</string>
 </resources>

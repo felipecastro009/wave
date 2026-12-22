@@ -813,4 +813,5 @@
     <string name="smart_radio_source_track">Rádio da Faixa</string>
     <string name="smart_radio_source_mix">Rádio Mistura</string>
     <string name="artist_singles_eps">Singles e EPs</string>
+    <string name="loading">A carregar…</string>
 </resources>

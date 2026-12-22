@@ -799,4 +799,5 @@
     <string name="smart_radio_source_track">Radio theo bài hát</string>
     <string name="smart_radio_source_mix">Radio phối hợp</string>
     <string name="artist_singles_eps">Đĩa đơn và EP</string>
+    <string name="loading">Đang tải…</string>
 </resources>

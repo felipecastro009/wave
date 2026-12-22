@@ -65,7 +65,7 @@ class DesignPolishRegressionTest {
         assertTrue("podcasts_discover" in podcasts)
         assertTrue("chunked(2)" in podcasts)
         assertTrue("useOuterInsets = false" in podcasts)
-        assertTrue("PaddingValues(horizontal = 24.dp)" in podcasts)
+        assertTrue("PaddingValues(horizontal = SpacingTokens.x24)" in podcasts)
         assertTrue("lerp(Neutral.container, accent, .08f)" in editorial)
         assertTrue("onDetails" in editorial && "R.string.podcasts_details" in editorial)
         assertTrue("podcasts_more_in_progress" in podcasts)
@@ -76,7 +76,7 @@ class DesignPolishRegressionTest {
         ))
         // Header breathing room: title and search separated, and search is not stuck to the next section.
         val header = podcasts.substringAfter("item(\"podcasts-header\")").substringBefore("items(searchResults", "")
-        assertTrue("header column spacing", "Arrangement.spacedBy(12.dp)" in header)
+        assertTrue("header column spacing", "Arrangement.spacedBy(SpacingTokens.x12)" in header)
     }
 
     @Test fun libraryHeaderDownloadsAndStackingFollowTheBrief() {

@@ -818,4 +818,5 @@
     <string name="smart_radio_source_track">רדיו לפי שיר</string>
     <string name="smart_radio_source_mix">רדיו מיקס</string>
     <string name="artist_singles_eps">סינגלים ומיני־אלבומים</string>
+    <string name="loading">טוען…</string>
 </resources>

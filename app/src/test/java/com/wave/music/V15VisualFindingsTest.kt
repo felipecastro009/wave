@@ -24,13 +24,12 @@ class V15VisualFindingsTest {
     /** V9-04-F08: toda chamada de SearchTrackItem com faixa ativa usa a paleta da faixa sobre fundo discreto. */
     @Test
     fun activeSearchTrackUsesTrackPalette() {
-        val sources = listOf("Browse.kt", "DataReadiness.kt").map { MainSource.read(it) }
-        sources.forEach { source ->
-            Regex("SearchTrackItem\\(([^,]+), ([^,]+),").findAll(source).forEach { call ->
-                val active = call.groupValues[2].trim()
-                if (active != "false") assertTrue("faixa ativa sem paleta: ${call.value}",
-                    "activeTrackTones(Neutral, tones(" in source.substring(maxOf(0, call.range.first - 200), minOf(source.length, call.range.last + 200)))
-            }
+        val source = MainSource.all()
+        val paletteCall = Regex("activeTrackTones\\((?:Neutral|colors), tones\\(")
+        Regex("(?<!fun )SearchTrackItem\\(([^,]+), ([^,]+),").findAll(source).forEach { call ->
+            val active = call.groupValues[2].trim()
+            if (active != "false") assertTrue("faixa ativa sem paleta: ${call.value}",
+                paletteCall.containsMatchIn(source.substring(maxOf(0, call.range.first - 200), minOf(source.length, call.range.last + 200))))
         }
         val warm = Tones(Color(0xFF1A1208), Color(0xFF3A2A12), Color(0xFFF5E6CC), Color(0xFFEABA59), Color(0xFF2A1A00))
         val active = activeTrackTones(Neutral, warm)

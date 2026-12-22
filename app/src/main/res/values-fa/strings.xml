@@ -806,4 +806,5 @@
     <string name="smart_radio_source_track">رادیوی آهنگ</string>
     <string name="smart_radio_source_mix">رادیوی ترکیبی</string>
     <string name="artist_singles_eps">تک‌آهنگ‌ها و آلبوم‌های کوتاه</string>
+    <string name="loading">در حال بارگیری…</string>
 </resources>

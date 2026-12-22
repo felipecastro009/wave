@@ -261,7 +261,7 @@ internal fun EditorialHero(
                             eyebrow.uppercase(),
                             color = colors.accent,
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                                fontFamily = WaveMono,
                                 letterSpacing = 1.1.sp
                             ),
                             fontWeight = FontWeight.SemiBold,

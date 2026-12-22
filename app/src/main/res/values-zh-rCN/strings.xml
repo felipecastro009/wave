@@ -799,4 +799,5 @@
     <string name="smart_radio_source_track">单曲电台</string>
     <string name="smart_radio_source_mix">混合电台</string>
     <string name="artist_singles_eps">单曲和迷你专辑</string>
+    <string name="loading">加载中…</string>
 </resources>

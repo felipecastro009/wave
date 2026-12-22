@@ -29,6 +29,12 @@ private fun outfit(size: Int, lineHeight: Int, weight: FontWeight, tabular: Bool
         fontFeatureSettings = if (tabular) "tnum" else null
     )
 
+internal val WaveDisplayPlayer = outfit(30, 33, FontWeight.Bold, tightTracking = true)
+internal val WaveTitleSection = outfit(22, 26, FontWeight.SemiBold)
+internal val WaveBodyCompact = outfit(13, 20, FontWeight.Normal)
+internal val WaveLabelDock = outfit(12, 16, FontWeight.SemiBold, tabular = true)
+internal val WaveMono = FontFamily.Monospace
+
 internal val WaveTypography = Typography(
     fontFamily = Outfit,
     displayLarge = outfit(44, 50, FontWeight.Bold, tightTracking = true),

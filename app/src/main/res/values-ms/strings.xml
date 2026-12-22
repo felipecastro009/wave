@@ -799,4 +799,5 @@
     <string name="smart_radio_source_track">Radio lagu</string>
     <string name="smart_radio_source_mix">Radio campuran</string>
     <string name="artist_singles_eps">Single dan EP</string>
+    <string name="loading">Memuatkan…</string>
 </resources>

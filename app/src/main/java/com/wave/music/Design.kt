@@ -67,9 +67,12 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -139,6 +142,7 @@ internal fun ShimmerBox(
     shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(14.dp)
 ) {
     val view = LocalView.current
+    val loadingDescription = stringResource(R.string.loading)
     var viewportVisible by remember { mutableStateOf(true) }
     val animate = viewportVisible && MotionSystem.decorative(true)
     val alpha = if (animate) {
@@ -151,6 +155,10 @@ internal fun ShimmerBox(
     } else rememberUpdatedState(.78f)
     Box(
         modifier
+            .semantics {
+                stateDescription = loadingDescription
+                liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite
+            }
             .onGloballyPositioned { coordinates ->
                 val bounds = coordinates.boundsInWindow()
                 val visible = bounds.bottom > 0f && bounds.top < view.height &&
@@ -219,12 +227,27 @@ internal val NeutralSelectionLight = Color(0xFFDCE6FF)
 internal val NeutralMutedDark = Color(0xFF9499A7)
 internal val NeutralMutedLight = Color(0xFF5E616A)
 
+internal data class WaveThemeFlags(
+    val isLight: Boolean = false,
+    val isHighContrast: Boolean = false,
+    val dynamicColors: Boolean = true
+)
+
+internal fun neutralTonesFor(light: Boolean, highContrast: Boolean): Tones = when {
+    light -> if (highContrast) NeutralLightHighContrast else NeutralLight
+    else -> if (highContrast) NeutralDarkHighContrast else NeutralDark
+}
+
+internal val LocalWaveThemeFlags = compositionLocalOf { WaveThemeFlags() }
+internal val LocalWaveNeutralTones = compositionLocalOf { NeutralDark }
+
+/** Compatibility bridge for non-Composable helpers; Composables should prefer [LocalWaveThemeFlags]. */
 internal var isAppLightTheme by mutableStateOf(false)
 
-/** True while the system asks for more contrast (see [systemWantsMoreContrast]); set by [WaveTheme]. */
+/** Compatibility bridge for non-Composable helpers; Composables should prefer [LocalWaveThemeFlags]. */
 internal var isHighContrast by mutableStateOf(false)
 
-/** Persisted user preference: extract dynamic palettes from artwork. Set by [WaveTheme]. */
+/** Compatibility bridge for non-Composable helpers; Composables should prefer [LocalWaveThemeFlags]. */
 internal var dynamicColorsActive by mutableStateOf(true)
 
 internal val stateError get() = if (isAppLightTheme) Color(0xFFB3261E) else Color(0xFFF2B8B5)
@@ -265,10 +288,7 @@ internal fun highContrastTones(base: Tones): Tones {
 private val NeutralDarkHighContrast = highContrastTones(NeutralDark)
 private val NeutralLightHighContrast = highContrastTones(NeutralLight)
 
-internal val Neutral get() = when {
-    isAppLightTheme -> if (isHighContrast) NeutralLightHighContrast else NeutralLight
-    else -> if (isHighContrast) NeutralDarkHighContrast else NeutralDark
-}
+internal val Neutral get() = neutralTonesFor(isAppLightTheme, isHighContrast)
 internal val NeutralSelection get() = if (isAppLightTheme) NeutralSelectionLight else NeutralSelectionDark
 internal val NeutralMuted get() = if (isHighContrast) Neutral.ink else if (isAppLightTheme) NeutralMutedLight else NeutralMutedDark
 
@@ -570,10 +590,11 @@ private fun sampleTones(bitmap: Bitmap, light: Boolean): Tones {
 @Composable
 internal fun WarmCatalogArtwork(records: List<Record>) {
     val resources = LocalResources.current
-    LaunchedEffect(resources, records) {
+    val light = LocalWaveThemeFlags.current.isLight
+    LaunchedEffect(resources, records, light) {
         withContext(Dispatchers.Default) {
             for (record in records) {
-                loadTones(resources, record, isAppLightTheme)
+                loadTones(resources, record, light)
                 val drawable = artDrawable(record.art)
                 if (artworkCache[drawable] == null) {
                     Trace.beginSection("Wave.coverDecode")
@@ -811,12 +832,13 @@ internal fun CatalogArtwork(
 }
 
 @Composable
-internal fun tones(record: Record?, fallback: Tones = Neutral, forceDark: Boolean = false): Tones {
+internal fun tones(record: Record?, fallback: Tones = LocalWaveNeutralTones.current, forceDark: Boolean = false): Tones {
     val resources = LocalResources.current
     val context = LocalContext.current
-    val light = if (forceDark) false else isAppLightTheme
-    val dynamic = dynamicColorsActive
-    val highContrast = isHighContrast
+    val themeFlags = LocalWaveThemeFlags.current
+    val light = if (forceDark) false else themeFlags.isLight
+    val dynamic = themeFlags.dynamicColors
+    val highContrast = themeFlags.isHighContrast
     val flags = "${dynamic}:${highContrast}"
     val url = record?.artworkUrl
     val cacheKey = url?.let { "$it:$light:$flags" }
@@ -901,8 +923,16 @@ internal fun WaveTheme(
         ThemeMode.Dark -> false
         ThemeMode.System -> !androidx.compose.foundation.isSystemInDarkTheme()
     }
+    val highContrast = systemWantsMoreContrast(LocalContext.current)
+    val themeFlags = WaveThemeFlags(
+        isLight = light,
+        isHighContrast = highContrast,
+        dynamicColors = dynamicColorsEnabled
+    )
+    val neutralTones = neutralTonesFor(light, highContrast)
+    // Keep legacy top-level flags in sync for non-Composable palette helpers during incremental migration.
     isAppLightTheme = light
-    isHighContrast = systemWantsMoreContrast(LocalContext.current)
+    isHighContrast = highContrast
     dynamicColorsActive = dynamicColorsEnabled
     val baseScheme = if (light) {
         lightColorScheme(
@@ -933,14 +963,19 @@ internal fun WaveTheme(
             outline = NeutralOutline, outlineVariant = lerp(NeutralDark.surfaceMid, NeutralDark.ink, .14f)
         )
     }
-    val scheme = if (!isHighContrast) baseScheme else Neutral.let { n ->
+    val scheme = if (!highContrast) baseScheme else neutralTones.let { n ->
         baseScheme.copy(onSurface = n.ink, onBackground = n.ink, onSurfaceVariant = n.ink, primary = n.accent, tertiary = n.accent)
     }
-    MaterialExpressiveTheme(
-        motionScheme = MotionScheme.expressive(),
-        colorScheme = scheme,
-        typography = WaveTypography, content = content
-    )
+    CompositionLocalProvider(
+        LocalWaveThemeFlags provides themeFlags,
+        LocalWaveNeutralTones provides neutralTones
+    ) {
+        MaterialExpressiveTheme(
+            motionScheme = MotionScheme.expressive(),
+            colorScheme = scheme,
+            typography = WaveTypography, content = content
+        )
+    }
 }
 
 internal data class ArtworkTransition(val shared: SharedTransitionScope, val visibility: AnimatedVisibilityScope)
@@ -1137,14 +1172,16 @@ internal fun WaveMark(
     size: Dp = 56.dp,
     modifier: Modifier = Modifier
 ) {
-    val markBackdrop = if (isAppLightTheme) Color.White else Neutral.surfaceLow
+    val themeFlags = LocalWaveThemeFlags.current
+    val neutralTones = LocalWaveNeutralTones.current
+    val markBackdrop = if (themeFlags.isLight) Color.White else neutralTones.surfaceLow
     val markShape = RoundedCornerShape(percent = 24)
     Box(
         modifier = modifier
             .size(size)
             .clip(markShape)
             .background(markBackdrop)
-            .border(1.dp, Neutral.borderSubtle, markShape),
+            .border(1.dp, neutralTones.borderSubtle, markShape),
         contentAlignment = Alignment.Center
     ) {
         Image(

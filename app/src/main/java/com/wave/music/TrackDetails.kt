@@ -941,9 +941,10 @@ internal fun TrackDetails(
         }
         items(tracks, key = Track::id) { song ->
             val active = playback.hasStarted && playback.track.id == song.id
-            SearchTrackItem(song, active, playback.playing, song.id in downloadedIds, colors,
+            val rowTones = if (active) activeTrackTones(colors, tones(song.record)) else colors
+            SearchTrackItem(song, active, playback.playing, song.id in downloadedIds, rowTones,
                 { if (active) model.toggle() else model.play(tracks, song) }) {
-                TrackMenu(song, model, saved, colors, open)
+                TrackMenu(song, model, saved, rowTones, open)
             }
         }
     }

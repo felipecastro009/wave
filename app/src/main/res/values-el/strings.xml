@@ -806,4 +806,5 @@
     <string name="smart_radio_source_track">Ραδιόφωνο τραγουδιού</string>
     <string name="smart_radio_source_mix">Ραδιόφωνο μίξης</string>
     <string name="artist_singles_eps">Σινγκλ και EP</string>
+    <string name="loading">Φόρτωση…</string>
 </resources>

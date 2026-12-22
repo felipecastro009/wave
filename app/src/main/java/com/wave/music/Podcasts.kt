@@ -353,22 +353,22 @@ internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String
         LazyColumn(
             Modifier.fillMaxSize().scrollAwareContinuity(list),
             state = list,
-            contentPadding = edge.padding(bottom = edge.bottom + 24.dp)
+            contentPadding = edge.padding(bottom = edge.bottom + SpacingTokens.x24)
         ) {
             item("podcasts-header") {
                 Column(
-                    Modifier.fillMaxWidth().padding(bottom = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    Modifier.fillMaxWidth().padding(bottom = SpacingTokens.x20),
+                    verticalArrangement = Arrangement.spacedBy(SpacingTokens.x12)
                 ) {
                     Row(
-                        Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 12.dp),
+                        Modifier.fillMaxWidth().padding(start = SpacingTokens.x24, end = SpacingTokens.x24, top = SpacingTokens.x12),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x8)
                     ) {
                         if (back != null) {
                             IconButton(
                                 onClick = back,
-                                modifier = Modifier.size(48.dp).clip(CircleShape)
+                                modifier = Modifier.size(SpacingTokens.x48).clip(CircleShape)
                                     .background(Neutral.surfaceLow)
                                     .border(1.dp, Neutral.borderSubtle, CircleShape)
                             ) {
@@ -393,7 +393,7 @@ internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String
                         )
                         IconButton(
                             onClick = { open("queue") },
-                            modifier = Modifier.size(48.dp).clip(CircleShape)
+                            modifier = Modifier.size(SpacingTokens.x48).clip(CircleShape)
                                 .background(Neutral.surfaceLow)
                                 .border(1.dp, Neutral.borderSubtle, CircleShape)
                         ) {
@@ -405,7 +405,7 @@ internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String
                             )
                         }
                     }
-                    Box(Modifier.padding(horizontal = 24.dp)) {
+                    Box(Modifier.padding(horizontal = SpacingTokens.x24)) {
                         StudioSearchField(
                             value = query,
                             onValueChange = { query = it },
@@ -435,8 +435,8 @@ internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String
                 } else {
                     items(searchResults.chunked(2), key = { row -> "pod-search-row-${row.joinToString { it.id }}" }) { row ->
                         Row(
-                            Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 6.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            Modifier.fillMaxWidth().padding(horizontal = SpacingTokens.x24, vertical = SpacingTokens.x6),
+                            horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x12)
                         ) {
                             row.forEach { show ->
                                 Box(Modifier.weight(1f)) {
@@ -489,7 +489,7 @@ internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String
                 // Destaque — spotlight card below Continuar ouvindo (or first if it is the resume item).
                 if (editorialTrack != null) {
                     item("podcasts-editorial-lead") {
-                        Column(Modifier.padding(top = 8.dp)) {
+                        Column(Modifier.padding(top = SpacingTokens.x8)) {
                             PodcastEditorialLead(
                                 editorialTrack,
                                 progress = if (showSpotlightIsResume) leadResume else null,
@@ -523,8 +523,8 @@ internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String
                     } else if (discoveryTop.isNotEmpty()) {
                         items(discoveryTop.chunked(2), key = { row -> "pod-featured-row-${row.joinToString { it.id }}" }) { row ->
                             Row(
-                                Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 2.dp),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                Modifier.fillMaxWidth().padding(horizontal = SpacingTokens.x24, vertical = SpacingTokens.x2),
+                                horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x12)
                             ) {
                                 row.forEach { show ->
                                     Box(Modifier.weight(1f)) {
@@ -547,8 +547,8 @@ internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String
                     }
                     item("podcasts-my-shows-row") {
                         LazyRow(
-                            contentPadding = PaddingValues(horizontal = 24.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            contentPadding = PaddingValues(horizontal = SpacingTokens.x24),
+                            horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x12)
                         ) {
                             items(myShows, key = { "pod-my-${it.id}" }) { show ->
                                 Box(Modifier.width(104.dp)) {
@@ -564,8 +564,8 @@ internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String
                     if (discoveryRest.isNotEmpty()) {
                         items(discoveryRest.chunked(2), key = { row -> "pod-featured-rest-${row.joinToString { it.id }}" }) { row ->
                             Row(
-                                Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 6.dp),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                Modifier.fillMaxWidth().padding(horizontal = SpacingTokens.x24, vertical = SpacingTokens.x6),
+                                horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x12)
                             ) {
                                 row.forEach { show ->
                                     Box(Modifier.weight(1f)) {
@@ -585,8 +585,8 @@ internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String
                         }
                         item("podcasts-extra-row-$shelfIndex") {
                             LazyRow(
-                                contentPadding = PaddingValues(horizontal = 24.dp),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                contentPadding = PaddingValues(horizontal = SpacingTokens.x24),
+                                horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x12)
                             ) {
                                 items(shelfShows, key = { "pod-extra-$shelfIndex-${it.id}" }) { show ->
                                     Box(Modifier.width(116.dp)) {
@@ -634,14 +634,14 @@ internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String
                         item("podcasts-episode-filters") {
                             LazyRow(
                                 modifier = Modifier.horizontalEdgeFade(),
-                                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 2.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                contentPadding = PaddingValues(horizontal = SpacingTokens.x24, vertical = SpacingTokens.x2),
+                                horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x8)
                             ) {
                                 items(filters, key = { "pod-filter-${it.first}" }) { (id, label) ->
                                     WaveChip(
                                         label = stringResource(label),
                                         selected = selectedFilter == id,
-                                        modifier = Modifier.heightIn(min = 48.dp),
+                                        modifier = Modifier.heightIn(min = SpacingTokens.x48),
                                         onClick = { episodeFilter = id }
                                     )
                                 }
@@ -697,18 +697,14 @@ internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String
 @Composable
 internal fun MisturaSectionTitle(title: String, accent: Color = LocalScreenAccent.current) {
     Row(
-        Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 8.dp),
+        Modifier.fillMaxWidth().padding(start = SpacingTokens.x24, end = SpacingTokens.x24, top = SpacingTokens.x24, bottom = SpacingTokens.x8),
         verticalAlignment = Alignment.Bottom,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+        horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x10)
     ) {
         Text(
             title,
             color = Neutral.ink,
-            style = MaterialTheme.typography.titleLarge.copy(
-                fontSize = 22.sp,
-                lineHeight = 26.sp,
-                fontWeight = FontWeight.SemiBold
-            ),
+            style = WaveTitleSection,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -718,7 +714,7 @@ internal fun MisturaSectionTitle(title: String, accent: Color = LocalScreenAccen
 @Composable
 private fun MisturaPodcastShowTile(show: Record, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
-    val artShape = RoundedCornerShape(16.dp)
+    val artShape = RoundedCornerShape(SpacingTokens.x16)
     Column(
         Modifier.fillMaxWidth()
             .tactilePress(interaction, .96f)
@@ -732,7 +728,7 @@ private fun MisturaPodcastShowTile(show: Record, onClick: () -> Unit) {
             PlaybackArtwork(
                 ArtKey.Focus,
                 Modifier.fillMaxSize(),
-                16.dp,
+                SpacingTokens.x16,
                 FloatingTokens.missingArtwork,
                 show.artworkUrl
             )
@@ -747,7 +743,7 @@ private fun MisturaPodcastShowTile(show: Record, onClick: () -> Unit) {
             ),
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 6.dp)
+            modifier = Modifier.padding(top = SpacingTokens.x6)
         )
         val showMeta = show.artist.takeIf { it.isNotBlank() && it != show.name }
             ?: show.genre.takeIf { it.isNotBlank() && it != show.name }
@@ -758,7 +754,7 @@ private fun MisturaPodcastShowTile(show: Record, onClick: () -> Unit) {
                 style = MaterialTheme.typography.bodySmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 2.dp, bottom = 4.dp)
+                modifier = Modifier.padding(top = SpacingTokens.x2, bottom = SpacingTokens.x4)
             )
         }
     }
@@ -783,20 +779,20 @@ private fun MisturaPodcastEpisodeRow(
     }
     val subtitle = listOfNotNull(duration, progressLabel, showLabel.takeIf(String::isNotBlank)).joinToString(" · ")
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 24.dp, end = 12.dp),
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = SpacingTokens.x24, end = SpacingTokens.x12),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(2.dp)
+        horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x2)
     ) {
         Row(
             Modifier.weight(1f).heightIn(min = 54.dp)
                 .tactilePress(interaction, .98f)
                 .clickable(interactionSource = interaction, indication = ripple(), role = Role.Button, onClick = onClick)
-                .padding(vertical = 6.dp),
+                .padding(vertical = SpacingTokens.x6),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(11.dp)
         ) {
-            PlaybackArtwork(episode.artwork, Modifier.size(46.dp), 12.dp, FloatingTokens.missingArtwork, episode.record.artworkUrl)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            PlaybackArtwork(episode.artwork, Modifier.size(46.dp), SpacingTokens.x12, FloatingTokens.missingArtwork, episode.record.artworkUrl)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(SpacingTokens.x2)) {
                 val titleLines = titleLinesForFontScale(androidx.compose.ui.platform.LocalDensity.current.fontScale, baseLines = 2)
                 Text(
                     episode.title,
@@ -809,7 +805,7 @@ private fun MisturaPodcastEpisodeRow(
                     Text(
                         subtitle,
                         color = NeutralMuted,
-                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, fontFeatureSettings = "tnum"),
+                        style = WaveBodyCompact.copy(fontFeatureSettings = "tnum"),
                         maxLines = if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f) 2 else 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -817,25 +813,25 @@ private fun MisturaPodcastEpisodeRow(
             }
         }
         if (onQueue != null) {
-            IconButton(onClick = onQueue, modifier = Modifier.size(48.dp)) {
+            IconButton(onClick = onQueue, modifier = Modifier.size(SpacingTokens.x48)) {
                 Icon(
                     Icons.Default.Add,
                     stringResource(R.string.add_to_queue),
-                    Modifier.size(20.dp),
+                    Modifier.size(SpacingTokens.x20),
                     tint = Neutral.accentText
                 )
             }
         }
         if (onPlay != null) {
-            IconButton(onClick = onPlay, modifier = Modifier.size(48.dp)) {
+            IconButton(onClick = onPlay, modifier = Modifier.size(SpacingTokens.x48)) {
                 Box(
-                    Modifier.size(40.dp).clip(CircleShape).background(Neutral.accentSoft),
+                    Modifier.size(SpacingTokens.x40).clip(CircleShape).background(Neutral.accentSoft),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         if (active && playing) Icons.Default.Pause else Icons.Default.PlayArrow,
                         if (active && playing) stringResource(R.string.pause) else stringResource(R.string.play_item, episode.title),
-                        Modifier.size(20.dp),
+                        Modifier.size(SpacingTokens.x20),
                         tint = if (active) accent else Neutral.accentText
                     )
                 }
@@ -844,7 +840,7 @@ private fun MisturaPodcastEpisodeRow(
             Icon(
                 if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
                 null,
-                Modifier.size(20.dp),
+                Modifier.size(SpacingTokens.x20),
                 tint = accent
             )
         }
@@ -951,7 +947,7 @@ internal fun PodcastEpisodeDetailScreen(
                                     haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                                     model.toggleDownload(episode)
                                 },
-                                modifier = Modifier.size(48.dp)
+                                modifier = Modifier.size(SpacingTokens.x48)
                             ) {
                                 Icon(
                                     if (isDownloaded) StrokeIcons.DownloadDone else StrokeIcons.Download,
@@ -961,25 +957,25 @@ internal fun PodcastEpisodeDetailScreen(
                             }
                             IconButton(
                                 onClick = { showMenu = true },
-                                modifier = Modifier.size(48.dp)
+                                modifier = Modifier.size(SpacingTokens.x48)
                             ) {
                                 Icon(Icons.Default.MoreVert, stringResource(R.string.more_options), tint = colors.ink)
                             }
                         }
                     )
                     Row(
-                        Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 14.dp),
+                        Modifier.fillMaxWidth().padding(start = SpacingTokens.x20, end = SpacingTokens.x20, top = SpacingTokens.x4, bottom = SpacingTokens.x14),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x14)
                     ) {
                         PlaybackArtwork(
                             episode.artwork,
                             Modifier.size(84.dp),
-                            18.dp,
+                            SpacingTokens.x18,
                             colors,
                             episode.record.artworkUrl
                         )
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(SpacingTokens.x4)) {
                             if (episode.seconds > 0) {
                                 Text(
                                     episode.durationLabel.uppercase(),
@@ -1025,8 +1021,8 @@ internal fun PodcastEpisodeDetailScreen(
 
             item("ep-header") {
                 Column(
-                    Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    Modifier.fillMaxWidth().padding(horizontal = SpacingTokens.x24, vertical = SpacingTokens.x8),
+                    verticalArrangement = Arrangement.spacedBy(SpacingTokens.x10)
                 ) {
                     Button(
                         onClick = {
@@ -1036,10 +1032,10 @@ internal fun PodcastEpisodeDetailScreen(
                         modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                         shape = CircleShape,
                         colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
-                        contentPadding = PaddingValues(horizontal = 18.dp)
+                        contentPadding = PaddingValues(horizontal = SpacingTokens.x18)
                     ) {
-                        Icon(if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, null, Modifier.size(20.dp))
-                        Spacer(Modifier.width(8.dp))
+                        Icon(if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, null, Modifier.size(SpacingTokens.x20))
+                        Spacer(Modifier.width(SpacingTokens.x8))
                         Text(
                             primaryLabel,
                             style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
@@ -1063,18 +1059,18 @@ internal fun PodcastEpisodeDetailScreen(
                         val stack = maxWidth < 360.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f
                         val summaryButton: @Composable (Modifier) -> Unit = { modifier ->
                             Row(
-                                modifier.heightIn(min = 48.dp)
+                                modifier.heightIn(min = SpacingTokens.x48)
                                     .clip(CircleShape)
                                     .background(colors.accentSoft)
                                     .clickable(role = Role.Button) {
                                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         showSummary = true
                                     }
-                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                    .padding(horizontal = SpacingTokens.x16, vertical = SpacingTokens.x12),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x6)
                             ) {
-                                Icon(Icons.Default.AutoAwesome, null, Modifier.size(16.dp), tint = colors.accentText)
+                                Icon(Icons.Default.AutoAwesome, null, Modifier.size(SpacingTokens.x16), tint = colors.accentText)
                                 Text(
                                     stringResource(R.string.ai_podcast_summary),
                                     color = colors.accentText,
@@ -1087,7 +1083,7 @@ internal fun PodcastEpisodeDetailScreen(
                         }
                         val excerptButton: @Composable (Modifier) -> Unit = { modifier ->
                             Row(
-                                modifier.heightIn(min = 48.dp)
+                                modifier.heightIn(min = SpacingTokens.x48)
                                     .clip(CircleShape)
                                     .background(colors.surfaceLow)
                                     .border(1.dp, colors.borderSubtle, CircleShape)
@@ -1095,11 +1091,11 @@ internal fun PodcastEpisodeDetailScreen(
                                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         showExcerpts = true
                                     }
-                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                    .padding(horizontal = SpacingTokens.x16, vertical = SpacingTokens.x12),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x6)
                             ) {
-                                Icon(Icons.Default.Search, null, Modifier.size(16.dp), tint = colors.ink)
+                                Icon(Icons.Default.Search, null, Modifier.size(SpacingTokens.x16), tint = colors.ink)
                                 Text(
                                     stringResource(R.string.podcast_excerpt_search),
                                     color = colors.ink,
@@ -1111,12 +1107,12 @@ internal fun PodcastEpisodeDetailScreen(
                             }
                         }
                         if (stack) {
-                            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(SpacingTokens.x8)) {
                                 summaryButton(Modifier.fillMaxWidth())
                                 excerptButton(Modifier.fillMaxWidth())
                             }
                         } else {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x8)) {
                                 summaryButton(Modifier.weight(1f))
                                 excerptButton(Modifier.weight(1f))
                             }
@@ -1127,8 +1123,8 @@ internal fun PodcastEpisodeDetailScreen(
 
             item("ep-description") {
                 Column(
-                    Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    Modifier.fillMaxWidth().padding(horizontal = SpacingTokens.x24, vertical = SpacingTokens.x12),
+                    verticalArrangement = Arrangement.spacedBy(SpacingTokens.x8)
                 ) {
                     Text(
                         stringResource(R.string.podcasts_about_episode),
@@ -1138,9 +1134,9 @@ internal fun PodcastEpisodeDetailScreen(
                     )
                     when {
                         loadingContext -> {
-                            ShimmerBox(Modifier.fillMaxWidth().height(16.dp), colors, RoundedCornerShape(8.dp))
-                            ShimmerBox(Modifier.fillMaxWidth(.85f).height(16.dp), colors, RoundedCornerShape(8.dp))
-                            ShimmerBox(Modifier.fillMaxWidth(.6f).height(16.dp), colors, RoundedCornerShape(8.dp))
+                            ShimmerBox(Modifier.fillMaxWidth().height(SpacingTokens.x16), colors, RoundedCornerShape(SpacingTokens.x8))
+                            ShimmerBox(Modifier.fillMaxWidth(.85f).height(SpacingTokens.x16), colors, RoundedCornerShape(SpacingTokens.x8))
+                            ShimmerBox(Modifier.fillMaxWidth(.6f).height(SpacingTokens.x16), colors, RoundedCornerShape(SpacingTokens.x8))
                         }
                         !context?.description.isNullOrBlank() -> {
                             val raw = context?.description.orEmpty().trim()
@@ -1156,8 +1152,8 @@ internal fun PodcastEpisodeDetailScreen(
                             if (canExpand) {
                                 TextButton(
                                     onClick = { aboutExpanded = !aboutExpanded },
-                                    modifier = Modifier.heightIn(min = 48.dp),
-                                    contentPadding = PaddingValues(0.dp)
+                                    modifier = Modifier.heightIn(min = SpacingTokens.x48),
+                                    contentPadding = PaddingValues(SpacingTokens.x0)
                                 ) {
                                     Text(
                                         stringResource(if (aboutExpanded) R.string.show_less else R.string.read_more),
@@ -1183,27 +1179,27 @@ internal fun PodcastEpisodeDetailScreen(
             if (chapters.isNotEmpty()) {
                 item("ep-chapters") {
                     val cardShape = RoundedCornerShape(22.dp)
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = SpacingTokens.x20, vertical = SpacingTokens.x4)) {
                         Text(
                             stringResource(R.string.podcasts_chapters),
                             color = colors.ink,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
+                            modifier = Modifier.padding(start = SpacingTokens.x4, bottom = SpacingTokens.x8)
                         )
                         Column(
                             Modifier.fillMaxWidth().clip(cardShape)
                                 .background(colors.surfaceLow)
                                 .border(1.dp, colors.borderSubtle, cardShape)
-                                .padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                                .padding(SpacingTokens.x16),
+                            verticalArrangement = Arrangement.spacedBy(SpacingTokens.x10)
                         ) {
                             chapters.forEach { chapter ->
                                 val (timestamp, title) = splitChapterTimestamp(chapter)
                                 Row(
                                     Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.Top,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x10)
                                 ) {
                                     if (timestamp != null) {
                                         Text(
@@ -1213,7 +1209,7 @@ internal fun PodcastEpisodeDetailScreen(
                                                 fontFeatureSettings = "tnum",
                                                 fontWeight = FontWeight.SemiBold
                                             ),
-                                            modifier = Modifier.width(48.dp)
+                                            modifier = Modifier.width(SpacingTokens.x48)
                                         )
                                     }
                                     Text(
@@ -1266,13 +1262,13 @@ internal fun PodcastEpisodeDetailScreen(
 @Composable
 private fun MisturaPodcastGridShimmer() {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        Modifier.fillMaxWidth().padding(horizontal = SpacingTokens.x24, vertical = SpacingTokens.x6),
+        horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x12)
     ) {
         repeat(2) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ShimmerBox(Modifier.fillMaxWidth().aspectRatio(1f), shape = RoundedCornerShape(16.dp))
-                ShimmerBox(Modifier.fillMaxWidth(.75f).height(12.dp), shape = RoundedCornerShape(6.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(SpacingTokens.x8)) {
+                ShimmerBox(Modifier.fillMaxWidth().aspectRatio(1f), shape = RoundedCornerShape(SpacingTokens.x16))
+                ShimmerBox(Modifier.fillMaxWidth(.75f).height(SpacingTokens.x12), shape = RoundedCornerShape(SpacingTokens.x6))
             }
         }
     }
@@ -1383,12 +1379,12 @@ internal fun PodcastShowScreen(
         compactHero = true,
         hero = { anchor ->
             val topInset = LocalSurfaceContinuity.current.top
-            val artShape = RoundedCornerShape(20.dp)
+            val artShape = RoundedCornerShape(SpacingTokens.x20)
             Row(
                 Modifier.fillMaxWidth()
-                    .padding(top = topInset + 68.dp, start = 20.dp, end = 20.dp, bottom = 6.dp),
+                    .padding(top = topInset + 68.dp, start = SpacingTokens.x20, end = SpacingTokens.x20, bottom = SpacingTokens.x6),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
+                horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x16)
             ) {
                 Box(
                     Modifier.size(112.dp)
@@ -1398,7 +1394,7 @@ internal fun PodcastShowScreen(
                     PlaybackArtwork(
                         ArtKey.Focus.takeIf { displayShow.artworkUrl != null },
                         Modifier.fillMaxSize(),
-                        20.dp,
+                        SpacingTokens.x20,
                         colors,
                         displayShow.artworkUrl
                     )
@@ -1441,7 +1437,7 @@ internal fun PodcastShowScreen(
             val showActive = playback.hasStarted && episodes.any { it.id == activeTrackId }
             val showPlaying = showActive && playback.playing
             val followInteraction = remember { MutableInteractionSource() }
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(SpacingTokens.x6)) {
                 MusicActionGroup(
                     colors = colors,
                     saved = false,
@@ -1481,12 +1477,12 @@ internal fun PodcastShowScreen(
                                     )
                                     model.podcastStore.toggleFollow(displayShow)
                                 }
-                                .padding(horizontal = 12.dp),
+                                .padding(horizontal = SpacingTokens.x12),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x8)
                         ) {
                             val tint = if (followed) colors.accent else colors.strokeInk
-                            Icon(if (followed) StrokeIcons.Check else StrokeIcons.PersonAdd, null, Modifier.size(24.dp), tint)
+                            Icon(if (followed) StrokeIcons.Check else StrokeIcons.PersonAdd, null, Modifier.size(SpacingTokens.x24), tint)
                             Text(
                                 stringResource(if (followed) R.string.following else R.string.follow),
                                 color = tint,
@@ -1512,9 +1508,9 @@ internal fun PodcastShowScreen(
                     } else if (remainingSec > 0) {
                         stringResource(R.string.minutes, 1)
                     } else ""
-                    val cardShape = RoundedCornerShape(18.dp)
+                    val cardShape = RoundedCornerShape(SpacingTokens.x18)
                     Column(
-                        Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+                        Modifier.fillMaxWidth().padding(horizontal = SpacingTokens.x16)
                             .clip(cardShape)
                             .background(colors.accent.copy(alpha = .13f))
                             .border(0.75.dp, colors.accent.copy(alpha = .28f), cardShape)
@@ -1523,15 +1519,15 @@ internal fun PodcastShowScreen(
                                 if (isResumeActive) model.toggle()
                                 else model.playPodcastEpisode(episodes.ifEmpty { listOf(resumeTrack) }, resumeTrack)
                             }
-                            .padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                            .padding(SpacingTokens.x14),
+                        verticalArrangement = Arrangement.spacedBy(SpacingTokens.x8)
                     ) {
                         Row(
                             Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x12)
                         ) {
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(SpacingTokens.x2)) {
                                 Text(
                                     stringResource(R.string.podcasts_continue).uppercase(),
                                     color = accentText(colors.accent, lerp(colors.container, colors.accent, .2f), colors.ink),
@@ -1550,19 +1546,19 @@ internal fun PodcastShowScreen(
                                 )
                             }
                             Box(
-                                Modifier.size(40.dp).clip(CircleShape).background(colors.accent),
+                                Modifier.size(SpacingTokens.x40).clip(CircleShape).background(colors.accent),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     if (isResumePlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                                     stringResource(if (isResumePlaying) R.string.pause else R.string.play),
-                                    Modifier.size(20.dp),
+                                    Modifier.size(SpacingTokens.x20),
                                     colors.onAccent
                                 )
                             }
                         }
                         Box(
-                            Modifier.fillMaxWidth().height(4.dp).clip(CircleShape)
+                            Modifier.fillMaxWidth().height(SpacingTokens.x4).clip(CircleShape)
                                 .background(colors.ink.copy(alpha = .14f))
                         ) {
                             Box(
@@ -1626,7 +1622,7 @@ internal fun PodcastShowScreen(
                         }
                     }
                     Box(
-                        Modifier.fillMaxWidth().padding(vertical = 20.dp),
+                        Modifier.fillMaxWidth().padding(vertical = SpacingTokens.x20),
                         contentAlignment = Alignment.Center
                     ) {
                         androidx.compose.material3.CircularProgressIndicator(
@@ -1674,13 +1670,13 @@ private fun ShowEpisodeRow(
     onMenu: () -> Unit
 ) {
     val interaction = remember { MutableInteractionSource() }
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(SpacingTokens.x16)
     val number = remember(episode.title) { episodeNumber(episode.title) }
     val cleanTitle = remember(episode.title, showName) { cleanEpisodeTitle(episode.title, showName).displayCase() }
     val ownArtwork = episode.record.artworkUrl?.takeIf { it != showArtworkUrl }
     Row(
         Modifier.fillMaxWidth()
-            .padding(horizontal = 8.dp)
+            .padding(horizontal = SpacingTokens.x8)
             .tactilePress(interaction, .985f)
             .clip(shape)
             .background(if (isActive) colors.highlight else Color.Transparent)
@@ -1693,18 +1689,18 @@ private fun ShowEpisodeRow(
                 onLongClick = onMenu,
                 onClick = onPlay
             )
-            .padding(start = 8.dp, top = 4.dp, bottom = 4.dp),
+            .padding(start = SpacingTokens.x8, top = SpacingTokens.x4, bottom = SpacingTokens.x4),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x8)
     ) {
         // Fixed slot keeps titles aligned whether the row has a number, its own artwork or neither.
         Box(Modifier.width(44.dp), contentAlignment = Alignment.Center) {
             if (number != null) {
                 Text(
                     "#$number",
-                    Modifier.clip(RoundedCornerShape(8.dp))
+                    Modifier.clip(RoundedCornerShape(SpacingTokens.x8))
                         .background(colors.ink.copy(alpha = .08f))
-                        .padding(horizontal = 6.dp, vertical = 3.dp),
+                        .padding(horizontal = SpacingTokens.x6, vertical = 3.dp),
                     color = if (isActive) colors.accent else colors.ink.copy(alpha = .78f),
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontFeatureSettings = "tnum"
@@ -1713,7 +1709,7 @@ private fun ShowEpisodeRow(
                     maxLines = 1
                 )
             } else if (ownArtwork != null) {
-                Box(Modifier.size(40.dp).clip(RoundedCornerShape(RadiusTokens.thumb))) {
+                Box(Modifier.size(SpacingTokens.x40).clip(RoundedCornerShape(RadiusTokens.thumb))) {
                     PlaybackArtwork(
                         ArtKey.Focus,
                         Modifier.fillMaxSize().clearAndSetSemantics {},
@@ -1756,9 +1752,9 @@ private fun ShowEpisodeRow(
             }
         }
         Glyph(StrokeIcons.MoreVertical, stringResource(R.string.options_for, cleanTitle), colors.strokeInk, onMenu)
-        IconButton(onClick = onPlay, modifier = Modifier.size(48.dp)) {
+        IconButton(onClick = onPlay, modifier = Modifier.size(SpacingTokens.x48)) {
             Box(
-                Modifier.size(40.dp).clip(CircleShape).background(colors.accentSoft),
+                Modifier.size(SpacingTokens.x40).clip(CircleShape).background(colors.accentSoft),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -1774,16 +1770,16 @@ private fun ShowEpisodeRow(
 
 @Composable
 private fun PodcastListShimmer(colors: Tones = Neutral) {
-    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.padding(horizontal = SpacingTokens.x16), verticalArrangement = Arrangement.spacedBy(SpacingTokens.x12)) {
         repeat(4) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x12)
             ) {
                 ShimmerBox(Modifier.size(52.dp), colors, RoundedCornerShape(RadiusTokens.thumb))
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    ShimmerBox(Modifier.fillMaxWidth(.65f).height(14.dp), colors, RoundedCornerShape(7.dp))
-                    ShimmerBox(Modifier.fillMaxWidth(.40f).height(12.dp), colors, RoundedCornerShape(6.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(SpacingTokens.x6)) {
+                    ShimmerBox(Modifier.fillMaxWidth(.65f).height(SpacingTokens.x14), colors, RoundedCornerShape(7.dp))
+                    ShimmerBox(Modifier.fillMaxWidth(.40f).height(SpacingTokens.x12), colors, RoundedCornerShape(SpacingTokens.x6))
                 }
             }
         }
