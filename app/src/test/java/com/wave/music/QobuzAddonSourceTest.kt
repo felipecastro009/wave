@@ -34,6 +34,23 @@ class QobuzAddonSourceTest {
         }
     }
 
+    /** Stands in for the ranged header read; tests choose what the "bytes" turn out to be. */
+    private class FakeProbe(
+        private val result: CatalogProbe = CatalogProbe(
+            verdict = CatalogProbeVerdict.Lossless,
+            codec = "FLAC",
+            durationMs = 230_000L,
+            sampleRateHz = 96_000,
+            bitDepth = 24
+        )
+    ) : CatalogStreamProbe {
+        var calls = 0
+        override suspend fun probe(url: String, expectedDurationMs: Long?): CatalogProbe {
+            calls++
+            return result
+        }
+    }
+
     private class StubSource(
         override val id: AudioSourceId,
         override val requiresNetwork: Boolean = true,
@@ -101,7 +118,7 @@ class QobuzAddonSourceTest {
 
     @Test fun qobuzPicksBestHiResMatchAndSkipsKaraokeAndPodcasts() = runBlocking {
         val http = healthyQobuzHttp()
-        val qobuz = QobuzAddonAudioSource(http = http)
+        val qobuz = QobuzAddonAudioSource(http = http, streamProbe = FakeProbe())
         val req = AudioSourceRequest(
             track = track,
             qualityPreference = PlaybackQualityPreference.Lossless,
@@ -127,7 +144,7 @@ class QobuzAddonSourceTest {
 
     @Test fun userPrioritySelectsQobuzFirstOrMuzoFirstWithoutWastingTheOther() = runBlocking {
         val qobuzHttp = healthyQobuzHttp()
-        val qobuz = QobuzAddonAudioSource(http = qobuzHttp)
+        val qobuz = QobuzAddonAudioSource(http = qobuzHttp, streamProbe = FakeProbe())
         val muzo = StubSource(AudioSourceId.MuzoData, costsCredits = true, lossless = true) {
             ResolvedAudioSource(track.id, "https://muzo.test/flac", AudioSourceId.MuzoData, AudioFileFormat.FLAC, "audio/flac", "FLAC")
         }
@@ -149,8 +166,79 @@ class QobuzAddonSourceTest {
         assertEquals(1, muzo.calls.get())
     }
 
+    @Test fun measuredBytesDecideNotTheAddonsClaim() = runBlocking {
+        // The addon says FLAC; the ranged read says the bytes are MP3. That is the exact lie behind
+        // "a different song played", so the source must refuse instead of trusting the metadata.
+        val http = healthyQobuzHttp()
+        val lossyProbe = FakeProbe(
+            CatalogProbe(CatalogProbeVerdict.Lossy, codec = "MP3", durationMs = 230_000L)
+        )
+        val qobuz = QobuzAddonAudioSource(http = http, streamProbe = lossyProbe)
+        val req = AudioSourceRequest(
+            track = track,
+            qualityPreference = PlaybackQualityPreference.Lossless,
+            youtubeQuality = AudioQuality.High,
+            allowNetwork = true,
+            onWifi = true,
+            allowFallback = true,
+            losslessOnlyOnWifi = true
+        )
+        assertNull(qobuz.resolve(req))
+        assertTrue("the probe must have run", lossyProbe.calls > 0)
+    }
+
+    @Test fun aDifferentRecordingWithTheSameNameIsRejected() = runBlocking {
+        val http = healthyQobuzHttp()
+        val mismatch = FakeProbe(
+            CatalogProbe(CatalogProbeVerdict.Mismatch, codec = "FLAC", durationMs = 198_000L)
+        )
+        val qobuz = QobuzAddonAudioSource(http = http, streamProbe = mismatch)
+        val req = AudioSourceRequest(
+            track = track,
+            qualityPreference = PlaybackQualityPreference.Lossless,
+            youtubeQuality = AudioQuality.High,
+            allowNetwork = true,
+            onWifi = true,
+            allowFallback = true,
+            losslessOnlyOnWifi = true
+        )
+        assertNull(qobuz.resolve(req))
+    }
+
+    @Test fun aCompressedCatalogStreamIsNeverProbedAndNeverPlayed() = runBlocking {
+        // A compressed answer has no upside over YouTube, which resolves by id. Reject it without
+        // even spending a ranged read.
+        val http = FakeHttp { url ->
+            when {
+                url.endsWith("/manifest.json") -> QobuzHttpResponse(404, "")
+                "/search?" in url -> QobuzHttpResponse(
+                    200,
+                    """{"tracks":[{"id":"101","title":"Starboy","artist":"The Weeknd","duration":230,"audioQuality":"HIGH","format":"mp3"}]}"""
+                )
+                "/stream/101" in url -> QobuzHttpResponse(
+                    200,
+                    """{"url":"https://cdn.qobuz.test/tracks/101.mp3","codec":"mp3","bitrate":320}"""
+                )
+                else -> QobuzHttpResponse(404, "")
+            }
+        }
+        val probe = FakeProbe()
+        val qobuz = QobuzAddonAudioSource(http = http, streamProbe = probe)
+        val req = AudioSourceRequest(
+            track = track,
+            qualityPreference = PlaybackQualityPreference.Automatic,
+            youtubeQuality = AudioQuality.High,
+            allowNetwork = true,
+            onWifi = true,
+            allowFallback = true,
+            losslessOnlyOnWifi = true
+        )
+        assertNull(qobuz.resolve(req))
+        assertEquals(0, probe.calls)
+    }
+
     @Test fun fallbackWorksBetweenQobuzMuzoAndYouTubeSoPlaybackNeverStops() = runBlocking {
-        val failingQobuz = QobuzAddonAudioSource(http = FakeHttp { QobuzHttpResponse(503, "down") })
+        val failingQobuz = QobuzAddonAudioSource(http = FakeHttp { QobuzHttpResponse(503, "down") }, streamProbe = FakeProbe())
         val healthyMuzo = StubSource(AudioSourceId.MuzoData, costsCredits = true, lossless = true) {
             ResolvedAudioSource(track.id, "https://muzo.test/flac", AudioSourceId.MuzoData, AudioFileFormat.FLAC, "audio/flac", "FLAC")
         }
@@ -165,13 +253,13 @@ class QobuzAddonSourceTest {
 
         // 2) Muzo fails/misses -> falls back to Qobuz FLAC.
         val failingMuzo = StubSource(AudioSourceId.MuzoData, costsCredits = true, lossless = true) { null }
-        val healthyQobuz = QobuzAddonAudioSource(http = healthyQobuzHttp())
+        val healthyQobuz = QobuzAddonAudioSource(http = healthyQobuzHttp(), streamProbe = FakeProbe())
         val resolver2 = AudioSourceResolver(AudioSourceRegistry(listOf(failingMuzo, healthyQobuz, yt)))
         val r2 = resolver2.resolve(track, resolveContext(listOf(AudioSourceId.MuzoData, AudioSourceId.Qobuz, AudioSourceId.YouTubeMusic)))
         assertEquals(AudioSourceId.Qobuz, r2?.provider)
 
         // 3) Both Qobuz (network error) and Muzo (unavailable) fail -> falls back to YouTube Music.
-        val networkErrQobuz = QobuzAddonAudioSource(http = FakeHttp { throw IOException("timeout") })
+        val networkErrQobuz = QobuzAddonAudioSource(http = FakeHttp { throw IOException("timeout") }, streamProbe = FakeProbe())
         val resolver3 = AudioSourceResolver(AudioSourceRegistry(listOf(networkErrQobuz, failingMuzo, yt)))
         val r3 = resolver3.resolve(track, resolveContext(listOf(AudioSourceId.Qobuz, AudioSourceId.MuzoData, AudioSourceId.YouTubeMusic)))
         assertEquals(AudioSourceId.YouTubeMusic, r3?.provider)
@@ -193,7 +281,7 @@ class QobuzAddonSourceTest {
                 else -> QobuzHttpResponse(404, "")
             }
         }
-        val qobuz = QobuzAddonAudioSource(http = http)
+        val qobuz = QobuzAddonAudioSource(http = http, streamProbe = FakeProbe())
         val yt = StubSource(AudioSourceId.YouTubeMusic, lossless = false) {
             ResolvedAudioSource(track.id, "https://yt.test/opus", AudioSourceId.YouTubeMusic, AudioFileFormat.OPUS, "audio/webm", "OPUS")
         }
@@ -220,7 +308,7 @@ class QobuzAddonSourceTest {
             streamUrl = "https://im.manifest.test/1/dash/101",
             streamJson = """{"url":"https://im.manifest.test/1/dash/101","format":"dash","quality":"Hi-Res FLAC 24-bit 96 kHz"}"""
         )
-        val qobuz = QobuzAddonAudioSource(http = dashHttp)
+        val qobuz = QobuzAddonAudioSource(http = dashHttp, streamProbe = FakeProbe())
         val resolved = qobuz.resolve(
             AudioSourceRequest(
                 track = track,

@@ -279,7 +279,9 @@ internal fun isMalformedAddonStreamUrl(url: String): Boolean {
 internal class QobuzAddonAudioSource(
     private val baseUrl: String = DEFAULT_QOBUZ_ADDON_URL,
     private val http: QobuzAddonHttp = OkHttpQobuzAddonHttp(),
-    private val now: () -> Long = { System.currentTimeMillis() }
+    private val now: () -> Long = { System.currentTimeMillis() },
+    /** Verifies that the bytes are really lossless audio of the recording the catalog asked for. */
+    private val streamProbe: CatalogStreamProbe = HttpCatalogStreamProbe()
 ) : AudioSource {
     override val id: AudioSourceId = AudioSourceId.Qobuz
     override val requiresNetwork: Boolean = true
@@ -415,6 +417,7 @@ internal class QobuzAddonAudioSource(
         if (ranked.isEmpty()) return null
 
         val nowMs = now()
+        val expectedDurationMs = (request.track.seconds * 1_000L).takeIf { it > 0L }
         for (candidate in ranked.take(MAX_CANDIDATES_TO_TRY)) {
             val stream = fetchStream(candidate, params) ?: continue
             val url = stream.url.trim()
@@ -423,28 +426,60 @@ internal class QobuzAddonAudioSource(
 
             val (format, codec) = classifyFormat(stream, url)
             val manifestMime = stream.manifestMimeType
+            // This source exists for one thing: lossless audio that YouTube Music cannot serve. A
+            // compressed catalog answer has no upside over YouTube — which resolves by id and never
+            // plays the wrong recording — so it is not accepted here at all.
+            val declaredLossless = format.lossless || AudioHeaderInspector.isLosslessCodec(codec)
+            if (!declaredLossless) continue
+            // A manifest (DASH/HLS) cannot be inspected by bytes, so it is taken at its word. A direct
+            // file is measured: the addon's own claim is not evidence about what the bytes are.
+            val measured = if (manifestMime == null) {
+                streamProbe.probe(url, expectedDurationMs)
+            } else {
+                null
+            }
+            if (measured != null && !measured.lossless) {
+                debugBlockedMatch(candidate, measured)
+                continue
+            }
             if (manifestMime != null) {
                 StreamManifestRegistry.register(url, manifestMime)
             }
+            val resolvedFormat = measured?.codec?.let(::formatForMeasuredCodec)
+                ?: format.takeIf { it != AudioFileFormat.UNKNOWN }
             return ResolvedAudioSource(
                 trackId = request.track.id,
                 uri = url,
                 provider = AudioSourceId.Qobuz,
-                format = format.takeIf { it != AudioFileFormat.UNKNOWN },
+                format = resolvedFormat,
                 mimeType = manifestMime ?: stream.mimeType?.ifBlank { null } ?: defaultMimeFor(format),
-                codec = codec,
+                codec = measured?.codec ?: codec,
                 bitrateKbps = stream.kbps,
-                sampleRateHz = stream.sampleRateHz,
-                bitDepth = stream.bits,
+                sampleRateHz = measured?.sampleRateHz?.takeIf { it > 0 } ?: stream.sampleRateHz,
+                bitDepth = measured?.bitDepth?.takeIf { it > 0 } ?: stream.bits,
                 expiresAtMs = nowMs + STREAM_TTL_MS,
                 isLocal = false,
                 downloadAllowed = false,
                 seekable = true,
-                matchKind = "CATALOG",
+                matchKind = "CATALOG_VERIFIED",
                 streamOrigin = AudioStreamOrigin.Provider
             )
         }
         return null
+    }
+
+    private fun formatForMeasuredCodec(codec: String): AudioFileFormat? = when (codec) {
+        "FLAC" -> AudioFileFormat.FLAC
+        "ALAC" -> AudioFileFormat.ALAC
+        "PCM" -> AudioFileFormat.WAV
+        else -> null
+    }
+
+    private fun debugBlockedMatch(candidate: QobuzAddonTrack, probe: CatalogProbe) {
+        debugLog {
+            "qobuz candidate rejected id=${candidate.id} verdict=${probe.verdict} " +
+                "codec=${probe.codec} expected=${candidate.durationSec}s measuredMs=${probe.durationMs}"
+        }
     }
 
     private fun rankMatches(
@@ -469,16 +504,13 @@ internal class QobuzAddonAudioSource(
                 artists = listOfNotNull(addon.artist.takeIf(String::isNotBlank))
             )
             val result = TrackMatchingEngine.scoreCandidate(query, candidateTrack)
-            val accepted = when (result.tier) {
-                TrackMatchingEngine.MatchTier.Exact,
-                TrackMatchingEngine.MatchTier.High -> true
-                TrackMatchingEngine.MatchTier.Medium -> {
-                    val qDur = query.durationSec
-                    val cDur = addon.durationSec
-                    qDur != null && cDur != null && abs(qDur - cDur) <= 10
-                }
-                TrackMatchingEngine.MatchTier.Rejected -> false
-            }
+            // Only an exact metadata match is worth a stream request: this source resolves by name,
+            // so a "high confidence" title-only match is how a different recording gets played. The
+            // declared duration must also agree; the probe re-checks it against the real file.
+            val qDur = query.durationSec
+            val cDur = addon.durationSec
+            val accepted = result.tier == TrackMatchingEngine.MatchTier.Exact &&
+                (qDur == null || cDur == null || abs(qDur - cDur) <= MATCH_DURATION_TOLERANCE_SEC)
             if (!accepted) return@mapNotNull null
             Scored(addon, result.score, result.tier)
         }
@@ -659,6 +691,8 @@ internal class QobuzAddonAudioSource(
         const val REJECTED_URI_TTL_MS = 10L * 60L * 1_000L
         const val RATE_LIMIT_COOLDOWN_MS = 15_000L
         const val MAX_CANDIDATES_TO_TRY = 3
+        /** A catalog entry whose declared length differs by more than this is another recording. */
+        const val MATCH_DURATION_TOLERANCE_SEC = 3
         val SELF_DESCRIBING_CONTAINERS = setOf("flac", "wav", "mp3")
         val HIGH_WORDS = listOf("320", "high", "mp3", "aac", "standard")
     }
