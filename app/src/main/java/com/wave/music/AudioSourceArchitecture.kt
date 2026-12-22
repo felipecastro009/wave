@@ -4,6 +4,7 @@ import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.withTimeoutOrNull
 
 internal enum class AudioFileFormat(val label: String, val lossless: Boolean) {
@@ -134,7 +135,12 @@ internal data class AudioSourceResolveContext(
      * The caller is not waiting (background prefetch), so a lossless source may take as long as its
      * own timeouts allow. Without this, a slow-but-healthy provider could never warm the next track.
      */
-    val allowSlowLossless: Boolean = false
+    val allowSlowLossless: Boolean = false,
+    /**
+     * The start already stalled on the lossless ladder for this track, so this resolution must not
+     * hunt for lossless again: it goes straight to the compressed answer.
+     */
+    val skipLossless: Boolean = false
 )
 
 internal enum class AudioResolutionReason {
@@ -303,9 +309,29 @@ internal class AudioSourceResolver(
     private val cache: AudioSourceCache = AudioSourceCache(),
     private val health: AudioSourceHealth = AudioSourceHealth(),
     private val now: () -> Long = { System.currentTimeMillis() },
-    /** Time one network source may spend trying to prove it has lossless before the caller is released. */
-    private val losslessBudgetMs: Long = LOSSLESS_BUDGET_MS
+    /**
+     * How long the whole lossless ladder may hunt for lossless before the caller is released with
+     * compressed audio. One deadline for the ladder, not one per source: two slow providers used to
+     * spend the sum of their budgets while the playhead waited.
+     */
+    private val losslessBudgetMs: Long = LOSSLESS_BUDGET_MS,
+    /** Pass 2 has its own ceiling; see [FALLBACK_BUDGET_MS]. */
+    private val fallbackBudgetMs: Long = FALLBACK_BUDGET_MS,
+    /** Ordinary, non-lossless resolution ceiling; see [COMPRESSED_LADDER_BUDGET_MS]. */
+    private val compressedBudgetMs: Long = COMPRESSED_LADDER_BUDGET_MS,
+    /**
+     * Monotonic clock for the budgets. Wall-clock [now] is for cache TTLs; a budget must not move
+     * backwards when the system clock changes.
+     */
+    private val monotonicMs: () -> Long = { System.nanoTime() / 1_000_000L }
 ) {
+    /**
+     * Attempts run here, outside the caller's job, so a deadline can be enforced even when a source
+     * ignores cancellation.
+     */
+    private val attemptScope = kotlinx.coroutines.CoroutineScope(
+        kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default
+    )
     private val inFlight = ConcurrentHashMap<String, CompletableDeferred<AudioResolution>>()
     private val rejectedUris = object : LinkedHashMap<String, Long>(32, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Long>?) = size > 64
@@ -443,8 +469,13 @@ internal class AudioSourceResolver(
         val validatedSeed = prefetched?.takeIf {
             validSeed(it, track, context, settings, order, excludeUri, allowLosslessStream, now())
         }
-        val losslessMode = settings.quality == PlaybackQualityPreference.Lossless
+        val losslessMode = settings.quality == PlaybackQualityPreference.Lossless && !context.skipLossless
         if (!losslessMode) {
+            // The compressed ladder is bounded as well: no resolution path may run without a limit.
+            // The ceiling is generous because ordinary resolution is the fast path; it exists so a
+            // degraded provider fails into a surfaced error instead of holding the playhead forever.
+            // Per source, not for the ladder: one hanging provider must not starve the provider
+            // after it, and the compressed path is the one that has to produce audio.
             for (id in order) {
                 val source = registry.source(id) ?: continue
                 if (!networkEligible(source, context)) {
@@ -464,13 +495,16 @@ internal class AudioSourceResolver(
                     )
                 }
                 if (!health.isAvailable(id, now())) continue
-                val result = attempt(
-                    source,
-                    request(track, context, settings.quality, excludeUri, settings.allowFallback, false),
-                    track,
-                    excludeUri,
-                    stats
-                )
+                val budgetMs = if (source.requiresNetwork && !context.allowSlowLossless) compressedBudgetMs else null
+                val result = attemptWithinBudget(budgetMs) {
+                    attempt(
+                        source,
+                        request(track, context, settings.quality, excludeUri, settings.allowFallback, false),
+                        track,
+                        excludeUri,
+                        stats
+                    )
+                }.value
                 if (result != null) {
                     return AudioResolution(
                         result.copy(qualityPreference = settings.quality, fallbackReason = null),
@@ -486,6 +520,9 @@ internal class AudioSourceResolver(
         // call; compressed results are kept only as candidates for pass 2.
         val compressed = LinkedHashMap<AudioSourceId, ResolvedAudioSource>()
         val attempted = HashSet<AudioSourceId>()
+        // One deadline for the whole ladder. It is decided once, before the first attempt, so a
+        // provider that answers slowly cannot buy a second provider its own full budget.
+        val ladderDeadlineMs = if (context.allowSlowLossless) null else monotonicMs() + losslessBudgetMs
         // Set when a network source could not prove lossless inside its start budget. The fallback
         // is still returned, but it is a decision made under time pressure, not a verdict.
         var losslessBudgetExpired = false
@@ -539,9 +576,17 @@ internal class AudioSourceResolver(
             }
             if (!health.isAvailable(id, now())) continue
             attempted += id
-            val bounded = attemptWithinBudget(
-                if (source.requiresNetwork && !context.allowSlowLossless) losslessBudgetMs else null
-            ) {
+            // Local files are never budgeted: their answer is local and cannot be made faster by
+            // giving up on it.
+            val remainingMs = if (source.requiresNetwork) {
+                ladderDeadlineMs?.minus(monotonicMs())?.coerceAtLeast(0L)
+            } else null
+            if (remainingMs != null && remainingMs <= 0L) {
+                // The ladder's deadline is gone: release the caller instead of starting another hunt.
+                losslessBudgetExpired = true
+                continue
+            }
+            val bounded = attemptWithinBudget(remainingMs) {
                 attempt(
                     source,
                     request(
@@ -575,6 +620,11 @@ internal class AudioSourceResolver(
 
         // Lossless, pass 2: walk the same manual order and use the first valid compressed
         // candidate. Never create a fresh paid lookup just to fill a compressed fallback.
+        // This pass has its own deadline: YouTube Music is skipped by pass 1, so an unbudgeted
+        // pass 2 was exactly the path that froze the player for over a minute (search, up to three
+        // stream candidates and the catalog probe, each with its own 10s timeout).
+        // Out of time in pass 1 with an answer already in hand: hand it back instead of adding work.
+        val candidatesOnly = losslessBudgetExpired && compressed.isNotEmpty()
         for ((index, id) in order.withIndex()) {
             val source = registry.source(id) ?: continue
             if (!networkEligible(source, context)) {
@@ -603,18 +653,24 @@ internal class AudioSourceResolver(
             // A paid source that was not consulted in pass 1 must not be charged again merely
             // to obtain a compressed fallback in Lossless mode.
             if (source.costsCredits) continue
+            // The ladder ran out of time and a compressed answer is already in hand: return it
+            // rather than spending the user's wait on one more resolution.
+            if (candidatesOnly) continue
             if (!health.isAvailable(id, now())) continue
             attempted += id
-            val result = attempt(
-                source,
-                request(
-                    track, context, PlaybackQualityPreference.Lossless, excludeUri,
-                    allowFallback = true, requiresPaidLosslessPromotion = false
-                ),
-                track,
-                excludeUri,
-                stats
-            )
+            val budgetMs = if (source.requiresNetwork && !context.allowSlowLossless) fallbackBudgetMs else null
+            val result = attemptWithinBudget(budgetMs) {
+                attempt(
+                    source,
+                    request(
+                        track, context, PlaybackQualityPreference.Lossless, excludeUri,
+                        allowFallback = true, requiresPaidLosslessPromotion = false
+                    ),
+                    track,
+                    excludeUri,
+                    stats
+                )
+            }.value
             if (result == null) continue
             if (isLossless(result)) {
                 return AudioResolution(
@@ -732,15 +788,30 @@ internal class AudioSourceResolver(
     /**
      * Runs one attempt under a start budget. A budget only bounds how long the caller waits for an
      * answer; the source keeps its own timeouts, so a slow answer is abandoned, not failed.
+     *
+     * The attempt is detached from the caller's job on purpose. `withTimeoutOrNull { block() }`
+     * returns only after the block has *unwound*, and coroutine cancellation is cooperative: a
+     * blocking socket read ignores it, so the "2 second budget" measured 5.6s, 9s and, on one
+     * occasion, more than 100 seconds. Here the caller returns at the deadline and the abandoned
+     * attempt is cancelled in the background.
      */
     private suspend fun attemptWithinBudget(
         budgetMs: Long?,
         block: suspend () -> ResolvedAudioSource?
     ): BoundedAttempt {
         if (budgetMs == null) return BoundedAttempt(block(), timedOut = false)
-        // Wrapped in [Probe] so "the source produced nothing" stays distinct from "we stopped waiting".
-        val probe = withTimeoutOrNull(budgetMs.coerceAtLeast(1L)) { Probe(block()) }
-            ?: return BoundedAttempt(null, timedOut = true)
+        val attempt = attemptScope.async { Probe(block()) }
+        val probe = try {
+            // Wrapped in [Probe] so "the source produced nothing" stays distinct from "we stopped waiting".
+            withTimeoutOrNull(budgetMs.coerceAtLeast(1L)) { attempt.await() }
+        } catch (e: CancellationException) {
+            attempt.cancel()
+            throw e
+        }
+        if (probe == null) {
+            attempt.cancel()
+            return BoundedAttempt(null, timedOut = true)
+        }
         return BoundedAttempt(probe.value, timedOut = false)
     }
 
@@ -824,7 +895,8 @@ internal class AudioSourceResolver(
     private fun cacheKey(track: Track, context: AudioSourceResolveContext): String =
         "${context.cacheScope}|${track.id}|${track.seconds}|${context.settings.cacheIdentity()}|" +
             "${context.offlineOnly}|${context.onWifi}|${context.allowPaidSources}|${context.allowPaidNetworkCalls}|" +
-            "${context.allowPaidCredits}|${context.allowPaidLosslessPromotion}|${context.allowNewPipeFallback}"
+            "${context.allowPaidCredits}|${context.allowPaidLosslessPromotion}|${context.allowNewPipeFallback}|" +
+            "skipLossless=${context.skipLossless}"
 
     private fun isUriRejected(uri: String, nowMs: Long): Boolean = synchronized(rejectedUris) {
         val until = rejectedUris[uri] ?: return@synchronized false
@@ -844,13 +916,17 @@ internal class AudioSourceResolver(
         /** Window used when a source rate-limits without saying for how long. */
         const val RATE_LIMIT_DEFER_MS = 15_000L
         /**
-         * How long a single network source may spend answering "do you have lossless?" before the
-         * player is released with a compressed fallback. The old path let the whole lossless ladder
-         * run with plain HTTP timeouts (manifest + search + up to three stream candidates at 10s
-         * each, then the paid catalogue at 25s), so a degraded provider held the playhead for tens
-         * of seconds before the same fallback. Local sources are never bounded.
+         * How long the whole lossless ladder may spend answering "do you have lossless?" before the
+         * player is released with a compressed fallback. The old path let the whole ladder run with
+         * plain HTTP timeouts (manifest + search + up to three stream candidates at 10s each, then
+         * the paid catalogue at 25s), so a degraded provider held the playhead for tens of seconds
+         * before the same fallback. Local sources are never bounded.
          */
         const val LOSSLESS_BUDGET_MS = 2_000L
+        /** Pass 2 — the compressed fallback — is a network path too, so it carries its own ceiling. */
+        const val FALLBACK_BUDGET_MS = 6_000L
+        /** Ordinary (non-lossless) resolution: generous, but never unbounded. */
+        const val COMPRESSED_LADDER_BUDGET_MS = 15_000L
         /** A fallback chosen under time pressure is retried soon instead of being cached as final. */
         const val LOSSY_BUDGET_TTL_MS = 60L * 1_000L
     }
