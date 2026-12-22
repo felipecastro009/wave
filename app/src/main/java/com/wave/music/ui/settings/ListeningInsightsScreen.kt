@@ -30,7 +30,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -282,7 +281,6 @@ internal fun ListeningInsightsScreen(
                                 bucketLabels[i],
                                 color = if (isPeak) accent else muted,
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = FontFamily.Monospace,
                                     fontFeatureSettings = "tnum"
                                 )
                             )
@@ -316,7 +314,6 @@ internal fun ListeningInsightsScreen(
                         (idx + 1).toString().padStart(2, '0'),
                         color = accent,
                         style = MaterialTheme.typography.labelLarge.copy(
-                            fontFamily = FontFamily.Monospace,
                             fontFeatureSettings = "tnum",
                             fontWeight = FontWeight.Bold
                         )
@@ -333,7 +330,6 @@ internal fun ListeningInsightsScreen(
                         "${artist.playCount}×",
                         color = muted,
                         style = MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = FontFamily.Monospace,
                             fontFeatureSettings = "tnum"
                         )
                     )
@@ -472,7 +468,6 @@ private fun InsightMetricCard(
             style = MaterialTheme.typography.headlineSmall.copy(
                 fontWeight = FontWeight.ExtraBold,
                 fontSize = 24.sp,
-                fontFamily = FontFamily.Monospace,
                 fontFeatureSettings = "tnum"
             )
         )
@@ -505,7 +500,6 @@ private fun InsightRankedRow(
             rank.toString().padStart(2, '0'),
             color = accent,
             style = MaterialTheme.typography.labelLarge.copy(
-                fontFamily = FontFamily.Monospace,
                 fontFeatureSettings = "tnum",
                 fontWeight = FontWeight.Bold
             )
@@ -532,7 +526,6 @@ private fun InsightRankedRow(
             "${count}×",
             color = muted,
             style = MaterialTheme.typography.labelMedium.copy(
-                fontFamily = FontFamily.Monospace,
                 fontFeatureSettings = "tnum"
             )
         )

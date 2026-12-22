@@ -7,21 +7,36 @@ Wave é um player nativo (Kotlin, Jetpack Compose, Media3) para YouTube Music e 
 - Toda informação do projeto fica centralizada em `docs/PROJECT.md`.
 - Todo agente (Claude, Codex, Antigravity/Gemini) lê esse arquivo antes de trabalhar.
 - O agente atualiza `docs/PROJECT.md` no mesmo commit de cada mudança: estado atual, decisões, o que Felipe aprovou ou rejeitou.
-- Nenhum outro documento de projeto é criado. `README.md` e `CHANGELOG.md` são para o público.
+- O agente lê e segue [ENGINEERING-LOOP.md](ENGINEERING-LOOP.md) em cada ciclo de engenharia, validação ou preparação de release. O guia descreve o processo permanente. Decisões e estado do produto permanecem em `docs/PROJECT.md`.
+- O agente mantém os registros de execução e as evidências fora do Git, usando o workspace central descrito no ciclo. `README.md` e `CHANGELOG.md` são para o público.
 - `CLAUDE.md` e `GEMINI.md` apenas apontam para este arquivo.
+
+## Ciclo de engenharia
+
+- O agente confere o Git e o último checkpoint antes de retomar. O agente corrige, testa e revisa os itens aprovados por prioridade até a convergência ou um bloqueio concreto.
+- O agente coordena a edição dos arquivos com o Guardian. Na execução individual, o agente assume a coordenação.
+- O agente preserva as restrições de Felipe para uso do aparelho e gastos. Sem acesso ao aparelho, o agente continua o trabalho independente.
+- O agente exige duas rodadas finais aprovadas na mesma revisão e nos mesmos binários para recomendar a candidata ao CI. A recomendação não autoriza publicação.
 
 ## Regras de trabalho
 
 - Idioma da interface e das respostas: pt-BR.
-- Felipe valida no próprio celular antes de cada beta. O agente instala e confere no aparelho via ADB antes de entregar e nunca afirma resultado que não verificou.
+- Validação de engenharia e prova física são independentes. O agente usa o OPPO por ADB somente com autorização vigente de Felipe; sem prova física, o estado continua pendente e a publicação fica bloqueada.
 - Uma mudança por commit, para que reverter seja um `git revert`.
-- Só duas branches vivas: a release atual e `fix/googlevideo-403`. O resto vira tag `archive/*`.
+- Preserve o histórico e as branches em uso. Não mova worktrees com processos ativos nem crie tags de arquivo automaticamente.
 - Commits locais são permitidos. Push e publicação de release só com permissão explícita de Felipe ("Só publique novas versões quando eu permitir").
 - A direção visual é aprovada antes da implementação, com mockup ou referência gravada, e não depois.
 - Mudanças de motion partem de uma gravação de referência, comparada quadro a quadro com o app.
 - Nenhum segredo, token ou credencial no repositório, em logs ou em memória.
 - Sem contorno de DRM. O login Google é feito pelo próprio Felipe no aparelho.
 - O repositório é público: nenhum dado pessoal, e-mail, caminho local ou número de série de aparelho em arquivos versionados.
+
+## Workspace e QA
+
+- Descubra o checkout ativo pelo Git e pelo inventário em WAVE_HOME, e a memória privada em WAVE_LOOP_DIR. Não inclua caminhos pessoais absolutos, snapshots ou credenciais nos arquivos versionados.
+- Use o runner local wave-qa para preparar, executar e registrar as categorias de QA. Valide sempre a identidade da variante e o serial explícito do emulador; emulador não é OPPO e não demonstra áudio físico nem performance do ColorOS.
+- Em QA, pedidos a Muzo e Gemini não podem sair do transporte. No laboratório, utilize fixtures e provedores falsos. Adicione dependências apenas quando as ferramentas existentes não atendam.
+- A única edição dos registros compartilhados cabe ao Guardian. Outros papéis entregam as evidências privadas para consolidação.
 
 ## Comandos
 

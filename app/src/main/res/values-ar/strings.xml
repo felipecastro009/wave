@@ -852,4 +852,5 @@
     <string name="smart_radio_source_track">راديو الأغنية</string>
     <string name="smart_radio_source_mix">راديو المزيج</string>
     <string name="artist_singles_eps">الأغاني المنفردة والألبومات القصيرة</string>
+    <string name="loading">جارٍ التحميل…</string>
 </resources>

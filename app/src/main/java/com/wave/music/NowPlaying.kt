@@ -414,7 +414,7 @@ internal fun Player(
         val chrome = playerFullChromeAlpha(progress.value)
         alpha = chrome
         if (!MotionSystem.reducedMotion()) {
-            translationY = (1f - chrome) * 24.dp.toPx()
+            translationY = (1f - chrome) * SpacingTokens.x24.toPx()
         }
     }
     val swipeOffset = remember { Animatable(0f) }
@@ -483,10 +483,10 @@ internal fun Player(
             .then(if (hideSemantics) Modifier.clearAndSetSemantics { hideFromAccessibility() } else Modifier)
     ) {
         val viewportHeight = maxHeight
-        val coverSize = (maxWidth - 40.dp)
+        val coverSize = (maxWidth - SpacingTokens.x40)
             .coerceAtMost((viewportHeight * 0.43f).coerceAtMost(390.dp))
             .coerceAtLeast(200.dp)
-        val coverShape = RoundedCornerShape(24.dp)
+        val coverShape = RoundedCornerShape(SpacingTokens.x24)
 
         // Foreground layout: top bar cleanly above the centered square cover, then controls below.
         Column(
@@ -506,7 +506,7 @@ internal fun Player(
                 Modifier.fillMaxWidth()
                     .then(modifier)
                     .then(chromeLayer)
-                    .padding(horizontal = 18.dp, vertical = 8.dp),
+                    .padding(horizontal = SpacingTokens.x18, vertical = SpacingTokens.x8),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 MisturaCircleButton(
@@ -521,7 +521,7 @@ internal fun Player(
                 )
                 Text(
                     stringResource(R.string.now_playing).uppercase(),
-                    Modifier.weight(1f).padding(horizontal = 8.dp),
+                    Modifier.weight(1f).padding(horizontal = SpacingTokens.x8),
                     color = colors.inkSecondary,
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontSize = 11.sp,
@@ -532,7 +532,7 @@ internal fun Player(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x4), verticalAlignment = Alignment.CenterVertically) {
                     if (track.isPodcast) {
                         MisturaCircleButton(
                             icon = Icons.Default.Search,
@@ -540,7 +540,7 @@ internal fun Player(
                             background = topCircleBg,
                             tint = ink,
                             circleSize = 42.dp,
-                            iconSize = 20.dp,
+                            iconSize = SpacingTokens.x20,
                             borderColor = topBorder,
                             onClick = openEpisodeSearch
                         )
@@ -551,7 +551,7 @@ internal fun Player(
                         background = topCircleBg,
                         tint = ink,
                         circleSize = 42.dp,
-                        iconSize = 20.dp,
+                        iconSize = SpacingTokens.x20,
                         borderColor = topBorder,
                         onClick = { menu = true }
                     )
@@ -564,7 +564,7 @@ internal fun Player(
             Box(
                 Modifier.size(coverSize)
                     .align(Alignment.CenterHorizontally)
-                    .shadow(12.dp, coverShape, clip = false)
+                    .shadow(SpacingTokens.x12, coverShape, clip = false)
                     .clip(coverShape)
                     .pointerInput(Unit) {
                         var artSettleJob: kotlinx.coroutines.Job? = null
@@ -681,7 +681,7 @@ internal fun Player(
                             }
                             .clearAndSetSemantics { }
                     ) {
-                        PlaybackArtwork(peekNeighbor.artwork, Modifier.fillMaxSize(), 0.dp, colors, peekNeighbor.record.artworkUrl)
+                        PlaybackArtwork(peekNeighbor.artwork, Modifier.fillMaxSize(), SpacingTokens.x0, colors, peekNeighbor.record.artworkUrl)
                     }
                 }
                 Box(
@@ -699,7 +699,7 @@ internal fun Player(
                             animationSpec = if (reducedMotion) snap() else tween(MotionSystem.color),
                             label = "player-art"
                         ) { (art, url) ->
-                            PlaybackArtwork(art, Modifier.fillMaxSize(), 0.dp, colors, url)
+                            PlaybackArtwork(art, Modifier.fillMaxSize(), SpacingTokens.x0, colors, url)
                         }
                     }
                 }
@@ -710,13 +710,13 @@ internal fun Player(
             Column(
                 Modifier.fillMaxWidth()
                     .then(playerContentLayer)
-                    .padding(horizontal = 24.dp)
+                    .padding(horizontal = SpacingTokens.x24)
             ) {
                 // Title + Artist + Favorite button (B-Player: 30sp Bold, 17sp artist, 48dp circular like).
                 Row(
                     Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.Bottom,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x12)
                 ) {
                     Column(
                         Modifier.weight(1f)
@@ -732,31 +732,26 @@ internal fun Player(
                                 },
                                 label = "player-track-meta"
                             ) { (_, _, meta) ->
-                                val titleStyle = MaterialTheme.typography.headlineMedium.copy(
-                                    fontSize = 30.sp,
-                                    lineHeight = 33.sp,
-                                    letterSpacing = (-0.6).sp,
-                                    fontWeight = FontWeight.Bold
-                                )
+                                val titleStyle = WaveDisplayPlayer
                                 val textMeasurer = rememberTextMeasurer()
                                 val animateTitle = MotionSystem.decorative(marqueeReady && !showQueue && !scrubbing)
-                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Column(verticalArrangement = Arrangement.spacedBy(SpacingTokens.x4)) {
                                     BoxWithConstraints(Modifier.fillMaxWidth()) {
                                         val titleWidthPx = with(LocalDensity.current) { maxWidth.roundToPx() }
                                         val measuredWidth = remember(meta.first, titleStyle, textMeasurer) {
                                             textMeasurer.measure(meta.first, style = titleStyle, maxLines = 1, softWrap = false).size.width
                                         }
                                         val titleOverflows = measuredWidth > titleWidthPx
-                                        val scrollTitle = animateTitle && titleOverflows
+                                        val scrollTitle = !reducedMotion && animateTitle && titleOverflows
                                         Text(
                                             meta.first,
                                             color = ink,
                                             style = titleStyle,
-                                            maxLines = 1,
-                                            softWrap = false,
+                                            maxLines = if (reducedMotion) 2 else 1,
+                                            softWrap = reducedMotion,
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.fillMaxWidth()
-                                                .horizontalEdgeFade(18.dp, 18.dp, enabled = scrollTitle)
+                                                .horizontalEdgeFade(SpacingTokens.x18, SpacingTokens.x18, enabled = scrollTitle)
                                                 .then(
                                                     if (scrollTitle) Modifier.basicMarquee(iterations = Int.MAX_VALUE) else Modifier
                                                 )
@@ -780,7 +775,7 @@ internal fun Player(
                                                     } else open("artist/${track.record.id}")
                                                 }
                                             )
-                                            .padding(vertical = 2.dp)
+                                            .padding(vertical = SpacingTokens.x2)
                                     )
                                 }
                             }
@@ -788,17 +783,12 @@ internal fun Player(
                             if (titleNeighbor != null) {
                                 Column(
                                     Modifier.graphicsLayer { alpha = swipeFrame().neighborTitleAlpha }.clearAndSetSemantics { },
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    verticalArrangement = Arrangement.spacedBy(SpacingTokens.x4)
                                 ) {
                                     Text(
                                         titleNeighbor.title,
                                         color = ink,
-                                        style = MaterialTheme.typography.headlineMedium.copy(
-                                            fontSize = 30.sp,
-                                            lineHeight = 33.sp,
-                                            letterSpacing = (-0.6).sp,
-                                            fontWeight = FontWeight.Bold
-                                        ),
+                                        style = WaveDisplayPlayer,
                                         maxLines = 1,
                                         softWrap = false,
                                         overflow = TextOverflow.Ellipsis,
@@ -813,7 +803,7 @@ internal fun Player(
                                         ),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)
+                                        modifier = Modifier.fillMaxWidth().padding(vertical = SpacingTokens.x2)
                                     )
                                 }
                             }
@@ -830,7 +820,7 @@ internal fun Player(
                     )
                     val favoriteLabel = stringResource(if (favorite) R.string.remove_favorite else R.string.add_favorite)
                     Box(
-                        Modifier.size(48.dp)
+                        Modifier.size(SpacingTokens.x48)
                             .tactilePress(favoriteInteraction, .92f)
                             .clip(CircleShape)
                             .background(favoriteBg)
@@ -853,7 +843,7 @@ internal fun Player(
                     }
                 }
 
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(SpacingTokens.x14))
 
                 // Expressive wavy progress bar unified with the mini player and collapsed cookie bubble.
                 Column(Modifier.fillMaxWidth()) {
@@ -866,16 +856,16 @@ internal fun Player(
                     )
                     if (playback.phase == PlaybackPhase.Failed) {
                         Row(
-                            Modifier.fillMaxWidth().padding(top = 10.dp)
-                                .clip(RoundedCornerShape(16.dp))
+                            Modifier.fillMaxWidth().padding(top = SpacingTokens.x10)
+                                .clip(RoundedCornerShape(SpacingTokens.x16))
                                 .background(stateErrorSoft)
-                                .border(1.dp, stateError.copy(alpha = .30f), RoundedCornerShape(16.dp))
-                                .padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+                                .border(1.dp, stateError.copy(alpha = .30f), RoundedCornerShape(SpacingTokens.x16))
+                                .padding(start = SpacingTokens.x14, end = SpacingTokens.x6, top = SpacingTokens.x8, bottom = SpacingTokens.x8),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x10)
                         ) {
-                            Icon(Icons.Default.Warning, null, Modifier.size(20.dp), stateError)
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Icon(Icons.Default.Warning, null, Modifier.size(SpacingTokens.x20), stateError)
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(SpacingTokens.x2)) {
                                 Text(
                                     stringResource(R.string.state_unavailable),
                                     color = stateError,
@@ -890,7 +880,7 @@ internal fun Player(
                             }
                             TextButton(
                                 onClick = { model.toggle() },
-                                modifier = Modifier.heightIn(min = 48.dp)
+                                modifier = Modifier.heightIn(min = SpacingTokens.x48)
                             ) {
                                 Text(
                                     stringResource(R.string.retry),
@@ -900,7 +890,7 @@ internal fun Player(
                             }
                         }
                     }
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(SpacingTokens.x10))
                     MisturaPlayerControls(
                         model = model,
                         playing = playback.playing,
@@ -912,16 +902,16 @@ internal fun Player(
                     )
                 }
 
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(SpacingTokens.x18))
 
                 // Footer: three equal pills (Lyrics/Summary, Queue, Sound) with podcast speed/sleep above.
                 val playingFrom by model.playingFrom.collectAsStateWithLifecycle()
                 val source = playingFrom.takeUnless { track.isPodcast }
                 val playbackSpeed by model.playbackSpeed.collectAsStateWithLifecycle()
                 Column(
-                    Modifier.fillMaxWidth().padding(bottom = 16.dp),
+                    Modifier.fillMaxWidth().padding(bottom = SpacingTokens.x16),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalArrangement = Arrangement.spacedBy(SpacingTokens.x10)
                 ) {
                     if (track.isPodcast) {
                         val speeds = listOf(1f, 1.25f, 1.5f, 1.75f, 2f)
@@ -935,11 +925,11 @@ internal fun Player(
                         val speedInteraction = remember { MutableInteractionSource() }
                         val timerInteraction = remember { MutableInteractionSource() }
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x12),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(
-                                Modifier.size(width = 60.dp, height = 48.dp)
+                                Modifier.size(width = 60.dp, height = SpacingTokens.x48)
                                     .tactilePress(speedInteraction, .94f)
                                     .clip(CircleShape)
                                     .background(if (speedActive) colors.accent else colors.surfaceLow)
@@ -960,7 +950,7 @@ internal fun Player(
                                 )
                             }
                             Box(
-                                Modifier.size(width = 60.dp, height = 48.dp)
+                                Modifier.size(width = 60.dp, height = SpacingTokens.x48)
                                     .tactilePress(timerInteraction, .94f)
                                     .clip(CircleShape)
                                     .background(if (timerActive) colors.accent else colors.surfaceLow)
@@ -982,30 +972,30 @@ internal fun Player(
                                         maxLines = 1
                                     )
                                 } else {
-                                    Icon(Icons.Default.Bedtime, null, Modifier.size(20.dp), tint = colors.ink)
+                                    Icon(Icons.Default.Bedtime, null, Modifier.size(SpacingTokens.x20), tint = colors.ink)
                                 }
                             }
                         }
                     } else if (source != null) {
                         val route = source.route
                         Row(
-                            Modifier.heightIn(min = 48.dp)
-                                .clip(RoundedCornerShape(14.dp))
+                            Modifier.heightIn(min = SpacingTokens.x48)
+                                .clip(RoundedCornerShape(SpacingTokens.x14))
                                 .then(if (route != null) Modifier.clickable(role = Role.Button) { open(route) } else Modifier)
-                                .padding(horizontal = 8.dp),
+                                .padding(horizontal = SpacingTokens.x8),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center
                         ) {
                             Text(
                                 stringResource(R.string.playing_from) + " ",
                                 color = colors.inkSecondary,
-                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                                style = MaterialTheme.typography.bodySmall,
                                 maxLines = 1
                             )
                             Text(
                                 source.label,
                                 color = colors.ink,
-                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                                style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -1014,7 +1004,7 @@ internal fun Player(
                     }
                     Row(
                         Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x8),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         PlayerFooterPill(
@@ -1088,7 +1078,7 @@ private fun MisturaCircleButton(
     val haptics = LocalHapticFeedback.current
     val interaction = remember { MutableInteractionSource() }
     Box(
-        Modifier.size(48.dp)
+        Modifier.size(SpacingTokens.x48)
             .tactilePress(interaction, .92f)
             .clickable(interactionSource = interaction, indication = null, role = Role.Button) {
                 haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
@@ -1121,7 +1111,7 @@ private fun RowScope.PlayerFooterPill(
     val interaction = remember { MutableInteractionSource() }
     val shape = CircleShape
     Row(
-        Modifier.weight(1f).height(48.dp)
+        Modifier.weight(1f).height(SpacingTokens.x48)
             .tactilePress(interaction, .97f)
             .clip(shape)
             .background(if (active) colors.accentSoft else colors.surfaceLow)
@@ -1130,12 +1120,12 @@ private fun RowScope.PlayerFooterPill(
                 haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                 onClick()
             }
-            .padding(horizontal = 8.dp),
+            .padding(horizontal = SpacingTokens.x8),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, null, Modifier.size(18.dp), if (active) colors.accentText else colors.ink)
-        Spacer(Modifier.width(6.dp))
+        Icon(icon, null, Modifier.size(SpacingTokens.x18), if (active) colors.accentText else colors.ink)
+        Spacer(Modifier.width(SpacingTokens.x6))
         Text(
             label,
             color = if (active) colors.accentText else colors.ink,
@@ -1168,7 +1158,7 @@ private fun MisturaPlayerControls(
     val toggleLabel = stringResource(playbackToggleLabelRes(playing, failed))
     val playColors = colors
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 18.dp),
+        Modifier.fillMaxWidth().padding(horizontal = SpacingTokens.x18),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -1176,7 +1166,7 @@ private fun MisturaPlayerControls(
             Modifier.size(64.dp)
                 .tactilePress(prevInteraction, .90f)
                 .clip(CircleShape)
-                .clickable(interactionSource = prevInteraction, indication = ripple(bounded = false, radius = 32.dp), role = Role.Button) {
+                .clickable(interactionSource = prevInteraction, indication = ripple(bounded = false, radius = SpacingTokens.x32), role = Role.Button) {
                     haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                     if (isPodcast) model.seekBySeconds(-10) else model.previous()
                 }
@@ -1211,7 +1201,7 @@ private fun MisturaPlayerControls(
             Modifier.size(64.dp)
                 .tactilePress(nextInteraction, .90f)
                 .clip(CircleShape)
-                .clickable(interactionSource = nextInteraction, indication = ripple(bounded = false, radius = 32.dp), role = Role.Button) {
+                .clickable(interactionSource = nextInteraction, indication = ripple(bounded = false, radius = SpacingTokens.x32), role = Role.Button) {
                     haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                     if (isPodcast) model.seekBySeconds(30) else model.next()
                 }
@@ -1238,7 +1228,7 @@ private fun QueueTimeRemaining(
         stringResource(R.string.time_remaining, formatTime(secondsLeft)),
         color = mutedInk,
         style = MaterialTheme.typography.labelMedium.copy(
-            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+            fontFamily = WaveMono,
             fontFeatureSettings = "tnum"
         )
     )
@@ -1273,7 +1263,7 @@ internal fun PlaybackArtwork(
     )
     else Box(clipped.background(colors.container).semantics { contentDescription = unavailable },
         contentAlignment = Alignment.Center) {
-        Icon(Icons.Default.MusicNote, null, Modifier.size(24.dp), colors.ink)
+        Icon(Icons.Default.MusicNote, null, Modifier.size(SpacingTokens.x24), colors.ink)
     }
 }
 
@@ -1305,9 +1295,9 @@ internal fun PlaybackFace(playing: Boolean, colors: Tones, shape: androidx.compo
     }
 }
 
-internal val PLAYER_COVER_TITLE_MIN = 14.dp
-internal val PLAYER_COVER_TITLE_MAX = 48.dp
-internal val PLAYER_BOTTOM_GAP = 24.dp
+internal val PLAYER_COVER_TITLE_MIN = SpacingTokens.x14
+internal val PLAYER_COVER_TITLE_MAX = SpacingTokens.x48
+internal val PLAYER_BOTTOM_GAP = SpacingTokens.x24
 
 internal data class PlayerGaps(val coverTitle: Dp, val top: Dp)
 
@@ -1317,7 +1307,7 @@ internal data class PlayerGaps(val coverTitle: Dp, val top: Dp)
  * goes above the cover; without spare room the minimum gap is returned and nothing is added above.
  */
 internal fun playerGaps(viewport: Dp, content: Dp): PlayerGaps {
-    val spare = (viewport - content - PLAYER_BOTTOM_GAP).coerceAtLeast(0.dp)
+    val spare = (viewport - content - PLAYER_BOTTOM_GAP).coerceAtLeast(SpacingTokens.x0)
     val extra = minOf(spare * .4f, PLAYER_COVER_TITLE_MAX - PLAYER_COVER_TITLE_MIN)
     return PlayerGaps(PLAYER_COVER_TITLE_MIN + extra, spare - extra)
 }
@@ -1350,8 +1340,8 @@ internal fun ExpressiveProgress(
     val density = LocalDensity.current
     val remainingDash = remember(density, compact) {
         with(density) {
-            PathEffect.dashPathEffect(floatArrayOf((if (compact) 1.dp else 2.dp).toPx(),
-                (if (compact) 3.dp else 4.dp).toPx()))
+            PathEffect.dashPathEffect(floatArrayOf((if (compact) 1.dp else SpacingTokens.x2).toPx(),
+                (if (compact) 3.dp else SpacingTokens.x4).toPx()))
         }
     }
     val slider = remember { SliderState() }
@@ -1374,8 +1364,8 @@ internal fun ExpressiveProgress(
     val phase = if (wave && probeArm != PlaybackProbe.Arm.Wave || hiddenProbeWave) rememberInfiniteTransition(label = "onda").animateFloat(
         0f, 6.2831855f, infiniteRepeatable(tween(1050, easing = LinearEasing)), label = "fase"
     ) else null
-    Column(Modifier.fillMaxWidth().padding(horizontal = if (compact) 10.dp else 0.dp,
-        vertical = if (compact) 0.dp else 6.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = if (compact) SpacingTokens.x10 else SpacingTokens.x0,
+        vertical = if (compact) SpacingTokens.x0 else SpacingTokens.x6)) {
         Slider(
             state = slider,
             onValueChange = {
@@ -1394,7 +1384,7 @@ internal fun ExpressiveProgress(
             },
             // 48dp touch target in both sizes. The M3 Slider sizes itself to max(track, thumb) and ignores the
             // outer height, so the track canvas is 48dp tall; the drawing stays on its vertical center.
-            modifier = Modifier.fillMaxWidth().requiredHeight(48.dp)
+            modifier = Modifier.fillMaxWidth().requiredHeight(SpacingTokens.x48)
                 .then(if (compact) Modifier.testTag("mini-progress") else Modifier)
                 .semantics {
                     contentDescription = progressLabel
@@ -1407,22 +1397,22 @@ internal fun ExpressiveProgress(
                         CustomAccessibilityAction(seekForwardLabel) { model.seekBySeconds(seekStep); true }
                     )
                 },
-            thumb = { Box(Modifier.size(if (compact) 7.dp else 12.dp).background(colors.accent, CircleShape)) },
+            thumb = { Box(Modifier.size(if (compact) 7.dp else SpacingTokens.x12).background(colors.accent, CircleShape)) },
             track = { state ->
-                Canvas(Modifier.fillMaxWidth().height(48.dp)) {
+                Canvas(Modifier.fillMaxWidth().height(SpacingTokens.x48)) {
                     val mid = size.height / 2f
                     val ripplePhase = phase?.value?.also { previousPhase[0] = it } ?: previousPhase[0]
                     val rtl = layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl
                     fun x(value: Float) = if (rtl) size.width - value else value
                     val progressX = size.width * state.value
                     val segmentThickness = (if (compact) 1.2.dp else 1.7.dp).toPx()
-                    val segmentStart = (progressX + 4.dp.toPx()).coerceAtMost(size.width)
+                    val segmentStart = (progressX + SpacingTokens.x4.toPx()).coerceAtMost(size.width)
                     if (segmentStart < size.width) drawLine(
                         colors.inkMuted.copy(alpha = .25f), Offset(x(segmentStart), mid), Offset(x(size.width), mid),
                         strokeWidth = segmentThickness, cap = StrokeCap.Round, pathEffect = remainingDash
                     )
                     if (progressX > 0) {
-                        val waveLength = (if (compact) 28.dp else 36.dp).toPx()
+                        val waveLength = (if (compact) SpacingTokens.x28 else 36.dp).toPx()
                         // The wave grows with the played width and is flat until one period is reached, so a few pixels of progress never draw a spike.
                         val waveHeight = (if (compact) 2.15.dp else 4.9.dp).toPx() * amplitude * (progressX / waveLength).coerceAtMost(1f)
                         val taperDistance = minOf(9.dp.toPx(), progressX * .36f)
@@ -1435,7 +1425,7 @@ internal fun ExpressiveProgress(
                             val waveY = samples.sine[step] * phaseCos - samples.cosine[step] * phaseSin
                             path.lineTo(x(progressX * (step + 1) / samples.count), mid + waveY)
                         }
-                        drawPath(path, colors.accent, style = Stroke((if (compact) 2.dp else 3.4.dp).toPx(), cap = StrokeCap.Round))
+                        drawPath(path, colors.accent, style = Stroke((if (compact) SpacingTokens.x2 else 3.4.dp).toPx(), cap = StrokeCap.Round))
                     }
                 }
             }
@@ -1462,7 +1452,7 @@ internal fun ExpressiveProgress(
             if (feedback != null && playback.phase != PlaybackPhase.Failed) {
                 Text(
                     stringResource(feedback),
-                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp)
+                    modifier = Modifier.fillMaxWidth().padding(top = SpacingTokens.x6)
                         .semantics { liveRegion = LiveRegionMode.Polite },
                     color = colors.ink,
                     style = MaterialTheme.typography.bodySmall,
@@ -1517,7 +1507,7 @@ private fun PlaybackTimeLabels(
         fontFeatureSettings = "tnum"
     )
     Box(
-        Modifier.fillMaxWidth().heightIn(min = 28.dp),
+        Modifier.fillMaxWidth().heightIn(min = SpacingTokens.x28),
         contentAlignment = Alignment.Center
     ) {
         Text(
@@ -1539,7 +1529,7 @@ private fun PlaybackTimeLabels(
                             .semantics { contentDescription = qualityInfoLabel }
                         else Modifier
                     )
-                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                    .padding(horizontal = SpacingTokens.x12, vertical = SpacingTokens.x4),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -1633,18 +1623,18 @@ internal fun QueueScreen(model: MusicModel, playback: Playback, back: () -> Unit
         onDismissRequest = { confirmClear = false },
         containerColor = currentColors.container,
         contentColor = ink,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+        shape = RoundedCornerShape(topStart = SpacingTokens.x28, topEnd = SpacingTokens.x28)
     ) {
         Column(
             Modifier.fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(horizontal = 24.dp)
-                .padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(horizontal = SpacingTokens.x24)
+                .padding(bottom = SpacingTokens.x24),
+            verticalArrangement = Arrangement.spacedBy(SpacingTokens.x12)
         ) {
             Text(stringResource(R.string.clear_queue_title), color = ink, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text(stringResource(R.string.clear_queue_message), color = mutedInk, style = MaterialTheme.typography.bodyMedium)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x10, Alignment.End)) {
                 TextButton(onClick = { confirmClear = false }) {
                     Text(stringResource(R.string.cancel), color = mutedInk)
                 }
@@ -1688,11 +1678,11 @@ internal fun QueueScreen(model: MusicModel, playback: Playback, back: () -> Unit
                     }
                 },
                 enabled = queuePlaylistName.isNotBlank() && playback.queue.isNotEmpty(),
-                modifier = Modifier.heightIn(min = 48.dp)
+                modifier = Modifier.heightIn(min = SpacingTokens.x48)
             ) { Text(stringResource(R.string.create_playlist), color = currentColors.accent) }
         },
         dismissButton = {
-            TextButton(onClick = { showSaveQueue = false }, modifier = Modifier.heightIn(min = 48.dp)) {
+            TextButton(onClick = { showSaveQueue = false }, modifier = Modifier.heightIn(min = SpacingTokens.x48)) {
                 Text(stringResource(R.string.cancel), color = mutedInk)
             }
         }
@@ -1701,7 +1691,7 @@ internal fun QueueScreen(model: MusicModel, playback: Playback, back: () -> Unit
         // Mistura Queue header: "A seguir" (24sp Bold) on left, Clear + Close circular buttons on right.
         Row(
             Modifier.fillMaxWidth()
-                .padding(start = 24.dp, end = 20.dp, top = 14.dp, bottom = 10.dp),
+                .padding(start = SpacingTokens.x24, end = SpacingTokens.x20, top = SpacingTokens.x14, bottom = SpacingTokens.x10),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -1717,14 +1707,14 @@ internal fun QueueScreen(model: MusicModel, playback: Playback, back: () -> Unit
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x4), verticalAlignment = Alignment.CenterVertically) {
                 MisturaCircleButton(
                     icon = Icons.AutoMirrored.Filled.PlaylistAdd,
                     label = stringResource(R.string.queue_save_playlist),
                     background = currentColors.surfaceLow,
                     tint = currentColors.ink,
                     circleSize = 42.dp,
-                    iconSize = 20.dp,
+                    iconSize = SpacingTokens.x20,
                     borderColor = currentColors.borderSubtle,
                     onClick = {
                         queuePlaylistName = ""
@@ -1738,7 +1728,7 @@ internal fun QueueScreen(model: MusicModel, playback: Playback, back: () -> Unit
                         background = pillBg,
                         tint = ink,
                         circleSize = 44.dp,
-                        iconSize = 20.dp,
+                        iconSize = SpacingTokens.x20,
                         onClick = { confirmClear = true }
                     )
                 }
@@ -1748,7 +1738,7 @@ internal fun QueueScreen(model: MusicModel, playback: Playback, back: () -> Unit
                     background = ink.copy(alpha = .12f),
                     tint = ink,
                     circleSize = 44.dp,
-                    iconSize = 20.dp,
+                    iconSize = SpacingTokens.x20,
                     onClick = back
                 )
             }
@@ -1782,14 +1772,14 @@ internal fun QueueScreen(model: MusicModel, playback: Playback, back: () -> Unit
             baseTitleStyle.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
         }
         val queueSubtitleStyle = remember(baseBodyStyle) {
-            baseBodyStyle.copy(fontSize = 13.sp)
+            baseBodyStyle
         }
         LazyColumn(
             Modifier.fillMaxSize()
-                .verticalEdgeFade(topFade = 16.dp, bottomFade = 32.dp)
-                .scrollAwareContinuity(queueScroll, lowerControls = 8.dp),
+                .verticalEdgeFade(topFade = SpacingTokens.x16, bottomFade = SpacingTokens.x32)
+                .scrollAwareContinuity(queueScroll, lowerControls = SpacingTokens.x8),
             state = queueScroll,
-            contentPadding = PaddingValues(top = 12.dp, bottom = 16.dp)
+            contentPadding = PaddingValues(top = SpacingTokens.x12, bottom = SpacingTokens.x16)
         ) {
             if (activeTab == "Fila atual") {
                 item {
@@ -1798,7 +1788,7 @@ internal fun QueueScreen(model: MusicModel, playback: Playback, back: () -> Unit
                 item {
                     val upcomingSeconds = remember(upcoming, playback.queue) { upcoming.sumOf { playback.queue[it.second].seconds } }
                     Row(
-                        Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 14.dp, bottom = 6.dp),
+                        Modifier.fillMaxWidth().padding(start = SpacingTokens.x24, end = SpacingTokens.x24, top = SpacingTokens.x14, bottom = SpacingTokens.x6),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
@@ -1812,7 +1802,7 @@ internal fun QueueScreen(model: MusicModel, playback: Playback, back: () -> Unit
                     }
                 }
                 if (upcoming.isEmpty()) item {
-                    Column(Modifier.padding(horizontal = 24.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.padding(horizontal = SpacingTokens.x24, vertical = SpacingTokens.x14), verticalArrangement = Arrangement.spacedBy(SpacingTokens.x12)) {
                         Text(stringResource(R.string.queue_no_upcoming), color = mutedInk, style = MaterialTheme.typography.bodyMedium)
                         if (canAddSimilar) FilledTonalButton(
                             onClick = {
@@ -1827,12 +1817,12 @@ internal fun QueueScreen(model: MusicModel, playback: Playback, back: () -> Unit
                                 }
                             },
                             enabled = !similarLoading,
-                            modifier = Modifier.heightIn(min = 48.dp),
+                            modifier = Modifier.heightIn(min = SpacingTokens.x48),
                             colors = ButtonDefaults.filledTonalButtonColors(containerColor = ink.copy(alpha = .14f), contentColor = ink)
                         ) {
-                            if (similarLoading) CircularProgressIndicator(Modifier.size(18.dp), color = ink, strokeWidth = 2.dp)
-                            else Icon(Icons.Default.AutoAwesome, null, Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
+                            if (similarLoading) CircularProgressIndicator(Modifier.size(SpacingTokens.x18), color = ink, strokeWidth = SpacingTokens.x2)
+                            else Icon(Icons.Default.AutoAwesome, null, Modifier.size(SpacingTokens.x18))
+                            Spacer(Modifier.width(SpacingTokens.x8))
                             Text(stringResource(R.string.queue_play_similar))
                         }
                     }
@@ -1868,14 +1858,14 @@ internal fun QueueScreen(model: MusicModel, playback: Playback, back: () -> Unit
                                 .clickable(onClickLabel = stringResource(R.string.play), role = Role.Button) {
                                     model.playQueued(entryId)
                                 }
-                                .padding(start = 24.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+                                .padding(start = SpacingTokens.x24, end = SpacingTokens.x12, top = SpacingTokens.x8, bottom = SpacingTokens.x8),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x14)
                         ) {
                             PlaybackArtwork(
                                 track.artwork,
-                                Modifier.size(48.dp),
-                                10.dp,
+                                Modifier.size(SpacingTokens.x48),
+                                SpacingTokens.x10,
                                 currentColors,
                                 track.record.artworkUrl,
                                 decodePx = 144
@@ -1903,7 +1893,7 @@ internal fun QueueScreen(model: MusicModel, playback: Playback, back: () -> Unit
                                     mutedInk
                                 ) { model.remove(index) }
                                 Box(
-                                    Modifier.size(48.dp).pointerInput(entryId, model) {
+                                    Modifier.size(SpacingTokens.x48).pointerInput(entryId, model) {
                                         var dragIndex = 0
                                         detectVerticalDragGestures(
                                             onDragStart = { dragIndex = currentIndex; distance = 0f; raised = true },
@@ -1952,7 +1942,7 @@ internal fun QueueScreen(model: MusicModel, playback: Playback, back: () -> Unit
                 if (activeTab == "Recomendações" && relatedLoading) {
                     items(5) { TrackSkeleton() }
                 } else if (tracks.isEmpty()) {
-                    item { Text(stringResource(R.string.no_tracks_here), Modifier.padding(24.dp), color = mutedInk) }
+                    item { Text(stringResource(R.string.no_tracks_here), Modifier.padding(SpacingTokens.x24), color = mutedInk) }
                 } else items(tracks, key = { it.id }) { track ->
                     Row(
                         Modifier.fillMaxWidth()
@@ -1960,11 +1950,11 @@ internal fun QueueScreen(model: MusicModel, playback: Playback, back: () -> Unit
                             .clickable(onClickLabel = stringResource(R.string.play), role = Role.Button) {
                                 model.play(tracks, track)
                             }
-                            .padding(start = 24.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+                            .padding(start = SpacingTokens.x24, end = SpacingTokens.x12, top = SpacingTokens.x8, bottom = SpacingTokens.x8),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x14)
                     ) {
-                        PlaybackArtwork(track.artwork, Modifier.size(48.dp), 10.dp, currentColors, track.record.artworkUrl)
+                        PlaybackArtwork(track.artwork, Modifier.size(SpacingTokens.x48), SpacingTokens.x10, currentColors, track.record.artworkUrl)
                         Column(Modifier.weight(1f)) {
                             Text(
                                 track.title,
@@ -1979,7 +1969,7 @@ internal fun QueueScreen(model: MusicModel, playback: Playback, back: () -> Unit
                             Text(
                                 displayArtist(track),
                                 color = mutedInk,
-                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                                style = MaterialTheme.typography.bodySmall,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -1998,11 +1988,11 @@ internal fun QueueScreen(model: MusicModel, playback: Playback, back: () -> Unit
         // Compact shuffle / repeat pill anchored at the bottom in the artwork palette.
         Row(
             Modifier.fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 14.dp)
+                .padding(horizontal = SpacingTokens.x24, vertical = SpacingTokens.x14)
                 .clip(CircleShape)
                 .background(currentColors.surfaceLow)
                 .border(1.dp, currentColors.borderSubtle, CircleShape)
-                .padding(4.dp),
+                .padding(SpacingTokens.x4),
             verticalAlignment = Alignment.CenterVertically
         ) {
             val repeatLabel = stringResource(when (playback.repeat) {
@@ -2019,7 +2009,7 @@ internal fun QueueScreen(model: MusicModel, playback: Playback, back: () -> Unit
                 model.shuffle()
                 haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
             }
-            Box(Modifier.width(1.dp).height(20.dp).background(currentColors.borderSubtle))
+            Box(Modifier.width(1.dp).height(SpacingTokens.x20).background(currentColors.borderSubtle))
             QueueToggle(
                 if (playback.repeat == RepeatMode.One) Icons.Default.RepeatOne else Icons.Default.Repeat,
                 repeatLabel,
@@ -2036,11 +2026,11 @@ internal fun QueueScreen(model: MusicModel, playback: Playback, back: () -> Unit
 @Composable
 private fun QueueDestinations(labels: List<String>, tab: String, colors: Tones, onSelect: (String) -> Unit) {
     BoxWithConstraints(
-        Modifier.padding(horizontal = 24.dp).fillMaxWidth()
+        Modifier.padding(horizontal = SpacingTokens.x24).fillMaxWidth()
             .clip(CircleShape)
             .background(colors.surfaceLow)
             .border(1.dp, colors.borderSubtle, CircleShape)
-            .padding(4.dp)
+            .padding(SpacingTokens.x4)
             .selectableGroup()
     ) {
         val width = maxWidth / labels.size
@@ -2051,7 +2041,7 @@ private fun QueueDestinations(labels: List<String>, tab: String, colors: Tones, 
                 Modifier.offset { IntOffset(offset.roundToPx(), 0) }
                     .width(width)
                     .fillMaxHeight()
-                    .padding(horizontal = 2.dp)
+                    .padding(horizontal = SpacingTokens.x2)
                     .clip(CircleShape)
                     .background(colors.accentSoft)
             )
@@ -2059,9 +2049,9 @@ private fun QueueDestinations(labels: List<String>, tab: String, colors: Tones, 
         Row(verticalAlignment = Alignment.CenterVertically) {
             labels.forEach { label ->
                 Box(
-                    Modifier.weight(1f).heightIn(min = 48.dp).clip(CircleShape)
+                    Modifier.weight(1f).heightIn(min = SpacingTokens.x48).clip(CircleShape)
                         .selectable(label == tab, role = Role.Tab, onClick = { onSelect(label) })
-                        .padding(horizontal = 4.dp, vertical = 4.dp),
+                        .padding(horizontal = SpacingTokens.x4, vertical = SpacingTokens.x4),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -2086,18 +2076,18 @@ private fun QueueNowPlaying(model: MusicModel, playback: Playback, colors: Tones
     val queueTitleLines = titleLinesForFontScale(androidx.compose.ui.platform.LocalDensity.current.fontScale)
     val toggleInteraction = remember { MutableInteractionSource() }
     val toggleLabel = stringResource(playbackToggleLabelRes(playback.playing, playback.phase == PlaybackPhase.Failed))
-    val cardShape = RoundedCornerShape(18.dp)
+    val cardShape = RoundedCornerShape(SpacingTokens.x18)
     Row(
         Modifier.fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 4.dp)
+            .padding(horizontal = SpacingTokens.x24, vertical = SpacingTokens.x4)
             .clip(cardShape)
             .background(colors.accentSoft)
             .border(1.dp, colors.accent.copy(alpha = .30f), cardShape)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = SpacingTokens.x12, vertical = SpacingTokens.x10),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x12)
     ) {
-        PlaybackArtwork(track.artwork, Modifier.size(48.dp), 10.dp, colors, track.record.artworkUrl)
+        PlaybackArtwork(track.artwork, Modifier.size(SpacingTokens.x48), SpacingTokens.x10, colors, track.record.artworkUrl)
         Column(Modifier.weight(1f)) {
             Text(
                 track.title,
@@ -2109,14 +2099,14 @@ private fun QueueNowPlaying(model: MusicModel, playback: Playback, colors: Tones
             Text(
                 displayArtist(track),
                 color = colors.inkSecondary,
-                style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                style = MaterialTheme.typography.bodySmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         }
         Equalizer(playback.playing, colors.accent)
         Box(
-            Modifier.size(48.dp)
+            Modifier.size(SpacingTokens.x48)
                 .tactilePress(toggleInteraction, .92f)
                 .clip(CircleShape)
                 .clickable(interactionSource = toggleInteraction, indication = ripple(), role = Role.Button) {
@@ -2130,7 +2120,7 @@ private fun QueueNowPlaying(model: MusicModel, playback: Playback, colors: Tones
                 playing = playback.playing,
                 colors = colors,
                 shape = CircleShape,
-                iconSize = 20.dp,
+                iconSize = SpacingTokens.x20,
                 modifier = Modifier.size(42.dp)
             )
         }
@@ -2144,10 +2134,10 @@ private fun RowScope.QueueToggle(icon: ImageVector, label: String, active: Boole
     val fill by animateColorAsState(if (active) colors.accent else colors.surfaceMid, fillSpec, label = "estado da fila")
     val tint = if (active) colors.onAccent else colors.inkSecondary
     Row(
-        Modifier.weight(1f).heightIn(min = 48.dp).padding(horizontal = 2.dp)
+        Modifier.weight(1f).heightIn(min = SpacingTokens.x48).padding(horizontal = SpacingTokens.x2)
             .clip(CircleShape).background(fill)
             .toggleable(active, role = Role.Switch, onValueChange = { onClick() })
-            .padding(horizontal = 8.dp, vertical = 6.dp),
+            .padding(horizontal = SpacingTokens.x8, vertical = SpacingTokens.x6),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -2240,8 +2230,8 @@ internal fun TrackActionsSheet(
         contentColor = colors.ink,
         dragHandle = {
             Box(
-                Modifier.padding(top = 12.dp, bottom = 8.dp)
-                    .size(width = 36.dp, height = 4.dp)
+                Modifier.padding(top = SpacingTokens.x12, bottom = SpacingTokens.x8)
+                    .size(width = 36.dp, height = SpacingTokens.x4)
                     .clip(CircleShape)
                     .background(colors.ink.copy(alpha = .28f))
             )
@@ -2251,17 +2241,17 @@ internal fun TrackActionsSheet(
             Modifier.fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(horizontal = SpacingTokens.x16)
+                .padding(bottom = SpacingTokens.x24),
+            verticalArrangement = Arrangement.spacedBy(SpacingTokens.x12)
         ) {
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                Modifier.fillMaxWidth().padding(horizontal = SpacingTokens.x4),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x12)
             ) {
                 TrackArtwork(track, colors, size = 52.dp)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(SpacingTokens.x2)) {
                     Text(
                         track.title,
                         color = colors.ink,
@@ -2286,7 +2276,7 @@ internal fun TrackActionsSheet(
                         )
                         model.save(favoriteKey, track)
                     },
-                    modifier = Modifier.size(48.dp),
+                    modifier = Modifier.size(SpacingTokens.x48),
                     colors = IconButtonDefaults.filledTonalIconToggleButtonColors(
                         containerColor = colors.container,
                         contentColor = colors.ink,
@@ -2313,7 +2303,7 @@ internal fun TrackActionsSheet(
                     ) {
                         showEpisodeSummary = true
                     }
-                    HorizontalDivider(Modifier.padding(horizontal = 16.dp), thickness = Dp.Hairline, color = colors.ink.copy(alpha = .10f))
+                    HorizontalDivider(Modifier.padding(horizontal = SpacingTokens.x16), thickness = Dp.Hairline, color = colors.ink.copy(alpha = .10f))
                 }
                 val showId = track.podcastShowId()
                 if (open != null && track.isPodcast) {
@@ -2328,7 +2318,7 @@ internal fun TrackActionsSheet(
                             onDismiss()
                             openPodcastShow(track, showId, model, open)
                         }
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp), thickness = Dp.Hairline, color = colors.ink.copy(alpha = .10f))
+                        HorizontalDivider(Modifier.padding(horizontal = SpacingTokens.x16), thickness = Dp.Hairline, color = colors.ink.copy(alpha = .10f))
                     }
                 } else if (open != null) {
                     SheetActionRow(
@@ -2343,7 +2333,7 @@ internal fun TrackActionsSheet(
                             open("track-detail/album/${track.id}")
                         } else open("record/${track.record.id}")
                     }
-                    HorizontalDivider(Modifier.padding(horizontal = 16.dp), thickness = Dp.Hairline, color = colors.ink.copy(alpha = .10f))
+                    HorizontalDivider(Modifier.padding(horizontal = SpacingTokens.x16), thickness = Dp.Hairline, color = colors.ink.copy(alpha = .10f))
                     SheetActionRow(
                         icon = Icons.Default.Person,
                         label = stringResource(R.string.view_artist),
@@ -2356,7 +2346,7 @@ internal fun TrackActionsSheet(
                             open("track-detail/artist/${track.id}")
                         } else open("artist/${track.record.id}")
                     }
-                    HorizontalDivider(Modifier.padding(horizontal = 16.dp), thickness = Dp.Hairline, color = colors.ink.copy(alpha = .10f))
+                    HorizontalDivider(Modifier.padding(horizontal = SpacingTokens.x16), thickness = Dp.Hairline, color = colors.ink.copy(alpha = .10f))
                 }
                 if (track.available) {
                     SheetActionRow(
@@ -2367,7 +2357,7 @@ internal fun TrackActionsSheet(
                         model.enqueue(track)
                         onDismiss()
                     }
-                    HorizontalDivider(Modifier.padding(horizontal = 16.dp), thickness = Dp.Hairline, color = colors.ink.copy(alpha = .10f))
+                    HorizontalDivider(Modifier.padding(horizontal = SpacingTokens.x16), thickness = Dp.Hairline, color = colors.ink.copy(alpha = .10f))
                     SheetActionRow(
                         icon = Icons.AutoMirrored.Filled.PlaylistAdd,
                         label = stringResource(R.string.add_to_playlist),
@@ -2376,7 +2366,7 @@ internal fun TrackActionsSheet(
                         choosePlaylist = true
                     }
                     if (onRemoveFromPlaylist != null) {
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp), thickness = Dp.Hairline, color = colors.ink.copy(alpha = .10f))
+                        HorizontalDivider(Modifier.padding(horizontal = SpacingTokens.x16), thickness = Dp.Hairline, color = colors.ink.copy(alpha = .10f))
                         SheetActionRow(
                             icon = Icons.Default.Close,
                             label = stringResource(R.string.remove_from_playlist),
@@ -2389,7 +2379,7 @@ internal fun TrackActionsSheet(
                     val downloadedSet by model.downloaded.collectAsStateWithLifecycle()
                     val effectiveDownloaded = downloaded ?: (track.id in downloadedSet)
                     val downloadingNow = track.id in model.downloadingProgress.collectAsStateWithLifecycle().value
-                    HorizontalDivider(Modifier.padding(horizontal = 16.dp), thickness = Dp.Hairline, color = colors.ink.copy(alpha = .10f))
+                    HorizontalDivider(Modifier.padding(horizontal = SpacingTokens.x16), thickness = Dp.Hairline, color = colors.ink.copy(alpha = .10f))
                     SheetActionRow(
                         icon = if (effectiveDownloaded) StrokeIcons.DownloadDone else StrokeIcons.Download,
                         label = stringResource(downloadActionLabelRes(model.realPlayback, downloadingNow, effectiveDownloaded)),
@@ -2398,12 +2388,12 @@ internal fun TrackActionsSheet(
                         model.toggleDownload(track)
                         onDismiss()
                     }
-                    HorizontalDivider(Modifier.padding(horizontal = 16.dp), thickness = Dp.Hairline, color = colors.ink.copy(alpha = .10f))
+                    HorizontalDivider(Modifier.padding(horizontal = SpacingTokens.x16), thickness = Dp.Hairline, color = colors.ink.copy(alpha = .10f))
                 }
                 if (audioSourceSettings.showQualityInfo && currentAudioInfo?.trackId == track.id) {
                     val info = currentAudioInfo
                     if (info != null) {
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp), thickness = Dp.Hairline, color = colors.ink.copy(alpha = .10f))
+                        HorizontalDivider(Modifier.padding(horizontal = SpacingTokens.x16), thickness = Dp.Hairline, color = colors.ink.copy(alpha = .10f))
                         SheetActionRow(
                             icon = Icons.Default.HighQuality,
                             label = stringResource(R.string.settings_audio_quality),
@@ -2427,8 +2417,8 @@ internal fun TrackActionsSheet(
                     Row(
                         Modifier.fillMaxWidth()
                             .horizontalScroll(rememberScrollState())
-                            .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            .padding(start = SpacingTokens.x16, end = SpacingTokens.x16, bottom = SpacingTokens.x12),
+                        horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x8)
                     ) {
                         listOf(15, 30, 45, 60).forEach { mins ->
                             val selectedTimer = sleepRemaining != null && (sleepRemaining!! + 59) / 60 == mins
@@ -2467,7 +2457,7 @@ internal fun TrackActionsSheet(
                 if (!track.isPodcast) {
                     val dislikedIds by model.dislikedTrackIds.collectAsStateWithLifecycle()
                     val isDisliked = track.id in dislikedIds
-                    HorizontalDivider(Modifier.padding(horizontal = 16.dp), thickness = Dp.Hairline, color = colors.ink.copy(alpha = .10f))
+                    HorizontalDivider(Modifier.padding(horizontal = SpacingTokens.x16), thickness = Dp.Hairline, color = colors.ink.copy(alpha = .10f))
                     SheetActionRow(
                         icon = if (isDisliked) Icons.Default.ThumbDown else Icons.Default.ThumbDownOffAlt,
                         label = stringResource(if (isDisliked) R.string.track_allow_recommend else R.string.track_dont_recommend),
@@ -2478,7 +2468,7 @@ internal fun TrackActionsSheet(
                         onDismiss()
                     }
                 }
-                HorizontalDivider(Modifier.padding(horizontal = 16.dp), thickness = Dp.Hairline, color = colors.ink.copy(alpha = .10f))
+                HorizontalDivider(Modifier.padding(horizontal = SpacingTokens.x16), thickness = Dp.Hairline, color = colors.ink.copy(alpha = .10f))
                 SheetActionRow(
                     icon = Icons.Default.Share,
                     label = stringResource(R.string.share),
@@ -2511,15 +2501,15 @@ private fun SheetActionRow(
                 haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                 onClick()
             }
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(horizontal = SpacingTokens.x14, vertical = SpacingTokens.x10),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp)
+        horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x14)
     ) {
         Box(
             Modifier.size(38.dp).clip(CircleShape).background(colors.highlight),
             contentAlignment = Alignment.Center
         ) {
-            Icon(icon, null, Modifier.size(20.dp), colors.accent)
+            Icon(icon, null, Modifier.size(SpacingTokens.x20), colors.accent)
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Text(
@@ -2627,16 +2617,16 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
         // B-Letra header: 44dp artwork (r=10), title 15sp SemiBold + artist 13sp, circular close button on right.
         Row(
             Modifier.fillMaxWidth()
-                .padding(start = 24.dp, end = 20.dp, top = 12.dp, bottom = 8.dp),
+                .padding(start = SpacingTokens.x24, end = SpacingTokens.x20, top = SpacingTokens.x12, bottom = SpacingTokens.x8),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x12)
         ) {
             Crossfade(
                 playback.track.artwork to playback.track.record.artworkUrl,
                 animationSpec = if (reducedMotion) snap() else tween(MotionSystem.color),
                 label = "lyrics-art"
             ) { (art, url) ->
-                PlaybackArtwork(art, Modifier.size(44.dp), 10.dp, colors, url, decodePx = 144)
+                PlaybackArtwork(art, Modifier.size(44.dp), SpacingTokens.x10, colors, url, decodePx = 144)
             }
             Column(Modifier.weight(1f)) {
                 Text(
@@ -2652,7 +2642,7 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
                 Text(
                     displayArtist(playback.track),
                     color = colors.ink.copy(alpha = .70f),
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                    style = MaterialTheme.typography.bodySmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -2663,7 +2653,7 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
                 background = colors.ink.copy(alpha = .12f),
                 tint = colors.ink,
                 circleSize = 44.dp,
-                iconSize = 20.dp,
+                iconSize = SpacingTokens.x20,
                 onClick = back
             )
         }
@@ -2675,7 +2665,7 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
             }
             if (rawLines.isNotEmpty()) {
                 Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 2.dp),
+                    Modifier.fillMaxWidth().padding(horizontal = SpacingTokens.x24, vertical = SpacingTokens.x2),
                     horizontalArrangement = Arrangement.Start,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -2702,7 +2692,7 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
                                 }
                             }
                         },
-                        leadingIcon = { Icon(Icons.Default.AutoAwesome, null, Modifier.size(16.dp)) },
+                        leadingIcon = { Icon(Icons.Default.AutoAwesome, null, Modifier.size(SpacingTokens.x16)) },
                         label = {
                             Text(
                                 stringResource(
@@ -2730,7 +2720,7 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
                 translateError?.let {
                     Text(
                         stringResource(R.string.ai_error_generic),
-                        Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 2.dp),
+                        Modifier.fillMaxWidth().padding(horizontal = SpacingTokens.x24, vertical = SpacingTokens.x2),
                         color = colors.ink.copy(alpha = .72f),
                         style = MaterialTheme.typography.bodySmall
                     )
@@ -2739,17 +2729,17 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
         }
         if (lyricsLoading) {
             Column(
-                Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp, vertical = 36.dp),
+                Modifier.weight(1f).fillMaxWidth().padding(horizontal = SpacingTokens.x24, vertical = 36.dp),
                 verticalArrangement = Arrangement.spacedBy(22.dp)
             ) {
                 listOf(.74f, .90f, .62f, .84f, .52f).forEach { w ->
-                    ShimmerBox(Modifier.fillMaxWidth(w).height(30.dp), colors, RoundedCornerShape(10.dp))
+                    ShimmerBox(Modifier.fillMaxWidth(w).height(30.dp), colors, RoundedCornerShape(SpacingTokens.x10))
                 }
             }
         } else if (lyrics == Lyrics.Unavailable) {
-            Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Icon(Icons.Default.Lyrics, null, Modifier.size(40.dp), colors.ink.copy(alpha = .45f))
+            Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = SpacingTokens.x24), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(SpacingTokens.x10)) {
+                    Icon(Icons.Default.Lyrics, null, Modifier.size(SpacingTokens.x40), colors.ink.copy(alpha = .45f))
                     ContentNotice(
                         stringResource(R.string.lyrics_unavailable),
                         stringResource(R.string.lyrics_unavailable_hint),
@@ -2761,9 +2751,9 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
         } else if (lyrics is Lyrics.Plain) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 LazyColumn(
-                    Modifier.fillMaxSize().verticalEdgeFade(topFade = 48.dp, bottomFade = 56.dp),
-                    contentPadding = PaddingValues(horizontal = 24.dp, vertical = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                    Modifier.fillMaxSize().verticalEdgeFade(topFade = SpacingTokens.x48, bottomFade = 56.dp),
+                    contentPadding = PaddingValues(horizontal = SpacingTokens.x24, vertical = SpacingTokens.x24),
+                    verticalArrangement = Arrangement.spacedBy(SpacingTokens.x16)
                 ) {
                     item {
                         Text(
@@ -2792,7 +2782,7 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
                             ) {
                                 Text(
                                     translated.orEmpty(),
-                                    Modifier.padding(top = 4.dp),
+                                    Modifier.padding(top = SpacingTokens.x4),
                                     color = colors.ink.copy(alpha = .68f),
                                     style = MaterialTheme.typography.bodyMedium
                                 )
@@ -2802,7 +2792,7 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
                 }
             }
         } else BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val readingSpace = (maxHeight * .22f).coerceIn(28.dp, 136.dp)
+            val readingSpace = (maxHeight * .22f).coerceIn(SpacingTokens.x28, 136.dp)
             val offset = with(LocalDensity.current) { readingSpace.roundToPx() }
             val lyricBackgrounds = remember(colors) { listOf(colors.container, colors.surface, colors.accentSoft) }
             val karaokeDimAlpha = remember(colors) {
@@ -2816,11 +2806,11 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
             }
             LazyColumn(
                 Modifier.fillMaxSize()
-                    .verticalEdgeFade(topFade = 48.dp, bottomFade = 56.dp)
-                    .scrollAwareContinuity(list, lowerControls = 8.dp),
+                    .verticalEdgeFade(topFade = SpacingTokens.x48, bottomFade = 56.dp)
+                    .scrollAwareContinuity(list, lowerControls = SpacingTokens.x8),
                 state = list,
-                contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = readingSpace, bottom = readingSpace * 1.6f),
-                verticalArrangement = Arrangement.spacedBy(18.dp)
+                contentPadding = PaddingValues(start = SpacingTokens.x24, end = SpacingTokens.x24, top = readingSpace, bottom = readingSpace * 1.6f),
+                verticalArrangement = Arrangement.spacedBy(SpacingTokens.x18)
             ) {
                 itemsIndexed(lines, key = { index, line -> "${track.id}-$index-${line.atMs}" }) { index, line ->
                     val delta = index - active
@@ -2857,8 +2847,8 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
                     val shareCtx = androidx.compose.ui.platform.LocalContext.current
                     Column(
                         Modifier.fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .clip(RoundedCornerShape(18.dp))
+                            .heightIn(min = SpacingTokens.x48)
+                            .clip(RoundedCornerShape(SpacingTokens.x18))
                             .background(activeFill)
                             .combinedClickable(
                                 onClickLabel = stringResource(R.string.seek_to_verse), role = Role.Button,
@@ -2880,7 +2870,7 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
                                 }
                             )
                             .semantics { selected = current }
-                            .padding(horizontal = if (highlighted) 14.dp else 0.dp, vertical = if (highlighted) 12.dp else 2.dp),
+                            .padding(horizontal = if (highlighted) SpacingTokens.x14 else SpacingTokens.x0, vertical = if (highlighted) SpacingTokens.x12 else SpacingTokens.x2),
                         verticalArrangement = Arrangement.Center
                     ) {
                         val wordAnnotated = if (current && richLine != null && richLine.words.isNotEmpty()) {
@@ -2937,7 +2927,7 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
                         ) {
                             Text(
                                 translated.orEmpty(),
-                                Modifier.padding(top = 4.dp),
+                                Modifier.padding(top = SpacingTokens.x4),
                                 color = colors.ink.copy(alpha = verseAlpha),
                                 style = MaterialTheme.typography.bodyMedium
                             )
@@ -2949,7 +2939,7 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
                 visible = !sync && lyrics is Lyrics.Synced,
                 enter = if (reducedMotion) fadeIn(snap()) else fadeIn(tween(MotionSystem.state, easing = MotionSystem.easeOut)),
                 exit = if (reducedMotion) fadeOut(snap()) else fadeOut(tween(MotionSystem.feedback, easing = MotionSystem.easeOut)),
-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp)
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = SpacingTokens.x12)
             ) {
                 FilledTonalButton(
                     onClick = { sync = true },
@@ -2963,19 +2953,19 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
         // B-Letra footer: slim 5dp straight progress bar + centered minimal transport (prev 48dp, play 64dp, next 48dp).
         Column(
             Modifier.fillMaxWidth()
-                .padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 20.dp),
+                .padding(start = SpacingTokens.x24, end = SpacingTokens.x24, top = SpacingTokens.x4, bottom = SpacingTokens.x20),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             if (!model.realPlayback && lyrics != Lyrics.Unavailable) {
                 Text(
                     stringResource(R.string.lyrics_simulation),
-                    Modifier.padding(bottom = 4.dp),
+                    Modifier.padding(bottom = SpacingTokens.x4),
                     color = colors.ink.copy(alpha = .58f),
                     style = MaterialTheme.typography.labelSmall
                 )
             }
             ExpressiveProgress(model, playback, colors, motionVisible = true, queue = true)
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(SpacingTokens.x6))
             MisturaCompactControls(model, playback.playing, failed = playback.phase == PlaybackPhase.Failed, colors, isPodcast = track.isPodcast)
         }
     }
@@ -3004,17 +2994,17 @@ private fun MisturaCompactControls(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
-            Modifier.size(48.dp)
+            Modifier.size(SpacingTokens.x48)
                 .tactilePress(prevInteraction, .90f)
                 .clip(CircleShape)
-                .clickable(interactionSource = prevInteraction, indication = ripple(bounded = false, radius = 24.dp), role = Role.Button) {
+                .clickable(interactionSource = prevInteraction, indication = ripple(bounded = false, radius = SpacingTokens.x24), role = Role.Button) {
                     haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                     if (isPodcast) model.seekBySeconds(-10) else model.previous()
                 }
                 .semantics { contentDescription = prevLabel },
             contentAlignment = Alignment.Center
         ) {
-            Icon(prevIcon, null, Modifier.size(28.dp), tint = colors.ink)
+            Icon(prevIcon, null, Modifier.size(SpacingTokens.x28), tint = colors.ink)
         }
         Box(
             Modifier.size(64.dp)
@@ -3036,17 +3026,17 @@ private fun MisturaCompactControls(
             )
         }
         Box(
-            Modifier.size(48.dp)
+            Modifier.size(SpacingTokens.x48)
                 .tactilePress(nextInteraction, .90f)
                 .clip(CircleShape)
-                .clickable(interactionSource = nextInteraction, indication = ripple(bounded = false, radius = 24.dp), role = Role.Button) {
+                .clickable(interactionSource = nextInteraction, indication = ripple(bounded = false, radius = SpacingTokens.x24), role = Role.Button) {
                     haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                     if (isPodcast) model.seekBySeconds(30) else model.next()
                 }
                 .semantics { contentDescription = nextLabel },
             contentAlignment = Alignment.Center
         ) {
-            Icon(nextIcon, null, Modifier.size(28.dp), tint = colors.ink)
+            Icon(nextIcon, null, Modifier.size(SpacingTokens.x28), tint = colors.ink)
         }
     }
 }

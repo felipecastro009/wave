@@ -812,4 +812,5 @@
     <string name="smart_radio_source_track">Radio du titre</string>
     <string name="smart_radio_source_mix">Radio du mix</string>
     <string name="artist_singles_eps">Singles et EP</string>
+    <string name="loading">Chargement…</string>
 </resources>

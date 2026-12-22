@@ -828,4 +828,5 @@
     <string name="smart_radio_source_track">Радіо за треком</string>
     <string name="smart_radio_source_mix">Радіо за міксом</string>
     <string name="artist_singles_eps">Сингли й мініальбоми</string>
+    <string name="loading">Завантаження…</string>
 </resources>

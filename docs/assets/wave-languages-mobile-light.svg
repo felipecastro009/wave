@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="444" viewBox="0 0 440 444" role="img" aria-label="Wave supports 32 interface languages across 6 writing systems, including 4 right-to-left locales">
+  <title>Wave Localization: 32 Interface Languages across 6 Writing Systems</title>
+  <path d="M 20.75,0.75 H 429.25 A 10.00,10.00 0 0 1 439.25,10.75 V 423.25 A 20.00,20.00 0 0 1 419.25,443.25 H 10.75 A 10.00,10.00 0 0 1 0.75,433.25 V 20.75 A 20.00,20.00 0 0 1 20.75,0.75 Z" fill="#FDFBF7" stroke="#DAD5C8" stroke-width="1.25"/>
+  <path d="M 33.00,20.00 H 181.00 A 5.00,5.00 0 0 1 186.00,25.00 V 33.00 A 13.00,13.00 0 0 1 173.00,46.00 H 25.00 A 5.00,5.00 0 0 1 20.00,41.00 V 33.00 A 13.00,13.00 0 0 1 33.00,20.00 Z" fill="#DCE6FF"/>
+  <text x="32" y="37" fill="#0B3BC2" font-family="'SF Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.5" font-weight="600" letter-spacing="0.05em">32 LOCALES · 4 RTL</text>
+  <text x="20" y="76" fill="#141518" font-family="Outfit, 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="20" font-weight="700" letter-spacing="-0.02em">Interface languages by script</text>
+  <text x="20" y="98" fill="#52555E" font-family="Outfit, 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12">Per-app language picker with native RTL support.</text>
+  <rect x="20.00" y="114" width="216.56" height="14" rx="4" fill="#0F52FF"/>
+  <rect x="239.56" y="114" width="48.12" height="14" rx="4" fill="#029CC4"/>
+  <rect x="290.69" y="114" width="48.12" height="14" rx="4" fill="#0F6D45"/>
+  <rect x="341.81" y="114" width="36.09" height="14" rx="4" fill="#B86E00"/>
+  <rect x="380.91" y="114" width="24.06" height="14" rx="4" fill="#4B7BFF"/>
+  <rect x="407.97" y="114" width="12.03" height="14" rx="4" fill="#5E616A"/>
+  <path d="M 34.00,144.00 H 413.00 A 7.00,7.00 0 0 1 420.00,151.00 V 202.00 A 14.00,14.00 0 0 1 406.00,216.00 H 27.00 A 7.00,7.00 0 0 1 20.00,209.00 V 158.00 A 14.00,14.00 0 0 1 34.00,144.00 Z" fill="#ECE9E2"/>
+  <circle cx="36" cy="164" r="4.5" fill="#0F52FF"/>
+  <text x="47" y="168" fill="#141518" font-family="Outfit, 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="600">Latin</text>
+  <text x="406" y="168" text-anchor="end" fill="#52555E" font-family="'SF Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" font-weight="600">18 locales</text>
+  <text x="34" y="188" fill="#5E616A" font-family="'SF Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">en · pt-BR · pt-PT · es · fr · de · it · cs · fil · hu</text>
+  <text x="34" y="203" fill="#5E616A" font-family="'SF Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">id · ms · nl · pl · ro · sv · tr · vi</text>
+  <path d="M 33.00,226.00 H 209.00 A 6.00,6.00 0 0 1 215.00,232.00 V 271.00 A 13.00,13.00 0 0 1 202.00,284.00 H 26.00 A 6.00,6.00 0 0 1 20.00,278.00 V 239.00 A 13.00,13.00 0 0 1 33.00,226.00 Z" fill="#ECE9E2"/>
+  <circle cx="35.0" cy="246.0" r="4.5" fill="#029CC4"/>
+  <text x="46.0" y="250.0" fill="#141518" font-family="Outfit, 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600">RTL</text>
+  <text x="203.0" y="250.0" text-anchor="end" fill="#52555E" font-family="'SF Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11.5" font-weight="600">4</text>
+  <text x="34.0" y="270.0" fill="#5E616A" font-family="'SF Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.5">ar · fa · he · ur</text>
+  <path d="M 238.00,226.00 H 414.00 A 6.00,6.00 0 0 1 420.00,232.00 V 271.00 A 13.00,13.00 0 0 1 407.00,284.00 H 231.00 A 6.00,6.00 0 0 1 225.00,278.00 V 239.00 A 13.00,13.00 0 0 1 238.00,226.00 Z" fill="#ECE9E2"/>
+  <circle cx="240.0" cy="246.0" r="4.5" fill="#0F6D45"/>
+  <text x="251.0" y="250.0" fill="#141518" font-family="Outfit, 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600">CJK</text>
+  <text x="408.0" y="250.0" text-anchor="end" fill="#52555E" font-family="'SF Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11.5" font-weight="600">4</text>
+  <text x="239.0" y="270.0" fill="#5E616A" font-family="'SF Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.5">ja · ko · zh-CN · zh-TW</text>
+  <path d="M 33.00,294.00 H 209.00 A 6.00,6.00 0 0 1 215.00,300.00 V 339.00 A 13.00,13.00 0 0 1 202.00,352.00 H 26.00 A 6.00,6.00 0 0 1 20.00,346.00 V 307.00 A 13.00,13.00 0 0 1 33.00,294.00 Z" fill="#ECE9E2"/>
+  <circle cx="35.0" cy="314.0" r="4.5" fill="#B86E00"/>
+  <text x="46.0" y="318.0" fill="#141518" font-family="Outfit, 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600">Indic &amp; Thai</text>
+  <text x="203.0" y="318.0" text-anchor="end" fill="#52555E" font-family="'SF Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11.5" font-weight="600">3</text>
+  <text x="34.0" y="338.0" fill="#5E616A" font-family="'SF Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.5">bn · hi · th</text>
+  <path d="M 238.00,294.00 H 414.00 A 6.00,6.00 0 0 1 420.00,300.00 V 339.00 A 13.00,13.00 0 0 1 407.00,352.00 H 231.00 A 6.00,6.00 0 0 1 225.00,346.00 V 307.00 A 13.00,13.00 0 0 1 238.00,294.00 Z" fill="#ECE9E2"/>
+  <circle cx="240.0" cy="314.0" r="4.5" fill="#4B7BFF"/>
+  <text x="251.0" y="318.0" fill="#141518" font-family="Outfit, 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600">Cyrillic</text>
+  <text x="408.0" y="318.0" text-anchor="end" fill="#52555E" font-family="'SF Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11.5" font-weight="600">2</text>
+  <text x="239.0" y="338.0" fill="#5E616A" font-family="'SF Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.5">ru · uk</text>
+  <path d="M 33.00,362.00 H 414.00 A 6.00,6.00 0 0 1 420.00,368.00 V 407.00 A 13.00,13.00 0 0 1 407.00,420.00 H 26.00 A 6.00,6.00 0 0 1 20.00,414.00 V 375.00 A 13.00,13.00 0 0 1 33.00,362.00 Z" fill="#ECE9E2"/>
+  <circle cx="35.0" cy="382.0" r="4.5" fill="#5E616A"/>
+  <text x="46.0" y="386.0" fill="#141518" font-family="Outfit, 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600">Greek</text>
+  <text x="408.0" y="386.0" text-anchor="end" fill="#52555E" font-family="'SF Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11.5" font-weight="600">1</text>
+  <text x="34.0" y="406.0" fill="#5E616A" font-family="'SF Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.5">el</text>
+</svg>

@@ -33,31 +33,30 @@ class UxAuditRegressionTest {
     }
 
     @Test fun uxFixesStayWiredWithoutChangingNavigation() {
-        val browse = File("src/main/java/com/wave/music/Browse.kt").readText()
+        val browse = MainSource.read("Browse.kt")
         assertTrue(browse.contains("libraryQueryAfterEnteringCollection"))
         assertTrue(browse.contains("libraryQueryAfterLeavingCollection"))
-        val editorial = File("src/main/java/com/wave/music/LibraryEditorial.kt").readText()
+        val editorial = MainSource.read("LibraryEditorial.kt")
         assertTrue(browse.contains("LibraryEditorialHeader("))
         assertTrue(editorial.contains("R.string.create_or_import_playlist"))
         assertTrue(editorial.contains("onClick = onAdd"))
-        val playlist = File("src/main/java/com/wave/music/LocalPlaylistScreen.kt").readText()
+        val playlist = MainSource.read("LocalPlaylistScreen.kt")
         assertTrue(playlist.contains("loadRemainingCollectionPages"))
         assertTrue(playlist.contains("withAll(requireComplete = true)"))
-        val model = File("src/main/java/com/wave/music/MusicModel.kt").readText()
+        val model = MainSource.read("MusicModel.kt")
         assertTrue(model.contains("restorePlaylistEntry"))
         assertTrue(model.contains("suspend fun playPodcastExcerpt"))
     }
 
     @Test fun downloadIconsHaveOneStrokeFamily() {
-        val sourceDir = File("src/main/java/com/wave/music")
         val materialDownload = Regex("""Icons\.(Default|Filled|Rounded|Outlined)\.(Download|DownloadDone|FileDownload)""")
-        sourceDir.listFiles { file -> file.extension == "kt" }.orEmpty().forEach { file ->
+        MainSource.files().forEach { file ->
             assertFalse(
                 "Material download icon left in ${file.name}",
                 materialDownload.containsMatchIn(file.readText())
             )
         }
-        val musicTracks = File(sourceDir, "MusicTracks.kt").readText()
+        val musicTracks = MainSource.read("MusicTracks.kt")
         assertTrue(musicTracks.contains("StrokeIcons.Download"))
         assertTrue(musicTracks.contains("StrokeIcons.DownloadDone"))
     }

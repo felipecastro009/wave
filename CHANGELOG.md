@@ -5,6 +5,22 @@ This project adheres to [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+## [v1.0.0-beta.11] - 2026-12-22
+
+### What's new
+- **New launcher icon:** Updated adaptive and monochrome launcher icons with the stacked three-layer cyan, blue, and navy wave artwork on a light gradient squircle.
+- **Qobuz prioritized above YouTube Music:** `Qobuz` now appears above `YouTube Music` by default in **Quality & sources**, and existing saved orders migrate automatically.
+- **Preferred quality in onboarding:** Choose **Automatic**, **High**, or **Lossless** right inside the welcome setup (placed above App language, available with or without a Google account).
+- **Home layout default:** **Featured Today** now sits above **Jump back in** by default, with a one-time migration that preserves manual reordering.
+- **Refreshed README & Light Mode showcase:** Reorganized README in a cleaner scannable layout with audio source comparison table, SHA-256 verification steps, FAQ, updated badges, and real Android 15 Light Mode captures.
+
+### Accessibility, architecture & polish
+- Added `heading()` semantics to section titles, polite `liveRegion` loading announcements on `ShimmerBox` and empty states, and `loading` strings across all 32 supported locales.
+- Long player titles wrap up to two lines when reduced motion is enabled while keeping marquee scrolling when animations are on.
+- Unified typography (`WaveDisplayPlayer`, `WaveTitleSection`, `WaveBodyCompact`, `WaveLabelDock`, `WaveMono`) and spacing (`SpacingTokens`) tokens, switched numeric insights counters to Outfit tabular figures, and applied active-track palette tinting in `TrackDetails`.
+- Modularized settings state holders (`HomeLayoutState`, `AppearanceSettingsState`, `SoundSettingsState`, `ScrobbleState`), typed global routing (`WaveRoute`), organized 44 UI/state files by feature directory, and centralized `WaveWindowClass` responsive thresholds.
+- Preserved the existing floating navigation bar, mini-player, artwork thumbnails, and core playback engine unchanged.
+
 ## [v1.0.0-beta.10] - 2026-12-21
 
 ### What's new

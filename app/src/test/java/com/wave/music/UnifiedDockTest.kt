@@ -76,7 +76,7 @@ class UnifiedDockTest {
     }
 
     @Test fun mainFooterUsesSplitMorphDockWithClassicBubbleMorph() {
-        val main = File("src/main/java/com/wave/music/MainActivity.kt").readText()
+        val main = MainSource.read("MainActivity.kt")
         assertTrue(main.contains("MiniPlayerMorph("))
         assertTrue(main.contains("MiniScrollState"))
         assertTrue(main.contains("miniScrollStep("))
@@ -85,14 +85,14 @@ class UnifiedDockTest {
         assertTrue(main.contains("navigationWidthPx = navWidthPx"))
         assertTrue(main.contains("navigationWidthPx.intValue.takeIf { it > 0 }"))
         assertTrue(main.contains("miniNavigationShift("))
-        val layout = File("src/main/java/com/wave/music/MiniMorph.kt").readText()
+        val layout = MainSource.read("MiniMorph.kt")
         assertTrue(layout.contains("fun MiniPlayerMorph("))
-        val collapse = File("src/main/java/com/wave/music/MiniCollapse.kt").readText()
+        val collapse = MainSource.read("MiniCollapse.kt")
         assertTrue(collapse.contains("fun miniScrollStep("))
     }
 
     @Test fun miniPlayerKeepsTapSwipeBoundsAndErrorCopy() {
-        val player = File("src/main/java/com/wave/music/NowPlaying.kt").readText()
+        val player = MainSource.read("NowPlaying.kt")
         assertTrue(player.contains("detectHorizontalDragGestures"))
         assertTrue(player.contains("onClickLabel = stringResource(R.string.open_player), onClick = expand"))
         assertTrue(player.contains("panelBounds(it.boundsInRoot())"))

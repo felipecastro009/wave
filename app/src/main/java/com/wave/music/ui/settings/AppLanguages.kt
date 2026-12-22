@@ -757,7 +757,7 @@ internal object AppLanguages {
                                         if (tag.isBlank()) stringResource(R.string.language_auto_badge) else tag.uppercase(java.util.Locale.ROOT),
                                         color = if (isSelected) Neutral.accent else NeutralMuted,
                                         style = MaterialTheme.typography.labelSmall.copy(
-                                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                                            fontFamily = WaveMono,
                                             fontFeatureSettings = "tnum",
                                             fontSize = 11.sp
                                         ),
@@ -1021,7 +1021,7 @@ internal fun SettingsSection(title: String, content: @Composable () -> Unit) {
                 title.uppercase(),
                 color = Neutral.ink.copy(alpha = .72f),
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                    fontFamily = WaveMono,
                     letterSpacing = 1.2.sp
                 ),
                 fontWeight = FontWeight.SemiBold
@@ -1065,7 +1065,7 @@ private fun SettingsRowHeader(icon: ImageVector, title: String, subtitle: String
                     color = if (monospaceSubtitle) Neutral.accent else NeutralMuted,
                     style = if (monospaceSubtitle) {
                         MaterialTheme.typography.bodySmall.copy(
-                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                            fontFamily = WaveMono,
                             fontFeatureSettings = "tnum",
                             fontWeight = FontWeight.SemiBold
                         )

@@ -806,4 +806,5 @@
     <string name="smart_radio_source_track">گانے کا ریڈیو</string>
     <string name="smart_radio_source_mix">مکس ریڈیو</string>
     <string name="artist_singles_eps">سنگلز اور ای پیز</string>
+    <string name="loading">لوڈ ہو رہا ہے…</string>
 </resources>

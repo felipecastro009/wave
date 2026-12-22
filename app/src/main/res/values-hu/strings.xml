@@ -806,4 +806,5 @@
     <string name="smart_radio_source_track">Dalrádió</string>
     <string name="smart_radio_source_mix">Mixrádió</string>
     <string name="artist_singles_eps">Kislemezek és EP-k</string>
+    <string name="loading">Betöltés…</string>
 </resources>

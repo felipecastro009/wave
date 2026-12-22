@@ -199,11 +199,11 @@ class MiniBubbleRtlTest {
     }
 
     @Test fun morphUsesTheSharedGeometryAndMeasuredNavigationWidth() {
-        val morph = File("src/main/java/com/wave/music/MiniMorph.kt").readText()
+        val morph = MainSource.read("MiniMorph.kt")
         assertTrue(morph.contains("miniBubbleGeometry("))
         assertTrue(morph.contains("collapsedRightEdge = geometry.bubbleRight, layoutDirection = direction"))
         assertTrue(morph.contains("val direction = LocalLayoutDirection.current"))
-        val main = File("src/main/java/com/wave/music/MainActivity.kt").readText()
+        val main = MainSource.read("MainActivity.kt")
         assertTrue(main.contains("val navigationWidthPx = remember { mutableIntStateOf(0) }"))
         assertTrue(main.contains("onSizeChanged { navigationWidthPx.intValue = it.width }"))
         assertTrue(main.contains("navigationWidthPx = navWidthPx"))

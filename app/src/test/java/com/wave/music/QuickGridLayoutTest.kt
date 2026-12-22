@@ -112,7 +112,7 @@ class QuickGridLayoutTest {
     }
 
     @Test fun moduleIsOneLazyColumnItemWithStableTrackKeysAndNoFixedHeight() {
-        val browse = File("src/main/java/com/wave/music/Browse.kt").readText()
+        val browse = MainSource.read("Browse.kt")
         assertTrue(browse.contains("item(\"quick-grid-module\""))
         assertTrue(browse.contains("key(hero.id)"))
         assertTrue(browse.contains("key(track.id)"))

@@ -87,7 +87,7 @@ class SplashTimelineTest {
     }
 
     @Test fun splashCarriesNoWordmarkAndUsesTheSharedGeometry() {
-        val overlay = File("src/main/java/com/wave/music/WaveSplashOverlay.kt").readText()
+        val overlay = MainSource.read("WaveSplashOverlay.kt")
         assertFalse(overlay.contains("Text("))
         assertFalse(overlay.contains("stringResource"))
         assertTrue(overlay.contains("WaveStartRenderer"))
@@ -103,12 +103,15 @@ class SplashTimelineTest {
         assertTrue(startSymbol.contains("@color/wave_ribbon_blue"))
         assertTrue(startSymbol.contains("@color/wave_ribbon_navy"))
         assertTrue(foreground.contains("scaleX=\"52\""))
+        assertTrue(foreground.contains("#00B4FF"))
+        assertTrue(foreground.contains("#0055FF"))
+        assertTrue(foreground.contains("#1842C8"))
         assertTrue(monochrome.contains("scaleX=\"52\""))
         assertEquals(3, Regex("""<path""").findAll(monochrome).count())
         assertTrue(launchBackground.contains("ic_wave_start_symbol"))
-        assertTrue(adaptive.contains("@color/wave_launcher_background"))
+        assertTrue(adaptive.contains("@drawable/ic_wave_launcher_background"))
         assertTrue(adaptive.contains("@drawable/ic_wave_foreground"))
-        assertTrue(adaptiveRound.contains("@color/wave_launcher_background"))
+        assertTrue(adaptiveRound.contains("@drawable/ic_wave_launcher_background"))
         assertTrue(adaptiveRound.contains("@drawable/ic_wave_foreground"))
         assertFalse(overlay.contains("WaveSplashMode.Full -> stringResource"))
     }

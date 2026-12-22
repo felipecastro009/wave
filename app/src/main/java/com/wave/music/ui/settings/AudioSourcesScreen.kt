@@ -57,7 +57,6 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -599,7 +598,7 @@ internal fun AudioInfoDialog(info: AudioStreamInfo, onDismiss: () -> Unit) {
                     stringResource(tierRes).uppercase(currentLocale),
                     color = Neutral.accent,
                     style = MaterialTheme.typography.labelLarge.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = WaveMono,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.2.sp
                     )

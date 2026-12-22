@@ -6,7 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SignedOutSettingsAccessTest {
-    private val header = File("src/main/java/com/wave/music/Browse.kt").readText()
+    private val header = MainSource.read("Browse.kt")
         .substringAfter("item(\"home-header\")")
         .substringBefore("item(\"home-mood-chips\")")
 
@@ -18,11 +18,11 @@ class SignedOutSettingsAccessTest {
     }
 
     @Test fun settingsStillOffersSignInInsideTheScreen() {
-        val settings = File("src/main/java/com/wave/music/AppLanguages.kt").readText()
+        val settings = MainSource.read("AppLanguages.kt")
         val account = settings.substringAfter("item(\"account-card\")")
             .substringBefore("val appearanceIdx = nextIndex()")
         // Wiring guard only; SettingsAccountGateTest clicks the real rendered anonymous CTA.
-        val component = File("src/main/java/com/wave/music/SettingsAccountIdentity.kt").readText()
+        val component = MainSource.read("SettingsAccountIdentity.kt")
         assertTrue(account.contains("SettingsAccountIdentity("))
         assertTrue(account.contains("signIn = signIn, signOut = signOut"))
         assertTrue(component.contains("if (signedIn) confirming = true else signIn()"))

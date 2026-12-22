@@ -812,4 +812,5 @@
     <string name="smart_radio_source_track">Radio del brano</string>
     <string name="smart_radio_source_mix">Radio del mix</string>
     <string name="artist_singles_eps">Singoli ed EP</string>
+    <string name="loading">Caricamento…</string>
 </resources>

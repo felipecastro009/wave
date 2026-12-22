@@ -82,7 +82,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -120,7 +119,9 @@ internal fun OnboardingScreen(
     revisiting: Boolean = false,
     initialAutoSync: Boolean = false,
     initialHistory: Boolean = false,
-    onSaveSyncPreferences: (Boolean, Boolean) -> Unit = { _, _ -> }
+    onSaveSyncPreferences: (Boolean, Boolean) -> Unit = { _, _ -> },
+    preferredQuality: PlaybackQualityPreference = PlaybackQualityPreference.Automatic,
+    selectPreferredQuality: (PlaybackQualityPreference) -> Unit = {}
 ) {
     val haptics = LocalHapticFeedback.current
     var step by rememberSaveable { mutableIntStateOf(0) }
@@ -169,7 +170,7 @@ internal fun OnboardingScreen(
                 "0${minOf(step, 2) + 1} / 0$totalSteps",
                 color = Neutral.accent,
                 style = MaterialTheme.typography.labelMedium.copy(
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = WaveMono,
                     fontFeatureSettings = "tnum",
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.sp
@@ -180,7 +181,7 @@ internal fun OnboardingScreen(
                     "+ ${stringResource(R.string.settings_sync).uppercase()}",
                     color = Neutral.accent,
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = WaveMono,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = .6.sp
                     ),
@@ -246,7 +247,9 @@ internal fun OnboardingScreen(
                         selectMarket = {
                             pendingMarket = it
                             selectMarket(it)
-                        }
+                        },
+                        preferredQuality = preferredQuality,
+                        selectPreferredQuality = selectPreferredQuality
                     )
                     2 -> ConnectAccountStep(
                         signedIn = signedIn == true,
@@ -442,7 +445,9 @@ private fun SetupPreferencesStep(
     selectTheme: (ThemeMode) -> Unit,
     activeLang: String,
     market: String,
-    selectMarket: (String) -> Unit
+    selectMarket: (String) -> Unit,
+    preferredQuality: PlaybackQualityPreference,
+    selectPreferredQuality: (PlaybackQualityPreference) -> Unit
 ) {
     val haptics = LocalHapticFeedback.current
     var showRegions by rememberSaveable { mutableStateOf(false) }
@@ -576,6 +581,76 @@ private fun SetupPreferencesStep(
                 Icon(Icons.Default.ChevronRight, null, tint = NeutralMuted)
             }
         }
+        // Preferred audio quality selector
+        Column(
+            Modifier.fillMaxWidth()
+                .clip(cardShape)
+                .background(Neutral.container)
+                .border(1.dp, Neutral.ink.copy(alpha = .07f), cardShape)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                stringResource(R.string.audio_sources_quality),
+                color = Neutral.ink,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                PlaybackQualityPreference.entries.forEach { option ->
+                    val selected = preferredQuality == option
+                    val chipShape = RoundedCornerShape(RadiusTokens.pill)
+                    val labelRes = when (option) {
+                        PlaybackQualityPreference.Automatic -> R.string.audio_sources_quality_auto
+                        PlaybackQualityPreference.High -> R.string.audio_sources_quality_high
+                        PlaybackQualityPreference.Lossless -> R.string.audio_sources_quality_lossless
+                    }
+                    Row(
+                        Modifier.heightIn(min = 48.dp)
+                            .clip(chipShape)
+                            .background(if (selected) Neutral.accentSoft else Neutral.surfaceLow)
+                            .border(
+                                1.dp,
+                                if (selected) Neutral.accent.copy(alpha = .25f) else Neutral.borderSubtle,
+                                chipShape
+                            )
+                            .clickable(role = Role.RadioButton) {
+                                if (!selected) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                    selectPreferredQuality(option)
+                                }
+                            }
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        if (selected) {
+                            Icon(Icons.Default.Check, null, Modifier.size(15.dp), Neutral.accentText)
+                        }
+                        Text(
+                            stringResource(labelRes),
+                            color = if (selected) Neutral.accentText else Neutral.inkSecondary,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                        )
+                    }
+                }
+            }
+            val noteRes = when (preferredQuality) {
+                PlaybackQualityPreference.Automatic -> R.string.audio_sources_quality_note_auto
+                PlaybackQualityPreference.High -> R.string.audio_sources_quality_note_high
+                PlaybackQualityPreference.Lossless -> R.string.audio_sources_quality_note_lossless
+            }
+            Text(
+                stringResource(noteRes),
+                color = NeutralMuted,
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+
         // Language selector (immediate switch)
         Column(
             Modifier.fillMaxWidth()
@@ -875,7 +950,7 @@ private fun OnboardingEyebrow(text: String) {
             text.uppercase(),
             color = Neutral.accent,
             style = MaterialTheme.typography.labelSmall.copy(
-                fontFamily = FontFamily.Monospace,
+                fontFamily = WaveMono,
                 letterSpacing = 1.6.sp,
                 fontWeight = FontWeight.SemiBold
             )

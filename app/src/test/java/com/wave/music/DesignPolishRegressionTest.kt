@@ -7,7 +7,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DesignPolishRegressionTest {
-    private val base = File("src/main/java/com/wave/music")
 
     @Test fun newVisualCopyExistsInBaseBrazilianAndEuropeanPortuguese() {
         val keys = listOf(
@@ -29,9 +28,9 @@ class DesignPolishRegressionTest {
     }
 
     @Test fun settingsUsesAgreedOrderWithoutNumbersAndKeepsLocalBackup() {
-        val app = File(base, "AppLanguages.kt").readText()
-        val sync = File(base, "SyncScreens.kt").readText()
-        val cards = File(base, "SettingsCards.kt").readText()
+        val app = MainSource.read("AppLanguages.kt")
+        val sync = MainSource.read("SyncScreens.kt")
+        val cards = MainSource.read("SettingsCards.kt")
         assertTrue("R.string.settings_account" in app)
         assertTrue("R.string.settings_privacy" in app)
         assertTrue("R.string.settings_sync_backup" in app)
@@ -54,8 +53,8 @@ class DesignPolishRegressionTest {
     }
 
     @Test fun podcastHierarchyIsOrderedAndResponsive() {
-        val podcasts = File(base, "Podcasts.kt").readText()
-        val editorial = File(base, "PodcastEditorial.kt").readText()
+        val podcasts = MainSource.read("Podcasts.kt")
+        val editorial = MainSource.read("PodcastEditorial.kt")
         val pLead = podcasts.indexOf("item(\"podcasts-editorial-lead\")")
         val pDiscover = podcasts.indexOf("item(\"podcasts-featured-title\")")
         val pContinue = podcasts.indexOf("item(\"podcasts-continue-title\")")
@@ -66,7 +65,7 @@ class DesignPolishRegressionTest {
         assertTrue("podcasts_discover" in podcasts)
         assertTrue("chunked(2)" in podcasts)
         assertTrue("useOuterInsets = false" in podcasts)
-        assertTrue("PaddingValues(horizontal = 24.dp)" in podcasts)
+        assertTrue("PaddingValues(horizontal = SpacingTokens.x24)" in podcasts)
         assertTrue("lerp(Neutral.container, accent, .08f)" in editorial)
         assertTrue("onDetails" in editorial && "R.string.podcasts_details" in editorial)
         assertTrue("podcasts_more_in_progress" in podcasts)
@@ -77,12 +76,12 @@ class DesignPolishRegressionTest {
         ))
         // Header breathing room: title and search separated, and search is not stuck to the next section.
         val header = podcasts.substringAfter("item(\"podcasts-header\")").substringBefore("items(searchResults", "")
-        assertTrue("header column spacing", "Arrangement.spacedBy(12.dp)" in header)
+        assertTrue("header column spacing", "Arrangement.spacedBy(SpacingTokens.x12)" in header)
     }
 
     @Test fun libraryHeaderDownloadsAndStackingFollowTheBrief() {
-        val library = File(base, "LibraryEditorial.kt").readText()
-        val browse = File(base, "Browse.kt").readText()
+        val library = MainSource.read("LibraryEditorial.kt")
+        val browse = MainSource.read("Browse.kt")
         assertTrue("LibraryAddPill" in library && "R.string.library_new" in library)
         assertTrue("R.string.create_or_import_playlist" in library)
         assertTrue("onClick = onAdd" in library)
@@ -95,8 +94,8 @@ class DesignPolishRegressionTest {
     }
 
     @Test fun decorativeNumbersAreGoneFromHomeAndSettingsScreens() {
-        val app = File(base, "AppLanguages.kt").readText()
-        val browse = File(base, "Browse.kt").readText()
+        val app = MainSource.read("AppLanguages.kt")
+        val browse = MainSource.read("Browse.kt")
         assertFalse("no index counter in settings", "sectionIndex" in app)
         assertFalse("no numbered home section helper", "nextSectionIndex" in browse)
         assertFalse("no numbered home title parameter", "indexTag" in browse)
@@ -113,10 +112,10 @@ class DesignPolishRegressionTest {
     }
 
     @Test fun crossScreenTargetsAndOnboardingProgressAreStable() {
-        val design = File(base, "Design.kt").readText()
-        val browse = File(base, "Browse.kt").readText()
-        val detail = File(base, "EditorialDetail.kt").readText()
-        val onboarding = File(base, "Onboarding.kt").readText()
+        val design = MainSource.read("Design.kt")
+        val search = MainSource.read("SearchScreen.kt")
+        val detail = MainSource.read("EditorialDetail.kt")
+        val onboarding = MainSource.read("Onboarding.kt")
         val chipStart = design.indexOf("internal fun WaveChip(")
         assertTrue(chipStart >= 0)
         assertTrue("heightIn(min = 48.dp)" in design.substring(chipStart, chipStart + 900))
@@ -124,9 +123,9 @@ class DesignPolishRegressionTest {
             detail.indexOf("val action = if (onSubtitle == null)"), detail.indexOf("val action = if (onSubtitle == null)") + 260
         ))
         // Search clear action and genre chips no longer use the old 44dp minimum.
-        val searchStart = browse.indexOf("internal fun Search(")
+        val searchStart = search.indexOf("internal fun Search(")
         assertTrue(searchStart >= 0)
-        assertTrue("heightIn(min = 44.dp)" !in browse.substring(searchStart))
+        assertTrue("heightIn(min = 44.dp)" !in search.substring(searchStart))
         assertTrue("val totalSteps = 3" in onboarding)
         assertTrue("step < maxStep" in onboarding)
         assertTrue("hasSyncStep" in onboarding)

@@ -806,4 +806,5 @@
     <string name="smart_radio_source_track">গানের রেডিও</string>
     <string name="smart_radio_source_mix">মিক্স রেডিও</string>
     <string name="artist_singles_eps">সিঙ্গল ও ইপি</string>
+    <string name="loading">লোড হচ্ছে…</string>
 </resources>
