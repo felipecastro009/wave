@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="138" height="32" viewBox="0 0 138 32" role="img" aria-label="Wave latest pre-release v1.0.0-beta.11">
+  <title>Wave latest pre-release v1.0.0-beta.11</title>
+  <path d="M 16.75,0.75 H 131.25 A 6.00,6.00 0 0 1 137.25,6.75 V 15.25 A 16.00,16.00 0 0 1 121.25,31.25 H 6.75 A 6.00,6.00 0 0 1 0.75,25.25 V 16.75 A 16.00,16.00 0 0 1 16.75,0.75 Z" fill="#DCE6FF" stroke="#B8CEFF" stroke-width="1.25"/>
+  <g transform="translate(14.29, 9.00) scale(0.5833)" color="#0F52FF">
+    <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="7.5" cy="7.5" r="1.5" fill="currentColor"/>
+  </g>
+  <text x="34.79" y="20.20" fill="#0B3BC2" font-family="Outfit, 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" font-weight="600" letter-spacing="0.005em">v1.0.0-beta.11</text>
+</svg>

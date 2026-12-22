@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="132" height="36" viewBox="0 0 132 36" role="img" aria-label="View Wave Changelog">
+  <title>View Wave Changelog</title>
+  <path d="M 18.75,0.75 H 124.25 A 7.00,7.00 0 0 1 131.25,7.75 V 17.25 A 18.00,18.00 0 0 1 113.25,35.25 H 7.75 A 7.00,7.00 0 0 1 0.75,28.25 V 18.75 A 18.00,18.00 0 0 1 18.75,0.75 Z" fill="#17191E" stroke="#34302C" stroke-width="1.25"/>
+  <g transform="translate(21.16, 10.25) scale(0.6458)" color="#A7ABB5">
+    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><polyline points="14 2 14 8 20 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><line x1="8" y1="13" x2="16" y2="13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><line x1="8" y1="17" x2="13" y2="17" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+  </g>
+  <text x="44.16" y="22.55" fill="#F4F3F0" font-family="Outfit, 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" letter-spacing="0.005em">Changelog</text>
+</svg>
