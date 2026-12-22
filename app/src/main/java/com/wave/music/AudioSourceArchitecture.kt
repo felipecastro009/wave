@@ -470,6 +470,23 @@ internal class AudioSourceResolver(
             validSeed(it, track, context, settings, order, excludeUri, allowLosslessStream, now())
         }
         val losslessMode = settings.quality == PlaybackQualityPreference.Lossless && !context.skipLossless
+        // A start that already stalled is re-resolved without hunting lossless. That bypass is
+        // itself the reason the answer may be compressed — the source that was asked first failed
+        // to produce audio — so the returned source must carry it (ProviderError: "a source failed
+        // or returned an access error"). Without it the Audio Info dialog showed "Quality:
+        // Lossless · Codec: OPUS · Reason: —" on exactly the path that exists because something
+        // went wrong.
+        val bypassedLossless = context.skipLossless &&
+            settings.quality == PlaybackQualityPreference.Lossless
+        // Only a compressed answer needs the bypass explained: a source that still hands back
+        // lossless made the bypass cost nothing, and blaming it for a failure would be a lie.
+        fun bypassReason(candidate: ResolvedAudioSource): AudioResolutionReason? = when {
+            !bypassedLossless -> null
+            AudioQualityVerifier.classify(candidate).let {
+                it == AudioQualityClass.Lossless || it == AudioQualityClass.HiRes
+            } -> null
+            else -> AudioResolutionReason.ProviderError
+        }
         if (!losslessMode) {
             // The compressed ladder is bounded as well: no resolution path may run without a limit.
             // The ceiling is generous because ordinary resolution is the fast path; it exists so a
@@ -490,7 +507,7 @@ internal class AudioSourceResolver(
                 if (seed != null && validResult(seed, source, track, excludeUri, now())) {
                     health.recordSuccess(id)
                     return AudioResolution(
-                        seed.copy(qualityPreference = settings.quality, fallbackReason = null),
+                        seed.copy(qualityPreference = settings.quality, fallbackReason = bypassReason(seed)),
                         null
                     )
                 }
@@ -507,7 +524,7 @@ internal class AudioSourceResolver(
                 }.value
                 if (result != null) {
                     return AudioResolution(
-                        result.copy(qualityPreference = settings.quality, fallbackReason = null),
+                        result.copy(qualityPreference = settings.quality, fallbackReason = bypassReason(result)),
                         null
                     )
                 }

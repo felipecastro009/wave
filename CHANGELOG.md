@@ -17,6 +17,9 @@ This project adheres to [Semantic Versioning](https://semver.org/lang/pt-BR/).
 - **Queue tabs and the podcast speed and sleep pills survive a large font.** At font scale 2.0 the tabs truncated hard, and the speed pill — fixed at 60dp on both axes with no ellipsis — clipped its last glyph with no sign of it. Both now cap the font scale like the footer pills already did, grow instead of being pinned to a fixed height, and show an ellipsis when the text still does not fit.
 - **The welcome setup's main button no longer clips its label** at a large font scale; it was the only fixed-height button left in that step.
 
+### Playback and audio sources
+- **A track rescued from a stalled start now says why lossless was skipped.** When the player gives up on a start and re-resolves without hunting lossless, it still reports the quality you chose while handing back a compressed stream — and the audio info dialog showed no reason at all, exactly on the path that exists because something went wrong. It now names the provider failure that triggered the bypass. If that bypass still lands a lossless stream, no reason is shown, because nothing went wrong.
+
 ### Lyrics
 - **Translation no longer needs a Gemini key.** The translate control appears for any song with lyrics and works out of the box: a public endpoint with no key, no account and nothing to configure translates the song into your app language. A Gemini key, when present, is still used as an optional upgrade. Answers are cached on disk (bounded, and cleared by Android like any other cache), a song that is already in your language shows no translation at all, romanized lyrics are retried in their own script rather than coming back untouched, and any failure simply leaves the original lyrics in place.
 

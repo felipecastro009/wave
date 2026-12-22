@@ -154,4 +154,38 @@ class LosslessMuteProviderTest {
             elapsedMs < 1_000L
         )
     }
+
+    @Test
+    fun aBypassOfTheLosslessHuntStillExplainsTheCompressedAnswer() = runBlocking {
+        // The bypass fires precisely when the start already went wrong, so it is the one path that
+        // must not be silent: the source still reports the Lossless the user asked for while the
+        // bytes are OPUS, and before this the Audio Info dialog showed no reason at all.
+        val qobuz = MuteSource(AudioSourceId.Qobuz, true, caps(true), muteForMs = 0L)
+        val youtube = AnsweringSource(AudioSourceId.YouTubeMusic, true, caps(false), AudioFileFormat.OPUS)
+        val resolver = AudioSourceResolver(AudioSourceRegistry(listOf(qobuz, youtube)), now = { 1_000L })
+
+        val resolution = resolver.resolveDetailed(track, context(skipLossless = true))
+
+        assertEquals(AudioSourceId.YouTubeMusic, resolution.source?.provider)
+        assertEquals(PlaybackQualityPreference.Lossless, resolution.source?.qualityPreference)
+        assertEquals(
+            "the compressed answer must say why lossless was not used",
+            AudioResolutionReason.ProviderError,
+            resolution.source?.fallbackReason
+        )
+    }
+
+    @Test
+    fun aBypassThatStillLandsLosslessDoesNotClaimAFailure() = runBlocking {
+        // The compressed ladder still asks the sources for the preferred quality, so a healthy
+        // provider can answer lossless even on the bypass. Nothing went wrong there, so no reason.
+        val qobuz = AnsweringSource(AudioSourceId.Qobuz, true, caps(true), AudioFileFormat.FLAC)
+        val youtube = AnsweringSource(AudioSourceId.YouTubeMusic, true, caps(false), AudioFileFormat.OPUS)
+        val resolver = AudioSourceResolver(AudioSourceRegistry(listOf(qobuz, youtube)), now = { 1_000L })
+
+        val resolution = resolver.resolveDetailed(track, context(skipLossless = true))
+
+        assertEquals(AudioSourceId.Qobuz, resolution.source?.provider)
+        assertEquals(null, resolution.source?.fallbackReason)
+    }
 }
