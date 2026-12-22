@@ -479,8 +479,9 @@ internal class Media3Transport private constructor(
         nextLoudnessReference = null
         stallReviver.onMediaLoaded()
         // Every start is watched, not only the ones that follow a network transition: a stuck
-        // start on stable Wi-Fi used to have no observer at all.
-        stallReviver.onTrackStart()
+        // start on stable Wi-Fi used to have no observer at all. The operation id keeps a late load
+        // for a superseded track from disarming the watchdog of the one now playing.
+        stallReviver.onTrackStart(operationId)
         ensureServiceBound()
         player.setAudioAttributes(playbackAudioAttributes(track?.isPodcast == true), true)
         applyEffectiveVolume()

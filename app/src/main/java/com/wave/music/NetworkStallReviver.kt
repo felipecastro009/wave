@@ -38,6 +38,8 @@ internal class NetworkStallReviver(
     private var startGeneration: Long = 0L
     private var pendingStartWatchdog: Runnable? = null
     private var bypassRequested = false
+    /** The newest operation this watchdog belongs to; an older load must not reset it. */
+    private var startOperation: Long = 0L
     private var registered = false
 
     private val callback = object : ConnectivityManager.NetworkCallback() {
@@ -128,8 +130,14 @@ internal class NetworkStallReviver(
      * (as if playing), position at 0:00, no codec badge, no error, and one case stayed frozen for
      * over 100 seconds. This watchdog notices "never advanced" and acts on it.
      */
-    fun onTrackStart() {
+    fun onTrackStart(operationId: Long = 0L) {
         if (released) return
+        // A late load for a track the user already skipped away from must neither re-arm this
+        // watchdog nor reset the bypass counter of the current start.
+        if (operationId != 0L) {
+            if (startOperation != 0L && operationId < startOperation) return
+            startOperation = operationId
+        }
         bypassRequested = false
         scheduleStartWatchdog(START_STALL_WINDOW_MS)
     }

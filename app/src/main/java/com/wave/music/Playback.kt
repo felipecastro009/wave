@@ -380,6 +380,15 @@ internal class TransportPlaybackEngine(
     private var clock: Job? = null
     private var resolving: Job? = null
     private var prefetchJob: Job? = null
+    /** Invalidates the "preparing" flag of a resolution that a newer selection already replaced. */
+    private var preparingToken: Long = 0L
+    /** Watches a start that never produces a stream at all; see [armStartWatchdog]. */
+    private var startWatch: Job? = null
+    private var startWatchToken: Long = 0L
+    /** How long a new track may spend resolving before the lossless hunt is bypassed. */
+    internal var startBypassDelayMs: Long = START_BYPASS_MS
+    /** Additional grace after the bypass before the failure is reported to the user. */
+    internal var startReportDelayMs: Long = START_REPORT_MS
     private data class PrefetchEntry(val uri: String, val expiresAtMs: Long, val identity: String)
     private val prefetchedUris = object : LinkedHashMap<String, PrefetchEntry>(8, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, PrefetchEntry>?) = size > 8
@@ -548,6 +557,7 @@ internal class TransportPlaybackEngine(
         queue.playback.value.track.id.removePrefix(YTM_PREFIX).let(RejectedStreamClients::rejected)
 
     private fun failNow() {
+        clearStartWatchdog()
         retryPositionMs = currentResumeMs()
         cancelFade()
         clearRecoveryNotice()
@@ -581,15 +591,22 @@ internal class TransportPlaybackEngine(
      * A start that loaded but never advanced: the stream itself is the suspect, not the connection.
      * Re-resolve the same track once while skipping the lossless hunt, which is the ladder that
      * takes long enough to look like a freeze, and load that answer at position 0.
+     *
+     * [takeOver] is used by the start watchdog, where the resolution it replaces is itself the
+     * thing that is stuck: the old one is cancelled instead of being left to finish first.
      */
-    private fun restartSkippingLossless(): Boolean {
+    private fun restartSkippingLossless(takeOver: Boolean = false): Boolean {
         val current = queue.playback.value
         if (current.queue.isEmpty() || current.phase == PlaybackPhase.Failed ||
             current.phase == PlaybackPhase.Ended
         ) return false
         val resolve = bypassLosslessUri ?: return false
         val session = activeSession ?: currentSessionKey() ?: return false
-        if (resolving?.isActive == true) return true
+        if (resolving?.isActive == true) {
+            if (!takeOver) return true
+            resolving?.cancel()
+            resolving = null
+        }
         val stuckUri = loaded
         transport.pause()
         resolving = scope.launch {
@@ -613,7 +630,55 @@ internal class TransportPlaybackEngine(
         return true
     }
 
+    /**
+     * Watches a start that produces no stream *at all*.
+     *
+     * The transport-level watchdog only exists once a URL is loaded, so while resolution itself is
+     * stuck nothing is watching — which is exactly where a manual skip lands when the previous
+     * resolution is still in flight. This one is keyed to the [SessionKey] and to a token, so a
+     * resolution for a track the user already skipped away from can neither fire it nor cancel it.
+     */
+    private fun armStartWatchdog(session: SessionKey, wanted: Boolean) {
+        startWatch?.cancel()
+        startWatch = null
+        val token = ++startWatchToken
+        if (!wanted) return
+        startWatch = scope.launch {
+            delay(startBypassDelayMs.coerceAtLeast(0L))
+            if (token != startWatchToken || !session.isCurrent()) return@launch
+            if (startedFor(session)) return@launch
+            debugLog { "start watchdog: no stream for the current track, re-resolving without lossless" }
+            if (!restartSkippingLossless(takeOver = true)) {
+                reportStartStall(session)
+                return@launch
+            }
+            delay(startReportDelayMs.coerceAtLeast(0L))
+            if (token != startWatchToken || !session.isCurrent()) return@launch
+            if (startedFor(session)) return@launch
+            debugLog { "start watchdog: still no stream after the bypass, reporting the failure" }
+            reportStartStall(session)
+        }
+    }
+
+    private fun startedFor(session: SessionKey): Boolean = transportSession == session && loaded != null
+
+    private fun clearStartWatchdog() {
+        startWatch?.cancel()
+        startWatch = null
+        startWatchToken++
+    }
+
+    /** A real failure, not a silent one: the UI must offer a retry instead of claiming playback. */
+    private fun reportStartStall(session: SessionKey) {
+        if (!session.isCurrent()) return
+        resolving?.cancel()
+        resolving = null
+        queue.setPreparing(false)
+        failNow()
+    }
+
     private fun handleEndOfStream() {
+        clearStartWatchdog()
         transportSession = null
         onAudioSelectionChanged?.invoke()
         clearRecoveryNotice()
@@ -689,6 +754,7 @@ internal class TransportPlaybackEngine(
 
     private fun loadAudio(session: SessionKey, track: Track, uri: String, operationId: Long = ++operationCounter) {
         loaded = uri
+        if (session == activeSession) clearStartWatchdog()
         activeOperationId = operationId
         transportSession = session
         onCurrentUriLoaded?.invoke(track, uri)
@@ -1073,6 +1139,8 @@ internal class TransportPlaybackEngine(
         if (_progress.value >= 1f && ownsTransport) transport.seekTo(0)
         val needsLoad = loaded == null || !ownsTransport || queue.playback.value.phase == PlaybackPhase.Failed
         queue.toggle()
+        // A deliberate pause ends the start: nothing is waiting for a stream any more.
+        if (!queue.playback.value.playing) clearStartWatchdog()
         if (queue.playback.value.playing && needsLoad && resolving?.isActive != true) restart() else apply()
     }
 
@@ -1125,7 +1193,12 @@ internal class TransportPlaybackEngine(
         // Resolution can take seconds. Until it produces a stream, the selection is preparing:
         // the controls used to show a pause button over a position stuck at 0:00. The phase keeps
         // the user's intent, so this is reported separately instead of pretending to be playing.
-        if (current.phase == PlaybackPhase.Playing && !transportOwnsSelection()) queue.setPreparing(true)
+        val preparing = current.phase == PlaybackPhase.Playing && !transportOwnsSelection()
+        val preparingTokenForThisResolution = ++preparingToken
+        if (preparing) queue.setPreparing(true)
+        // A start that never produces a stream has no transport-level watchdog to catch it: that one
+        // only arms once a URL is loaded, which is exactly what a hanging resolution never reaches.
+        armStartWatchdog(session, current.phase == PlaybackPhase.Playing)
         resolving = scope.launch {
             try {
                 val identity = prefetchIdentity()
@@ -1175,7 +1248,8 @@ internal class TransportPlaybackEngine(
                 apply()
                 if (uri != null && !pairedQa) scheduleNextPrefetch(current)
             } finally {
-                queue.setPreparing(false)
+                // A newer selection may already be preparing; only its own resolution may clear it.
+                if (preparingTokenForThisResolution == preparingToken) queue.setPreparing(false)
             }
         }
     }
@@ -1227,6 +1301,15 @@ internal class TransportPlaybackEngine(
         val NETWORK_RETRY_BACKOFF_MS = listOf(500L, 2_000L, 5_000L)
         const val DECODER_RETRY_LIMIT = 2
         const val MAX_CONSECUTIVE_FAILURE_SKIPS = 4
+        /**
+         * A start that has produced no stream at all in this long is bypassed (lossless skipped).
+         * Longer than the resolver's own lossless envelope (2s ladder + 6s compressed), so a slow
+         * but healthy resolution is never pre-empted; it exists for a resolution that is genuinely
+         * stuck past its own budgets.
+         */
+        const val START_BYPASS_MS = 8_000L
+        /** Additional grace after the bypass before the start is reported as a real failure. */
+        const val START_REPORT_MS = 4_000L
     }
 
     private fun cancelFade() {
