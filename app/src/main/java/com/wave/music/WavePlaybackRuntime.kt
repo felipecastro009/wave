@@ -40,6 +40,7 @@ internal interface WavePlaybackEnvironment {
     fun prefetchExpiry(track: Track): Long?
     fun canReusePrefetched(track: Track): Boolean
     suspend fun recover(track: Track, failedUri: String, attempt: Int): String?
+    suspend fun recoverWithoutLossless(track: Track, stuckUri: String?): String?
     fun onUriRejected(track: Track, uri: String)
     fun offlineOnlyFlow(): StateFlow<Boolean>? = null
     suspend fun recommendations(trackId: String): List<Track> = emptyList()
@@ -115,6 +116,7 @@ internal class WavePlaybackRuntime private constructor(
             e.prefetchExpiryFor = { track -> resolver.prefetchExpiry(track) }
             e.canReusePrefetched = { track -> resolver.canReusePrefetched(track) }
             e.recoverUri = { track, failedUri, attempt -> resolver.recover(track, failedUri, attempt) }
+            e.bypassLosslessUri = { track, stuckUri -> resolver.recoverWithoutLossless(track, stuckUri) }
             e.onAudioSelectionChanged = {
                 lastTrack = null
                 lastUri = null

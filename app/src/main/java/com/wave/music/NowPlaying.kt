@@ -311,6 +311,8 @@ internal fun MiniPlayer(
                         style = miniTitleStyle, fontWeight = FontWeight.SemiBold)
                     val subtitle = when {
                         failed -> stringResource(R.string.dock_tap_retry)
+                        // A start that has not produced audio yet is preparing, not playing.
+                        playback.preparing -> stringResource(R.string.loading)
                         playback.reconnecting && playback.phase != PlaybackPhase.Paused ->
                             stringResource(R.string.reconnecting)
                         else -> {
@@ -366,6 +368,7 @@ internal fun MiniPlayer(
                             Modifier.size(FloatingTokens.orbitalFace).testTag("orbital-face")
                                 .onGloballyPositioned { primaryBounds(it.boundsInRoot()) }
                                 .graphicsLayer { alpha = if (sharedPrimary) 0f else 1f },
+                            preparing = playback.preparing
                         )
                     }
                 }
@@ -915,6 +918,7 @@ internal fun Player(
                         model = model,
                         playing = playback.playing,
                         failed = playback.phase == PlaybackPhase.Failed,
+                        preparing = playback.preparing,
                         colors = colors,
                         primaryBounds = primaryBounds,
                         sharedPrimary = sharedPrimary,
@@ -1162,6 +1166,7 @@ private fun MisturaPlayerControls(
     model: MusicModel,
     playing: Boolean,
     failed: Boolean,
+    preparing: Boolean = false,
     colors: Tones,
     primaryBounds: ((Rect) -> Unit)? = null,
     sharedPrimary: Boolean = false,
@@ -1175,7 +1180,7 @@ private fun MisturaPlayerControls(
     val nextIcon = if (isPodcast) Icons.Rounded.Forward30 else Icons.Rounded.SkipNext
     val prevLabel = stringResource(if (isPodcast) R.string.skip_back_10 else R.string.previous_track)
     val nextLabel = stringResource(if (isPodcast) R.string.skip_forward_30 else R.string.next_track)
-    val toggleLabel = stringResource(playbackToggleLabelRes(playing, failed))
+    val toggleLabel = stringResource(playbackToggleLabelRes(playing, failed, preparing))
     val playColors = colors
     Row(
         Modifier.fillMaxWidth().padding(horizontal = SpacingTokens.x18),
@@ -1212,6 +1217,7 @@ private fun MisturaPlayerControls(
                 shape = CircleShape,
                 iconSize = 34.dp,
                 retry = failed,
+                preparing = preparing,
                 modifier = Modifier.size(72.dp)
                     .onGloballyPositioned { primaryBounds?.invoke(it.boundsInRoot()) }
                     .graphicsLayer { alpha = if (sharedPrimary) 0f else 1f }
@@ -1289,11 +1295,18 @@ internal fun PlaybackArtwork(
 
 @Composable
 internal fun PlaybackFace(playing: Boolean, colors: Tones, shape: androidx.compose.ui.graphics.Shape,
-    iconSize: Dp, modifier: Modifier = Modifier, retry: Boolean = false
+    iconSize: Dp, modifier: Modifier = Modifier, retry: Boolean = false, preparing: Boolean = false
 ) {
     val tint = colors.onAccent
     Box(modifier.clip(shape).background(FloatingTokens.primaryControl(colors)), contentAlignment = Alignment.Center) {
         if (retry) Icon(Icons.Default.Refresh, null, Modifier.size(iconSize), tint = tint)
+        // A track that is still being resolved is not playing and not paused: the control must not
+        // claim either. It shows the wait instead of a pause button over a position stuck at 0:00.
+        else if (preparing) CircularProgressIndicator(
+            modifier = Modifier.size(iconSize),
+            color = tint,
+            strokeWidth = SpacingTokens.x2
+        )
         else Canvas(Modifier.size(iconSize)) {
             val u = size.width / 32
             if (playing) {
@@ -1578,8 +1591,9 @@ private fun PlaybackTimeLabels(
 internal fun showClearQueueAction(tab: String, hasUpcoming: Boolean): Boolean =
     tab == "Fila atual" && hasUpcoming
 
-internal fun playbackToggleLabelRes(playing: Boolean, failed: Boolean): Int = when {
+internal fun playbackToggleLabelRes(playing: Boolean, failed: Boolean, preparing: Boolean = false): Int = when {
     failed -> R.string.retry
+    preparing -> R.string.loading
     playing -> R.string.pause
     else -> R.string.play
 }
@@ -2142,6 +2156,7 @@ private fun QueueNowPlaying(model: MusicModel, playback: Playback, colors: Tones
                 shape = CircleShape,
                 iconSize = SpacingTokens.x20,
                 modifier = Modifier.size(42.dp),
+                preparing = playback.preparing
             )
         }
     }

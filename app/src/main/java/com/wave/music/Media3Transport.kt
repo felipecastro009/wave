@@ -98,6 +98,7 @@ internal class Media3Transport private constructor(
     override var failureOperationId: Long = 0L
         private set
     override var onRecoveryRequested: ((Int) -> Unit)? = null
+    override var onStallBypassLossless: (() -> Unit)? = null
     override var onEndedOperation: ((Long) -> Unit)? = null
     @Volatile private var currentOperationId: Long = 0L
     @Volatile private var currentLoadedUri: String? = null
@@ -200,7 +201,10 @@ internal class Media3Transport private constructor(
         player = player,
         evictMediaConnectionPools = { ChunkedYouTubeDataSource.evictConnectionPool() },
         isOfflineUri = { lastLoadedOffline },
-        onRecoveryRequested = { status -> onRecoveryRequested?.invoke(status) }
+        onRecoveryRequested = { status -> onRecoveryRequested?.invoke(status) },
+        onStallBypassLossless = { onStallBypassLossless?.invoke() },
+        // A start that survived the bypass is not playing: say so, and let the UI offer a retry.
+        onStallExhausted = { onFailed() }
     )
 
     private val listener = object : Player.Listener {
@@ -474,6 +478,9 @@ internal class Media3Transport private constructor(
         currentLoudnessDb = nextLoudnessReference?.takeIf { it.first == operationId }?.second
         nextLoudnessReference = null
         stallReviver.onMediaLoaded()
+        // Every start is watched, not only the ones that follow a network transition: a stuck
+        // start on stable Wi-Fi used to have no observer at all.
+        stallReviver.onTrackStart()
         ensureServiceBound()
         player.setAudioAttributes(playbackAudioAttributes(track?.isPodcast == true), true)
         applyEffectiveVolume()

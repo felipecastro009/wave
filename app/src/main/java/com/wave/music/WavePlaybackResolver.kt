@@ -419,6 +419,30 @@ internal class WavePlaybackResolver(
     }
 
     /**
+     * A start that loaded but never advanced: re-resolve the same track without hunting for
+     * lossless, excluding the URL that never produced audio. This is a recovery of the *start*,
+     * not a failure verdict, so it never marks the source unhealthy and never spends a paid lookup.
+     */
+    override suspend fun recoverWithoutLossless(track: Track, stuckUri: String?): String? {
+        if (_offlineOnlyMode.value) return null
+        val excluded = stuckUri?.takeIf { it.startsWith("https://", ignoreCase = true) || it.startsWith("file://", ignoreCase = true) }
+        val recovered = audioSourceResolver.resolve(
+            track,
+            audioResolveContext(allowPaidSources = true, allowPaidNetworkCalls = false).copy(skipLossless = true),
+            excludeUri = excluded
+        )
+        if (recovered == null) return null
+        debugLog {
+            "stall bypass id=${track.id.hashCode()} provider=${recovered.provider.key} " +
+                "codec=${recovered.codec} format=${recovered.format?.label}"
+        }
+        synchronized(pendingRecoveredAudio) { pendingRecoveredAudio[recovered.uri] = recovered }
+        rememberResolvedAudio(track.id, recovered)
+        WaveStreamUriRegistry.remember(track.id, recovered.uri)
+        return recovered.uri
+    }
+
+    /**
      * Transparent in-place URL refresh used by the DataSource when the player reopens or continues
      * a stream and googlevideo refuses the expiring URL. It shares the same resolver, cache
      * exclusion and refusal feedback as the recovery path, without restarting the playhead.

@@ -36,7 +36,9 @@ data class Playback(
     /** Changes only when a new queue/selection starts; entryIds alone can repeat across selections. */
     val queueGeneration: Long = 0L,
     /** True only while a recovery has taken long enough to be noticeable; cleared on the final state. */
-    val reconnecting: Boolean = false
+    val reconnecting: Boolean = false,
+    /** True while the selected track's audio is still being resolved and nothing is audible yet. */
+    val preparing: Boolean = false
 ) {
     val playing get() = phase == PlaybackPhase.Playing
     val hasStarted get() = queue.isNotEmpty() && phase != PlaybackPhase.Idle && phase != PlaybackPhase.Ended
@@ -278,6 +280,15 @@ internal class SimulatedPlaybackEngine(
     internal fun setReconnecting(value: Boolean) = _playback.update {
         if (it.reconnecting == value) it else it.copy(reconnecting = value)
     }
+
+    /**
+     * A stream for the current selection is still being resolved. [Playback.phase] keeps the user's
+     * intent (playing or paused); this flag is what the UI needs to say "preparing" honestly.
+     */
+    internal fun setPreparing(value: Boolean) = _playback.update {
+        if (it.preparing == value) it else it.copy(preparing = value)
+    }
+
     internal fun syncPlaying(playing: Boolean) = _playback.update {
         if (it.queue.isEmpty() || it.phase == PlaybackPhase.Failed || it.phase == PlaybackPhase.Ended || it.phase == PlaybackPhase.Idle) it
         else {
@@ -312,6 +323,13 @@ interface AudioTransport {
     fun load(uri: String, track: Track?, operationId: Long) = load(uri, track)
     /** Called when the network layer detects a stall or an offline wait has ended. The engine owns the retry. */
     var onRecoveryRequested: ((httpStatus: Int) -> Unit)?
+        get() = null
+        set(_) {}
+    /**
+     * A start sat at the beginning without advancing on a healthy network. The engine re-resolves
+     * the same track once, skipping the lossless hunt that is the usual suspect.
+     */
+    var onStallBypassLossless: (() -> Unit)?
         get() = null
         set(_) {}
     /** Optional operation-aware end callback; transports that do not provide one use [onEnded]. */
@@ -393,6 +411,8 @@ internal class TransportPlaybackEngine(
     var recoverUri: (suspend (Track, String, Int) -> String?)? = null
     // Called before a failed URL is replaced, so app-level caches/prefetch can discard it as well.
     var onUriRejected: ((Track, String) -> Unit)? = null
+    // Re-resolves the same track skipping the lossless hunt, for a start that never advanced.
+    var bypassLosslessUri: (suspend (Track, String?) -> String?)? = null
     // Called whenever the active track actually loads a URI (including prefetched/recovered sources).
     var onCurrentUriLoaded: ((Track, String) -> Unit)? = null
     var onCurrentAudioOperation: ((Track, String, Long) -> Unit)? = null
@@ -499,6 +519,15 @@ internal class TransportPlaybackEngine(
                 }
             }
         }
+        transport.onStallBypassLossless = {
+            if (transportOwnsSelection() && resolving?.isActive != true) {
+                // The URL loaded but no audio ever arrived. Re-resolve once without the lossless
+                // hunt; if even that fails, the failure is real and the UI must say so.
+                if (!restartSkippingLossless()) {
+                    failOrAdvance(activeSession ?: currentSessionKey())
+                }
+            }
+        }
         transport.onFailed = {
             if (transportOwnsSelection(transport.failureOperationId)) {
                 if (!recoverStream()) {
@@ -546,6 +575,42 @@ internal class TransportPlaybackEngine(
         }
         failNow()
         return false
+    }
+
+    /**
+     * A start that loaded but never advanced: the stream itself is the suspect, not the connection.
+     * Re-resolve the same track once while skipping the lossless hunt, which is the ladder that
+     * takes long enough to look like a freeze, and load that answer at position 0.
+     */
+    private fun restartSkippingLossless(): Boolean {
+        val current = queue.playback.value
+        if (current.queue.isEmpty() || current.phase == PlaybackPhase.Failed ||
+            current.phase == PlaybackPhase.Ended
+        ) return false
+        val resolve = bypassLosslessUri ?: return false
+        val session = activeSession ?: currentSessionKey() ?: return false
+        if (resolving?.isActive == true) return true
+        val stuckUri = loaded
+        transport.pause()
+        resolving = scope.launch {
+            val uri = resolve(current.track, stuckUri)
+            if (!session.isCurrent()) return@launch
+            if (uri == null) {
+                failOrAdvance(session)
+                return@launch
+            }
+            // The stalled URL proved nothing about this track; never hand it back from a cache.
+            if (stuckUri != null) {
+                invalidatePrefetchedUri(stuckUri)
+                onUriRejected?.invoke(current.track, stuckUri)
+            }
+            loadAudio(session, current.track, uri)
+            recoveryPendingStabilitySession = session
+            recoveryPendingStabilityTargetMs = 0L
+            pendingSeekTargetMs = null
+            apply()
+        }
+        return true
     }
 
     private fun handleEndOfStream() {
@@ -1057,53 +1122,61 @@ internal class TransportPlaybackEngine(
         activeSession = session
         if (pendingRestore?.entryId != current.entryId) pendingRestore = null
         transport.pause()
+        // Resolution can take seconds. Until it produces a stream, the selection is preparing:
+        // the controls used to show a pause button over a position stuck at 0:00. The phase keeps
+        // the user's intent, so this is reported separately instead of pretending to be playing.
+        if (current.phase == PlaybackPhase.Playing && !transportOwnsSelection()) queue.setPreparing(true)
         resolving = scope.launch {
-            val identity = prefetchIdentity()
-            val cachedUri = synchronized(prefetchedUris) {
-                prefetchedUris[current.track.id]?.takeIf { entry ->
-                    entry.expiresAtMs > System.currentTimeMillis() &&
-                        entry.identity == identity &&
-                        canReusePrefetched(current.track)
-                }?.uri
-            }
-            val uri = cachedUri ?: uriFor(current.track)
-            // Resolution may suspend; never let the restore target follow a newer entry.
-            if (!session.isCurrent()) return@launch
-            val restore = pendingRestore?.takeIf { it.entryId == session.entryId }
-            var pairedQa = false
-            if (uri != null && uri == loaded && loaded != null) {
-                transportSession = session
-                onCurrentAudioOperation?.invoke(current.track, uri, activeOperationId)
-                val target = pendingSeekTargetMs ?: retryPositionMs.takeIf { it > 0L } ?: 0L
-                pendingSeekTargetMs = target
-                transport.seekTo(target)
-                retryPositionMs = 0L
-            } else {
-                loaded = uri
-                if (uri == null) {
-                    activeOperationId = 0L
-                    queue.fail()
+            try {
+                val identity = prefetchIdentity()
+                val cachedUri = synchronized(prefetchedUris) {
+                    prefetchedUris[current.track.id]?.takeIf { entry ->
+                        entry.expiresAtMs > System.currentTimeMillis() &&
+                            entry.identity == identity &&
+                            canReusePrefetched(current.track)
+                    }?.uri
+                }
+                val uri = cachedUri ?: uriFor(current.track)
+                // Resolution may suspend; never let the restore target follow a newer entry.
+                if (!session.isCurrent()) return@launch
+                val restore = pendingRestore?.takeIf { it.entryId == session.entryId }
+                var pairedQa = false
+                if (uri != null && uri == loaded && loaded != null) {
+                    transportSession = session
+                    onCurrentAudioOperation?.invoke(current.track, uri, activeOperationId)
+                    val target = pendingSeekTargetMs ?: retryPositionMs.takeIf { it > 0L } ?: 0L
+                    pendingSeekTargetMs = target
+                    transport.seekTo(target)
+                    retryPositionMs = 0L
                 } else {
-                    pairedQa = loadQaLocalPair(session, uri)
-                    if (!pairedQa) {
-                        if (!session.isCurrent()) return@launch
-                        loadAudio(session, current.track, uri)
+                    loaded = uri
+                    if (uri == null) {
+                        activeOperationId = 0L
+                        queue.fail()
+                    } else {
+                        pairedQa = loadQaLocalPair(session, uri)
+                        if (!pairedQa) {
+                            if (!session.isCurrent()) return@launch
+                            loadAudio(session, current.track, uri)
+                        }
                     }
                 }
+                if (restore != null && uri != null) {
+                    val estDurationMs = current.track.seconds.coerceAtLeast(1) * 1_000L
+                    val target = restore.positionMs ?: (restore.fraction * estDurationMs).toLong()
+                    pendingSeekTargetMs = target
+                    transport.seekTo(target)
+                    pendingRestore = null
+                } else if (restore == null) {
+                    val target = pendingSeekTargetMs ?: retryPositionMs.takeIf { it > 0L }
+                    if (uri != null && target != null && target > 0L) transport.seekTo(target)
+                    retryPositionMs = 0L
+                }
+                apply()
+                if (uri != null && !pairedQa) scheduleNextPrefetch(current)
+            } finally {
+                queue.setPreparing(false)
             }
-            if (restore != null && uri != null) {
-                val estDurationMs = current.track.seconds.coerceAtLeast(1) * 1_000L
-                val target = restore.positionMs ?: (restore.fraction * estDurationMs).toLong()
-                pendingSeekTargetMs = target
-                transport.seekTo(target)
-                pendingRestore = null
-            } else if (restore == null) {
-                val target = pendingSeekTargetMs ?: retryPositionMs.takeIf { it > 0L }
-                if (uri != null && target != null && target > 0L) transport.seekTo(target)
-                retryPositionMs = 0L
-            }
-            apply()
-            if (uri != null && !pairedQa) scheduleNextPrefetch(current)
         }
     }
 

@@ -19,7 +19,11 @@ internal class NetworkStallReviver(
     private val player: Player,
     private val evictMediaConnectionPools: () -> Unit,
     private val isOfflineUri: () -> Boolean,
-    private val onRecoveryRequested: (Int) -> Unit = {}
+    private val onRecoveryRequested: (Int) -> Unit = {},
+    /** The start never advanced: re-resolve the same track without hunting for lossless. */
+    private val onStallBypassLossless: () -> Unit = {},
+    /** The bypass did not help either: report a real failure instead of pretending to play. */
+    private val onStallExhausted: () -> Unit = {}
 ) {
     private val appContext = context.applicationContext
     private val connectivityManager = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
@@ -31,6 +35,9 @@ internal class NetworkStallReviver(
     @Volatile private var released: Boolean = false
     private var generation: Long = 0L
     private var pendingWatchdog: Runnable? = null
+    private var startGeneration: Long = 0L
+    private var pendingStartWatchdog: Runnable? = null
+    private var bypassRequested = false
     private var registered = false
 
     private val callback = object : ConnectivityManager.NetworkCallback() {
@@ -113,6 +120,52 @@ internal class NetworkStallReviver(
         cancelWatchdog()
     }
 
+    /**
+     * Arms the start watchdog for the track that is about to play, whatever the network did.
+     *
+     * The transition watchdog only arms on a handoff or on a return from offline, so on stable
+     * Wi-Fi nothing ever watched a start: the observed freeze showed the new track, a pause button
+     * (as if playing), position at 0:00, no codec badge, no error, and one case stayed frozen for
+     * over 100 seconds. This watchdog notices "never advanced" and acts on it.
+     */
+    fun onTrackStart() {
+        if (released) return
+        bypassRequested = false
+        scheduleStartWatchdog(START_STALL_WINDOW_MS)
+    }
+
+    private fun scheduleStartWatchdog(windowMs: Long) {
+        if (released || isOfflineUri()) return
+        cancelStartWatchdog()
+        val token = ++startGeneration
+        val task = Runnable {
+            if (released || token != startGeneration) return@Runnable
+            if (isOfflineUri() || !player.playWhenReady) return@Runnable
+            val state = player.playbackState
+            if (state == Player.STATE_IDLE || state == Player.STATE_ENDED) return@Runnable
+            val position = player.currentPosition.coerceAtLeast(0L)
+            val neverAdvanced = position < START_PROGRESS_MS && !player.isPlaying
+            if (!neverAdvanced) return@Runnable
+            if (bypassRequested) {
+                debugLog { "NetworkStallReviver: start still stuck at $position ms after the bypass, reporting" }
+                onStallExhausted()
+                return@Runnable
+            }
+            bypassRequested = true
+            debugLog { "NetworkStallReviver: start never advanced (state=$state position=$position), re-resolving without lossless" }
+            onStallBypassLossless()
+            scheduleStartWatchdog(START_REPORT_WINDOW_MS)
+        }
+        pendingStartWatchdog = task
+        mainHandler.postDelayed(task, windowMs)
+    }
+
+    private fun cancelStartWatchdog() {
+        pendingStartWatchdog?.let(mainHandler::removeCallbacks)
+        pendingStartWatchdog = null
+        startGeneration++
+    }
+
     private fun scheduleStallWatchdog() {
         if (released || isOfflineUri()) return
         if (!player.playWhenReady) return
@@ -159,6 +212,7 @@ internal class NetworkStallReviver(
         released = true
         waitingForNetwork = false
         cancelWatchdog()
+        cancelStartWatchdog()
         if (registered) {
             runCatching { connectivityManager?.unregisterNetworkCallback(callback) }
             registered = false
@@ -167,5 +221,11 @@ internal class NetworkStallReviver(
 
     private companion object {
         const val NETWORK_STALL_WINDOW_MS = 3_000L
+        /** How long a start may sit at the beginning without advancing before it is treated as stuck. */
+        const val START_STALL_WINDOW_MS = 5_000L
+        /** Additional grace after the lossless bypass before the failure is reported to the user. */
+        const val START_REPORT_WINDOW_MS = 6_000L
+        /** Below this the playhead has not left the beginning of the track. */
+        const val START_PROGRESS_MS = 1_500L
     }
 }
