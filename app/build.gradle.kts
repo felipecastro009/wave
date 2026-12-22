@@ -108,17 +108,23 @@ android {
             signingConfig = signingConfigs.getByName("debug")
             matchingFallbacks += listOf("release")
             buildConfigField("boolean", "RC_PRIVATE", "true")
-            buildConfigField("boolean", "QA_BLOCK_MUZO", "true")
-            buildConfigField("boolean", "QA_BLOCK_GEMINI", "true")
+            // Personal side-by-side build for validating real Gemini and Muzo behaviour with the
+            // owner's own keys. It is not part of any automated run, so nothing spends on its own.
+            buildConfigField("boolean", "QA_BLOCK_MUZO", "false")
+            buildConfigField("boolean", "QA_BLOCK_GEMINI", "false")
             buildConfigField("boolean", "IN_APP_UPDATER_ENABLED", "false")
         }
         // MusicBrainz pilot (DEC-RAES-007) only in debug; the value is embedded in the debug APK and never printed.
         debug {
-            buildConfigField("boolean", "QA_BLOCK_MUZO", "true")
-            buildConfigField("boolean", "QA_BLOCK_GEMINI", "true")
+            // Paid sources and Gemini stay available in a normal debug build so real behaviour can be
+            // validated by hand. The lockdown belongs to the isolated HTTPS seek lab, which builds with
+            // `-PwaveSyncTest=true` and must never reach the external network or spend a key.
+            val syncTestBuild = providers.gradleProperty("waveSyncTest").orNull == "true"
+            buildConfigField("boolean", "QA_BLOCK_MUZO", syncTestBuild.toString())
+            buildConfigField("boolean", "QA_BLOCK_GEMINI", syncTestBuild.toString())
             buildConfigField("boolean", "QA_AUDIT", "true")
             buildConfigField("boolean", "QA_FAULTS", "true")
-            if (providers.gradleProperty("waveSyncTest").orNull == "true") {
+            if (syncTestBuild) {
                 applicationIdSuffix = ".synctest"
                 manifestPlaceholders["waveLabel"] = "Wave Sync"
             }
