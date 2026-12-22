@@ -205,8 +205,18 @@ internal object InnerTubeXResolver {
         override val sourceUrl: String = PLAYER_CONFIG_URL
         override val defaultSourceUrl: String = PLAYER_CONFIG_URL
         override var cachedJson: String
-            get() = prefs?.getString("json").orEmpty()
-            set(value) { prefs?.putString("json", value) }
+            // Anything already in preferences predates this guard, so it is validated on the way out
+            // too; a rejected value reads as "no cache" and the library falls back to its own copy.
+            get() = prefs?.getString("json").orEmpty().let { cached ->
+                if (cached.isBlank() || PlayerConfigGuard.accepts(cached)) cached else ""
+            }
+            set(value) {
+                if (value.isBlank() || PlayerConfigGuard.accepts(value)) {
+                    prefs?.putString("json", value)
+                } else {
+                    debugLog { "rejected a remote player config that is not a valid cipher config" }
+                }
+            }
         override var cachedAtMs: Long
             get() = prefs?.getLong("cached_at_ms") ?: 0L
             set(value) { prefs?.putLong("cached_at_ms", value) }
@@ -435,8 +445,14 @@ internal object InnerTubeXResolver {
         if (initialized) warm(0)
     }
 
+    /**
+     * Pinned to a commit, not to `master`. Whoever can push to that repository can otherwise change
+     * the cipher config every install executes on its next refresh, with no signature and no version
+     * floor. A pin makes the content we accept something we reviewed once, and bumping it is a
+     * deliberate commit of ours.
+     */
     private const val PLAYER_CONFIG_URL =
-        "https://raw.githubusercontent.com/ZemerTeam/zemer-cipher/master/library/src/main/assets/player_configs.json"
+        "https://raw.githubusercontent.com/ZemerTeam/zemer-cipher/1633e15d82fd58b7df0d1203fb8201c8f0829e38/library/src/main/assets/player_configs.json"
     private const val LOW_KBPS = 64
     private const val PREMIUM_OPUS_KBPS = 256
     private const val EXCLUDE_MS = 10 * 60 * 1000L
