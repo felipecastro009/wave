@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -195,7 +196,7 @@ internal fun AudioSourcesScreen(
                                     Modifier.weight(1f).heightIn(min = 48.dp)
                                         .clip(CircleShape)
                                         .background(if (selected) Neutral.accent else Color.Transparent)
-                                        .clickable(role = androidx.compose.ui.semantics.Role.RadioButton) {
+                                        .selectable(selected = selected, role = androidx.compose.ui.semantics.Role.RadioButton) {
                                             model.setPlaybackQualityPreference(option)
                                         }
                                         .padding(horizontal = 6.dp, vertical = 6.dp),
@@ -439,8 +440,7 @@ internal fun AudioSourcesScreen(
                                                         onClick = {
                                                             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                             qobuzAddonInfoOpen = !qobuzAddonInfoOpen
-                                                        },
-                                                        modifier = Modifier.size(40.dp)
+                                                        }
                                                     ) {
                                                         Icon(
                                                             Icons.Default.Info,

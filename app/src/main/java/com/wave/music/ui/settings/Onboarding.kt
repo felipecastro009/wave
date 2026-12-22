@@ -44,7 +44,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.BrightnessAuto
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.LightMode
@@ -578,7 +577,7 @@ private fun SetupPreferencesStep(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Icon(Icons.Default.ChevronRight, null, tint = NeutralMuted)
+                SettingsChevron(NeutralMuted)
             }
         }
         // Preferred audio quality selector
@@ -603,6 +602,7 @@ private fun SetupPreferencesStep(
                 PlaybackQualityPreference.entries.forEach { option ->
                     val selected = preferredQuality == option
                     val chipShape = RoundedCornerShape(RadiusTokens.pill)
+                    val interaction = remember { MutableInteractionSource() }
                     val labelRes = when (option) {
                         PlaybackQualityPreference.Automatic -> R.string.audio_sources_quality_auto
                         PlaybackQualityPreference.High -> R.string.audio_sources_quality_high
@@ -617,7 +617,7 @@ private fun SetupPreferencesStep(
                                 if (selected) Neutral.accent.copy(alpha = .25f) else Neutral.borderSubtle,
                                 chipShape
                             )
-                            .clickable(role = Role.RadioButton) {
+                            .selectable(selected, interactionSource = interaction, indication = ripple(), role = Role.RadioButton) {
                                 if (!selected) {
                                     haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                                     selectPreferredQuality(option)
@@ -675,6 +675,7 @@ private fun SetupPreferencesStep(
                 langOptions.forEach { (tag, label) ->
                     val selected = activeLang == tag
                     val chipShape = RoundedCornerShape(RadiusTokens.pill)
+                    val interaction = remember { MutableInteractionSource() }
                     Row(
                         Modifier.heightIn(min = 48.dp)
                             .clip(chipShape)
@@ -684,7 +685,7 @@ private fun SetupPreferencesStep(
                                 if (selected) Neutral.accent.copy(alpha = .25f) else Neutral.borderSubtle,
                                 chipShape
                             )
-                            .clickable(role = Role.RadioButton) {
+                            .selectable(selected, interactionSource = interaction, indication = ripple(), role = Role.RadioButton) {
                                 if (!selected) {
                                     haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                                     AppLanguages.select(activity, tag)

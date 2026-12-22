@@ -18,6 +18,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -663,7 +664,7 @@ internal fun SoundTransitionsScreen(model: MusicModel, back: () -> Unit) {
                                     Modifier.weight(1f).heightIn(min = 48.dp)
                                         .clip(CircleShape)
                                         .background(if (selected) Neutral.accent else Color.Transparent)
-                                        .clickable(role = androidx.compose.ui.semantics.Role.RadioButton) {
+                                        .selectable(selected = selected, role = androidx.compose.ui.semantics.Role.RadioButton) {
                                             model.setCrossfadeSeconds(seconds)
                                         }
                                         .padding(horizontal = 4.dp, vertical = 6.dp),

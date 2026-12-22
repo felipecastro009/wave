@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -176,7 +178,7 @@ internal fun SmartRadioScreen(
                         .clip(shape)
                         .background(bg)
                         .border(1.dp, borderColor, shape)
-                        .clickable(enabled = !generating, role = Role.RadioButton) {
+                        .selectable(selected = selected, enabled = !generating, role = Role.RadioButton) {
                             selectedMode = option.mode
                             statusMessage = null
                             if (option.mode == RadioGenerator.RadioMode.TrackSeed && selectedSeedIds.size > 1) {
@@ -256,7 +258,7 @@ internal fun SmartRadioScreen(
                                 .clip(shape)
                                 .background(if (picked) lerp(Neutral.surfaceLow, Neutral.accent, .10f) else Neutral.surface)
                                 .border(1.dp, if (picked) Neutral.accent.copy(alpha = .4f) else Neutral.borderSubtle, shape)
-                                .clickable(enabled = !generating, role = Role.Checkbox) {
+                                .toggleable(value = picked, enabled = !generating, role = Role.Checkbox) {
                                     statusMessage = null
                                     if (seedLimit == 1) {
                                         selectedSeedIds.clear()

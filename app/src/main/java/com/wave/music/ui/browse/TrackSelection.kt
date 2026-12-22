@@ -125,7 +125,7 @@ internal fun TrackSelectionActionBar(
             ) {
                 IconButton(
                     onClick = state::clear,
-                    modifier = Modifier.size(36.dp).clip(CircleShape)
+                    modifier = Modifier.clip(CircleShape)
                 ) {
                     Icon(Icons.Default.Close, stringResource(R.string.selection_clear), tint = colors.ink)
                 }

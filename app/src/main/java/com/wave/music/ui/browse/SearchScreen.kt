@@ -533,7 +533,7 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                                         Text(exactArtist.genre, color = NeutralMuted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                 }
-                                Icon(Icons.Default.ChevronRight, null, tint = NeutralMuted)
+                                SettingsChevron(NeutralMuted)
                             }
                         } else if (topSong != null) item("top-result-song") {
                             val topTones = tones(topSong.record.takeIf { it.artworkUrl != null })

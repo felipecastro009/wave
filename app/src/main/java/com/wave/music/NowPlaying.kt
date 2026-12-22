@@ -309,6 +309,10 @@ internal fun MiniPlayer(
                     .onGloballyPositioned { titleBounds(it.boundsInRoot()) }) {
                     Text(track.title, color = colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         style = miniTitleStyle, fontWeight = FontWeight.SemiBold)
+                    // Only a change of state is announced. The ordinary artist/codec line changes
+                    // with every track, so making it a live region would turn the dock into chatter.
+                    val announcesState = failed || playback.preparing ||
+                        (playback.reconnecting && playback.phase != PlaybackPhase.Paused)
                     val subtitle = when {
                         failed -> stringResource(R.string.dock_tap_retry)
                         // A start that has not produced audio yet is preparing, not playing.
@@ -323,6 +327,11 @@ internal fun MiniPlayer(
                     }
                     Text(
                         subtitle,
+                        modifier = if (announcesState) {
+                            Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                        } else {
+                            Modifier
+                        },
                         color = if (failed) stateError else colors.inkSecondary,
                         style = miniArtistStyle,
                         maxLines = 1,
@@ -341,7 +350,7 @@ internal fun MiniPlayer(
             ) {
                 val haptics = LocalHapticFeedback.current
                 val toggleInteraction = remember { MutableInteractionSource() }
-                val toggleLabel = stringResource(playbackToggleLabelRes(playback.playing, failed))
+                val toggleLabel = stringResource(playbackToggleLabelRes(playback.playing, failed, playback.preparing))
                 IconButton(
                     onClick = {
                         haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
@@ -891,6 +900,7 @@ internal fun Player(
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(SpacingTokens.x2)) {
                                 Text(
                                     stringResource(R.string.state_unavailable),
+                                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                                     color = stateError,
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.SemiBold

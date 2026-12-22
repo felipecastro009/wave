@@ -5,6 +5,13 @@ This project adheres to [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+### Accessibility
+- **A screen reader can now tell which chip is selected.** The quality and language chips in the welcome setup, the crossfade selector, the quality selector in **Quality & sources** and the Smart Radio mode and seed lists announced a radio button without ever announcing its state — the selection was carried only by a check icon, which a screen reader cannot read. They now publish selected and checked state properly, with the same look.
+- **The mini player no longer says "Pause" while a track is still preparing**, matching the expanded player.
+- **Starting, preparing and failing are announced** instead of passing silently. The announcement is scoped to those states, so a track change does not turn the dock into chatter.
+- **Two controls reached the 48 dp minimum:** the Qobuz addon info button and the clear button on the selection bar. Their glyphs are unchanged.
+- **Two chevrons now mirror in right-to-left layouts**, like every neighbouring row.
+
 ### Lyrics
 - **Translation no longer needs a Gemini key.** The translate control appears for any song with lyrics and works out of the box: a public endpoint with no key, no account and nothing to configure translates the song into your app language. A Gemini key, when present, is still used as an optional upgrade. Answers are cached on disk (bounded, and cleared by Android like any other cache), a song that is already in your language shows no translation at all, romanized lyrics are retried in their own script rather than coming back untouched, and any failure simply leaves the original lyrics in place.
 
