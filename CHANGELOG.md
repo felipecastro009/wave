@@ -12,6 +12,11 @@ This project adheres to [Semantic Versioning](https://semver.org/lang/pt-BR/).
 - **Two controls reached the 48 dp minimum:** the Qobuz addon info button and the clear button on the selection bar. Their glyphs are unchanged.
 - **Two chevrons now mirror in right-to-left layouts**, like every neighbouring row.
 
+### Player and layout
+- **German fits the "Queue" pill again.** On a 360dp phone the footer pill left about 59dp for its label, and `Warteschlange` needs about 80dp, so German users permanently saw `Wartes…`. A label that does not fit now drops to icon-only and the pill keeps its height, its width and the row's rhythm, with the label moved into the control's description for screen readers. English is unchanged.
+- **Queue tabs and the podcast speed and sleep pills survive a large font.** At font scale 2.0 the tabs truncated hard, and the speed pill — fixed at 60dp on both axes with no ellipsis — clipped its last glyph with no sign of it. Both now cap the font scale like the footer pills already did, grow instead of being pinned to a fixed height, and show an ellipsis when the text still does not fit.
+- **The welcome setup's main button no longer clips its label** at a large font scale; it was the only fixed-height button left in that step.
+
 ### Lyrics
 - **Translation no longer needs a Gemini key.** The translate control appears for any song with lyrics and works out of the box: a public endpoint with no key, no account and nothing to configure translates the song into your app language. A Gemini key, when present, is still used as an optional upgrade. Answers are cached on disk (bounded, and cleared by Android like any other cache), a song that is already in your language shows no translation at all, romanized lyrics are retried in their own script rather than coming back untouched, and any failure simply leaves the original lyrics in place.
 

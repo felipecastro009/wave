@@ -911,7 +911,7 @@ private fun ConnectAccountStep(
                         haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                         onConnectGoogle()
                     },
-                    modifier = Modifier.fillMaxWidth().height(54.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
                     shape = RoundedCornerShape(RadiusTokens.pill),
                     colors = ButtonDefaults.buttonColors(containerColor = Neutral.accent, contentColor = Neutral.onAccent)
                 ) {

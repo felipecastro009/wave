@@ -963,7 +963,7 @@ internal fun Player(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(
-                                Modifier.size(width = 60.dp, height = SpacingTokens.x48)
+                                Modifier.widthIn(min = 60.dp).heightIn(min = SpacingTokens.x48)
                                     .tactilePress(speedInteraction, .94f)
                                     .clip(CircleShape)
                                     .background(if (speedActive) colors.accent else colors.surfaceLow)
@@ -972,19 +972,21 @@ internal fun Player(
                                         headerHaptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                                         val idx = speeds.indexOfFirst { abs(it - playbackSpeed) < 0.05f }
                                         model.setPlaybackSpeed(speeds[(idx + 1) % speeds.size])
-                                    },
+                                    }
+                                    .padding(horizontal = SpacingTokens.x8),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
                                     speedLabel,
                                     color = if (speedActive) colors.onAccent else colors.ink,
-                                    style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                                    style = MaterialTheme.typography.labelLarge.capFontScale().copy(fontFeatureSettings = "tnum"),
                                     fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                             Box(
-                                Modifier.size(width = 60.dp, height = SpacingTokens.x48)
+                                Modifier.widthIn(min = 60.dp).heightIn(min = SpacingTokens.x48)
                                     .tactilePress(timerInteraction, .94f)
                                     .clip(CircleShape)
                                     .background(if (timerActive) colors.accent else colors.surfaceLow)
@@ -1001,9 +1003,10 @@ internal fun Player(
                                     Text(
                                         "${timerMins}m",
                                         color = colors.onAccent,
-                                        style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                                        style = MaterialTheme.typography.labelLarge.capFontScale().copy(fontFeatureSettings = "tnum"),
                                         fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 } else {
                                     Icon(Icons.Default.Bedtime, null, Modifier.size(SpacingTokens.x20), tint = colors.ink)
@@ -1144,6 +1147,11 @@ private fun RowScope.PlayerFooterPill(
     val haptics = LocalHapticFeedback.current
     val interaction = remember { MutableInteractionSource() }
     val shape = CircleShape
+    // A label that cannot fit degrades to icon-only instead of truncating: on a 360dp device
+    // "Warteschlange" needs about 80dp of a ~59dp budget, and the old ellipsis left German users
+    // with a permanent "Wartes…". The pill keeps its height and the row its rhythm, and the label
+    // moves into the content description so TalkBack still says it.
+    var labelFits by remember(label) { mutableStateOf(true) }
     Row(
         Modifier.weight(1f).height(SpacingTokens.x48)
             .tactilePress(interaction, .97f)
@@ -1154,20 +1162,24 @@ private fun RowScope.PlayerFooterPill(
                 haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                 onClick()
             }
+            .then(if (labelFits) Modifier else Modifier.semantics { contentDescription = label })
             .padding(horizontal = SpacingTokens.x8),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(icon, null, Modifier.size(SpacingTokens.x18), if (active) colors.accentText else colors.ink)
-        Spacer(Modifier.width(SpacingTokens.x6))
-        Text(
-            label,
-            color = if (active) colors.accentText else colors.ink,
-            style = MaterialTheme.typography.labelMedium.capFontScale().copy(fontFeatureSettings = null),
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        if (labelFits) {
+            Spacer(Modifier.width(SpacingTokens.x6))
+            Text(
+                label,
+                color = if (active) colors.accentText else colors.ink,
+                style = MaterialTheme.typography.labelMedium.capFontScale().copy(fontFeatureSettings = null),
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                onTextLayout = { if (it.hasVisualOverflow) labelFits = false }
+            )
+        }
     }
 }
 
@@ -2101,7 +2113,7 @@ private fun QueueDestinations(labels: List<String>, tab: String, colors: Tones, 
                     Text(
                         label,
                         color = if (label == tab) colors.accentText else colors.inkSecondary,
-                        style = MaterialTheme.typography.labelMedium,
+                        style = MaterialTheme.typography.labelMedium.capFontScale(),
                         fontWeight = if (label == tab) FontWeight.SemiBold else FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
