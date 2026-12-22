@@ -226,18 +226,30 @@ internal class HttpCatalogStreamProbe(
 
     private data class Window(val bytes: ByteArray, val totalBytes: Long)
 
-    private fun fetch(url: String, start: Long, length: Long): Window {
+    /**
+     * Async, cancellable read. The ranged read runs inside the lossless ladder's budget, so it must
+     * be abandonable: a blocking execute() would keep the caller waiting for the socket instead of
+     * for its own deadline.
+     */
+    private suspend fun fetch(url: String, start: Long, length: Long): Window {
         val end = if (start > 0L) start + length - 1 else length - 1
         val request = Request.Builder()
             .url(url)
             .header("Range", "bytes=$start-$end")
             .get()
             .build()
-        client.newCall(request).execute().use { response ->
-            if (response.code !in 200..299) return Window(ByteArray(0), 0L)
-            val body = response.body ?: return Window(ByteArray(0), 0L)
-            val total = parseTotalBytes(response.header("Content-Range")) ?: body.contentLength()
-            return Window(readAtMost(body.source(), length), total.coerceAtLeast(0L))
+        return client.executeCancellable(request) { response ->
+            if (response.code !in 200..299) {
+                Window(ByteArray(0), 0L)
+            } else {
+                val body = response.body
+                if (body == null) {
+                    Window(ByteArray(0), 0L)
+                } else {
+                    val total = parseTotalBytes(response.header("Content-Range")) ?: body.contentLength()
+                    Window(readAtMost(body.source(), length), total.coerceAtLeast(0L))
+                }
+            }
         }
     }
 

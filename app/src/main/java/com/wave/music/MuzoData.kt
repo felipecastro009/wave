@@ -144,11 +144,17 @@ internal class OkHttpMuzoTransport : MuzoTransport {
             return@withContext MuzoHttpResponse(0, "", error = e)
         }
         try {
-            client.newCall(request).execute().use { response ->
+            // Cancellable: the lossless ladder's deadline must be able to abort this paid lookup
+            // instead of waiting out the 25s call timeout. A blocking execute() inside
+            // withContext(IO) is invisible to coroutine cancellation.
+            client.executeCancellable(request) { response ->
                 val body = response.body?.string().orEmpty()
                 val retryAfter = response.header("Retry-After")?.let(::parseRetryAfterMs)
                 MuzoHttpResponse(response.code, body.take(400_000), retryAfter)
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            // A cancelled lookup is not a provider failure; let the deadline reach the caller.
+            throw e
         } catch (e: Exception) {
             MuzoHttpResponse(0, "", error = e)
         }

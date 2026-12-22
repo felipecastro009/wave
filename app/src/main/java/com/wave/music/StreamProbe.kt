@@ -3,8 +3,6 @@
 package com.wave.music
 
 import java.util.concurrent.TimeUnit
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -20,7 +18,7 @@ internal class StreamProbe(
     private val client: OkHttpClient = defaultClient,
     private val headersFor: (String) -> Map<String, String> = { YouTubePlayerClient.mediaHeadersFor(it) },
 ) {
-    suspend fun probe(url: String): ProbeVerdict = withContext(Dispatchers.IO) {
+    suspend fun probe(url: String): ProbeVerdict {
         val length = url.toHttpUrlOrNull()?.queryParameter("clen")?.toLongOrNull()
         val start = if (length != null && length > AUTH_BOUNDARY_BYTES + PROBE_READ_BYTES) AUTH_BOUNDARY_BYTES else 0L
         val window = YouTubePlayerClient.rangeBytesFor(url)
@@ -31,8 +29,10 @@ internal class StreamProbe(
         }
         val builder = Request.Builder().url(url).header("Range", range)
         headersFor(url).forEach { (name, value) -> builder.header(name, value) }
-        try {
-            client.newCall(builder.build()).execute().use { response ->
+        return try {
+            // Async + cancellation: this probe runs inside the lossless start budget, so a dead
+            // connection must be abandonable instead of pinning the playhead to its own timeout.
+            client.executeCancellable(builder.build()) { response ->
                 val contentType = response.header("Content-Type")
                 when {
                     response.code in REFUSAL_CODES -> ProbeVerdict.REFUSED
@@ -42,6 +42,8 @@ internal class StreamProbe(
                     else -> ProbeVerdict.OK
                 }
             }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
         } catch (_: Exception) {
             ProbeVerdict.UNREACHABLE
         }

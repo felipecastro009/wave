@@ -12,8 +12,6 @@ import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -71,14 +69,17 @@ internal interface QobuzAddonHttp {
 internal class OkHttpQobuzAddonHttp(
     private val client: OkHttpClient = defaultClient()
 ) : QobuzAddonHttp {
-    override suspend fun get(url: String): QobuzHttpResponse = withContext(Dispatchers.IO) {
+    override suspend fun get(url: String): QobuzHttpResponse {
         val request = Request.Builder()
             .url(url)
             .header("Accept", "application/json")
             .header("User-Agent", "Wave/1.0")
             .get()
             .build()
-        client.newCall(request).execute().use { response ->
+        // Async + invokeOnCancellation, never a blocking execute(): this call sits inside the
+        // lossless start budget, and a blocking socket call makes that budget a floor instead of
+        // a ceiling — the caller waits for the provider, not for its own deadline.
+        return client.executeCancellable(request) { response ->
             QobuzHttpResponse(
                 code = response.code,
                 body = response.body?.string().orEmpty(),
