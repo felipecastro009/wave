@@ -65,6 +65,7 @@ internal fun parseLrc(raw: String): List<LyricLine> = buildList {
 
 internal object LrclibClient {
     private val http = OkHttpClient.Builder()
+        .waveNetwork("lyrics")
         .connectTimeout(8, TimeUnit.SECONDS)
         .readTimeout(10, TimeUnit.SECONDS)
         .qaAudit()

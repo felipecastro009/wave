@@ -180,6 +180,7 @@ internal object GeminiClient {
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
     private val http = OkHttpClient.Builder()
+        .waveNetwork("ai")
         .blockQaGemini()
         .readTimeout(45, TimeUnit.SECONDS)
         .writeTimeout(20, TimeUnit.SECONDS)

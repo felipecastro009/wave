@@ -48,6 +48,7 @@ internal data class MultiProviderLyricsResult(
 internal object MultiProviderLyrics {
 
     private val http = OkHttpClient.Builder()
+        .waveNetwork("lyrics")
         .connectTimeout(5, TimeUnit.SECONDS)
         .readTimeout(6, TimeUnit.SECONDS)
         .followRedirects(false)

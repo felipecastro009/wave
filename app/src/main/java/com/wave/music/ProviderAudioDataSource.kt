@@ -134,6 +134,7 @@ internal class ProviderAudioDataSource(
 
     private object MuzoHttpClient {
         val client: OkHttpClient = OkHttpClient.Builder()
+            .waveNetwork("stream")
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
             .callTimeout(60, TimeUnit.SECONDS)
@@ -146,6 +147,7 @@ internal class ProviderAudioDataSource(
 
     private object NewPipeHttpClient {
         val client: OkHttpClient = OkHttpClient.Builder()
+            .waveNetwork("stream")
             .dns(YouTubeAddressFamily.dns)
             .addInterceptor(YouTubeAddressFamily.connectGuard)
             .connectTimeout(15, TimeUnit.SECONDS)
@@ -159,6 +161,7 @@ internal class ProviderAudioDataSource(
 
     private object GenericHttpClient {
         val client: OkHttpClient = OkHttpClient.Builder()
+            .waveNetwork("stream")
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
             .followRedirects(true)

@@ -39,6 +39,7 @@ internal fun sapisidHash(cookieHeader: String, origin: String, nowSeconds: Long)
 }
 
 private val LOGOUT_HTTP = okhttp3.OkHttpClient.Builder()
+    .waveNetwork("youtube")
     .connectTimeout(5, java.util.concurrent.TimeUnit.SECONDS)
     .readTimeout(5, java.util.concurrent.TimeUnit.SECONDS)
     .callTimeout(8, java.util.concurrent.TimeUnit.SECONDS)

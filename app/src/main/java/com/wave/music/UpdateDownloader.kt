@@ -62,11 +62,11 @@ internal object UpdateDownloader {
     private const val PROGRESS_STEP_BYTES = 128L * 1024L
 
     private val http = OkHttpClient.Builder()
+        .waveNetwork("updates")
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .followRedirects(false)
         .followSslRedirects(false)
-        .addInterceptor(WaveOfflineNetwork.interceptor("updates"))
         .qaAudit()
         .build()
 

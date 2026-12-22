@@ -27,6 +27,18 @@ internal object WaveOfflineNetwork {
     }
 }
 
+/**
+ * The only sanctioned way to build an outbound OkHttp client.
+ *
+ * Offline mode promises that nothing leaves the device, so the gate has to be a property of the
+ * client, not of the caller: it must run before DNS, before a socket and before any credential is
+ * attached. A client built with a bare `OkHttpClient.Builder` skips it silently, which is how
+ * lyrics lookups and scrobble POSTs used to escape while the UI said "offline". `OfflineGuardTest`
+ * fails the build when a new builder site appears without this call.
+ */
+internal fun OkHttpClient.Builder.waveNetwork(category: String): OkHttpClient.Builder =
+    addInterceptor(WaveOfflineNetwork.interceptor(category))
+
 class WaveApplication : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         super.onCreate()
@@ -38,7 +50,7 @@ class WaveApplication : Application(), SingletonImageLoader.Factory {
 
     override fun newImageLoader(context: Context): ImageLoader {
         val client = OkHttpClient.Builder()
-            .addInterceptor(WaveOfflineNetwork.interceptor("images"))
+            .waveNetwork("images")
             .apply { if (BuildConfig.QA_AUDIT) eventListenerFactory { QaAudit.listener("images") } }
             .build()
         // Coil checks its memory/disk caches first. The dedicated HTTP guard covers misses only.

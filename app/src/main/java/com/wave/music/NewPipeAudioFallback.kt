@@ -304,9 +304,9 @@ internal class NewPipeExtractorProvider(
                 "(KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36"
 
         fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
+            .waveNetwork("youtube")
             .dns(YouTubeAddressFamily.dns)
             .addInterceptor(YouTubeAddressFamily.connectGuard)
-            .addInterceptor(WaveOfflineNetwork.interceptor("youtube"))
             // owning the pool and pinging HTTP/2 keeps a silently dropped socket from being handed
             // to the next extraction as though it were alive (Barr-Music StreamResolver).
             .connectionPool(ConnectionPool(4, 30, TimeUnit.SECONDS))

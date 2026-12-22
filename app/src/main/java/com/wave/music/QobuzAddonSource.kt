@@ -90,13 +90,13 @@ internal class OkHttpQobuzAddonHttp(
 
     private companion object {
         fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
+            .waveNetwork("qobuz")
             .connectTimeout(5, TimeUnit.SECONDS)
             .readTimeout(8, TimeUnit.SECONDS)
             .callTimeout(10, TimeUnit.SECONDS)
             .followRedirects(true)
             .followSslRedirects(true)
             .cookieJar(CookieJar.NO_COOKIES)
-            .addInterceptor(WaveOfflineNetwork.interceptor("qobuz"))
             .qaAudit()
             .build()
     }

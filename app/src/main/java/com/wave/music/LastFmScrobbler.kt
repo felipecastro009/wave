@@ -19,6 +19,7 @@ internal object LastFmScrobbler {
     const val LIBREFM_ENDPOINT = "https://libre.fm/2.0/"
 
     private val http = OkHttpClient.Builder()
+        .waveNetwork("scrobble")
         .connectTimeout(5, TimeUnit.SECONDS)
         .readTimeout(6, TimeUnit.SECONDS)
         .followRedirects(false)

@@ -83,6 +83,7 @@ internal object SpotifyPlaylistImporter {
     @Volatile var defaultPlaylistName: String = "Spotify"
     private const val MAX_HTML_BYTES = 2L * 1024L * 1024L
     private val http = OkHttpClient.Builder()
+        .waveNetwork("import")
         .connectTimeout(12, TimeUnit.SECONDS)
         .readTimeout(18, TimeUnit.SECONDS)
         .followRedirects(true)

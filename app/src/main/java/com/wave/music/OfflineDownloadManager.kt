@@ -45,6 +45,7 @@ internal class OfflineDownloadManager(context: Context) {
     private val audioDir = storage.audioDir.apply { mkdirs() }
     private val commitLock = Any()
     private val http = OkHttpClient.Builder()
+        .waveNetwork("downloads")
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .followRedirects(true)

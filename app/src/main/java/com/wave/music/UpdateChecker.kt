@@ -67,6 +67,7 @@ internal object UpdateChecker {
     private val json = Json { ignoreUnknownKeys = true }
 
     private val http = OkHttpClient.Builder()
+        .waveNetwork("updates")
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(12, TimeUnit.SECONDS)
         .followRedirects(false)

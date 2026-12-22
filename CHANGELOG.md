@@ -5,6 +5,9 @@ This project adheres to [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+### Privacy and security
+- **Offline mode now actually stops the network.** "Offline mode" was enforced by a single interceptor that several clients never installed, and the protection lived inside a QA helper rather than in the clients themselves. Opening the player could fetch lyrics while offline, and a configured Last.fm or Listen Brainz account still posted a scrobble when a downloaded track ended — the device kept reporting what you listened to while the app said it was offline. Every outbound client now goes through one shared builder that installs the gate, and a test fails the build if a new client appears without it.
+
 ### Accessibility
 - **A screen reader can now tell which chip is selected.** The quality and language chips in the welcome setup, the crossfade selector, the quality selector in **Quality & sources** and the Smart Radio mode and seed lists announced a radio button without ever announcing its state — the selection was carried only by a check icon, which a screen reader cannot read. They now publish selected and checked state properly, with the same look.
 - **The mini player no longer says "Pause" while a track is still preparing**, matching the expanded player.

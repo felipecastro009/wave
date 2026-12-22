@@ -32,6 +32,7 @@ internal object ListenBrainzClient {
     private const val BASE_URL = "https://api.listenbrainz.org/1"
 
     private val http = OkHttpClient.Builder()
+        .waveNetwork("scrobble")
         .connectTimeout(6, TimeUnit.SECONDS)
         .readTimeout(8, TimeUnit.SECONDS)
         .followRedirects(false)

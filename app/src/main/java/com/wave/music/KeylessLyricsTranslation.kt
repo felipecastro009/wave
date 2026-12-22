@@ -79,6 +79,7 @@ internal class OkHttpLyricsTranslationHttp(
         const val USER_AGENT = "Wave/1.0"
 
         fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
+            .waveNetwork("lyrics")
             .connectTimeout(5, TimeUnit.SECONDS)
             .callTimeout(12, TimeUnit.SECONDS)
             .followRedirects(true)

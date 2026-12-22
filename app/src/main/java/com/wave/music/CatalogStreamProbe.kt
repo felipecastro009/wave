@@ -275,13 +275,13 @@ internal class HttpCatalogStreamProbe(
         const val CACHE_TTL_MS = 10L * 60L * 1_000L
 
         fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
+            .waveNetwork("catalog_probe")
             .connectTimeout(5, TimeUnit.SECONDS)
             .readTimeout(6, TimeUnit.SECONDS)
             .callTimeout(8, TimeUnit.SECONDS)
             // A ranged read is the whole point; following a redirect would drop the Range on some hosts.
             .followRedirects(false)
             .followSslRedirects(false)
-            .addInterceptor(WaveOfflineNetwork.interceptor("catalog_probe"))
             .qaAudit()
             .build()
     }

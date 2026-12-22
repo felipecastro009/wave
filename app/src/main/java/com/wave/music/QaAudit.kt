@@ -197,8 +197,8 @@ internal object QaAudit {
     internal fun listener(categoryOverride: String? = null): EventListener = Listener(categoryOverride)
 }
 
+/** Audit instrumentation only. The offline gate is separate — see [waveNetwork]. */
 internal fun OkHttpClient.Builder.qaAudit(): OkHttpClient.Builder = apply {
-    addInterceptor(WaveOfflineNetwork.interceptor())
     if (BuildConfig.QA_AUDIT) eventListenerFactory { QaAudit.listener() }
 }
 

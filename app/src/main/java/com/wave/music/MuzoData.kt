@@ -125,6 +125,7 @@ internal interface MuzoTransport {
 /** Separately owned HTTP client for the Muzo API. No Google cookies, no redirects, no logging of headers. */
 internal class OkHttpMuzoTransport : MuzoTransport {
     private val client = OkHttpClient.Builder()
+        .waveNetwork("muzo")
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
         .callTimeout(25, TimeUnit.SECONDS)

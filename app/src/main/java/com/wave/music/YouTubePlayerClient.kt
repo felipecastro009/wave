@@ -131,9 +131,9 @@ internal data class YouTubePlayerClient(
 /** Shared YouTube OkHttp transport: address-family aware DNS and connect guard for both API and media. */
 internal val YOUTUBE_HTTP: okhttp3.OkHttpClient by lazy {
     okhttp3.OkHttpClient.Builder()
+        .waveNetwork("youtube")
         .dns(YouTubeAddressFamily.dns)
         .addInterceptor(YouTubeAddressFamily.connectGuard)
-        .addInterceptor(WaveOfflineNetwork.interceptor("youtube"))
         .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
         .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
         .qaAudit()

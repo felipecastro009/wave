@@ -40,6 +40,7 @@ internal object SponsorBlockClient {
     )
 
     internal var http = OkHttpClient.Builder()
+        .waveNetwork("sponsorblock")
         .connectTimeout(4, TimeUnit.SECONDS)
         .readTimeout(4, TimeUnit.SECONDS)
         .followRedirects(false)
