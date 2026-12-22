@@ -268,34 +268,40 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                     val avatarUrl = accountProfile?.avatarUrl?.takeIf { signedIn == true && it.startsWith("https://") }
                     if (avatarUrl != null) {
                         val avatarInteraction = remember { MutableInteractionSource() }
-                        Box(
-                            Modifier.size(SpacingTokens.x48)
-                                .tactilePress(avatarInteraction, .94f)
-                                .clip(CircleShape)
-                                .clickable(
-                                    interactionSource = avatarInteraction,
-                                    indication = ripple(bounded = false),
-                                    role = androidx.compose.ui.semantics.Role.Button,
-                                    onClickLabel = stringResource(R.string.ytm_account)
-                                ) { open("settings") },
-                            contentAlignment = Alignment.Center
-                        ) {
+                        Box(Modifier.size(SpacingTokens.x48), contentAlignment = Alignment.Center) {
                             Box(
-                                Modifier.size(SpacingTokens.x40)
+                                Modifier.size(SpacingTokens.x48)
+                                    .tactilePress(avatarInteraction, .94f)
                                     .clip(CircleShape)
-                                    .border(1.dp, Neutral.ink.copy(alpha = .12f), CircleShape)
+                                    .clickable(
+                                        interactionSource = avatarInteraction,
+                                        indication = ripple(bounded = false),
+                                        role = androidx.compose.ui.semantics.Role.Button,
+                                        onClickLabel = stringResource(R.string.ytm_account)
+                                    ) { open("settings") },
+                                contentAlignment = Alignment.Center
                             ) {
-                                PlaybackArtwork(ArtKey.Night, Modifier.fillMaxSize(), SpacingTokens.x20, FloatingTokens.missingArtwork, avatarUrl)
+                                Box(
+                                    Modifier.size(SpacingTokens.x40)
+                                        .clip(CircleShape)
+                                        .border(1.dp, Neutral.ink.copy(alpha = .12f), CircleShape)
+                                ) {
+                                    PlaybackArtwork(ArtKey.Night, Modifier.fillMaxSize(), SpacingTokens.x20, FloatingTokens.missingArtwork, avatarUrl)
+                                }
                             }
+                            UpdateHeaderBadgeDot(Modifier.align(Alignment.TopEnd).padding(top = 5.dp, end = 5.dp))
                         }
                     } else {
                         // Settings, account, sync and sign-in all live inside Settings. Never turn the
                         // header entry into a login wall when the user chose to stay signed out.
-                        Glyph(
-                            if (signedIn == true) Icons.Default.AccountCircle else Icons.Default.Settings,
-                            stringResource(if (signedIn == true) R.string.ytm_account else R.string.settings),
-                            Neutral.ink
-                        ) { open("settings") }
+                        Box(contentAlignment = Alignment.Center) {
+                            Glyph(
+                                if (signedIn == true) Icons.Default.AccountCircle else Icons.Default.Settings,
+                                stringResource(if (signedIn == true) R.string.ytm_account else R.string.settings),
+                                Neutral.ink
+                            ) { open("settings") }
+                            UpdateHeaderBadgeDot(Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 6.dp))
+                        }
                     }
                 }
             }

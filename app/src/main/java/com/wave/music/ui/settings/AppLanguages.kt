@@ -223,8 +223,6 @@ internal object AppLanguages {
         val activeMarketLabel = remember(market, displayLocale, globalLabel) { marketLabel(market, displayLocale, globalLabel) }
         var showLanguages by remember { mutableStateOf(false) }
         var showRegions by remember { mutableStateOf(false) }
-        var updateChecking by remember { mutableStateOf(false) }
-        var updateResult by remember { mutableStateOf<UpdateCheckResult?>(null) }
         var showGeminiSheet by remember { mutableStateOf(false) }
         val listState = rememberLazyListState()
         val isSignedIn = signedIn == true
@@ -616,58 +614,7 @@ internal object AppLanguages {
                                 SettingsChevron(NeutralMuted)
                             }
                             SettingsDivider()
-                            Row(
-                                Modifier.fillMaxWidth()
-                                    .clickable(enabled = !updateChecking, role = Role.Button) {
-                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        val available = updateResult as? UpdateCheckResult.UpdateAvailable
-                                        if (available != null) {
-                                            runCatching {
-                                                activity.startActivity(
-                                                    android.content.Intent(
-                                                        android.content.Intent.ACTION_VIEW,
-                                                        android.net.Uri.parse(available.url)
-                                                    )
-                                                )
-                                            }
-                                        } else {
-                                            updateChecking = true
-                                            scope.launch {
-                                                updateResult = UpdateChecker.checkLatest(BuildConfig.VERSION_NAME)
-                                                updateChecking = false
-                                            }
-                                        }
-                                    }
-                                    .padding(16.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(14.dp)
-                            ) {
-                                SettingsIconBadge(Icons.Default.SystemUpdate)
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(
-                                        stringResource(R.string.settings_check_updates),
-                                        color = Neutral.ink,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Medium
-                                    )
-                                    val updateSubtitle = when {
-                                        updateChecking -> stringResource(R.string.settings_updates_checking)
-                                        updateResult is UpdateCheckResult.UpdateAvailable ->
-                                            stringResource(R.string.settings_updates_available, (updateResult as UpdateCheckResult.UpdateAvailable).tag)
-                                        updateResult is UpdateCheckResult.UpToDate ->
-                                            stringResource(R.string.settings_updates_latest)
-                                        updateResult is UpdateCheckResult.Error ->
-                                            stringResource(R.string.settings_updates_error)
-                                        else -> "v${BuildConfig.VERSION_NAME}"
-                                    }
-                                    Text(
-                                        updateSubtitle,
-                                        color = if (updateResult is UpdateCheckResult.UpdateAvailable) Neutral.accent else NeutralMuted,
-                                        style = MaterialTheme.typography.bodySmall
-                                    )
-                                }
-                                SettingsChevron(NeutralMuted)
-                            }
+                            InAppUpdateSettingsRows()
                         }
                     }
                 }

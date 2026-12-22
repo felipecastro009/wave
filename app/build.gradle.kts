@@ -32,6 +32,13 @@ android {
         buildConfigField("boolean", "QA_AUDIT", "false")
         buildConfigField("boolean", "RC_PRIVATE", "false")
         buildConfigField("boolean", "QA_FAULTS", "false")
+        buildConfigField("boolean", "IN_APP_UPDATER_ENABLED", "false")
+        // Repository the in-app updater reads releases from. Production default; QA builds can point
+        // at a throwaway channel with `-PwaveUpdaterRepo=owner/name`. The download allowlist follows it.
+        val updaterRepo = providers.gradleProperty("waveUpdaterRepo").orNull
+            ?.takeIf { it.matches(Regex("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")) }
+            ?: "felipecastro009/wave"
+        buildConfigField("String", "UPDATER_REPO", "\"$updaterRepo\"")
     }
     buildFeatures { buildConfig = true }
     compileOptions {
@@ -69,11 +76,13 @@ android {
             // Public releases use the external publication key when configured. They never fall
             // back to the debug key; a local/alpha build uses the separate `internal` variant.
             signingConfig = signingConfigs.findByName("publishing")
+            buildConfigField("boolean", "IN_APP_UPDATER_ENABLED", "true")
         }
         create("internal") {
             initWith(getByName("release"))
             signingConfig = signingConfigs.getByName("debug")
             matchingFallbacks += listOf("release")
+            buildConfigField("boolean", "IN_APP_UPDATER_ENABLED", "false")
         }
         // Isolated non-debug evaluation build for motion measurements. Uses the debug key so it
         // can be installed alongside the isolated debug QA app without touching com.wave.music.
@@ -89,6 +98,7 @@ android {
             buildConfigField("boolean", "QA_FAULTS", "true")
             val motionAudit = providers.environmentVariable("WAVE_QA_AUDIT").orElse("").get() == "1"
             buildConfigField("boolean", "QA_AUDIT", motionAudit.toString())
+            buildConfigField("boolean", "IN_APP_UPDATER_ENABLED", "false")
         }
         create("rcIntegrated") {
             initWith(getByName("release"))
@@ -100,6 +110,7 @@ android {
             buildConfigField("boolean", "RC_PRIVATE", "true")
             buildConfigField("boolean", "QA_BLOCK_MUZO", "true")
             buildConfigField("boolean", "QA_BLOCK_GEMINI", "true")
+            buildConfigField("boolean", "IN_APP_UPDATER_ENABLED", "false")
         }
         // MusicBrainz pilot (DEC-RAES-007) only in debug; the value is embedded in the debug APK and never printed.
         debug {

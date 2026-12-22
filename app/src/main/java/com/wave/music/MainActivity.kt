@@ -267,10 +267,17 @@ class MainActivity : ComponentActivity() {
             val dynamicColorsEnabled by music.dynamicColorsEnabled.collectAsStateWithLifecycle()
             var showLaunchEntrance by remember { mutableStateOf(entranceMode != null) }
             WaveTheme(themeMode, dynamicColorsEnabled) {
+                LaunchedEffect(Unit) {
+                    UpdateController.init(this@MainActivity)
+                    if (fixture == null) {
+                        UpdateController.maybeAutoCheck(this@MainActivity)
+                    }
+                }
                 Surface(color = Neutral.surface, contentColor = Neutral.ink) {
                     CompositionLocalProvider(LocalRealPlayback provides music.realPlayback) {
                         Box(Modifier.fillMaxSize()) {
                             MusicApp(music, window, fixture, continuityMode, debugStartRoute)
+                            InAppUpdateSheetHost(this@MainActivity)
                             if (entranceMode != null) {
                                 if (showLaunchEntrance) {
                                     WaveSplashOverlay(
@@ -292,6 +299,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         music.foreground(true)
+        UpdateController.onAppResumed(this)
     }
 
     override fun onPause() {
