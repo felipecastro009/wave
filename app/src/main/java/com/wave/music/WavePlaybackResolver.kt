@@ -18,6 +18,34 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+/** The transports a connection can report; only the first three answer the "may I use lossless" question. */
+internal enum class ConnectionTransport { Wifi, Ethernet, Cellular, Vpn }
+
+/**
+ * "Lossless only on Wi-Fi" asks this question.
+ *
+ * A VPN replaces the active network: its capabilities carry [ConnectionTransport.Vpn] alone and
+ * never Wi-Fi, so reading only the active network told a user who is on Wi-Fi behind a VPN that
+ * lossless was network-restricted — the exact opposite of what they configured. Under a VPN the
+ * network that carries the tunnel is still connected, so [connected] is consulted for a local
+ * transport; a tunnel over mobile data finds no Wi-Fi there and still answers false.
+ *
+ * `NetworkCapabilities.getUnderlyingNetworks()` is API 31+ and `getLinkProperties` does not expose
+ * the underlying network at all, so the connected-network list is the API-26-safe route. It can be
+ * optimistic only in the narrow case of a Wi-Fi network that is connected but not carrying the
+ * tunnel, which is why a VPN never counts as "not Wi-Fi" on its own.
+ */
+internal fun isWifiOrEthernet(
+    active: Set<ConnectionTransport>,
+    connected: List<Set<ConnectionTransport>>
+): Boolean {
+    fun Set<ConnectionTransport>.isLocal() =
+        ConnectionTransport.Wifi in this || ConnectionTransport.Ethernet in this
+    if (active.isLocal()) return true
+    if (ConnectionTransport.Vpn !in active) return false
+    return connected.any { it.isLocal() && ConnectionTransport.Vpn !in it }
+}
+
 /**
  * Process-scoped resolution and recovery environment for the playback runtime.
  *
@@ -181,11 +209,28 @@ internal class WavePlaybackResolver(
             "${remoteSessionScope.value}|${_market.value}|${_offlineOnlyMode.value}"
 
     private fun isOnWifi(): Boolean = runCatching {
-        val manager = app.getSystemService(ConnectivityManager::class.java)
-        val capabilities = manager?.getNetworkCapabilities(manager.activeNetwork) ?: return false
-        capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
-            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+        val manager = app.getSystemService(ConnectivityManager::class.java) ?: return false
+        val active = manager.activeNetwork
+        val activeTransports = transportsOf(active?.let(manager::getNetworkCapabilities))
+        // Only a VPN hides the connection that actually carries it, so only then is the list of
+        // connected networks worth reading.
+        val connected = if (ConnectionTransport.Vpn in activeTransports) {
+            manager.allNetworks.map { transportsOf(manager.getNetworkCapabilities(it)) }
+        } else {
+            emptyList()
+        }
+        isWifiOrEthernet(activeTransports, connected)
     }.getOrDefault(false)
+
+    private fun transportsOf(capabilities: NetworkCapabilities?): Set<ConnectionTransport> {
+        if (capabilities == null) return emptySet()
+        return buildSet {
+            if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) add(ConnectionTransport.Wifi)
+            if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) add(ConnectionTransport.Ethernet)
+            if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) add(ConnectionTransport.Cellular)
+            if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) add(ConnectionTransport.Vpn)
+        }
+    }
 
     private fun audioResolveContext(
         allowPaidSources: Boolean = false,
