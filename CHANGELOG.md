@@ -5,6 +5,9 @@ This project adheres to [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+### Lyrics
+- **Translation no longer needs a Gemini key.** The translate control appears for any song with lyrics and works out of the box: a public endpoint with no key, no account and nothing to configure translates the song into your app language. A Gemini key, when present, is still used as an optional upgrade. Answers are cached on disk (bounded, and cleared by Android like any other cache), a song that is already in your language shows no translation at all, romanized lyrics are retried in their own script rather than coming back untouched, and any failure simply leaves the original lyrics in place.
+
 ### Playback and audio sources
 - **A Qobuz rate limit no longer strands playback on Opus.** A `429` — or the addon's own quiet window — was being counted as a provider failure, so a few skipped tracks escalated the cooldown to five minutes even after the addon had recovered. It is now treated as flow control: the source rests for exactly the window it asked for, returns as soon as it accepts requests again, and its absence is no longer cached as a verdict about the track.
 - **High quality no longer asks the addon for FLAC.** Only an explicit **Lossless** preference requests lossless from the Qobuz addon; **High** now gets a stable compressed stream instead of a lossless request that could fall back mid-queue.

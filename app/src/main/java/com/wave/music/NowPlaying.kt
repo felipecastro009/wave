@@ -365,7 +365,7 @@ internal fun MiniPlayer(
                             playback.playing, colors, CircleShape, 22.dp,
                             Modifier.size(FloatingTokens.orbitalFace).testTag("orbital-face")
                                 .onGloballyPositioned { primaryBounds(it.boundsInRoot()) }
-                                .graphicsLayer { alpha = if (sharedPrimary) 0f else 1f }
+                                .graphicsLayer { alpha = if (sharedPrimary) 0f else 1f },
                         )
                     }
                 }
@@ -2141,7 +2141,7 @@ private fun QueueNowPlaying(model: MusicModel, playback: Playback, colors: Tones
                 colors = colors,
                 shape = CircleShape,
                 iconSize = SpacingTokens.x20,
-                modifier = Modifier.size(42.dp)
+                modifier = Modifier.size(42.dp),
             )
         }
     }
@@ -2613,12 +2613,20 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
         kotlinx.coroutines.delay(420)
         if (seekFlashIndex == flash) seekFlashIndex = null
     }
-    val geminiConfigured by model.geminiConfigured.collectAsStateWithLifecycle()
     val aiScope = rememberCoroutineScope()
+    // Translation is not gated on a Gemini key: the keyless provider is the default and needs no
+    // configuration. A key, when present, only replaces the provider with a better one.
+    val appContext = LocalContext.current.applicationContext
+    val keylessTranslator = remember(appContext) {
+        KeylessLyricsTranslator(cacheDir = appContext.cacheDir)
+    }
     var showTranslation by remember(playback.track.id) { mutableStateOf(false) }
     var translatedLines by remember(playback.track.id) { mutableStateOf<List<String>?>(null) }
     var translating by remember(playback.track.id) { mutableStateOf(false) }
     var translateError by remember(playback.track.id) { mutableStateOf<String?>(null) }
+    // Cleared when the provider answers that the song is already in the interface language:
+    // there is then nothing to translate, so the chip has nothing to offer for this track.
+    var translationApplies by remember(playback.track.id) { mutableStateOf(true) }
     val list = rememberLazyListState()
     LaunchedEffect(list) {
         list.interactionSource.interactions.collect { if (it is DragInteraction.Start) sync = false }
@@ -2677,7 +2685,7 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
                 onClick = back
             )
         }
-        if (geminiConfigured && !lyricsLoading) {
+        if (translationApplies && !lyricsLoading) {
             val rawLines = when (val l = lyrics) {
                 is Lyrics.Synced -> l.lines.map { it.text }
                 is Lyrics.Plain -> l.lines
@@ -2697,15 +2705,35 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
                             } else if (translatedLines != null) {
                                 showTranslation = true
                             } else if (!translating) {
-                                val apiKey = model.geminiApiKey() ?: return@FilterChip
                                 translating = true
                                 translateError = null
                                 aiScope.launch {
                                     try {
-                                        val result = GeminiClient.translateLines(apiKey, rawLines, langTag)
-                                        translatedLines = result
-                                        showTranslation = result != null
-                                        if (result == null) translateError = GeminiClient.lastError ?: "Error"
+                                        // A configured key stays an upgrade, never a prerequisite.
+                                        val apiKey = model.geminiApiKey()
+                                        if (apiKey != null) {
+                                            val result = GeminiClient.translateLines(apiKey, rawLines, langTag)
+                                            translatedLines = result
+                                            showTranslation = result != null
+                                            if (result == null) translateError = GeminiClient.lastError ?: "Error"
+                                        } else {
+                                            when (val result =
+                                                keylessTranslator.translate(track.id, rawLines, langTag)) {
+                                                is KeylessTranslation.Translated -> {
+                                                    translatedLines = result.lines
+                                                    showTranslation = true
+                                                }
+                                                is KeylessTranslation.SameLanguage -> {
+                                                    // Already in the interface language: show nothing.
+                                                    translatedLines = null
+                                                    showTranslation = false
+                                                    translationApplies = false
+                                                }
+                                                KeylessTranslation.Unavailable -> {
+                                                    translateError = "unavailable"
+                                                }
+                                            }
+                                        }
                                     } finally {
                                         translating = false
                                     }

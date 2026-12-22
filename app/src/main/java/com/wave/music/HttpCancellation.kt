@@ -31,6 +31,45 @@ internal class SyncRequestLease(
 }
 
 /**
+ * Runs [request] through OkHttp's async path and hands the open response to [consume], which must
+ * read what it needs before returning.
+ *
+ * Why not `execute()` inside `withContext(Dispatchers.IO)`: coroutine cancellation is cooperative,
+ * and a blocking socket call ignores it. Wrapping a blocking call in `withTimeoutOrNull` therefore
+ * turns the timeout into a *floor* — the caller waits for the socket, not for the budget. Cancelling
+ * this coroutine cancels the OkHttp [Call], which aborts a body read in progress too.
+ */
+internal suspend fun <T> OkHttpClient.executeCancellable(
+    request: Request,
+    consume: (Response) -> T
+): T = suspendCancellableCoroutine { continuation ->
+    val call = newCall(request)
+    continuation.invokeOnCancellation { call.cancel() }
+    val callback = object : Callback {
+        override fun onFailure(call: Call, e: IOException) {
+            if (continuation.isActive) continuation.resumeWithException(e)
+        }
+
+        override fun onResponse(call: Call, response: Response) {
+            response.use { resp ->
+                if (!continuation.isActive) return
+                try {
+                    val value = consume(resp)
+                    if (continuation.isActive) continuation.resume(value, null)
+                } catch (e: Exception) {
+                    if (continuation.isActive) continuation.resumeWithException(e)
+                }
+            }
+        }
+    }
+    try {
+        call.enqueue(callback)
+    } catch (e: Exception) {
+        if (continuation.isActive) continuation.resumeWithException(e)
+    }
+}
+
+/**
  * Executes a request with a real cancellation link: cancelling the coroutine cancels the
  * OkHttp Call, which also aborts a body read in progress. The response is always closed, including
  * when it arrives after cancellation.
