@@ -80,8 +80,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.net.URI
@@ -735,6 +737,104 @@ internal fun Modifier.horizontalEdgeFade(
         }
     }
 
+/** Where a cover request currently stands: which URL variant and which retry round. */
+internal data class ArtworkAttempt(val candidate: Int, val round: Int)
+
+/** Extra full passes over the candidate URLs before the cover rests until the next resume. */
+internal const val ArtworkRetryRounds = 3
+
+/** Backoff before a new retry round: 1s, 2s, 4s, then capped at 8s. */
+internal fun artworkRetryDelayMs(round: Int): Long =
+    (1_000L shl round.coerceIn(0, 3)).coerceAtMost(8_000L)
+
+/**
+ * Next URL/round to try after a failure, or null when the retries are spent. A round walks every
+ * candidate once (optimised size, then the original URL) before the next round starts over.
+ */
+internal fun nextArtworkAttempt(
+    candidates: Int,
+    current: ArtworkAttempt,
+    rounds: Int = ArtworkRetryRounds
+): ArtworkAttempt? = when {
+    candidates <= 0 -> null
+    current.candidate < candidates - 1 -> current.copy(candidate = current.candidate + 1)
+    current.round < rounds -> ArtworkAttempt(candidate = 0, round = current.round + 1)
+    else -> null
+}
+
+/** A cover request plus the callbacks that advance its retries. */
+private class ArtworkLoader(
+    val request: ImageRequest,
+    val onSuccess: () -> Unit,
+    val onError: () -> Unit
+)
+
+/**
+ * Loads a cover with a retry policy instead of giving up on the first failure: the optimised URL is
+ * tried first, then the URL as the catalog provided it, then both again with backoff. A cover that
+ * ran out of retries is requested once more when the app returns to the foreground, so a flaky
+ * connection does not leave a permanent placeholder on screen.
+ */
+@Composable
+private fun rememberArtworkLoader(
+    url: String,
+    sizePx: Int,
+    fadeMs: Int,
+    onLoaded: (() -> Unit)?
+): ArtworkLoader {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val candidates = remember(url, sizePx) { listOf(preferredArtworkUrl(url, sizePx), url).distinct() }
+    var attempt by remember(url) { mutableStateOf(ArtworkAttempt(candidate = 0, round = 0)) }
+    var exhausted by remember(url) { mutableStateOf(false) }
+    var generation by remember(url) { mutableIntStateOf(0) }
+    val activeUrl = candidates[attempt.candidate.coerceIn(0, candidates.lastIndex)]
+
+    DisposableEffect(lifecycleOwner, url) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME && exhausted) {
+                exhausted = false
+                attempt = ArtworkAttempt(candidate = 0, round = 0)
+                generation++
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val request = remember(context, activeUrl, sizePx, fadeMs, generation) {
+        ImageRequest.Builder(context)
+            .data(activeUrl)
+            .size(sizePx)
+            .allowHardware(true)
+            .crossfade(fadeMs)
+            // A retry must reach the network again instead of reusing the identical request.
+            .apply { if (generation > 0) memoryCacheKey("$activeUrl#$generation") }
+            .build()
+    }
+
+    return ArtworkLoader(
+        request = request,
+        onSuccess = { onLoaded?.invoke() },
+        onError = {
+            val next = nextArtworkAttempt(candidates.size, attempt)
+            when {
+                next == null -> exhausted = true
+                next.round != attempt.round -> scope.launch {
+                    delay(artworkRetryDelayMs(attempt.round))
+                    attempt = next
+                    generation++
+                }
+                else -> {
+                    attempt = next
+                    generation++
+                }
+            }
+        }
+    )
+}
+
 @Composable
 internal fun CatalogArtwork(
     drawable: Int,
@@ -749,21 +849,10 @@ internal fun CatalogArtwork(
     val bitmap = artworkCache[drawable]
     val fallback = placeholder ?: FloatingTokens.missingArtwork
     if (url != null) {
-        val context = LocalContext.current
         val fadeMs = if (MotionSystem.reducedMotion()) 0 else MotionSystem.state
         if (decodePx != null) {
             val capped = decodePx.coerceIn(120, 1080)
-            val preferred = remember(url, capped) { preferredArtworkUrl(url, capped) }
-            var useFallback by remember(url, preferred) { mutableStateOf(false) }
-            val activeUrl = if (useFallback) url else preferred
-            val request = remember(context, activeUrl, capped, fadeMs) {
-                ImageRequest.Builder(context)
-                    .data(activeUrl)
-                    .size(capped)
-                    .allowHardware(true)
-                    .crossfade(fadeMs)
-                    .build()
-            }
+            val loader = rememberArtworkLoader(url, capped, fadeMs, onLoaded)
             Box(modifier) {
                 Box(
                     Modifier.matchParentSize().background(fallback.container),
@@ -777,30 +866,20 @@ internal fun CatalogArtwork(
                     )
                 }
                 AsyncImage(
-                    model = request,
+                    model = loader.request,
                     contentDescription = null,
                     modifier = Modifier.matchParentSize(),
                     contentScale = ContentScale.Crop,
                     alignment = contentAlignment,
-                    onSuccess = { onLoaded?.invoke() },
-                    onError = { if (!useFallback && preferred != url) useFallback = true }
+                    onSuccess = { loader.onSuccess() },
+                    onError = { loader.onError() }
                 )
             }
         } else {
             BoxWithConstraints(modifier) {
                 val pixels = with(LocalDensity.current) { maxWidth.toPx() }
                 val requestedSize = artworkRequestSize(pixels)
-                val preferred = remember(url, requestedSize) { preferredArtworkUrl(url, requestedSize) }
-                var useFallback by remember(url, preferred) { mutableStateOf(false) }
-                val activeUrl = if (useFallback) url else preferred
-                val request = remember(context, activeUrl, requestedSize, fadeMs) {
-                    ImageRequest.Builder(context)
-                        .data(activeUrl)
-                        .size(requestedSize)
-                        .allowHardware(true)
-                        .crossfade(fadeMs)
-                        .build()
-                }
+                val loader = rememberArtworkLoader(url, requestedSize, fadeMs, onLoaded)
                 val iconSize = (maxWidth * .28f).coerceIn(18.dp, 40.dp)
                 Box(
                     Modifier.matchParentSize().background(fallback.container),
@@ -814,13 +893,13 @@ internal fun CatalogArtwork(
                     )
                 }
                 AsyncImage(
-                    model = request,
+                    model = loader.request,
                     contentDescription = null,
                     modifier = Modifier.matchParentSize(),
                     contentScale = ContentScale.Crop,
                     alignment = contentAlignment,
-                    onSuccess = { onLoaded?.invoke() },
-                    onError = { if (!useFallback && preferred != url) useFallback = true }
+                    onSuccess = { loader.onSuccess() },
+                    onError = { loader.onError() }
                 )
             }
         }

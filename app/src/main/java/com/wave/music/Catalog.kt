@@ -7,6 +7,16 @@ import java.util.Locale
 // Neutral artwork key: the domain names the art, the UI layer resolves it to a drawable (artDrawable).
 enum class ArtKey { Jade, Mustard, Amber, Neon, Night, Focus }
 
+private val YOUTUBE_VIDEO_ID = Regex("[A-Za-z0-9_-]{11}")
+
+/**
+ * Deterministic cover for a YouTube video: every video id has at least `hqdefault`, so a shelf that
+ * arrived without a thumbnail still gets real artwork instead of the generated placeholder.
+ */
+internal fun youtubeVideoThumbnail(videoId: String?): String? =
+    videoId?.trim()?.takeIf { YOUTUBE_VIDEO_ID.matches(it) }
+        ?.let { "https://i.ytimg.com/vi/$it/hqdefault.jpg" }
+
 // [artworkUrl] is the official cover (YouTube Music pilot, DEC-RAES-019); null keeps the generated art.
 data class Record(val id: String, val name: String, val artist: String, val genre: String, val art: ArtKey, val artworkUrl: String? = null)
 data class Track(

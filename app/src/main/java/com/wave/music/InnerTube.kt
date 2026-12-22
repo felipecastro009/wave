@@ -218,7 +218,9 @@ internal object InnerTubeParser {
         val durationText = r.arr("fixedColumns")?.firstOrNull()
             ?.obj("musicResponsiveListItemFixedColumnRenderer", "text").text()
             ?: restRuns.map { it.str("text") ?: "" }.lastOrNull { durationRegex.matches(it.trim()) }
-        val thumb = r.obj("thumbnail").bestInnerTubeThumbnail() ?: fallbackRecord?.artworkUrl
+        val thumb = r.obj("thumbnail").bestInnerTubeThumbnail()
+            ?: fallbackRecord?.artworkUrl
+            ?: youtubeVideoThumbnail(videoId)
         return YtmSong(
             videoId = videoId,
             title = title,
@@ -264,7 +266,9 @@ internal object InnerTubeParser {
             ?: r.findFirst("watchEndpoint")
         val videoId = watch.str("videoId")?.takeIf(String::isNotBlank) ?: return null
         val subtitle = r.obj("subtitle").text().orEmpty().trim()
-        val thumb = r.obj("thumbnail").bestInnerTubeThumbnail() ?: fallbackRecord?.artworkUrl
+        val thumb = r.obj("thumbnail").bestInnerTubeThumbnail()
+            ?: fallbackRecord?.artworkUrl
+            ?: youtubeVideoThumbnail(videoId)
         val durationPart = subtitle.split(" • ").map(String::trim).lastOrNull { durationRegex.matches(it) }
         val creator = fallbackRecord?.artist?.takeIf(String::isNotBlank)
             ?: fallbackRecord?.name?.takeIf(String::isNotBlank)
