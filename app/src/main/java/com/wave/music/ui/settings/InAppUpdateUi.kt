@@ -54,6 +54,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -72,6 +73,8 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -274,8 +277,20 @@ private fun SheetHeader(
             )
             Text(
                 subtitle,
+                // "Wave v1.0.0-beta.13 · 9,6 MB" is Latin text with a number; read as a
+                // right-to-left paragraph the size unit jumps to the far side of the number. Each
+                // paragraph follows its own first strong character instead.
+                //
+                // That makes the paragraph left-to-right, so `Start` would mean the left edge and
+                // a wrapped line would sit apart from the title. The subtitle is always the same
+                // Latin shape — a version tag and a size — and the title beside it is what sets the
+                // edge, so it is pinned to the end of its own paragraph, which is the right edge.
+                textAlign = TextAlign.End,
                 color = NeutralMuted,
-                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum")
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontFeatureSettings = "tnum",
+                    textDirection = TextDirection.Content
+                )
             )
         }
     }
@@ -402,18 +417,45 @@ private fun AvailableContent(
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold
             )
-            Text(
-                releaseNotesText(notes),
-                // Bounded and scrollable instead of cut at six lines: the notes are the reason the
-                // sheet exists, and an ellipsis in the middle of a sentence hides the one thing the
-                // user opened it to read. The box gives up height when the text is already large,
-                // so the buttons keep their place on the screen.
-                modifier = Modifier
+            val scroll = rememberScrollState()
+            Box(
+                Modifier
+                    .fillMaxWidth()
                     .heightIn(max = if (stacked) 120.dp else 176.dp)
-                    .verticalScroll(rememberScrollState()),
-                color = Neutral.ink,
-                style = MaterialTheme.typography.bodySmall
-            )
+            ) {
+                Text(
+                    releaseNotesText(notes),
+                    // Bounded and scrollable instead of cut at six lines: the notes are the reason
+                    // the sheet exists, and an ellipsis in the middle of a sentence hides the one
+                    // thing the user opened it to read. The box gives up height when the text is
+                    // already large, so the buttons keep their place on the screen.
+                    //
+                    // `Content` reads each paragraph in its own direction: the notes come from the
+                    // release page, often in English, and with the layout's right-to-left base they
+                    // were laid out backwards — a full stop at the start of the line, the bullet at
+                    // the end of it. Localized labels around the block keep the layout direction.
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .verticalScroll(scroll),
+                    color = Neutral.ink,
+                    style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Content)
+                )
+                // A soft edge where the text keeps going, so a scroll area does not look like a
+                // sentence cut in half.
+                if (scroll.canScrollForward) {
+                    Box(
+                        Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .height(if (stacked) 28.dp else 24.dp)
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(Neutral.surfaceMid.copy(alpha = 0f), Neutral.surfaceMid)
+                                )
+                            )
+                    )
+                }
+            }
         }
     }
     SemanticBanner(

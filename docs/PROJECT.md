@@ -8,6 +8,18 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ## Estado atual
 
+### Sheet de atualização em RTL (2026-12-23, `main`, medido com agente Sonnet)
+
+- **Estado:** correção local sobre o commit do sheet cabendo na tela (`2b03336`), sem push e sem nova versão. A medição de RTL foi feita por um agente Sonnet em sete configurações no emulador, com o locale `ar-SA` aplicado por app (`cmd locale set-app-locales`), confirmado pelo locale do processo e pelos números em arábico-índicos.
+- **Resultado da matriz:** as sete combinações ficaram verdes (320, 360, 411 e 480 dp em 1×; 360, 411 e 480 em 2×), com as três ações do sheet inteiras na tela e o espelhamento correto de header, banner e botão. A correção de altura vale igual em árabe.
+- **Defeito 1 — notas de trás para frente:** o bloco de novidades herdava a direção base do layout (RTL), então o ponto final abria a linha e o marcador ficava no fim (`.drawing`, `· Every mark…`). O texto vem da página da release, quase sempre em inglês. Corrigido com `textDirection = TextDirection.Content` no `TextStyle`: cada parágrafo segue o próprio primeiro caractere forte, e os rótulos traduzidos em volta continuam na direção do layout.
+- **Defeito 2 — unidade deslocada:** o subtítulo `Wave v1.0.0-beta.13 · 9,6 MB`, lido como parágrafo RTL, jogava a unidade para o lado oposto do número. Corrigido com `textDirection = TextDirection.Content`, que faz cada parágrafo seguir o próprio primeiro caractere forte. O espaço que não quebra antes de `MB` em `formatMegabytes` entrou como **prevenção**: a comparação pixel a pixel entre as duas rodadas mostrou que, na largura medida, o par já não se separava — o agente havia lido errado o recorte anterior e corrigiu o próprio relatório. Não há evidência de que o espaço tenha atuado.
+- **Defeito 3 — corte a seco:** o bloco rolável das notas atravessava glifos na borda. Agora há degradê no rodapé quando ainda há conteúdo, e nas capturas em 1× — onde as notas cabem — o degradê não aparece, o que mostra que o `canScrollForward` não dá falso positivo.
+- **Defeito 4 — alinhamento aos saltos:** com a direção do parágrafo trocada, o subtítulo de uma linha encostava na direita e o de duas pulava para a esquerda. A primeira tentativa, `TextAlign.Start`, foi **no-op**: em Compose o padrão já é `Start`, e com o parágrafo em LTR `Start` significa a borda esquerda — a medição mostrou as duas linhas em `x 21..308` e `x 22..87`, coladas à esquerda. Corrigido com `TextAlign.End`, que o parágrafo latino resolve como a borda direita. O subtítulo é sempre a mesma forma latina (versão e tamanho) e o título ao lado é quem define a borda.
+- **O que a medição ensinou:** os três primeiros defeitos passavam com o teste verde, porque a asserção cobre "a ação está na tela", não "o texto lê na ordem certa". E a primeira correção de alinhamento foi aceita sem medir, por parecer óbvia — o agente a reprovou com os intervalos em x. Para o próximo item de RTL: passe/falha não substitui olhar a imagem, e "parece óbvio" não substitui medir.
+- **Gates:** `assembleDebug` verde, **965 testes em 177 classes, 0 falhas**, `lintDebug` com **0 erros, 375 avisos e 3 hints**, sem delta. Matriz LTR re-rodada depois da correção: 7/7 verdes.
+- **Arquivos principais:** `ui/settings/InAppUpdateUi.kt`, `UpdateController.kt`; testes `UpdateSheetLayoutTest` (instrumentado).
+
 ### Sheet de atualização cabendo na tela (2026-12-23, `main`, depois da beta.13)
 
 - **Estado:** correção local sobre a beta.13 publicada, sem push e sem nova versão. Encontrada por Felipe na primeira abertura do app atualizado: "não aparece tudo".

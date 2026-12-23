@@ -104,7 +104,9 @@ internal object UpdateController {
     internal fun formatMegabytes(bytes: Long): String {
         if (bytes <= 0L) return "0 MB"
         val mb = bytes / (1024.0 * 1024.0)
-        return String.format(java.util.Locale.getDefault(), "%.1f MB", mb)
+        // A no-break space holds the number to its unit: wrapped onto its own line, a bare
+        // "MB" reads as a stray label, and in Arabic the unit is what tells the size apart.
+        return String.format(java.util.Locale.getDefault(), "%.1f\u00A0MB", mb)
     }
 
     /**
