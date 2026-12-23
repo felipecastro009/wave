@@ -5,6 +5,11 @@ This project adheres to [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+## [v1.0.0-beta.16] - 2026-12-23
+
+### Library
+- **Playlist folder cards match Downloads and Local files.** Folder cards now use the same vertical card layout (`22 dp` radius, `116 dp` minimum height, generous padding) as the **Downloads** and **Local files** shortcuts, keeping the editorial **FOLDERS** header, smart mosaic (`1 / 2 / 3 / 4+`, never showing empty gray slots), and the quick-play button in the top corner.
+
 ## [v1.0.0-beta.15] - 2026-12-23
 
 ### Player

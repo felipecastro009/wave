@@ -8,6 +8,12 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ## Estado atual
 
+### Preparação da v1.0.0-beta.16 (2026-12-23, `main`)
+
+- **Estado:** versão preparada e autorizada por Felipe ("Faça isso"). `versionCode = 33`, `versionName = "1.0.0-beta.16"`, tag anotada `v1.0.0-beta.16`, seção `## [v1.0.0-beta.16]` no `CHANGELOG.md`.
+- **Conteúdo:** ajuste visual dos cards de **Pastas** (`6614157`) para o mesmo tamanho, canto e ritmo vertical de **Downloads** e **Arquivos locais**, mantendo o cabeçalho editorial **Opção A**, o mosaico inteligente (`1 / 2 / 3 / 4+`) e o botão de play rápido.
+- **Gates:** `assembleDebug` verde, **979 testes em 180 suites, 0 falhas, 0 ignorados**, `lintDebug` verde (**0 erros**) já validados em `6614157` (e reexecutados pelo CI da release).
+
 ### Cards de Pastas no mesmo tamanho de Downloads / Arquivos locais (2026-12-23, `main`)
 
 - **Estado:** ajuste local sobre a `v1.0.0-beta.15` publicada, sem push e sem nova versão.
