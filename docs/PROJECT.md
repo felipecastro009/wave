@@ -8,6 +8,15 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ## Estado atual
 
+### Canal de atualização derivado do build, sem toggle beta (2026-12-23, branch `feat/sheet-cold-open`)
+
+- **Estado:** implementação local sobre o commit das traduções, sem push, tag, release ou mudança de versão. Sem validação de aparelho; a publicação continua bloqueada. Decisão de produto tomada por Felipe: remover o toggle.
+- **Por que o toggle não servia:** o padrão dele já era derivado do build (`BuildConfig.VERSION_NAME` com sufixo `-` significava pré-release), então o switch era uma cópia guardada de algo que o app já sabia e que podia divergir dele. Pior: com ele desligado, `UpdateChecker` filtra toda release com sufixo de pré-release — e todas as tags publicadas são `v1.0.0-beta.N`, então desligar não "mantinha no estável", fazia o app responder "Você já está na versão mais recente" para sempre, sem dizer o motivo.
+- **Agora:** `UpdateController.followsPrereleases(versionName)` decide o canal a partir do próprio build — build beta segue pré-releases e migra sozinho para a estável quando ela sair (`1.0.0` > `1.0.0-beta.12` na precedência do SemVer); build estável segue estáveis. Saíram `includeBeta` de `UpdatePrefs`, a chave `include_beta`, `setIncludeBeta()` e os dois recursos `updater_include_beta_*` dos 32 arquivos de texto.
+- **Compatibilidade:** a chave `include_beta` pode continuar gravada em instalações antigas; é ignorada e não é lida nem apagada, porque apagar dado do usuário não é necessário para a mudança valer. Quem a havia desligado passa a seguir o canal do próprio build, que é o comportamento pretendido.
+- **Testes:** `UpdateControllerTest` ganhou `theChannelComesFromTheInstalledBuild` (beta e rc seguem pré-releases; `1.0.0+27`, com sufixo de build, e `1.0.0` não seguem) e `updatesAreOfferedWithoutAStoredChannelFlag`, que falha se algum campo de canal voltar a `UpdatePrefs`.
+- **Arquivos principais:** `UpdateController.kt`, `ui/settings/InAppUpdateUi.kt`, os 32 `res/values*/strings.xml`; teste `UpdateControllerTest`.
+
 ### Add-on Qobuz traduzido nos 31 idiomas (2026-12-23, branch `feat/sheet-cold-open`)
 
 - **Estado:** implementação local sobre o commit da divulgação sem repetição, sem push, tag, release ou mudança de versão. Sem validação de aparelho; a publicação continua bloqueada.

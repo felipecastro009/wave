@@ -28,7 +28,6 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Update
@@ -93,14 +92,6 @@ internal fun InAppUpdateSettingsRows() {
         checked = prefs.autoCheckEnabled,
         icon = Icons.Default.Update,
         onCheckedChange = { UpdateController.setAutoCheckEnabled(context, it) }
-    )
-    SettingsDivider()
-    SettingsToggleRow(
-        title = stringResource(R.string.updater_include_beta_title),
-        subtitle = stringResource(R.string.updater_include_beta_desc),
-        checked = prefs.includeBeta,
-        icon = Icons.Default.Science,
-        onCheckedChange = { UpdateController.setIncludeBeta(context, it) }
     )
     SettingsDivider()
     SettingsToggleRow(

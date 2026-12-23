@@ -50,4 +50,29 @@ class UpdateControllerTest {
             UpdateController.mapError(UpdateDownloadError.HTTP_ERROR, null)
         )
     }
+
+    @Test
+    fun theChannelComesFromTheInstalledBuild() {
+        // A prerelease build follows prereleases; a stable one follows stables. This is the whole
+        // of the channel decision now that the "include beta versions" switch is gone: every
+        // published tag has been a prerelease, so a beta install that switched it off could never
+        // be offered anything, and the app said "you are on the latest version" every time.
+        assertTrue(UpdateController.followsPrereleases("1.0.0-beta.12"))
+        assertTrue(UpdateController.followsPrereleases("1.0.0-rc.1"))
+        // The build number suffix the CI appends is not a prerelease marker.
+        assertFalse(UpdateController.followsPrereleases("1.0.0+27"))
+        assertFalse(UpdateController.followsPrereleases("1.0.0"))
+    }
+
+    @Test
+    fun updatesAreOfferedWithoutAStoredChannelFlag() {
+        // UpdatePrefs has no channel field left: nothing in the updater preferences can turn the
+        // prerelease filter off for a build that follows prereleases.
+        val fields = UpdatePrefs::class.java.declaredFields.map { it.name }.filterNot { it.startsWith("$") }
+        assertFalse(fields.contains("includeBeta"))
+        assertEquals(
+            listOf("autoCheckEnabled", "wifiOnly", "lastCheckedAtMillis", "dismissedTag"),
+            fields
+        )
+    }
 }

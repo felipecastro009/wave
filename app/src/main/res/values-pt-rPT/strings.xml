@@ -840,8 +840,6 @@
     <string name="updater_last_checked">Última verificação: %1$s</string>
     <string name="updater_auto_check_title">Verificar automaticamente</string>
     <string name="updater_auto_check_desc">Checagem silenciosa 1×/dia, sem modal</string>
-    <string name="updater_include_beta_title">Incluir versões beta</string>
-    <string name="updater_include_beta_desc">Pré-releases podem ter instabilidades</string>
     <string name="updater_wifi_only_title">Transferir apenas por Wi-Fi</string>
     <string name="updater_wifi_only_desc">Evita consumo de dados móveis</string>
     <string name="updater_sheet_available_title">Nova versão disponível</string>

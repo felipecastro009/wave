@@ -839,8 +839,6 @@
     <string name="updater_last_checked">Última comprobación: %1$s</string>
     <string name="updater_auto_check_title">Comprobar automáticamente</string>
     <string name="updater_auto_check_desc">Comprobación silenciosa diaria, sin ventana emergente</string>
-    <string name="updater_include_beta_title">Incluir versiones beta</string>
-    <string name="updater_include_beta_desc">Las versiones preliminares pueden ser inestables</string>
     <string name="updater_wifi_only_title">Descargar solo con Wi-Fi</string>
     <string name="updater_wifi_only_desc">Evita el consumo de datos móviles</string>
     <string name="updater_sheet_available_title">Nueva versión disponible</string>

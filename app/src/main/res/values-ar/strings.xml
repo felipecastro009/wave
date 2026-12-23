@@ -879,8 +879,6 @@
     <string name="updater_last_checked">آخر تحقق: %1$s</string>
     <string name="updater_auto_check_title">التحقق تلقائياً</string>
     <string name="updater_auto_check_desc">فحص صامت يومياً بدون نوافذ منبثقة</string>
-    <string name="updater_include_beta_title">تضمين الإصدارات التجريبية</string>
-    <string name="updater_include_beta_desc">قد تكون الإصدارات التجريبية أقل استقراراً</string>
     <string name="updater_wifi_only_title">التنزيل عبر Wi-Fi فقط</string>
     <string name="updater_wifi_only_desc">تجنب استهلاك بيانات الجوال</string>
     <string name="updater_sheet_available_title">تحديث جديد متاح</string>

@@ -844,8 +844,6 @@
     <string name="updater_last_checked">Last checked: %1$s</string>
     <string name="updater_auto_check_title">Check automatically</string>
     <string name="updater_auto_check_desc">Silent daily check, no startup popup</string>
-    <string name="updater_include_beta_title">Include beta versions</string>
-    <string name="updater_include_beta_desc">Pre-releases may be less stable</string>
     <string name="updater_wifi_only_title">Wi-Fi only downloads</string>
     <string name="updater_wifi_only_desc">Avoid mobile data usage</string>
     <string name="updater_sheet_available_title">New version available</string>
