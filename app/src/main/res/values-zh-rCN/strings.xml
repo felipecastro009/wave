@@ -899,4 +899,9 @@
         <item quantity="one">%1$d 个歌单</item>
         <item quantity="other">%1$d 个歌单</item>
     </plurals>
+    <string name="playlist_folder_short_new">新建</string>
+    <plurals name="playlist_folder_section_count">
+        <item quantity="one">%1$d 个文件夹</item>
+        <item quantity="other">%1$d 个文件夹</item>
+    </plurals>
 </resources>

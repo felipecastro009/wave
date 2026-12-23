@@ -906,4 +906,9 @@
         <item quantity="one">%1$d λίστα</item>
         <item quantity="other">%1$d λίστες</item>
     </plurals>
+    <string name="playlist_folder_short_new">Νέος</string>
+    <plurals name="playlist_folder_section_count">
+        <item quantity="one">%1$d φάκελος</item>
+        <item quantity="other">%1$d φάκελοι</item>
+    </plurals>
 </resources>

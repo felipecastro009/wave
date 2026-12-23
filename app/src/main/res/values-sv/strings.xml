@@ -906,4 +906,9 @@
         <item quantity="one">%1$d spellista</item>
         <item quantity="other">%1$d spellistor</item>
     </plurals>
+    <string name="playlist_folder_short_new">Ny</string>
+    <plurals name="playlist_folder_section_count">
+        <item quantity="one">%1$d mapp</item>
+        <item quantity="other">%1$d mappar</item>
+    </plurals>
 </resources>

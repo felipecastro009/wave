@@ -906,4 +906,9 @@
         <item quantity="one">%1$dটি প্লেলিস্ট</item>
         <item quantity="other">%1$dটি প্লেলিস্ট</item>
     </plurals>
+    <string name="playlist_folder_short_new">নতুন</string>
+    <plurals name="playlist_folder_section_count">
+        <item quantity="one">%1$dটি ফোল্ডার</item>
+        <item quantity="other">%1$dটি ফোল্ডার</item>
+    </plurals>
 </resources>

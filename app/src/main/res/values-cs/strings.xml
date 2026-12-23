@@ -930,4 +930,11 @@
         <item quantity="many">%1$d playlistu</item>
         <item quantity="other">%1$d playlistů</item>
     </plurals>
+    <string name="playlist_folder_short_new">Nová</string>
+    <plurals name="playlist_folder_section_count">
+        <item quantity="one">%1$d složka</item>
+        <item quantity="few">%1$d složky</item>
+        <item quantity="many">%1$d složky</item>
+        <item quantity="other">%1$d složek</item>
+    </plurals>
 </resources>

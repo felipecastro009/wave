@@ -906,4 +906,9 @@
         <item quantity="one">%1$d پلی‌لیست</item>
         <item quantity="other">%1$d پلی‌لیست</item>
     </plurals>
+    <string name="playlist_folder_short_new">جدید</string>
+    <plurals name="playlist_folder_section_count">
+        <item quantity="one">%1$d پوشه</item>
+        <item quantity="other">%1$d پوشه</item>
+    </plurals>
 </resources>

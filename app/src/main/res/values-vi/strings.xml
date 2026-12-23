@@ -899,4 +899,9 @@
         <item quantity="one">%1$d danh sách phát</item>
         <item quantity="other">%1$d danh sách phát</item>
     </plurals>
+    <string name="playlist_folder_short_new">Mới</string>
+    <plurals name="playlist_folder_section_count">
+        <item quantity="one">%1$d thư mục</item>
+        <item quantity="other">%1$d thư mục</item>
+    </plurals>
 </resources>

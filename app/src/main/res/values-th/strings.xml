@@ -899,4 +899,9 @@
         <item quantity="one">%1$d เพลย์ลิสต์</item>
         <item quantity="other">%1$d เพลย์ลิสต์</item>
     </plurals>
+    <string name="playlist_folder_short_new">ใหม่</string>
+    <plurals name="playlist_folder_section_count">
+        <item quantity="one">%1$d โฟลเดอร์</item>
+        <item quantity="other">%1$d โฟลเดอร์</item>
+    </plurals>
 </resources>

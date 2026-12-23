@@ -906,4 +906,9 @@
         <item quantity="one">%1$d پلے لسٹ</item>
         <item quantity="other">%1$d پلے لسٹس</item>
     </plurals>
+    <string name="playlist_folder_short_new">نیا</string>
+    <plurals name="playlist_folder_section_count">
+        <item quantity="one">%1$d فولڈر</item>
+        <item quantity="other">%1$d فولڈرز</item>
+    </plurals>
 </resources>

@@ -899,4 +899,9 @@
         <item quantity="one">%1$d 件のプレイリスト</item>
         <item quantity="other">%1$d 件のプレイリスト</item>
     </plurals>
+    <string name="playlist_folder_short_new">新規</string>
+    <plurals name="playlist_folder_section_count">
+        <item quantity="one">%1$d 件のフォルダ</item>
+        <item quantity="other">%1$d 件のフォルダ</item>
+    </plurals>
 </resources>

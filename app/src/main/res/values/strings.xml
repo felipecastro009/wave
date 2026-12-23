@@ -917,4 +917,9 @@
         <item quantity="one">%1$d playlist</item>
         <item quantity="other">%1$d playlists</item>
     </plurals>
+    <string name="playlist_folder_short_new">New</string>
+    <plurals name="playlist_folder_section_count">
+        <item quantity="one">%1$d folder</item>
+        <item quantity="other">%1$d folders</item>
+    </plurals>
 </resources>

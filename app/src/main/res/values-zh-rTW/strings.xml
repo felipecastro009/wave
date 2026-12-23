@@ -899,4 +899,9 @@
         <item quantity="one">%1$d 個播放清單</item>
         <item quantity="other">%1$d 個播放清單</item>
     </plurals>
+    <string name="playlist_folder_short_new">新增</string>
+    <plurals name="playlist_folder_section_count">
+        <item quantity="one">%1$d 個資料夾</item>
+        <item quantity="other">%1$d 個資料夾</item>
+    </plurals>
 </resources>

@@ -919,4 +919,10 @@
         <item quantity="two">%1$d פלייליסטים</item>
         <item quantity="other">%1$d פלייליסטים</item>
     </plurals>
+    <string name="playlist_folder_short_new">חדשה</string>
+    <plurals name="playlist_folder_section_count">
+        <item quantity="one">תיקייה אחת</item>
+        <item quantity="two">שתי תיקיות</item>
+        <item quantity="other">%1$d תיקיות</item>
+    </plurals>
 </resources>

@@ -899,4 +899,9 @@
         <item quantity="one">%1$d senarai main</item>
         <item quantity="other">%1$d senarai main</item>
     </plurals>
+    <string name="playlist_folder_short_new">Baharu</string>
+    <plurals name="playlist_folder_section_count">
+        <item quantity="one">%1$d folder</item>
+        <item quantity="other">%1$d folder</item>
+    </plurals>
 </resources>

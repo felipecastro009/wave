@@ -899,4 +899,9 @@
         <item quantity="one">플레이리스트 %1$d개</item>
         <item quantity="other">플레이리스트 %1$d개</item>
     </plurals>
+    <string name="playlist_folder_short_new">새로</string>
+    <plurals name="playlist_folder_section_count">
+        <item quantity="one">폴더 %1$d개</item>
+        <item quantity="other">폴더 %1$d개</item>
+    </plurals>
 </resources>

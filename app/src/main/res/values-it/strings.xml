@@ -912,4 +912,9 @@
         <item quantity="one">%1$d playlist</item>
         <item quantity="other">%1$d playlist</item>
     </plurals>
+    <string name="playlist_folder_short_new">Nuova</string>
+    <plurals name="playlist_folder_section_count">
+        <item quantity="one">%1$d cartella</item>
+        <item quantity="other">%1$d cartelle</item>
+    </plurals>
 </resources>

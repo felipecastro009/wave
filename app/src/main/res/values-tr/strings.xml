@@ -906,4 +906,9 @@
         <item quantity="one">%1$d çalma listesi</item>
         <item quantity="other">%1$d çalma listesi</item>
     </plurals>
+    <string name="playlist_folder_short_new">Yeni</string>
+    <plurals name="playlist_folder_section_count">
+        <item quantity="one">%1$d klasör</item>
+        <item quantity="other">%1$d klasör</item>
+    </plurals>
 </resources>

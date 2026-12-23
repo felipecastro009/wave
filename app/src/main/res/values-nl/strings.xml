@@ -906,4 +906,9 @@
         <item quantity="one">%1$d afspeellijst</item>
         <item quantity="other">%1$d afspeellijsten</item>
     </plurals>
+    <string name="playlist_folder_short_new">Nieuw</string>
+    <plurals name="playlist_folder_section_count">
+        <item quantity="one">%1$d map</item>
+        <item quantity="other">%1$d mappen</item>
+    </plurals>
 </resources>

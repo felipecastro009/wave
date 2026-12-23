@@ -906,4 +906,9 @@
         <item quantity="one">%1$d lejátszási lista</item>
         <item quantity="other">%1$d lejátszási lista</item>
     </plurals>
+    <string name="playlist_folder_short_new">Új</string>
+    <plurals name="playlist_folder_section_count">
+        <item quantity="one">%1$d mappa</item>
+        <item quantity="other">%1$d mappa</item>
+    </plurals>
 </resources>

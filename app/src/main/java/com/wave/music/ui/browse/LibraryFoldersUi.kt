@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.CloudOff
@@ -100,14 +101,12 @@ internal fun LibraryFoldersEmptyStrip(
     ) {
         Row(
             Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x8)
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(Icons.Default.Folder, null, Modifier.size(16.dp), Neutral.ink)
             Text(
-                stringResource(R.string.playlist_folders_title),
+                stringResource(R.string.playlist_folders_title).uppercase(),
                 color = Neutral.ink,
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 1.sp),
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f)
             )
@@ -177,7 +176,8 @@ internal fun LibraryFoldersEmptyStrip(
 }
 
 /**
- * Approved 2-column folder card grid with 2x2 mosaic covers and quick-play control.
+ * Approved Option A editorial header + Type 1 compact horizontal 2-column folder cards
+ * with smart 1 / 2 / 3 / 4+ mosaic covers (never showing empty placeholder rectangles).
  */
 @Composable
 internal fun LibraryFoldersGridSection(
@@ -190,40 +190,40 @@ internal fun LibraryFoldersGridSection(
     onPlay: (PlaylistFolderView) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val accent = LocalScreenAccent.current
+    val tone = LocalScreenTones.current
     Column(
         modifier.fillMaxWidth().padding(horizontal = LibraryLayoutTokens.gutter, vertical = SpacingTokens.x8),
         verticalArrangement = Arrangement.spacedBy(SpacingTokens.x10)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.Folder, null, Modifier.size(16.dp), Neutral.ink)
-            Spacer(Modifier.width(SpacingTokens.x8))
-            Text(
-                stringResource(R.string.playlist_folders_title),
-                color = Neutral.ink,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold
-            )
-            Spacer(Modifier.width(SpacingTokens.x6))
-            Text(
-                "(${folders.size})",
-                color = NeutralMuted,
-                style = MaterialTheme.typography.bodySmall
-            )
-            Spacer(Modifier.weight(1f))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    stringResource(R.string.playlist_folders_title).uppercase(),
+                    color = Neutral.ink,
+                    style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 1.sp),
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    pluralStringResource(R.plurals.playlist_folder_section_count, folders.size, folders.size),
+                    color = NeutralMuted,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
             Row(
-                Modifier.clip(CircleShape)
+                Modifier.heightIn(min = 34.dp)
+                    .clip(CircleShape)
+                    .background(tone.accentSoft)
                     .clickable(role = Role.Button, onClick = onCreate)
-                    .padding(horizontal = SpacingTokens.x8, vertical = SpacingTokens.x6),
+                    .padding(horizontal = SpacingTokens.x12, vertical = SpacingTokens.x6),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Icon(Icons.Default.CreateNewFolder, null, Modifier.size(15.dp), accent)
+                Icon(Icons.Default.Add, null, Modifier.size(15.dp), tone.accentText)
                 Text(
-                    stringResource(R.string.playlist_folder_new),
-                    color = accent,
+                    stringResource(R.string.playlist_folder_short_new),
+                    color = tone.accentText,
                     style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Bold,
                     maxLines = 1
                 )
             }
@@ -264,54 +264,55 @@ private fun FolderCard(
     val members = remember(folder.memberKeys, localPlaylists, ytmPlaylists) {
         resolveFolderMembers(folder.memberKeys, localPlaylists, ytmPlaylists)
     }
-    Column(
+    Row(
         modifier
             .clip(shape)
             .background(Neutral.surfaceLow)
             .border(1.dp, Neutral.borderSubtle, shape)
             .clickable(role = Role.Button, onClick = onOpen)
-            .padding(SpacingTokens.x12),
-        verticalArrangement = Arrangement.spacedBy(SpacingTokens.x10)
+            .padding(SpacingTokens.x10),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x10)
     ) {
-        FolderMosaic(members = members, modifier = Modifier.fillMaxWidth().height(72.dp))
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x6)
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    folder.name,
-                    color = Neutral.ink,
-                    style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+        FolderMosaic(members = members, modifier = Modifier.size(48.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                folder.name,
+                color = Neutral.ink,
+                style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                pluralStringResource(R.plurals.playlist_folder_count, members.size, members.size),
+                color = NeutralMuted,
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
+private fun FolderMosaicTile(member: FolderMember, fallbackColor: Color, modifier: Modifier = Modifier) {
+    Box(
+        modifier.background(fallbackColor),
+        contentAlignment = Alignment.Center
+    ) {
+        when (member) {
+            is FolderMember.Remote -> if (member.record.artworkUrl != null) {
+                PlaybackArtwork(
+                    member.record.art,
+                    Modifier.fillMaxSize(),
+                    0.dp,
+                    Neutral,
+                    member.record.artworkUrl
                 )
-                Text(
-                    pluralStringResource(R.plurals.playlist_folder_count, members.size, members.size),
-                    color = NeutralMuted,
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 1
-                )
+            } else {
+                Icon(Icons.Default.LibraryMusic, null, Modifier.size(14.dp), Color.White.copy(alpha = .78f))
             }
-            Box(
-                Modifier.size(30.dp)
-                    .clip(CircleShape)
-                    .background(Neutral.surfaceHigh)
-                    .clickable(enabled = !busy && members.isNotEmpty(), role = Role.Button, onClick = onPlay),
-                contentAlignment = Alignment.Center
-            ) {
-                if (busy) {
-                    CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp, color = Neutral.ink)
-                } else {
-                    Icon(
-                        Icons.Default.PlayArrow,
-                        stringResource(R.string.playlist_folder_play_all),
-                        Modifier.size(16.dp),
-                        tint = if (members.isNotEmpty()) Neutral.ink else NeutralMuted
-                    )
-                }
-            }
+            is FolderMember.Local -> Icon(Icons.Default.LibraryMusic, null, Modifier.size(14.dp), Color.White.copy(alpha = .78f))
+            is FolderMember.Missing -> Icon(Icons.Default.CloudOff, null, Modifier.size(13.dp), NeutralMuted)
         }
     }
 }
@@ -324,37 +325,35 @@ private fun FolderMosaic(members: List<FolderMember>, modifier: Modifier = Modif
         Color(0xFF14597B),
         Color(0xFF1E222B)
     )
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        for (row in 0..1) {
-            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                for (col in 0..1) {
-                    val idx = row * 2 + col
-                    val member = members.getOrNull(idx)
-                    val tileColor = palette[idx % palette.size]
-                    Box(
-                        Modifier.weight(1f).fillMaxHeight()
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(if (member != null) tileColor else Neutral.surfaceMid),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        when (member) {
-                            is FolderMember.Remote -> if (member.record.artworkUrl != null) {
-                                PlaybackArtwork(
-                                    member.record.art,
-                                    Modifier.fillMaxSize(),
-                                    8.dp,
-                                    Neutral,
-                                    member.record.artworkUrl
-                                )
-                            } else {
-                                Icon(Icons.Default.LibraryMusic, null, Modifier.size(14.dp), Color.White.copy(alpha = .75f))
-                            }
-                            is FolderMember.Local -> Icon(Icons.Default.LibraryMusic, null, Modifier.size(14.dp), Color.White.copy(alpha = .75f))
-                            is FolderMember.Missing -> Icon(Icons.Default.CloudOff, null, Modifier.size(13.dp), NeutralMuted)
-                            null -> Unit
-                        }
-                    }
-                }
+    val clipped = modifier.clip(RoundedCornerShape(11.dp))
+    val gap = 2.dp
+    when (members.size) {
+        0 -> Box(
+            clipped.background(Neutral.surfaceMid),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Default.Folder, null, Modifier.size(20.dp), NeutralMuted)
+        }
+        1 -> FolderMosaicTile(members[0], palette[0], clipped)
+        2 -> Row(clipped, horizontalArrangement = Arrangement.spacedBy(gap)) {
+            FolderMosaicTile(members[0], palette[0], Modifier.weight(1f).fillMaxHeight())
+            FolderMosaicTile(members[1], palette[1], Modifier.weight(1f).fillMaxHeight())
+        }
+        3 -> Row(clipped, horizontalArrangement = Arrangement.spacedBy(gap)) {
+            FolderMosaicTile(members[0], palette[0], Modifier.weight(1f).fillMaxHeight())
+            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(gap)) {
+                FolderMosaicTile(members[1], palette[1], Modifier.weight(1f).fillMaxWidth())
+                FolderMosaicTile(members[2], palette[2], Modifier.weight(1f).fillMaxWidth())
+            }
+        }
+        else -> Row(clipped, horizontalArrangement = Arrangement.spacedBy(gap)) {
+            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(gap)) {
+                FolderMosaicTile(members[0], palette[0], Modifier.weight(1f).fillMaxWidth())
+                FolderMosaicTile(members[2], palette[2], Modifier.weight(1f).fillMaxWidth())
+            }
+            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(gap)) {
+                FolderMosaicTile(members[1], palette[1], Modifier.weight(1f).fillMaxWidth())
+                FolderMosaicTile(members[3], palette[3], Modifier.weight(1f).fillMaxWidth())
             }
         }
     }

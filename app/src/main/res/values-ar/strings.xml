@@ -956,4 +956,13 @@
         <item quantity="many">%1$d قائمة</item>
         <item quantity="other">%1$d قائمة</item>
     </plurals>
+    <string name="playlist_folder_short_new">جديد</string>
+    <plurals name="playlist_folder_section_count">
+        <item quantity="zero">%1$d مجلد</item>
+        <item quantity="one">مجلد واحد</item>
+        <item quantity="two">مجلدان</item>
+        <item quantity="few">%1$d مجلدات</item>
+        <item quantity="many">%1$d مجلداً</item>
+        <item quantity="other">%1$d مجلد</item>
+    </plurals>
 </resources>
