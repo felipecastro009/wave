@@ -5,6 +5,32 @@ This project adheres to [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+## [v1.0.0-beta.13] - 2026-12-23
+
+### Identity
+- **Every mark in Wave now comes from the same drawing.** The launcher icon had moved to the Sheet artwork while the in-app mark, the notification icon, the widget art and the splash symbol were still built from the old three-ribbon drawing — so the icon on the home screen and the mark inside the app were two different logos, and the notification was a third. The launcher foreground is now the single master: the in-app mark, the white notification silhouette, the widget artwork and the native splash symbol are generated from its exact ellipses, at sizes chosen to keep the weight each one had. A test compares the five vectors ellipse by ellipse, because a redrawn curve here produces a logo that is almost right, which is the worst kind.
+- **The ribbon geometry is gone.** `WaveRibbonGeometry`, its test and the four ribbon-only colours nobody drew any more were deleted rather than left behind as a second source of truth.
+
+### Opening
+- **The cold start opens the way the icon looks.** It used to begin from the ribbon drawing, so the system splash handed over to a different shape. The opening now starts from the launcher artwork: the mass compresses, the three layers fan open, each pair splits into twelve ellipses, the crest and the body settle into bands, the deep layer becomes water that fills the bottom and rolls outward while the app dissolves underneath. The native splash symbol is regenerated from the same geometry, so the first drawn frame is identical to the vector the system shows before it.
+- **The full opening is for a launch that deserves it.** Only a cold start from the launcher gets the whole gesture: warm starts, notifications, the widget, media search and history get the short bridge, and recents restore, onboarding, fixtures and reduced motion get neither the gesture nor the wordmark. The screen stays untouchable until the app is composed.
+
+### Settings and updates
+- **Updates have a page of their own.** They were four loose rows inside the *About* card: two switches, another switch and a row with a chevron that opened a sheet — and nothing anywhere answered "which version am I on, which channel, and when did it last check". *About* now has a single **Updates** row that shows the current state in its subtitle and opens a page with the version, the channel, a **Check for updates** button, the time of the last check, the flow itself when there is something to show, and the two automatic-update switches.
+- **The channel is read from the build, not chosen.** The beta toggle asked the user to describe the build they were running, and the answer could disagree with it — a stable install could opt into betas and a beta install could stop saying it was one. A build whose version carries a prerelease suffix follows prereleases; a stable build follows stable. The toggle and its stored preference are gone.
+- **The same update flow no longer appears twice.** The sheet and the page share one body, so the states — downloading, verifying, a hash or signature failure, the install permission, the ready APK — are written once.
+
+### Languages
+- **The Qobuz add-on block is translated into all 31 languages.** It had been written in English and copied into every locale file that way, and the explanation ended in English on every phone that was not Portuguese, Spanish or Arabic.
+- **The update sheet is translated into the 27 languages that had it in English.** Downloading, verifying, the five failure kinds, the install permission, the ready APK and the buttons. The vocabulary stays native per language, and `SHA-256`, `APK`, `GitHub` and `Wi-Fi` stay as they are.
+
+### Under the hood
+- **A layout gate now covers the phone widths, both directions and large text.** The five main screens are rendered in 175 combinations — 320, 360, 384, 411, 432, 448 and 480 dp, at font scales 1.0, 1.5 and 2.0, in left-to-right and right-to-left — and the run fails when content is pushed outside the window, a control is smaller than 40 dp, two controls overlap, or a screen draws almost nothing. The gate also renders a deliberately broken screen and requires the checks to flag it, so a harness that stopped measuring fails instead of passing. All 175 combinations pass; between 360 and 480 dp the app stretches rather than rearranging, which is what the range is meant to do.
+- **A screenshot tool renders the same widths to PNGs** for looking at the state before changing it. It asserts nothing and is not part of the suite.
+
+### Known limitations
+- **This build was validated on emulators, not on a phone.** The automated suites, the layout gate and the optimised build are green; the physical pass — cold start from the launcher on the ColorOS build, the notification icon against the system tray, the updater page over an existing install — still has to happen before the release is published.
+
 ## [v1.0.0-beta.12] - 2026-12-23
 
 ### Privacy and security

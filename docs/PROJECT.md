@@ -8,6 +8,15 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ## Estado atual
 
+### Preparação da v1.0.0-beta.13 (2026-12-23, `main`)
+
+- **Estado:** versão preparada por autorização de Felipe ("suba uma nova release"). `main` integrada com a branch `feat/sheet-cold-open` por merge commit, `versionCode = 30`, `versionName = "1.0.0-beta.13"`, seção `## [v1.0.0-beta.13]` no CHANGELOG. A tag anotada `v1.0.0-beta.13` dispara o `release.yml`, que gera **rascunho**; a publicação continua manual e depois da validação no aparelho.
+- **Conteúdo:** a abertura fria a partir da arte do launcher, a identidade unificada (WaveMark, notificação, widget e símbolo nativo derivados do vetor do launcher, geometria das fitas aposentada), a página de atualizações com o canal derivado do build, as traduções do bloco do add-on e do sheet de atualização, e o portão de layout com 175 combinações.
+- **Integração:** a `main` estava 5 commits à frente, com o add-on já integrado em `8cab23a` (squash) e as correções de teste da beta.12. O merge conflitou em 31 `strings.xml` — as traduções desta branch contra o inglês da `main` — e no `PROJECT.md`. Resolução: as traduções prevalecem, e uma conferência por chave confirmou que nenhuma chave alterada pela `main` ficou com o valor antigo.
+- **Gates locais na árvore integrada:** `assembleDebug` verde, **965 testes em 177 classes, 0 falhas, 0 ignorados**, `lintDebug` com **0 erros, 375 avisos e 3 hints**.
+- **Bloqueio que permanece:** nenhuma validação física desta candidata. O teste em emulador não substitui a prova no OPPO, e o ciclo exige as duas rodadas finais na mesma revisão e nos mesmos binários antes de recomendar ao CI. A publicação fica bloqueada até a validação do APK saído do rascunho — login, reprodução, avanço, fila, abertura fria pelo launcher, notificação e atualização sobre a beta.12 com a mesma assinatura.
+- **Pendência registrada:** o selo de versão do `README.md` (`docs/assets/wave-release*.svg`) ainda anuncia `v1.0.0-beta.11`; ele descreve a última release **publicada** e deve ser atualizado quando a beta.13 for publicada.
+
 ### Portão de layout nas larguras, escalas de fonte e RTL (2026-12-23, branch `feat/sheet-cold-open`)
 
 - **Estado:** implementação local sobre o commit da varredura visual, sem push, tag, release ou mudança de versão. Sem validação de aparelho; a publicação continua bloqueada.
