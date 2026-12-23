@@ -8,6 +8,18 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ## Estado atual
 
+### Capa da fila restaurada voltando ao lugar (2026-12-23, `main`)
+
+- **Estado:** correção local sobre a beta.14 publicada, sem push e sem nova versão. Defeito relatado por Felipe com três capturas.
+- **Sintoma:** ao abrir a capa em reprodução, o player mostrava sempre a mesma imagem, e passar a música mantinha a mesma imagem em todas — até uma nova busca. As capturas mostram `Eu Acordo Apaixonado` (Bruno Alves) e `Tua Presença Vale Mais` (Mateus Brito) com a mesma arte, que é `destaque_noite.jpg`, o desenho que o app embarca.
+- **Causa:** o checkpoint da fila apagava a URL da capa antes de gravar — `track.copy(record = track.record.copy(artworkUrl = null))` em `WavePlaybackRuntime`. O `ArtKey` sobrevivia e a URL não, então `PlaybackArtwork` recebia uma arte para desenhar e nenhuma imagem para carregar, e desenhava o desenho empacotado. Como o checkpoint é regravado a cada cinco segundos, o estado quebrado se perpetuava até uma busca reconstruir os registros com URL nova — exatamente o que Felipe descreveu. A linha entrou na beta.10, junto com a recuperação de reprodução.
+- **Correção em duas partes:** o checkpoint passa a gravar a fila como ela é, com a URL; e `Track.withRestoredArtwork()` repara checkpoints antigos, reconstruindo a capa a partir do id do vídeo (`i.ytimg.com/vi/<id>/hqdefault.jpg`), sem busca e sem rede obrigatória. Arquivo local não recebe capa inventada: sem id de vídeo, inventar seria mostrar a capa errada.
+- **Alcance:** o reparo vale para a fila restaurada, que é o caminho do defeito; favoritos e playlists já gravavam a URL, porque usam o mesmo `librarySnapshot()` sem o corte.
+- **Testes:** `PlaybackCheckpointArtworkTest`, cinco casos — a capa é reconstruída a partir do id; uma URL existente é preservada; arquivo local não ganha capa; o gravador não apaga mais a URL nem reescreve o registro; e a restauração passa pelo reparo. O ida-e-volta do JSON não roda na suíte JVM: `org.json` não está disponível nela, então o gravador é verificado onde ele vive.
+- **Gates:** `assembleDebug` verde, **976 testes em 179 classes, 0 falhas, 0 ignorados**, `lintDebug` com **0 erros, 375 avisos e 3 hints**, sem delta.
+- **Pendência:** a confirmação no aparelho. A fila restaurada de uma instalação anterior deve voltar com as capas certas já na primeira abertura, sem precisar de busca nova — é o teste que fecha o caso.
+- **Arquivos principais:** `WavePlaybackRuntime.kt`, `PlaybackSessionCheckpoint.kt`; teste `PlaybackCheckpointArtworkTest` (novo).
+
 ### v1.0.0-beta.14 publicada (2026-12-23, `main`)
 
 - **Estado:** **publicada** como pré-release em 2026-12-23, por autorização explícita de Felipe ("Pode subir"). `versionCode = 31`, `versionName = "1.0.0-beta.14"`, tag anotada `v1.0.0-beta.14` em `3854086`. Release: <https://github.com/felipecastro009/wave/releases/tag/v1.0.0-beta.14>.

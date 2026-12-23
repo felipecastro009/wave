@@ -242,7 +242,12 @@ internal class WavePlaybackRuntime private constructor(
                 val encoded = encodePlaybackCheckpoint(
                     PlaybackSessionCheckpoint(
                         snapshot.scope, snapshot.queue.map { track ->
-                            JSONObject(track.copy(record = track.record.copy(artworkUrl = null)).librarySnapshot())
+                            // The cover URL travels with the queue. It used to be blanked here to
+                            // keep the saved JSON small, and that is what left a restored session
+                            // with every cover on the bundled placeholder: the art key survived,
+                            // the URL did not, so each track drew the packaged image until a new
+                            // search rebuilt its record.
+                            JSONObject(track.librarySnapshot())
                                 .put("isPodcast", track.isPodcast).toString()
                         }, snapshot.ids, snapshot.originalOrder, snapshot.selected, snapshot.positionMs,
                         snapshot.fraction, snapshot.repeat.name, snapshot.shuffled, snapshot.label, snapshot.route
@@ -304,7 +309,11 @@ internal class WavePlaybackRuntime private constructor(
             runCatching {
                 saved to saved.tracks.zip(saved.entryIds).map { (raw, id) ->
                     val snapshot = JSONObject(raw)
-                    TrackEntry(id, libraryTrack(raw).copy(isPodcast = snapshot.optBoolean("isPodcast", false)))
+                    TrackEntry(
+                        id,
+                        libraryTrack(raw).withRestoredArtwork()
+                            .copy(isPodcast = snapshot.optBoolean("isPodcast", false))
+                    )
                 }
             }.getOrNull()
         } ?: return
