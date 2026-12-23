@@ -1,6 +1,8 @@
 package com.wave.music
 
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -26,6 +28,12 @@ class LosslessMuteProviderTest {
      * Deliberately deaf to cancellation: [Thread.sleep] is not a suspension point, so a timed-out
      * coroutine cannot interrupt it. This is what a blocking OkHttp `execute()` looks like to the
      * resolver.
+     *
+     * The sleep happens on [Dispatchers.IO], not on the caller's dispatcher. The resolver starts
+     * every attempt on `Dispatchers.Default`, and an abandoned attempt keeps its thread until the
+     * sleep ends; a four-core runner has four of those threads, so three mutes in a row left the
+     * pool with nothing to dispatch the *answering* source on and the next test measured starvation
+     * rather than the budget. A blocking socket read does not own a Default thread either.
      */
     private class MuteSource(
         override val id: AudioSourceId,
@@ -36,7 +44,7 @@ class LosslessMuteProviderTest {
         @Volatile var calls = 0
         override suspend fun resolve(request: AudioSourceRequest): ResolvedAudioSource? {
             calls++
-            Thread.sleep(muteForMs)
+            withContext(Dispatchers.IO) { Thread.sleep(muteForMs) }
             return null
         }
     }
