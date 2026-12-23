@@ -8,6 +8,17 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ## Estado atual
 
+### Interface traduzida nos 31 idiomas (2026-12-23, `main`)
+
+- **Estado:** implementação local, sem push, tag, release ou mudança de versão. Fecha a lacuna apontada pela medição de cobertura de idiomas: duas áreas do app (o add-on Qobuz e o sheet de atualização) já tinham sido traduzidas por terem aparecido em captura, e o resto da interface continuava em inglês fora de pt, pt-PT e es.
+- **Defeito medido:** comparando cada arquivo de locale com o inglês, **820 pares** chave×idioma ainda traziam o texto em inglês. Entre eles, blocos inteiros de tela: o estado offline (`You’re offline`, `Connect to the internet or listen to your downloads.`), o estado vazio da Biblioteca (`Bring your collection to Wave`), os insights (`Delete listening history?` e a explicação), a fila (`Up next`, `Save queue as playlist`), os ajustes (`Dynamic colors` e a descrição, `Genres`, `Moods`) e o `Sound`.
+- **Causa:** o mesmo padrão das duas vezes anteriores — o recurso nasceu em inglês e foi copiado para os arquivos de tradução. O `MissingTranslation` do lint não acusa texto não traduzido, só chave ausente, então o build passa limpo com metade da tela em inglês.
+- **Correção:** **786 strings traduzidas** em 30 arquivos, uma língua por vez, no registro que cada arquivo já usa — du em alemão, vous em francês, tu em italiano e romeno, vykání em tcheco, forma polida em japonês e coreano, tratamento formal em russo e ucraniano, informal em húngaro e filipino. Termos que cada arquivo já emprega foram preservados em vez de padronizados à força, e nomes próprios e técnicos ficaram como estão: Wave, YouTube Music, GitHub, SHA-256, APK, FLAC, Qobuz, Muzo, Gemini, Last.fm, ListenBrainz, SponsorBlock, Wi-Fi, Hi-Res.
+- **O que continuou igual ao inglês, de propósito:** 13 chaves que não são texto traduzível (`EP`, `Hi-Res`, `Lossless`, `FLAC · WAV · ALAC`, `YouTube Music`, `Muzo Data`, `Wave`); 87 emprestimos legítimos declarados idioma a idioma (`Album` em alemão e holandês, `Playlist` em francês, `Live` em italiano, `Radio` em dez idiomas, `Podcast` em dezoito); e abreviações de forma fixa (`Ep.`, `min`, `A–Z`, `AUTO`, `%1$s, %2$s`). Nenhum destes é isenção geral: cada um nomeia os idiomas em que a palavra realmente é daquela língua.
+- **Plurais:** 3 plurais também estavam em inglês (`wave_stations_ready` em fr e nl, `library_item_count` em nl) e ficaram como estão porque o substantivo é o mesmo nessas línguas.
+- **Gates:** `assembleDebug` verde — o aapt valida escapes e aspas em todos os arquivos —, **971 testes em 178 classes, 0 falhas, 0 ignorados**, `lintDebug` com **0 erros, 375 avisos e 3 hints**, sem delta.
+- **Arquivos principais:** os 30 `res/values-*/strings.xml`.
+
 ### Sheet de atualização em RTL (2026-12-23, `main`, medido com agente Sonnet)
 
 - **Estado:** correção local sobre o commit do sheet cabendo na tela (`2b03336`), sem push e sem nova versão. A medição de RTL foi feita por um agente Sonnet em sete configurações no emulador, com o locale `ar-SA` aplicado por app (`cmd locale set-app-locales`), confirmado pelo locale do processo e pelos números em arábico-índicos.

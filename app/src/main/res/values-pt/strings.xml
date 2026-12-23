@@ -458,9 +458,9 @@
     <string name="scrobbling_listenbrainz_token">Token pessoal</string>
     <string name="scrobbling_listenbrainz_help">Cole seu token pessoal do ListenBrainz.</string>
     <string name="scrobbling_listenbrainz_send">Enviar escutas</string>
-    <string name="scrobbling_lastfm_api_key">API key</string>
-    <string name="scrobbling_lastfm_shared_secret">Shared secret</string>
-    <string name="scrobbling_lastfm_session_key">Session key</string>
+    <string name="scrobbling_lastfm_api_key">Chave da API</string>
+    <string name="scrobbling_lastfm_shared_secret">Segredo compartilhado</string>
+    <string name="scrobbling_lastfm_session_key">Chave de sessão</string>
     <string name="scrobbling_lastfm_help">Use a API key, o shared secret e a session key da sua conta de API do Last.fm.</string>
     <string name="scrobbling_lastfm_send">Enviar scrobbles</string>
     <string name="scrobbling_save">Salvar</string>
