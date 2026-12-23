@@ -5,6 +5,21 @@ This project adheres to [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+## [v1.0.0-beta.14] - 2026-12-23
+
+### Updates
+- **The update sheet no longer hides its own button.** It opened at the sheet's half-height anchor while its content was taller than that, so the primary action and both secondary ones sat below the cut with nothing on screen saying there was more to scroll. The sheet now opens fully, its content decides the height, and that height is capped by the window so the column scrolls instead of overflowing.
+- **The release notes can be read in full.** The block was clipped at six lines with an ellipsis in the middle of a sentence — exactly the thing someone opens the sheet to read. It scrolls now, and a soft edge shows where the text continues instead of an edge cutting through the letters.
+- **One GitHub action instead of two.** On a build that does not install in place, the primary button already reads **View on GitHub** and the row underneath offered the same destination again. The duplicate is gone.
+- **The sheet reads correctly in right-to-left layouts.** The notes come from the release page and are usually in English; laid out with the screen's right-to-left direction, the full stop opened each line and the bullet closed it. Each paragraph now follows its own direction, the size unit stays beside its number instead of jumping to the far side, and the subtitle keeps the title's edge in both directions — measured in Arabic and in English at four sizes, because fixing one direction had already broken the other twice.
+
+### Languages
+- **786 strings that were still English in 30 languages are translated.** Whole screens had never been translated: the offline state and its explanation, the empty library ("Bring your collection to Wave", "Connect account"), the insights delete confirmation, the queue ("Up next", "Save queue as playlist"), and settings ("Dynamic colors", "Genres", "Moods", "Sound"). Each language keeps the register its file already used, and product or format names stay as they are.
+- **A test now covers the whole translation surface.** `MissingTranslation` only fires when a key is absent, never when it is present and still in English — which is how two areas of the app shipped untranslated and were only found by looking at a screenshot. Every visible key in all 31 languages is now checked for presence, English text, format placeholders, plural forms, a stray apostrophe and invisible direction marks. Words that genuinely are the same in a language are listed one language at a time, so a new key or a new language is covered the day it lands.
+
+### Known limitations
+- **This build was validated on emulators, not on a phone.** The suites, the update sheet in both directions and the optimised build are green; the physical pass — the update sheet over an existing install, the update from the previous version with the same signature, and a walk through the newly translated screens — still has to happen before the release is published.
+
 ## [v1.0.0-beta.13] - 2026-12-23
 
 ### Identity

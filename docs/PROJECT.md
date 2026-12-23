@@ -8,6 +8,14 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ## Estado atual
 
+### Preparação da v1.0.0-beta.14 (2026-12-23, `main`)
+
+- **Estado:** versão preparada, sem push, tag ou publicação. `versionCode = 31`, `versionName = "1.0.0-beta.14"`, seção `## [v1.0.0-beta.14]` no CHANGELOG. Cinco commits locais sobre a beta.13: `2b03336` (sheet cabendo na tela), `784b001` (leitura em RTL), `3e69a66` (alinhamento do subtítulo nas duas direções), `ff4a49d` (786 strings em 30 idiomas) e `1938e45` (portão de tradução).
+- **Por que é correção e não recurso:** quatro dos cinco commits consertam defeitos que chegaram ao ar na beta.13 — o sheet que cortava o próprio botão e três de leitura em RTL. O quinto fecha a lacuna de idiomas que a auditoria de cobertura apontou.
+- **Gates locais:** `assembleDebug` verde, **971 testes em 178 classes, 0 falhas, 0 ignorados**, `lintDebug` com **0 erros, 375 avisos e 3 hints**, sem delta. `assembleRelease` com R8 rodado localmente e conferido contra o que o CI valida: `app-release-unsigned.apk`, `com.wave.music`, 31/1.0.0-beta.14, `REAL_PLAYBACK`/`YTM_PILOT` true, `DEBUG` false, uma seção de CHANGELOG com notas.
+- **O que falta para publicar:** autorização de Felipe para o push da `main` e da tag anotada `v1.0.0-beta.14`. A publicação do rascunho continua manual depois disso.
+- **Pendência que a versão não resolve:** nenhuma validação física desta candidata. O sheet de atualização nunca foi aberto no OPPO, e a atualização sobre a beta.12 com a mesma assinatura segue por fazer.
+
 ### Portão de tradução para toda a interface (2026-12-23, `main`)
 
 - **Estado:** implementação local sobre as traduções, sem push, tag, release ou mudança de versão.
