@@ -8,6 +8,16 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ## Estado atual
 
+### Sheet de atualização traduzido nos 31 idiomas (2026-12-23, branch `feat/sheet-cold-open`)
+
+- **Estado:** implementação local sobre o commit da página de atualizações, sem push, tag, release ou mudança de versão. Sem validação de aparelho; a publicação continua bloqueada.
+- **Defeito:** as 42 chaves que o sheet de atualização desenha — baixando, verificando, os cinco tipos de erro (offline, Wi-Fi, hash, assinatura, genérico), a permissão de instalação, o APK pronto e os botões — estavam em inglês em 27 idiomas, e só pt, pt-PT, es e ar tinham tradução. Mesma origem do add-on: os recursos nasceram em inglês e foram copiados para os 31 arquivos. Com a página nova, esse texto passou a aparecer em destaque.
+- **Correção:** traduzidas uma a uma nos 27 idiomas que faltavam, uma língua por vez e no registro que cada arquivo já usa (du em alemão, vous em francês, tu na Itália e na Romênia, vykání em tcheco, forma polida em japonês e coreano, plural em grego e hebraico, informal em húngaro e filipino). Vocabulário técnico preservado como nome próprio ou sigla: SHA-256, APK, GitHub, Wave, Wi-Fi. Termos nativos por idioma: `herunterladen`/`télécharger`/`скачать`/`ダウンロード`/`下载`/`unduh`/`muat turun`/`stáhnout`/`letöltés`/`λήψη`/`i-download`.
+- **Chaves:** as 42 do sheet, mais `updater_whats_new`. Ficam em inglês de propósito, e o teste as declara uma a uma: `de`/`nl` `updater_title` ("Updates" é a palavra nativa), `de`/`fr`/`sv` `updater_meta_version` ("Version" é a mesma palavra) e `nl` `updater_action_later` ("Later" é holandês).
+- **Contrato:** `UpdaterPageTest` passou a derivar a lista de chaves do arquivo inglês, em vez de uma lista fixa — qualquer `updater_*` novo entra na verificação no dia em que for criado. Três casos: nenhum idioma carrega o texto inglês (fora a lista declarada), todo `%1$s`/`%1$d` do inglês sobrevive em cada tradução, e nenhum idioma vaza apóstrofo cru.
+- **Validação:** suíte com **965 testes em 177 classes, 0 falhas, 0 ignorados**; `assembleDebug` verde, o que inclui o aapt validando escapes e aspas tipográficas em todos os arquivos; `lintDebug` com **0 erros, 375 avisos e 3 hints**, sem delta.
+- **Arquivos principais:** os 31 `res/values-*/strings.xml`; teste `UpdaterPageTest` (ampliado).
+
 ### Atualizações em página própria (2026-12-23, branch `feat/sheet-cold-open`)
 
 - **Estado:** implementação local sobre o commit do canal derivado, sem push, tag, release ou mudança de versão. Sem validação de aparelho; a publicação continua bloqueada. Direção visual aprovada por Felipe a partir de mockup antes da implementação ("pode fazer, sem o toggle beta").

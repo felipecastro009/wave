@@ -14,27 +14,20 @@ import org.junit.Test
  * locale — the same defect the Qobuz addon block shipped with.
  */
 class UpdaterPageTest {
-    private val pageKeys = listOf(
-        "updater_title",
-        "updater_section_app",
-        "updater_section_automatic",
-        "updater_channel_beta",
-        "updater_channel_stable",
-        "updater_channel_beta_note",
-        "updater_channel_stable_note",
-        "updater_available_pill",
-        "updater_last_checked",
-        "updater_auto_check_title",
-        "updater_auto_check_desc",
-        "updater_wifi_only_title",
-        "updater_wifi_only_desc",
-    )
-
     /**
-     * German and Dutch name an app's update page "Updates"; every other key must be translated.
-     * Borrowed words are not the defect this guards against — an English paragraph is.
+     * Every updater string, derived from the English file so a new one is covered the day it
+     * lands. A handful of these are identical on purpose: German and Dutch call an app update
+     * page "Updates", German, French and Swedish write "Version", and Dutch writes "Later". Those
+     * are borrowed or shared words, not English text left behind.
      */
-    private val intentionallyEnglish = setOf("de.updater_title", "nl.updater_title")
+    private val intentionallyEnglish = setOf(
+        "de.updater_title",
+        "nl.updater_title",
+        "de.updater_meta_version",
+        "fr.updater_meta_version",
+        "sv.updater_meta_version",
+        "nl.updater_action_later",
+    )
 
     @Test fun aboutKeepsOneRowAndNoUpdaterSwitches() {
         val settings = MainSource.read("ui/settings/AppLanguages.kt")
@@ -66,11 +59,13 @@ class UpdaterPageTest {
         assertTrue(controller.contains("fun followsPrereleases("))
     }
 
-    @Test fun everyLocaleCarriesThePageStrings() {
+    @Test fun everyLocaleCarriesTheUpdaterStrings() {
         val english = strings(File("src/main/res/values/strings.xml"))
+        val keys = english.keys.filter { it.startsWith("updater_") }.sorted()
+        assertTrue("the updater block should not shrink silently", keys.size >= 50)
         locales().forEach { locale ->
             val translated = strings(File("src/main/res/values-$locale/strings.xml"))
-            pageKeys.forEach { key ->
+            keys.forEach { key ->
                 val text = translated[key]
                 assertTrue("$locale is missing $key", text != null)
                 if ("$locale.$key" in intentionallyEnglish) return@forEach
@@ -83,26 +78,32 @@ class UpdaterPageTest {
     }
 
     @Test fun everyLocaleKeepsTheFormatPlaceholders() {
+        // A translation that swallows a placeholder breaks the message at runtime, in a language
+        // nobody here reads. The English string decides which ones each key must keep.
+        val english = strings(File("src/main/res/values/strings.xml"))
+        val keys = english.keys.filter { it.startsWith("updater_") }.sorted()
         locales().forEach { locale ->
             val translated = strings(File("src/main/res/values-$locale/strings.xml"))
-            assertEquals(
-                "the available-version message must keep its tag in $locale",
-                listOf("%1\$s"),
-                placeholders(translated.getValue("updater_available_pill"))
-            )
-            assertEquals(
-                "the last-checked message must keep its time in $locale",
-                listOf("%1\$s"),
-                placeholders(translated.getValue("updater_last_checked"))
-            )
+            keys.forEach { key ->
+                val required = placeholders(english.getValue(key))
+                if (required.isEmpty()) return@forEach
+                assertEquals(
+                    "$locale dropped a placeholder from $key",
+                    required,
+                    placeholders(translated.getValue(key))
+                )
+            }
         }
     }
 
     @Test fun noLocaleLeaksAnUnescapedApostrophe() {
         locales().forEach { locale ->
-            pageKeys.forEach { key ->
-                val text = strings(File("src/main/res/values-$locale/strings.xml")).getValue(key)
-                assertFalse("$locale has an unescaped apostrophe in $key", text.contains("'"))
+            val translated = strings(File("src/main/res/values-$locale/strings.xml"))
+            translated.keys.filter { it.startsWith("updater_") }.forEach { key ->
+                assertFalse(
+                    "$locale has an unescaped apostrophe in $key",
+                    translated.getValue(key).contains("'")
+                )
             }
         }
     }
