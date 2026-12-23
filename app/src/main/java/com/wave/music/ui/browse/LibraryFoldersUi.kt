@@ -260,26 +260,51 @@ private fun FolderCard(
     onPlay: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val shape = RoundedCornerShape(18.dp)
+    val shape = RoundedCornerShape(22.dp)
     val members = remember(folder.memberKeys, localPlaylists, ytmPlaylists) {
         resolveFolderMembers(folder.memberKeys, localPlaylists, ytmPlaylists)
     }
-    Row(
+    Column(
         modifier
+            .heightIn(min = 116.dp)
             .clip(shape)
             .background(Neutral.surfaceLow)
             .border(1.dp, Neutral.borderSubtle, shape)
             .clickable(role = Role.Button, onClick = onOpen)
-            .padding(SpacingTokens.x10),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x10)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(SpacingTokens.x8)
     ) {
-        FolderMosaic(members = members, modifier = Modifier.size(48.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x8)
+        ) {
+            FolderMosaic(members = members, modifier = Modifier.size(44.dp))
+            Spacer(Modifier.weight(1f))
+            Box(
+                Modifier.size(30.dp)
+                    .clip(CircleShape)
+                    .background(Neutral.surfaceHigh)
+                    .clickable(enabled = !busy && members.isNotEmpty(), role = Role.Button, onClick = onPlay),
+                contentAlignment = Alignment.Center
+            ) {
+                if (busy) {
+                    CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp, color = Neutral.ink)
+                } else {
+                    Icon(
+                        Icons.Default.PlayArrow,
+                        stringResource(R.string.playlist_folder_play_all),
+                        Modifier.size(16.dp),
+                        tint = if (members.isNotEmpty()) Neutral.ink else NeutralMuted
+                    )
+                }
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 folder.name,
                 color = Neutral.ink,
-                style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
+                style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )

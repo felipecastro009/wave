@@ -8,6 +8,16 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ## Estado atual
 
+### Cards de Pastas no mesmo tamanho de Downloads / Arquivos locais (2026-12-23, `main`)
+
+- **Estado:** ajuste local sobre a `v1.0.0-beta.15` publicada, sem push e sem nova versão.
+- **Mudança:** a pedido de Felipe, `FolderCard` voltou ao formato vertical (`Column`, `heightIn(min = 116.dp)`, `RoundedCornerShape(22.dp)`, `padding(14.dp, 12.dp)`) com o mesmo tamanho e ritmo visual de **Downloads** e **Arquivos locais**, mantendo o cabeçalho editorial **Opção A** (`PASTAS` / `N pastas` / `+ Nova`), o mosaico inteligente (`1 / 2 / 3 / 4+`, sem retângulos cinzas vazios) e o botão de play rápido no canto superior direito do card.
+
+### v1.0.0-beta.15 publicada (2026-12-23, `main`)
+
+- **Estado:** **publicada** como pré-release em 2026-12-23 (`isDraft: false`, `isPrerelease: true`, `publishedAt: 2026-12-23T17:56:58Z`), por autorização explícita de Felipe ("Sim"). `versionCode = 32`, `versionName = "1.0.0-beta.15"`, tag anotada `v1.0.0-beta.15` em `fd20372`. Release: <https://github.com/felipecastro009/wave/releases/tag/v1.0.0-beta.15>.
+- **CI:** run `51390144471`, jobs `build` e `draft` verdes. Artefato: `wave-1.0.0-beta.15.apk` (`10 127 989` bytes, `sha256:71d2b0af2a37c5601113f243b9ee069ecad4899cea48ea2a7f8995ca409a1b19`) + `.sha256`.
+
 ### Preparação da v1.0.0-beta.15 (2026-12-23, `main`)
 
 - **Estado:** versão preparada e autorizada por Felipe ("Aprovado, mande para a main e suba a Release"). `versionCode = 32`, `versionName = "1.0.0-beta.15"`, tag anotada `v1.0.0-beta.15`, seção `## [v1.0.0-beta.15]` no `CHANGELOG.md`.
