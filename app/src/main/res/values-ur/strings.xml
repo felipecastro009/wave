@@ -15,7 +15,7 @@
     <string name="library_create_local">مقامی پلے لسٹ بنائیں</string>
     <string name="library_local_formats">FLAC · OPUS · MP3</string>
     <string name="paste_link">لنک چسپاں کریں</string>
-    <string name="player_sound_pill">آواز</string>
+    <string name="player_playlist_pill">پلے لسٹ</string>
     <string name="queue_save_playlist">پلے لسٹ کے طور پر محفوظ کریں</string>
     <string name="queue_save_playlist_title">قطار کو پلے لسٹ کے طور پر محفوظ کریں</string>
     <string name="queue_up_next_title">آگے</string>

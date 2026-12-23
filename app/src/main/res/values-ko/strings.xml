@@ -15,7 +15,7 @@
     <string name="library_create_local">로컬 만들기</string>
     <string name="library_local_formats">FLAC · OPUS · MP3</string>
     <string name="paste_link">링크 붙여넣기</string>
-    <string name="player_sound_pill">사운드</string>
+    <string name="player_playlist_pill">플레이리스트</string>
     <string name="queue_save_playlist">플레이리스트로 저장</string>
     <string name="queue_save_playlist_title">재생목록을 플레이리스트로 저장</string>
     <string name="queue_up_next_title">다음 트랙</string>

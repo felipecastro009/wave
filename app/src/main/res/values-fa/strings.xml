@@ -15,7 +15,7 @@
     <string name="library_create_local">ساخت پلی‌لیست محلی</string>
     <string name="library_local_formats">FLAC · OPUS · MP3</string>
     <string name="paste_link">جای‌گذاری لینک</string>
-    <string name="player_sound_pill">صدا</string>
+    <string name="player_playlist_pill">پلی‌لیست</string>
     <string name="queue_save_playlist">ذخیره به‌عنوان پلی‌لیست</string>
     <string name="queue_save_playlist_title">ذخیره صف پخش به‌عنوان پلی‌لیست</string>
     <string name="queue_up_next_title">در ادامه</string>

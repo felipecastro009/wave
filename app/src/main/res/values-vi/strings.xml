@@ -15,7 +15,7 @@
     <string name="library_create_local">Tạo bản cục bộ</string>
     <string name="library_local_formats">FLAC · OPUS · MP3</string>
     <string name="paste_link">Dán liên kết</string>
-    <string name="player_sound_pill">Âm thanh</string>
+    <string name="player_playlist_pill">Danh sách phát</string>
     <string name="queue_save_playlist">Lưu thành danh sách phát</string>
     <string name="queue_save_playlist_title">Lưu danh sách chờ thành danh sách phát</string>
     <string name="queue_up_next_title">Tiếp theo</string>

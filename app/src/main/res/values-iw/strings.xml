@@ -15,7 +15,7 @@
     <string name="library_create_local">צור פלייליסט מקומי</string>
     <string name="library_local_formats">FLAC · OPUS · MP3</string>
     <string name="paste_link">הדבק קישור</string>
-    <string name="player_sound_pill">שמע</string>
+    <string name="player_playlist_pill">פלייליסט</string>
     <string name="queue_save_playlist">שמירה כפלייליסט</string>
     <string name="queue_save_playlist_title">שמירת התור כפלייליסט</string>
     <string name="queue_up_next_title">הבא בתור</string>

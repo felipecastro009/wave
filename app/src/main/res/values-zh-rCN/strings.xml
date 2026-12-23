@@ -15,7 +15,7 @@
     <string name="library_create_local">创建本地</string>
     <string name="library_local_formats">FLAC · OPUS · MP3</string>
     <string name="paste_link">粘贴链接</string>
-    <string name="player_sound_pill">声音</string>
+    <string name="player_playlist_pill">歌单</string>
     <string name="queue_save_playlist">保存为歌单</string>
     <string name="queue_save_playlist_title">将队列保存为歌单</string>
     <string name="queue_up_next_title">接下来播放</string>

@@ -15,7 +15,7 @@
     <string name="library_create_local">ローカルを作成</string>
     <string name="library_local_formats">FLAC · OPUS · MP3</string>
     <string name="paste_link">リンクを貼り付け</string>
-    <string name="player_sound_pill">サウンド</string>
+    <string name="player_playlist_pill">プレイリスト</string>
     <string name="queue_save_playlist">プレイリストとして保存</string>
     <string name="queue_save_playlist_title">キューをプレイリストとして保存</string>
     <string name="queue_up_next_title">次に再生</string>

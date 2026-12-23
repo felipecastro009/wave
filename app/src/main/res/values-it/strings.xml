@@ -15,7 +15,7 @@
     <string name="library_create_local">Crea in locale</string>
     <string name="library_local_formats">FLAC · OPUS · MP3</string>
     <string name="paste_link">Incolla link</string>
-    <string name="player_sound_pill">Suono</string>
+    <string name="player_playlist_pill">Playlist</string>
     <string name="queue_save_playlist">Salva come playlist</string>
     <string name="queue_save_playlist_title">Salva la coda come playlist</string>
     <string name="queue_up_next_title">Prossimi</string>

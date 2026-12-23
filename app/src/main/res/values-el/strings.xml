@@ -15,7 +15,7 @@
     <string name="library_create_local">Δημιουργία τοπικής</string>
     <string name="library_local_formats">FLAC · OPUS · MP3</string>
     <string name="paste_link">Επικόλληση συνδέσμου</string>
-    <string name="player_sound_pill">Ήχος</string>
+    <string name="player_playlist_pill">Λίστα αναπαραγωγής</string>
     <string name="queue_save_playlist">Αποθήκευση ως λίστα αναπαραγωγής</string>
     <string name="queue_save_playlist_title">Αποθήκευση ουράς ως λίστα αναπαραγωγής</string>
     <string name="queue_up_next_title">Επόμενα</string>

@@ -15,7 +15,7 @@
     <string name="library_create_local">Создать локальный</string>
     <string name="library_local_formats">FLAC · OPUS · MP3</string>
     <string name="paste_link">Вставить ссылку</string>
-    <string name="player_sound_pill">Звук</string>
+    <string name="player_playlist_pill">Плейлист</string>
     <string name="queue_save_playlist">Сохранить как плейлист</string>
     <string name="queue_save_playlist_title">Сохранить очередь как плейлист</string>
     <string name="queue_up_next_title">Далее</string>

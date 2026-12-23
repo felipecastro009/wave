@@ -15,7 +15,7 @@
     <string name="library_create_local">Gumawa ng lokal</string>
     <string name="library_local_formats">FLAC · OPUS · MP3</string>
     <string name="paste_link">I-paste ang link</string>
-    <string name="player_sound_pill">Tunog</string>
+    <string name="player_playlist_pill">Playlist</string>
     <string name="queue_save_playlist">I-save bilang playlist</string>
     <string name="queue_save_playlist_title">I-save ang pila bilang playlist</string>
     <string name="queue_up_next_title">Susunod</string>

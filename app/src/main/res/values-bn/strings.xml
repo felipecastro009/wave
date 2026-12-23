@@ -15,7 +15,7 @@
     <string name="library_create_local">স্থানীয় প্লেলিস্ট তৈরি করুন</string>
     <string name="library_local_formats">FLAC · OPUS · MP3</string>
     <string name="paste_link">লিংক পেস্ট করুন</string>
-    <string name="player_sound_pill">শব্দ</string>
+    <string name="player_playlist_pill">প্লেলিস্ট</string>
     <string name="queue_save_playlist">প্লেলিস্ট হিসেবে সংরক্ষণ করুন</string>
     <string name="queue_save_playlist_title">কিউ প্লেলিস্ট হিসেবে সংরক্ষণ করুন</string>
     <string name="queue_up_next_title">এরপর</string>

@@ -15,7 +15,7 @@
     <string name="library_create_local">Buat lokal</string>
     <string name="library_local_formats">FLAC · OPUS · MP3</string>
     <string name="paste_link">Tempel tautan</string>
-    <string name="player_sound_pill">Suara</string>
+    <string name="player_playlist_pill">Playlist</string>
     <string name="queue_save_playlist">Simpan sebagai daftar putar</string>
     <string name="queue_save_playlist_title">Simpan antrean sebagai daftar putar</string>
     <string name="queue_up_next_title">Berikutnya</string>

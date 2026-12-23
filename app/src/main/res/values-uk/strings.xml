@@ -15,7 +15,7 @@
     <string name="library_create_local">Створити локальний</string>
     <string name="library_local_formats">FLAC · OPUS · MP3</string>
     <string name="paste_link">Вставити посилання</string>
-    <string name="player_sound_pill">Звук</string>
+    <string name="player_playlist_pill">Плейлист</string>
     <string name="queue_save_playlist">Зберегти як плейлист</string>
     <string name="queue_save_playlist_title">Зберегти чергу як плейлист</string>
     <string name="queue_up_next_title">Далі</string>

@@ -15,7 +15,7 @@
     <string name="library_create_local">Lokaal maken</string>
     <string name="library_local_formats">FLAC · OPUS · MP3</string>
     <string name="paste_link">Link plakken</string>
-    <string name="player_sound_pill">Geluid</string>
+    <string name="player_playlist_pill">Afspeellijst</string>
     <string name="queue_save_playlist">Opslaan als afspeellijst</string>
     <string name="queue_save_playlist_title">Wachtrij opslaan als afspeellijst</string>
     <string name="queue_up_next_title">Hierna</string>

@@ -16,7 +16,7 @@
     <string name="library_create_local">Criar local</string>
     <string name="library_local_formats">FLAC · OPUS · MP3</string>
     <string name="paste_link">Colar ligação</string>
-    <string name="player_sound_pill">Som</string>
+    <string name="player_playlist_pill">Playlist</string>
     <string name="queue_save_playlist">Guardar como playlist</string>
     <string name="queue_save_playlist_title">Guardar fila como playlist</string>
     <string name="queue_up_next_title">A seguir</string>

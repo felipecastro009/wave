@@ -15,7 +15,7 @@
     <string name="library_create_local">สร้างในเครื่อง</string>
     <string name="library_local_formats">FLAC · OPUS · MP3</string>
     <string name="paste_link">วางลิงก์</string>
-    <string name="player_sound_pill">เสียง</string>
+    <string name="player_playlist_pill">เพลย์ลิสต์</string>
     <string name="queue_save_playlist">บันทึกเป็นเพลย์ลิสต์</string>
     <string name="queue_save_playlist_title">บันทึกคิวเป็นเพลย์ลิสต์</string>
     <string name="queue_up_next_title">ถัดไป</string>

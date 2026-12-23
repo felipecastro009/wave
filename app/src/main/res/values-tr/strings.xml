@@ -15,7 +15,7 @@
     <string name="library_create_local">Yerel oluştur</string>
     <string name="library_local_formats">FLAC · OPUS · MP3</string>
     <string name="paste_link">Bağlantı yapıştır</string>
-    <string name="player_sound_pill">Ses</string>
+    <string name="player_playlist_pill">Çalma listesi</string>
     <string name="queue_save_playlist">Çalma listesi olarak kaydet</string>
     <string name="queue_save_playlist_title">Sırayı çalma listesi olarak kaydet</string>
     <string name="queue_up_next_title">Sıradaki</string>

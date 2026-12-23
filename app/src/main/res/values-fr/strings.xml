@@ -15,7 +15,7 @@
     <string name="library_create_local">Créer en local</string>
     <string name="library_local_formats">FLAC · OPUS · MP3</string>
     <string name="paste_link">Coller le lien</string>
-    <string name="player_sound_pill">Son</string>
+    <string name="player_playlist_pill">Playlist</string>
     <string name="queue_save_playlist">Enregistrer comme playlist</string>
     <string name="queue_save_playlist_title">Enregistrer la file d’attente comme playlist</string>
     <string name="queue_up_next_title">À suivre</string>

@@ -24,7 +24,7 @@
     <string name="queue_save_playlist">Save as playlist</string>
     <string name="queue_save_playlist_title">Save queue as playlist</string>
     <string name="queue_up_next_title">Up next</string>
-    <string name="player_sound_pill">Sound</string>
+    <string name="player_playlist_pill">Playlist</string>
 
     <string name="dock_tap_retry">Tap to try again</string>
     <string name="state_offline_title">You’re offline</string>

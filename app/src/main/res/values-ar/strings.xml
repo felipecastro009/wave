@@ -15,7 +15,7 @@
     <string name="library_create_local">إنشاء قائمة محلية</string>
     <string name="library_local_formats">FLAC · OPUS · MP3</string>
     <string name="paste_link">لصق الرابط</string>
-    <string name="player_sound_pill">الصوت</string>
+    <string name="player_playlist_pill">قائمة تشغيل</string>
     <string name="queue_save_playlist">حفظ كقائمة تشغيل</string>
     <string name="queue_save_playlist_title">حفظ قائمة الانتظار كقائمة تشغيل</string>
     <string name="queue_up_next_title">التالي</string>

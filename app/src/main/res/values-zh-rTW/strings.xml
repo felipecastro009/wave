@@ -15,7 +15,7 @@
     <string name="library_create_local">建立本機</string>
     <string name="library_local_formats">FLAC · OPUS · MP3</string>
     <string name="paste_link">貼上連結</string>
-    <string name="player_sound_pill">聲音</string>
+    <string name="player_playlist_pill">播放清單</string>
     <string name="queue_save_playlist">儲存為播放清單</string>
     <string name="queue_save_playlist_title">將佇列儲存為播放清單</string>
     <string name="queue_up_next_title">接下來播放</string>

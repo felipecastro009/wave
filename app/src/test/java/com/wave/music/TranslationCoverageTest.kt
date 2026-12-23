@@ -285,6 +285,9 @@ class TranslationCoverageTest {
             "nav_home" to setOf("it", "nl"),
             "nav_podcasts" to setOf("de", "el", "es", "fr", "nl", "pt", "pt-rPT"),
             "order_original" to setOf("de", "es", "fr", "pt", "pt-rPT", "sv"),
+            "player_playlist_pill" to setOf(
+                "b+fil", "cs", "de", "es", "fr", "in", "it", "pt", "pt-rPT", "ro",
+            ),
             "playlist_with" to setOf(
                 "b+fil", "cs", "de", "es", "fr", "in", "it", "pt", "pt-rPT", "ro",
             ),

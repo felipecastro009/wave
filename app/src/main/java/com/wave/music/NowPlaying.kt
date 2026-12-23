@@ -422,6 +422,7 @@ internal fun Player(
     val track = playback.track
     var menu by remember { mutableStateOf(false) }
     var showQueue by remember { mutableStateOf(false) }
+    var choosePlaylist by remember { mutableStateOf(false) }
     var scrubbing by remember { mutableStateOf(false) }
     val headerHaptics = LocalHapticFeedback.current
     val collapsed by remember(progress) { derivedStateOf { progress.value < .25f } }
@@ -1059,11 +1060,11 @@ internal fun Player(
                             onClick = { showQueue = true }
                         )
                         PlayerFooterPill(
-                            icon = Icons.Default.Tune,
-                            label = stringResource(R.string.player_sound_pill),
+                            icon = Icons.AutoMirrored.Filled.PlaylistAdd,
+                            label = stringResource(R.string.player_playlist_pill),
                             active = false,
                             colors = colors,
-                            onClick = { open("sound-transitions") }
+                            onClick = { choosePlaylist = true }
                         )
                     }
                 }
@@ -1080,6 +1081,10 @@ internal fun Player(
                 albumLabelRes = R.string.open_album,
                 onDismiss = { menu = false }
             )
+        }
+
+        if (choosePlaylist) {
+            AddToPlaylistDialog(track, model) { choosePlaylist = false }
         }
 
         androidx.activity.compose.BackHandler(enabled = showQueue) { showQueue = false }
@@ -2523,6 +2528,17 @@ internal fun TrackActionsSheet(
                         // SheetActionRow already signals the row tap; do not tick twice.
                         model.toggleDislikeTrack(track)
                         onDismiss()
+                    }
+                }
+                if (open != null) {
+                    HorizontalDivider(Modifier.padding(horizontal = SpacingTokens.x16), thickness = Dp.Hairline, color = colors.ink.copy(alpha = .10f))
+                    SheetActionRow(
+                        icon = Icons.Default.Tune,
+                        label = stringResource(R.string.settings_sound_transitions),
+                        colors = colors
+                    ) {
+                        onDismiss()
+                        open("sound-transitions")
                     }
                 }
                 HorizontalDivider(Modifier.padding(horizontal = SpacingTokens.x16), thickness = Dp.Hairline, color = colors.ink.copy(alpha = .10f))
