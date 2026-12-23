@@ -154,10 +154,11 @@ internal fun SettingsChevron(tint: androidx.compose.ui.graphics.Color) {
 
 
 @Composable
-private fun SettingsNavigationRow(
+internal fun SettingsNavigationRow(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     title: String,
     summary: String,
+    summaryAccent: Boolean = false,
     onClick: () -> Unit
 ) {
     Row(
@@ -179,7 +180,7 @@ private fun SettingsNavigationRow(
             )
             Text(
                 summary,
-                color = NeutralMuted,
+                color = if (summaryAccent) Neutral.accent else NeutralMuted,
                 style = MaterialTheme.typography.bodySmall,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis

@@ -74,92 +74,30 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
-/** Compact updater preferences and check action embedded inside Settings -> About. */
+/**
+ * The status line the About row shows for the updater. The row itself only navigates, so this is
+ * the one place that answers "what is going on with updates" without opening the page.
+ */
 @Composable
-internal fun InAppUpdateSettingsRows() {
-    val context = LocalContext.current
-    val haptics = LocalHapticFeedback.current
-    val prefs by UpdateController.prefs.collectAsStateWithLifecycle()
-    val state by UpdateController.state.collectAsStateWithLifecycle()
-    val available by UpdateController.availableRelease.collectAsStateWithLifecycle()
-
-    val checking = state is UpdateUiState.Checking
-    val lastCheckedLabel = UpdateController.formatLastChecked(prefs.lastCheckedAtMillis)
-
-    SettingsToggleRow(
-        title = stringResource(R.string.updater_auto_check_title),
-        subtitle = stringResource(R.string.updater_auto_check_desc),
-        checked = prefs.autoCheckEnabled,
-        icon = Icons.Default.Update,
-        onCheckedChange = { UpdateController.setAutoCheckEnabled(context, it) }
+internal fun updateStatusLine(
+    checking: Boolean,
+    available: UpdateCheckResult.UpdateAvailable?,
+    state: UpdateUiState,
+    lastCheckedLabel: String?
+): String = when {
+    checking -> stringResource(R.string.settings_updates_checking)
+    available != null -> stringResource(R.string.updater_available_pill, available.tag)
+    state is UpdateUiState.UpToDate -> stringResource(R.string.settings_updates_latest)
+    state is UpdateUiState.Error -> stringResource(R.string.settings_updates_error)
+    lastCheckedLabel != null -> stringResource(R.string.updater_last_checked, lastCheckedLabel)
+    else -> stringResource(
+        if (UpdateController.followsPrereleases()) R.string.updater_channel_beta
+        else R.string.updater_channel_stable
     )
-    SettingsDivider()
-    SettingsToggleRow(
-        title = stringResource(R.string.updater_wifi_only_title),
-        subtitle = stringResource(R.string.updater_wifi_only_desc),
-        checked = prefs.wifiOnly,
-        icon = Icons.Default.Wifi,
-        onCheckedChange = { UpdateController.setWifiOnly(context, it) }
-    )
-    SettingsDivider()
-    Row(
-        Modifier.fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .clickable(enabled = !checking, role = Role.Button) {
-                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                if (available != null) {
-                    UpdateController.openAvailableSheet()
-                } else {
-                    UpdateController.checkNow(context, openSheetOnAvailable = true)
-                }
-            }
-            .padding(horizontal = SpacingTokens.x16, vertical = SpacingTokens.x14),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x12)
-    ) {
-        SettingsIconBadge(Icons.Default.SystemUpdate)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                stringResource(R.string.settings_check_updates),
-                color = Neutral.ink,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Medium
-            )
-            val subtitle = when {
-                checking -> stringResource(R.string.settings_updates_checking)
-                available != null -> stringResource(R.string.updater_available_pill, available!!.tag)
-                state is UpdateUiState.UpToDate -> stringResource(R.string.settings_updates_latest)
-                state is UpdateUiState.Error -> stringResource(R.string.settings_updates_error)
-                lastCheckedLabel != null -> stringResource(R.string.updater_last_checked, lastCheckedLabel)
-                else -> "v${BuildConfig.VERSION_NAME}"
-            }
-            Text(
-                subtitle,
-                color = if (available != null) Neutral.accent else NeutralMuted,
-                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum")
-            )
-        }
-        if (checking) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(20.dp),
-                strokeWidth = 2.dp,
-                color = Neutral.accent
-            )
-        } else if (available != null) {
-            UpdaterStatusPill(
-                label = stringResource(R.string.updater_available_badge),
-                icon = Icons.Default.ArrowCircleUp,
-                bg = stateSuccessSoft,
-                fg = stateSuccess
-            )
-        } else {
-            SettingsChevron(NeutralMuted)
-        }
-    }
 }
 
 @Composable
-private fun UpdaterStatusPill(
+internal fun UpdaterStatusPill(
     label: String,
     icon: ImageVector,
     bg: Color,
@@ -213,7 +151,6 @@ private fun InAppUpdateSheetContent(
     context: Context,
     onDismiss: () -> Unit
 ) {
-    val stacked = LocalDensity.current.fontScale >= 1.3f
     Column(
         Modifier.fillMaxWidth()
             .verticalScroll(rememberScrollState())
@@ -222,57 +159,72 @@ private fun InAppUpdateSheetContent(
             .padding(bottom = SpacingTokens.x24),
         verticalArrangement = Arrangement.spacedBy(SpacingTokens.x14)
     ) {
-        when (state) {
-            is UpdateUiState.Available -> AvailableContent(
-                release = state.release,
-                stacked = stacked,
-                onUpdate = { UpdateController.startUpdateFlow(context, state.release) },
-                onViewGitHub = { UpdateController.openGitHub(context, state.release.url) },
-                onLater = { UpdateController.dismissBadge(context) }
-            )
-            is UpdateUiState.NeedsInstallPermission -> PermissionContent(
-                release = state.release,
-                stacked = stacked,
-                onContinue = { UpdateController.openInstallPermissionSettings(context) },
-                onGitHub = { UpdateController.openGitHub(context, state.release.url) },
-                onNotNow = onDismiss
-            )
-            is UpdateUiState.Downloading -> DownloadingContent(
-                release = state.release,
-                bytesDownloaded = state.bytesDownloaded,
-                totalBytes = state.totalBytes,
-                isMetered = state.isMetered,
-                onCancel = { UpdateController.cancelDownload(context) }
-            )
-            is UpdateUiState.Verifying -> VerifyingContent(
-                release = state.release,
-                sha256Prefix = state.sha256Prefix,
-                onCancel = { UpdateController.cancelDownload(context) }
-            )
-            is UpdateUiState.ReadyToInstall -> ReadyContent(
-                state = state,
-                stacked = stacked,
-                onInstall = { UpdateController.installNow(context, state.apkFile) },
-                onLater = onDismiss,
-                onDiscard = { UpdateController.discardPending(context) }
-            )
-            is UpdateUiState.Error -> ErrorContent(
-                state = state,
-                stacked = stacked,
-                onRetry = {
-                    val release = state.release
-                    if (release != null) UpdateController.startUpdateFlow(context, release)
-                    else UpdateController.checkNow(context, openSheetOnAvailable = true)
-                },
-                onGitHub = {
-                    val url = state.release?.url ?: "https://github.com/felipecastro009/wave/releases"
-                    UpdateController.openGitHub(context, url)
-                },
-                onClose = onDismiss
-            )
-            else -> {
-                Spacer(Modifier.height(SpacingTokens.x16))
-            }
+        UpdateStateBody(state = state, context = context, onDismiss = onDismiss)
+    }
+}
+
+/**
+ * The whole update flow for one state, without a scroll container of its own: the sheet wraps it
+ * in a scrolling column, and the Updates page places it inside a lazy list. The page is why this
+ * is separated — a `verticalScroll` nested in a `LazyColumn` is not allowed.
+ */
+@Composable
+internal fun UpdateStateBody(
+    state: UpdateUiState,
+    context: Context,
+    onDismiss: () -> Unit
+) {
+    val stacked = LocalDensity.current.fontScale >= 1.3f
+    when (state) {
+        is UpdateUiState.Available -> AvailableContent(
+            release = state.release,
+            stacked = stacked,
+            onUpdate = { UpdateController.startUpdateFlow(context, state.release) },
+            onViewGitHub = { UpdateController.openGitHub(context, state.release.url) },
+            onLater = { UpdateController.dismissBadge(context) }
+        )
+        is UpdateUiState.NeedsInstallPermission -> PermissionContent(
+            release = state.release,
+            stacked = stacked,
+            onContinue = { UpdateController.openInstallPermissionSettings(context) },
+            onGitHub = { UpdateController.openGitHub(context, state.release.url) },
+            onNotNow = onDismiss
+        )
+        is UpdateUiState.Downloading -> DownloadingContent(
+            release = state.release,
+            bytesDownloaded = state.bytesDownloaded,
+            totalBytes = state.totalBytes,
+            isMetered = state.isMetered,
+            onCancel = { UpdateController.cancelDownload(context) }
+        )
+        is UpdateUiState.Verifying -> VerifyingContent(
+            release = state.release,
+            sha256Prefix = state.sha256Prefix,
+            onCancel = { UpdateController.cancelDownload(context) }
+        )
+        is UpdateUiState.ReadyToInstall -> ReadyContent(
+            state = state,
+            stacked = stacked,
+            onInstall = { UpdateController.installNow(context, state.apkFile) },
+            onLater = onDismiss,
+            onDiscard = { UpdateController.discardPending(context) }
+        )
+        is UpdateUiState.Error -> ErrorContent(
+            state = state,
+            stacked = stacked,
+            onRetry = {
+                val release = state.release
+                if (release != null) UpdateController.startUpdateFlow(context, release)
+                else UpdateController.checkNow(context, openSheetOnAvailable = true)
+            },
+            onGitHub = {
+                val url = state.release?.url ?: "https://github.com/felipecastro009/wave/releases"
+                UpdateController.openGitHub(context, url)
+            },
+            onClose = onDismiss
+        )
+        else -> {
+            Spacer(Modifier.height(SpacingTokens.x16))
         }
     }
 }

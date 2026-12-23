@@ -834,7 +834,13 @@
     <string name="artist_singles_eps">Singles e EPs</string>
     <string name="loading">Carregando…</string>
     <string name="player_preparing">Preparando o áudio…</string>
-    <string name="updater_available_badge">Atualização disponível</string>
+    <string name="updater_title">Atualizações</string>
+    <string name="updater_section_app">Este aplicativo</string>
+    <string name="updater_section_automatic">Atualização automática</string>
+    <string name="updater_channel_beta">Canal beta</string>
+    <string name="updater_channel_stable">Canal estável</string>
+    <string name="updater_channel_beta_note">Este build segue as pré-releases: quando uma versão estável sair, ele atualiza para ela.</string>
+    <string name="updater_channel_stable_note">Este build segue apenas as versões estáveis.</string>
     <string name="updater_available_pill">Disponível: %1$s</string>
     <string name="updater_last_checked">Última verificação: %1$s</string>
     <string name="updater_auto_check_title">Verificar automaticamente</string>

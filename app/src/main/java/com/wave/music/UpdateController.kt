@@ -236,6 +236,23 @@ internal object UpdateController {
         _sheetVisible.value = false
     }
 
+    /**
+     * Leaves a finished flow back at rest for hosts that draw the state inline, where closing the
+     * card must not hide a sheet that is not there. A download, a verification or an APK waiting to
+     * install stays put: those are in-flight work, not a message to dismiss.
+     */
+    fun clearTransientState() {
+        val current = _state.value
+        if (current is UpdateUiState.Downloading ||
+            current is UpdateUiState.Verifying ||
+            current is UpdateUiState.ReadyToInstall
+        ) {
+            return
+        }
+        val release = _availableRelease.value
+        _state.value = if (release != null) UpdateUiState.Available(release) else UpdateUiState.Idle
+    }
+
     fun startUpdateFlow(
         context: Context,
         release: UpdateCheckResult.UpdateAvailable,
