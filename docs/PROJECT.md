@@ -8,6 +8,17 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ## Estado atual
 
+### Portão de layout nas larguras, escalas de fonte e RTL (2026-12-23, branch `feat/sheet-cold-open`)
+
+- **Estado:** implementação local sobre o commit da varredura visual, sem push, tag, release ou mudança de versão. Sem validação de aparelho; a publicação continua bloqueada.
+- **O que mede:** `LayoutCoverageTest` renderiza as cinco telas principais — Home, Biblioteca, Configurações, Qualidade e fontes, Atualizações — em **175 combinações**: sete larguras de celular (320, 360, 384, 411, 432, 448, 480 dp) × três escalas de fonte (1.0× padrão, 1.5× acessibilidade, 2.0× o máximo que o Android permite) × LTR e RTL. RTL em 1.5× fica de fora porque o árabe no padrão máximo já é o caso extremo de direção, e a combinação não acrescenta um modo de quebra novo.
+- **As quatro quebras que falham o portão:** conteúdo empurrado para fora da moldura no eixo horizontal (contêineres com rolagem isentam os filhos, senão toda lista seria falso positivo); alvo de toque abaixo de 40 dp, o piso do Material; dois controles clicáveis sobrepostos em mais de 2 dp nos dois eixos; e tela quase vazia (menos de 12 nós), que pega uma tela que montou e não desenhou. Cada combinação também confere a âncora do topo — a sobrescrita da Home, o campo de busca da Biblioteca, o título em Atualizações, a seta de voltar nas demais.
+- **Auto-verificação:** o mesmo teste roda uma tela deliberadamente quebrada — um `requiredSize(600.dp)` dentro de 320 dp, um alvo de 30 dp e dois clicáveis sobrepostos — e exige que as três checagens a denunciem. Um harness que parou de medir falha em vez de passar verde. Sem isso, um portão silencioso se confunde com um portão aprovado.
+- **Resultado:** **175 combinações, 0 violações**, em 17,6 s no emulador. Duas correções foram necessárias na primeira execução, ambas do detector e não do app: cabeçalhos de seção são desenhados em caixa alta, então comparar o texto literal acusava 35 telas; e a Biblioteca é raiz de aba, sem seta de voltar, então a âncora dela é o campo de busca.
+- **O que ficou provado:** entre 360 e 480 dp o app escala em vez de se reorganizar — a faixa inteira está na classe Compact (abaixo de 600 dp), o `gridColumns` fica em 2 e só dois pontos ramificam dentro do intervalo (`HomeScreen.kt:1481` em `<= 360` e `LibraryScreen.kt:575` em `maxWidth < 300.dp`). Nenhuma das telas principais quebra em nenhuma das 175 combinações.
+- **Limite conhecido:** o teste monta as telas num `ComponentActivity` com configuração injetada; ele não exercita navegação real, insets do sistema, teclado na tela nem o gesto de voltar. Também não cobre tablet nem paisagem — a faixa de 600 dp para cima continua sem verificação e sem direção aprovada.
+- **Arquivos principais:** `app/src/androidTest/java/com/wave/music/LayoutCoverageTest.kt` (novo).
+
 ### Varredura visual das larguras de celular (2026-12-23, branch `feat/sheet-cold-open`)
 
 - **Estado:** ferramenta de captura local, sem push, tag, release ou mudança de versão. Não é uma verificação: fica `@Ignore` para não rodar junto da suíte.
