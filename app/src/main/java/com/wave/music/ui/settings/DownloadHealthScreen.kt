@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -81,6 +82,9 @@ internal fun DownloadHealthScreen(model: MusicModel, back: () -> Unit) {
     var report by remember { mutableStateOf<DownloadHealthReport?>(null) }
     var scanning by remember { mutableStateOf(true) }
     var scanToken by remember { mutableIntStateOf(0) }
+    // Bulk removal is confirmed in Settings; a single row was deleted on one tap of a trash icon,
+    // which is the same destructive action with no undo. It now asks the same way.
+    var pendingRemoval by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(scanToken) {
         scanning = true
@@ -243,15 +247,33 @@ internal fun DownloadHealthScreen(model: MusicModel, back: () -> Unit) {
                                 Text(stringResource(R.string.download_health_repair))
                             }
                         }
-                        IconButton(onClick = {
-                            model.removeOfflineDownload(entry.track.id)
-                            scanToken++
-                        }) {
+                        IconButton(onClick = { pendingRemoval = entry.track.id }) {
                             Icon(Icons.Default.Delete, stringResource(R.string.remove_download), tint = NeutralMuted)
                         }
                     }
                 }
             }
         }
+    }
+    val removal = pendingRemoval
+    if (removal != null) {
+        AlertDialog(
+            onDismissRequest = { pendingRemoval = null },
+            containerColor = Neutral.container,
+            titleContentColor = Neutral.ink,
+            textContentColor = Neutral.ink,
+            title = { Text(stringResource(R.string.remove_download)) },
+            text = { Text(stringResource(R.string.settings_remove_downloads_confirm_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingRemoval = null
+                    model.removeOfflineDownload(removal)
+                    scanToken++
+                }) { Text(stringResource(R.string.remove_download)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingRemoval = null }) { Text(stringResource(R.string.cancel)) }
+            }
+        )
     }
 }

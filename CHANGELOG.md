@@ -27,6 +27,7 @@ This project adheres to [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ### Empty states and confirmations
 - **A list that came back empty is no longer a dead end.** On Home's releases shelf and on remote album and artist pages, an empty answer was drawn as a small grey line with no title and no way forward — including when the request had actually failed without saying so. Both now use the same notice as a real error, with the **Try again** action those screens already had. The short grey source labels stay where they belong: for notes that really are only notes.
+- **Removing one download asks first.** The trash icon on a broken download in **Download health** deleted the file on a single tap, while removing everything in Settings already asked for confirmation. It now opens the same confirmation dialog, so the destructive action looks and behaves the same wherever you find it.
 
 ### Player and layout
 - **German fits the "Queue" pill again.** On a 360dp phone the footer pill left about 59dp for its label, and `Warteschlange` needs about 80dp, so German users permanently saw `Wartes…`. A label that does not fit now drops to icon-only and the pill keeps its height, its width and the row's rhythm, with the label moved into the control's description for screen readers. English is unchanged.
