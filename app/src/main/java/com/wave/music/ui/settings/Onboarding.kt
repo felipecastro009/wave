@@ -161,9 +161,9 @@ internal fun OnboardingScreen(
     ) {
         // Top Studio Progress Header
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp),
+            Modifier.fillMaxWidth().padding(horizontal = SpacingTokens.x20, vertical = SpacingTokens.x14),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x12)
         ) {
             Text(
                 "0${minOf(step, 2) + 1} / 0$totalSteps",
@@ -201,12 +201,12 @@ internal fun OnboardingScreen(
                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onFinish()
                     },
-                    modifier = Modifier.heightIn(min = 48.dp)
+                    modifier = Modifier.heightIn(min = SpacingTokens.x48)
                 ) {
                     Text(stringResource(R.string.onboarding_skip), color = NeutralMuted)
                 }
             } else {
-                Spacer(Modifier.height(48.dp))
+                Spacer(Modifier.height(SpacingTokens.x48))
             }
         }
 
@@ -232,8 +232,8 @@ internal fun OnboardingScreen(
             Column(
                 (if (isSyncFooter && currentStep == maxStep) Modifier.fillMaxWidth() else Modifier.fillMaxSize())
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 24.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(20.dp)
+                    .padding(horizontal = SpacingTokens.x24, vertical = SpacingTokens.x12),
+                verticalArrangement = Arrangement.spacedBy(SpacingTokens.x20)
             ) {
                 when (currentStep) {
                     0 -> WelcomeStep()
@@ -265,20 +265,20 @@ internal fun OnboardingScreen(
                         onHistoryChange = { historyChoice = it }
                     )
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(SpacingTokens.x12))
             }
         }
 
         // Keep both primary navigation actions in one row. The signed-in opt-out
         // has its own row so large text does not pull the back button off-axis.
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            Modifier.fillMaxWidth().padding(horizontal = SpacingTokens.x20, vertical = SpacingTokens.x16),
+            verticalArrangement = Arrangement.spacedBy(SpacingTokens.x4)
         ) {
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x12)
             ) {
                 if (step > 0) {
                     OutlinedButton(
@@ -288,10 +288,10 @@ internal fun OnboardingScreen(
                         },
                         modifier = Modifier.size(54.dp),
                         shape = CircleShape,
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(SpacingTokens.x0),
                         border = androidx.compose.foundation.BorderStroke(1.dp, Neutral.ink.copy(alpha = .14f))
                     ) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), Modifier.size(20.dp), Neutral.ink)
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), Modifier.size(SpacingTokens.x20), Neutral.ink)
                     }
                 }
                 if (step < maxStep) {
@@ -310,8 +310,8 @@ internal fun OnboardingScreen(
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold
                         )
-                        Spacer(Modifier.width(8.dp))
-                        Icon(Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(SpacingTokens.x8))
+                        Icon(Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.size(SpacingTokens.x18))
                     }
                 } else if (hasSyncStep && step == maxStep) {
                     Button(
@@ -329,8 +329,8 @@ internal fun OnboardingScreen(
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold
                         )
-                        Spacer(Modifier.width(8.dp))
-                        Icon(Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(SpacingTokens.x8))
+                        Icon(Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.size(SpacingTokens.x18))
                     }
                 } else {
                     Button(
@@ -350,8 +350,8 @@ internal fun OnboardingScreen(
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold
                         )
-                        Spacer(Modifier.width(8.dp))
-                        Icon(Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(SpacingTokens.x8))
+                        Icon(Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.size(SpacingTokens.x18))
                     }
                 }
             }
@@ -361,7 +361,7 @@ internal fun OnboardingScreen(
                         if (!revisiting) onSaveSyncPreferences(false, false)
                         onFinish()
                     },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    modifier = Modifier.fillMaxWidth().heightIn(min = SpacingTokens.x48)
                 ) {
                     Text(stringResource(if (revisiting) R.string.rc_leave_unchanged else R.string.rc_continue_without_sync), color = NeutralMuted)
                 }
@@ -373,9 +373,9 @@ internal fun OnboardingScreen(
 @Composable
 private fun WelcomeStep() {
     val isLight = isAppLightTheme
-    Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(SpacingTokens.x20)) {
         Box(
-            Modifier.fillMaxWidth().padding(top = 8.dp),
+            Modifier.fillMaxWidth().padding(top = SpacingTokens.x8),
             contentAlignment = Alignment.CenterStart
         ) {
             Box(
@@ -392,7 +392,7 @@ private fun WelcomeStep() {
             }
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(SpacingTokens.x10)) {
             OnboardingEyebrow(stringResource(R.string.onboarding_eyebrow_welcome))
             Text(
                 stringResource(R.string.onboarding_welcome_title),
@@ -414,8 +414,8 @@ private fun WelcomeStep() {
                 .clip(cardShape)
                 .background(Neutral.container)
                 .border(1.dp, Neutral.ink.copy(alpha = .07f), cardShape)
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(SpacingTokens.x18),
+            verticalArrangement = Arrangement.spacedBy(SpacingTokens.x16)
         ) {
             OnboardingFeatureRow(
                 icon = Icons.Default.GraphicEq,
@@ -450,8 +450,8 @@ private fun SetupPreferencesStep(
 ) {
     val haptics = LocalHapticFeedback.current
     var showRegions by rememberSaveable { mutableStateOf(false) }
-    Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(SpacingTokens.x20)) {
+        Column(verticalArrangement = Arrangement.spacedBy(SpacingTokens.x8)) {
             OnboardingEyebrow(stringResource(R.string.onboarding_eyebrow_setup))
             Text(
                 stringResource(R.string.onboarding_setup_title),
@@ -473,8 +473,8 @@ private fun SetupPreferencesStep(
                 .clip(cardShape)
                 .background(Neutral.container)
                 .border(1.dp, Neutral.ink.copy(alpha = .07f), cardShape)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(SpacingTokens.x16),
+            verticalArrangement = Arrangement.spacedBy(SpacingTokens.x12)
         ) {
             Text(
                 stringResource(R.string.settings_app_theme),
@@ -493,8 +493,8 @@ private fun SetupPreferencesStep(
                 Modifier.fillMaxWidth()
                     .clip(RoundedCornerShape(RadiusTokens.pill))
                     .background(Neutral.surface)
-                    .padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    .padding(SpacingTokens.x4),
+                horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x4)
             ) {
                 modes.forEach { (mode, label, icon) ->
                     val selected = themeMode == mode
@@ -503,7 +503,7 @@ private fun SetupPreferencesStep(
                     val fg by animateColorAsState(if (selected) Neutral.accentText else Neutral.inkSecondary, colorSpec, label = "ob-theme-fg")
                     Row(
                         Modifier.weight(1f)
-                            .heightIn(min = 48.dp)
+                            .heightIn(min = SpacingTokens.x48)
                             .tactilePress(interaction, .96f)
                             .clip(RoundedCornerShape(RadiusTokens.pill))
                             .background(bg)
@@ -511,7 +511,7 @@ private fun SetupPreferencesStep(
                                 haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                                 selectTheme(mode)
                             }
-                            .padding(horizontal = 8.dp, vertical = 10.dp),
+                            .padding(horizontal = SpacingTokens.x8, vertical = SpacingTokens.x10),
                         horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -528,10 +528,10 @@ private fun SetupPreferencesStep(
                 .clip(cardShape)
                 .background(Neutral.container)
                 .border(1.dp, Neutral.ink.copy(alpha = .07f), cardShape)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(SpacingTokens.x16),
+            verticalArrangement = Arrangement.spacedBy(SpacingTokens.x12)
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(SpacingTokens.x4)) {
                 Text(
                     stringResource(R.string.home_market_setting),
                     color = Neutral.ink,
@@ -551,7 +551,7 @@ private fun SetupPreferencesStep(
             val regionShape = RoundedCornerShape(RadiusTokens.pill)
             Row(
                 Modifier.fillMaxWidth()
-                    .heightIn(min = 48.dp)
+                    .heightIn(min = SpacingTokens.x48)
                     .tactilePress(regionInteraction, .98f)
                     .clip(regionShape)
                     .background(Neutral.surface)
@@ -564,9 +564,9 @@ private fun SetupPreferencesStep(
                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         showRegions = true
                     }
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                    .padding(horizontal = SpacingTokens.x16, vertical = SpacingTokens.x10),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x8)
             ) {
                 Text(
                     marketText,
@@ -586,8 +586,8 @@ private fun SetupPreferencesStep(
                 .clip(cardShape)
                 .background(Neutral.container)
                 .border(1.dp, Neutral.ink.copy(alpha = .07f), cardShape)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(SpacingTokens.x16),
+            verticalArrangement = Arrangement.spacedBy(SpacingTokens.x12)
         ) {
             Text(
                 stringResource(R.string.audio_sources_quality),
@@ -596,8 +596,8 @@ private fun SetupPreferencesStep(
                 fontWeight = FontWeight.SemiBold
             )
             FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x8),
+                verticalArrangement = Arrangement.spacedBy(SpacingTokens.x8)
             ) {
                 PlaybackQualityPreference.entries.forEach { option ->
                     val selected = preferredQuality == option
@@ -609,7 +609,7 @@ private fun SetupPreferencesStep(
                         PlaybackQualityPreference.Lossless -> R.string.audio_sources_quality_lossless
                     }
                     Row(
-                        Modifier.heightIn(min = 48.dp)
+                        Modifier.heightIn(min = SpacingTokens.x48)
                             .clip(chipShape)
                             .background(if (selected) Neutral.accentSoft else Neutral.surfaceLow)
                             .border(
@@ -623,9 +623,9 @@ private fun SetupPreferencesStep(
                                     selectPreferredQuality(option)
                                 }
                             }
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                            .padding(horizontal = SpacingTokens.x14, vertical = SpacingTokens.x10),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x6)
                     ) {
                         if (selected) {
                             Icon(Icons.Default.Check, null, Modifier.size(15.dp), Neutral.accentText)
@@ -657,8 +657,8 @@ private fun SetupPreferencesStep(
                 .clip(cardShape)
                 .background(Neutral.container)
                 .border(1.dp, Neutral.ink.copy(alpha = .07f), cardShape)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(SpacingTokens.x16),
+            verticalArrangement = Arrangement.spacedBy(SpacingTokens.x12)
         ) {
             Text(
                 stringResource(R.string.language),
@@ -668,16 +668,16 @@ private fun SetupPreferencesStep(
             )
             val langOptions = listOf("" to stringResource(R.string.system_language)) + AppLanguages.languages.toList()
             FlowRow(
-                Modifier.fillMaxWidth().verticalEdgeFade(topFade = 0.dp, bottomFade = 32.dp).padding(bottom = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                Modifier.fillMaxWidth().verticalEdgeFade(topFade = SpacingTokens.x0, bottomFade = SpacingTokens.x32).padding(bottom = SpacingTokens.x8),
+                horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x8),
+                verticalArrangement = Arrangement.spacedBy(SpacingTokens.x8)
             ) {
                 langOptions.forEach { (tag, label) ->
                     val selected = activeLang == tag
                     val chipShape = RoundedCornerShape(RadiusTokens.pill)
                     val interaction = remember { MutableInteractionSource() }
                     Row(
-                        Modifier.heightIn(min = 48.dp)
+                        Modifier.heightIn(min = SpacingTokens.x48)
                             .clip(chipShape)
                             .background(if (selected) Neutral.accentSoft else Neutral.surfaceLow)
                             .border(
@@ -691,9 +691,9 @@ private fun SetupPreferencesStep(
                                     AppLanguages.select(activity, tag)
                                 }
                             }
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                            .padding(horizontal = SpacingTokens.x14, vertical = SpacingTokens.x10),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x6)
                     ) {
                         if (selected) {
                             Icon(Icons.Default.Check, null, Modifier.size(15.dp), Neutral.accentText)
@@ -727,8 +727,8 @@ private fun SyncStep(
         uncheckedTrackColor = Neutral.surface,
         uncheckedBorderColor = Neutral.ink.copy(alpha = .18f)
     )
-    Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(SpacingTokens.x20)) {
+        Column(verticalArrangement = Arrangement.spacedBy(SpacingTokens.x8)) {
             OnboardingEyebrow(stringResource(R.string.onboarding_eyebrow_sync))
             Text(
                 stringResource(R.string.onboarding_sync_title),
@@ -749,14 +749,14 @@ private fun SyncStep(
                 .clip(cardShape)
                 .background(Neutral.container)
                 .border(1.dp, Neutral.ink.copy(alpha = .08f), cardShape)
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(SpacingTokens.x18),
+            verticalArrangement = Arrangement.spacedBy(SpacingTokens.x16)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x14)
             ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(SpacingTokens.x4)) {
                     Text(
                         stringResource(R.string.onboarding_sync_auto),
                         color = Neutral.ink,
@@ -781,9 +781,9 @@ private fun SyncStep(
             Box(Modifier.fillMaxWidth().height(1.dp).background(Neutral.ink.copy(alpha = .08f)))
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x14)
             ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(SpacingTokens.x4)) {
                     Text(
                         stringResource(R.string.sync_history_title),
                         color = Neutral.ink,
@@ -808,11 +808,11 @@ private fun SyncStep(
             }
         }
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+            Modifier.fillMaxWidth().padding(horizontal = SpacingTokens.x4),
             verticalAlignment = Alignment.Top,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x10)
         ) {
-            Icon(Icons.Default.Lock, null, Modifier.size(16.dp), NeutralMuted)
+            Icon(Icons.Default.Lock, null, Modifier.size(SpacingTokens.x16), NeutralMuted)
             Text(
                 stringResource(R.string.onboarding_sync_private),
                 color = NeutralMuted,
@@ -829,9 +829,9 @@ private fun ConnectAccountStep(
     onConnectGoogle: () -> Unit
 ) {
     val haptics = LocalHapticFeedback.current
-    Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        Spacer(Modifier.height(20.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(SpacingTokens.x20)) {
+        Spacer(Modifier.height(SpacingTokens.x20))
+        Column(verticalArrangement = Arrangement.spacedBy(SpacingTokens.x8)) {
             OnboardingEyebrow(stringResource(R.string.onboarding_eyebrow_account))
             Text(
                 stringResource(R.string.onboarding_account_title),
@@ -857,12 +857,12 @@ private fun ConnectAccountStep(
                     if (signedIn) Neutral.accent.copy(alpha = .45f) else Neutral.ink.copy(alpha = .08f),
                     cardShape
                 )
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(SpacingTokens.x18),
+            verticalArrangement = Arrangement.spacedBy(SpacingTokens.x16)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x14)
             ) {
                 val avatarUrl = accountProfile?.avatarUrl?.takeIf { signedIn && it.startsWith("https://") }
                 if (avatarUrl != null) {
@@ -870,11 +870,11 @@ private fun ConnectAccountStep(
                         model = avatarUrl,
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.size(48.dp).clip(CircleShape)
+                        modifier = Modifier.size(SpacingTokens.x48).clip(CircleShape)
                     )
                 } else {
                     Box(
-                        Modifier.size(48.dp).clip(CircleShape)
+                        Modifier.size(SpacingTokens.x48).clip(CircleShape)
                             .background(if (signedIn) Neutral.accentSoft else Neutral.surface),
                         contentAlignment = Alignment.Center
                     ) {
@@ -886,7 +886,7 @@ private fun ConnectAccountStep(
                         )
                     }
                 }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(SpacingTokens.x2)) {
                     Text(
                         accountProfile?.name?.takeIf { signedIn && it.isNotBlank() }
                             ?: stringResource(if (signedIn) R.string.onboarding_account_connected else R.string.ytm_account),
@@ -926,11 +926,11 @@ private fun ConnectAccountStep(
 
         // Honest privacy note
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+            Modifier.fillMaxWidth().padding(horizontal = SpacingTokens.x4),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x10)
         ) {
-            Icon(Icons.Default.Lock, null, Modifier.size(16.dp), NeutralMuted)
+            Icon(Icons.Default.Lock, null, Modifier.size(SpacingTokens.x16), NeutralMuted)
             Text(
                 stringResource(R.string.onboarding_privacy_note),
                 color = NeutralMuted,
@@ -946,7 +946,7 @@ private fun OnboardingEyebrow(text: String) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(7.dp)
     ) {
-        Box(Modifier.size(6.dp).clip(CircleShape).background(Neutral.accent))
+        Box(Modifier.size(SpacingTokens.x6).clip(CircleShape).background(Neutral.accent))
         Text(
             text.uppercase(),
             color = Neutral.accent,
@@ -964,15 +964,15 @@ private fun OnboardingFeatureRow(icon: ImageVector, title: String, subtitle: Str
     Row(
         Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.spacedBy(14.dp)
+        horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x14)
     ) {
         Box(
-            Modifier.size(40.dp).clip(CircleShape).background(Neutral.surface),
+            Modifier.size(SpacingTokens.x40).clip(CircleShape).background(Neutral.surface),
             contentAlignment = Alignment.Center
         ) {
-            Icon(icon, null, Modifier.size(20.dp), Neutral.accent)
+            Icon(icon, null, Modifier.size(SpacingTokens.x20), Neutral.accent)
         }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(SpacingTokens.x2)) {
             Text(title, color = Neutral.ink, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             Text(subtitle, color = NeutralMuted, style = MaterialTheme.typography.bodySmall, lineHeight = 19.sp)
         }

@@ -1912,10 +1912,10 @@ internal fun FloatingNavigation(
                                 alpha = ((expansion - .60f) / .40f).coerceIn(0f, 1f) * (1f - activeLabelCollapse())
                             },
                         color = tint,
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold
-                        ).capFontScale(),
+                        // WaveLabelDock is exactly this specification: keeping it inline meant the
+                        // token was defined and never used, so a change to the dock label had two
+                        // places to happen and only one that rendered.
+                        style = WaveLabelDock.capFontScale(),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
