@@ -197,6 +197,14 @@
     <string name="new_playlist_name">Nama playlist baru</string>
     <string name="create_playlist">Buat playlist</string>
     <string name="remove_from_playlist">Hapus dari playlist</string>
+    <string name="remove_from_playlist_title">Hapus dari playlist?</string>
+    <string name="remove_from_playlist_message">Lagu akan dihapus dari “%1$s” di akun YouTube Music Anda. Tindakan ini tidak dapat dibatalkan.</string>
+    <string name="remove_from_playlist_confirm">Hapus</string>
+    <string name="remove_from_playlist_failed">YouTube Music tidak mengonfirmasi penghapusan. Coba lagi.</string>
+    <string name="remove_from_playlist_not_found">Lagu ini tidak lagi ada di playlist.</string>
+    <string name="remove_from_playlist_signed_out">Masuk ke YouTube Music untuk mengedit playlist ini.</string>
+    <string name="remove_from_playlist_managed_locally">Wave menyinkronkan playlist ini dengan playlist lokal. Hapus lagu dari playlist lokal agar keduanya tetap sama.</string>
+    <string name="remove_from_playlist_open_local">Buka playlist lokal</string>
     <string name="home_new_releases">Rilisan baru</string>
     <string name="home_market_releases">Rilisan baru · %1$s</string>
     <string name="home_for_you">Baru untuk Anda</string>

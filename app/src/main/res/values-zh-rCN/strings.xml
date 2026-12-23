@@ -197,6 +197,14 @@
     <string name="new_playlist_name">新歌单名称</string>
     <string name="create_playlist">创建歌单</string>
     <string name="remove_from_playlist">从歌单移除</string>
+    <string name="remove_from_playlist_title">从歌单中移除?</string>
+    <string name="remove_from_playlist_message">这会将歌曲从你 YouTube Music 账号的“%1$s”中移除。此操作无法撤销。</string>
+    <string name="remove_from_playlist_confirm">移除</string>
+    <string name="remove_from_playlist_failed">YouTube Music 未确认移除。请重试。</string>
+    <string name="remove_from_playlist_not_found">这首歌已不在歌单中。</string>
+    <string name="remove_from_playlist_signed_out">登录 YouTube Music 以编辑此歌单。</string>
+    <string name="remove_from_playlist_managed_locally">Wave 会将此歌单与本地歌单保持同步。请从本地歌单中移除歌曲，使两者保持一致。</string>
+    <string name="remove_from_playlist_open_local">打开本地歌单</string>
     <string name="home_new_releases">全新发行</string>
     <string name="home_market_releases">全新发行 · %1$s</string>
     <string name="home_for_you">为你精选的新作</string>

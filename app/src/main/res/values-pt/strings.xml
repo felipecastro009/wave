@@ -203,6 +203,14 @@
     <string name="new_playlist_name">Nome da nova playlist</string>
     <string name="create_playlist">Criar playlist</string>
     <string name="remove_from_playlist">Remover da playlist</string>
+    <string name="remove_from_playlist_title">Remover da playlist?</string>
+    <string name="remove_from_playlist_message">A faixa será removida de “%1$s” na sua conta do YouTube Music. Não é possível desfazer.</string>
+    <string name="remove_from_playlist_confirm">Remover</string>
+    <string name="remove_from_playlist_failed">O YouTube Music não confirmou a remoção. Tente de novo.</string>
+    <string name="remove_from_playlist_not_found">Esta faixa não está mais na playlist.</string>
+    <string name="remove_from_playlist_signed_out">Entre no YouTube Music para editar esta playlist.</string>
+    <string name="remove_from_playlist_managed_locally">O Wave mantém esta playlist sincronizada com uma playlist local. Remova a faixa da playlist local para que as duas continuem iguais.</string>
+    <string name="remove_from_playlist_open_local">Abrir playlist local</string>
     <string name="home_new_releases">Lançamentos recentes</string>
     <string name="home_market_releases">Lançamentos recentes · %1$s</string>
     <string name="home_for_you">Novidades para você</string>

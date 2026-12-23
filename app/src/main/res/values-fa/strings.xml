@@ -199,6 +199,14 @@
     <string name="new_playlist_name">نام پلی‌لیست جدید</string>
     <string name="create_playlist">ساخت پلی‌لیست</string>
     <string name="remove_from_playlist">حذف از پلی‌لیست</string>
+    <string name="remove_from_playlist_title">حذف از پلی‌لیست؟</string>
+    <string name="remove_from_playlist_message">این کار آهنگ را از «%1$s» در حساب YouTube Music شما حذف می‌کند. قابل بازگشت نیست.</string>
+    <string name="remove_from_playlist_confirm">حذف</string>
+    <string name="remove_from_playlist_failed">YouTube Music حذف را تأیید نکرد. دوباره تلاش کنید.</string>
+    <string name="remove_from_playlist_not_found">این آهنگ دیگر در پلی‌لیست نیست.</string>
+    <string name="remove_from_playlist_signed_out">برای ویرایش این پلی‌لیست وارد YouTube Music شوید.</string>
+    <string name="remove_from_playlist_managed_locally">Wave این پلی‌لیست را با یک پلی‌لیست محلی همگام نگه می‌دارد. برای هماهنگ ماندن هر دو، آهنگ را از پلی‌لیست محلی حذف کنید.</string>
+    <string name="remove_from_playlist_open_local">باز کردن پلی‌لیست محلی</string>
     <string name="home_new_releases">انتشارهای جدید</string>
     <string name="home_market_releases">انتشارهای جدید · %1$s</string>
     <string name="home_for_you">جدید برای شما</string>

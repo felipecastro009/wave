@@ -207,6 +207,14 @@
     <string name="new_playlist_name">اسم قائمة التشغيل الجديدة</string>
     <string name="create_playlist">إنشاء قائمة تشغيل</string>
     <string name="remove_from_playlist">إزالة من قائمة التشغيل</string>
+    <string name="remove_from_playlist_title">إزالة من قائمة التشغيل؟</string>
+    <string name="remove_from_playlist_message">ستُزال الأغنية من «%1$s» في حسابك على YouTube Music. لا يمكن التراجع عن ذلك.</string>
+    <string name="remove_from_playlist_confirm">إزالة</string>
+    <string name="remove_from_playlist_failed">لم يؤكد YouTube Music الإزالة. حاول مرة أخرى.</string>
+    <string name="remove_from_playlist_not_found">لم تعد هذه الأغنية موجودة في قائمة التشغيل.</string>
+    <string name="remove_from_playlist_signed_out">سجّل الدخول إلى YouTube Music لتعديل قائمة التشغيل هذه.</string>
+    <string name="remove_from_playlist_managed_locally">يحافظ Wave على مزامنة قائمة التشغيل هذه مع قائمة محلية. أزل الأغنية من قائمة التشغيل المحلية بدلًا من ذلك لتبقى القائمتان متطابقتين.</string>
+    <string name="remove_from_playlist_open_local">فتح قائمة التشغيل المحلية</string>
     <string name="home_new_releases">إصدارات جديدة</string>
     <string name="home_market_releases">إصدارات جديدة · %1$s</string>
     <string name="home_for_you">جديد لك</string>

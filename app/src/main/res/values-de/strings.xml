@@ -199,6 +199,14 @@
     <string name="new_playlist_name">Name der neuen Playlist</string>
     <string name="create_playlist">Playlist erstellen</string>
     <string name="remove_from_playlist">Aus Playlist entfernen</string>
+    <string name="remove_from_playlist_title">Aus Playlist entfernen?</string>
+    <string name="remove_from_playlist_message">Der Titel wird aus „%1$s“ in deinem YouTube Music-Konto entfernt. Das lässt sich nicht rückgängig machen.</string>
+    <string name="remove_from_playlist_confirm">Entfernen</string>
+    <string name="remove_from_playlist_failed">YouTube Music hat das Entfernen nicht bestätigt. Versuch es erneut.</string>
+    <string name="remove_from_playlist_not_found">Dieser Titel ist nicht mehr in der Playlist.</string>
+    <string name="remove_from_playlist_signed_out">Melde dich bei YouTube Music an, um diese Playlist zu bearbeiten.</string>
+    <string name="remove_from_playlist_managed_locally">Wave hält diese Playlist mit einer lokalen Playlist synchron. Entferne den Titel stattdessen aus der lokalen Playlist, damit beide gleich bleiben.</string>
+    <string name="remove_from_playlist_open_local">Lokale Playlist öffnen</string>
     <string name="home_new_releases">Neuerscheinungen</string>
     <string name="home_market_releases">Neuerscheinungen · %1$s</string>
     <string name="home_for_you">Neu für dich</string>

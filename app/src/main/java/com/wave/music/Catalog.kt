@@ -59,7 +59,9 @@ data class RemotePlaylist(
     val record: Record,
     val entries: List<TrackEntry>,
     val releaseYear: String? = null,
-    val description: String? = null
+    val description: String? = null,
+    /** The signed-in account may edit this playlist's membership, as reported by the playlist header. */
+    val editable: Boolean = false
 )
 data class CatalogSearch(val tracks: List<Track>, val collections: List<Record>, val artists: List<Record>)
 

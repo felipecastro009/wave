@@ -197,6 +197,14 @@
     <string name="new_playlist_name">ชื่อเพลย์ลิสต์ใหม่</string>
     <string name="create_playlist">สร้างเพลย์ลิสต์</string>
     <string name="remove_from_playlist">นำออกจากเพลย์ลิสต์</string>
+    <string name="remove_from_playlist_title">นำออกจากเพลย์ลิสต์?</string>
+    <string name="remove_from_playlist_message">เพลงนี้จะถูกนำออกจาก “%1$s” ในบัญชี YouTube Music ของคุณ ไม่สามารถย้อนกลับได้</string>
+    <string name="remove_from_playlist_confirm">นำออก</string>
+    <string name="remove_from_playlist_failed">YouTube Music ไม่ยืนยันการนำออก ลองอีกครั้ง</string>
+    <string name="remove_from_playlist_not_found">เพลงนี้ไม่อยู่ในเพลย์ลิสต์แล้ว</string>
+    <string name="remove_from_playlist_signed_out">ลงชื่อเข้าใช้ YouTube Music เพื่อแก้ไขเพลย์ลิสต์นี้</string>
+    <string name="remove_from_playlist_managed_locally">Wave ซิงค์เพลย์ลิสต์นี้กับเพลย์ลิสต์ในเครื่อง นำเพลงออกจากเพลย์ลิสต์ในเครื่องเพื่อให้ทั้งสองตรงกัน</string>
+    <string name="remove_from_playlist_open_local">เปิดเพลย์ลิสต์ในเครื่อง</string>
     <string name="home_new_releases">เพลงออกใหม่</string>
     <string name="home_market_releases">เพลงออกใหม่ · %1$s</string>
     <string name="home_for_you">ใหม่สำหรับคุณ</string>

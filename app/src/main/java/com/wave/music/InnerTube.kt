@@ -487,7 +487,19 @@ internal object InnerTubeParser {
         }.distinctBy { it.title.lowercase() }
     }
 
-    fun parseCollectionPage(id: String, res: JsonObject, offset: Int = 0): RemotePlaylist {
+    fun parseCollectionPage(
+        id: String,
+        res: JsonObject,
+        offset: Int = 0,
+        /**
+         * True when [res] is expected to hold playlist membership — the collection page itself or a
+         * continuation of it. YouTube Music appends a titled "Suggestions" shelf below a playlist's
+         * own rows and returns that shelf alone on the playlist's continuation, so a page read for
+         * membership must not accept it. The artist "Songs" shelf is a titled shelf that *is* the
+         * membership it asks for, and passes false here.
+         */
+        membershipOnly: Boolean = false
+    ): RemotePlaylist {
         val editable = res.findFirst("musicEditablePlaylistDetailHeaderRenderer")
         val header = res.findFirst("musicResponsiveHeaderRenderer")
             ?: editable.findFirst("musicResponsiveHeaderRenderer")
@@ -507,9 +519,29 @@ internal object InnerTubeParser {
             ?: ""
         val thumb = header.obj("thumbnail").bestInnerTubeThumbnail()
         val record = Record(id, title, artistLine, "", ArtKey.Night, thumb)
-        val songs = (res.findAll("musicResponsiveListItemRenderer").mapNotNull { parseSong(it, record) } +
-            res.findAll("musicMultiRowListItemRenderer").mapNotNull { parseMultiRowEpisode(it, record) })
-            .distinctBy(YtmSong::videoId)
+        // Members live in musicPlaylistShelfRenderer. Any other shelf in the response is offered
+        // music: the suggestions shelf is titled, an album's or auto playlist's own track list is
+        // not. Reading every row in the response appended the suggestions to the playlist.
+        val container = res.findFirst("musicPlaylistShelfRenderer")
+            ?: res.findAll("musicShelfRenderer").firstOrNull { shelf ->
+                !membershipOnly || shelf.findFirst("title") == null
+            }
+            ?: res.findFirst("musicShelfRenderer").takeIf { !membershipOnly }
+        fun songsIn(scope: JsonElement?): List<YtmSong> {
+            val base = scope ?: res
+            val listRows = base.findAll("musicResponsiveListItemRenderer")
+                .let { rows -> rows.filter { it.obj("playlistItemData") != null }.ifEmpty { rows } }
+            return listRows.mapNotNull { parseSong(it, record) } +
+                base.findAll("musicMultiRowListItemRenderer").mapNotNull { parseMultiRowEpisode(it, record) }
+        }
+        // A membership read with no membership container is a suggestions-only response — the
+        // playlist simply ends there. Only a caller that did not ask for membership falls back to
+        // reading the whole response, which keeps odd page shapes working as before.
+        val songs = when {
+            container != null -> songsIn(container)
+            membershipOnly -> emptyList()
+            else -> songsIn(null)
+        }.distinctBy(YtmSong::videoId)
         val entries = songs.mapIndexed { index, song ->
             val trackRecord = record.copy(
                 id = song.albumId ?: record.id,
@@ -527,7 +559,9 @@ internal object InnerTubeParser {
             )
             TrackEntry("$id:${offset + index}", track)
         }
-        return RemotePlaylist(record, entries, year, description)
+        // A header that offers editing is the only reliable signal that this account owns the
+        // playlist; albums and third-party playlists never carry one.
+        return RemotePlaylist(record, entries, year, description, editable = editable != null && !album)
     }
 
     fun parseHomeItem(wrapper: JsonElement?): RemoteHomeItem? {

@@ -199,6 +199,14 @@
     <string name="new_playlist_name">Új lejátszási lista neve</string>
     <string name="create_playlist">Lejátszási lista létrehozása</string>
     <string name="remove_from_playlist">Eltávolítás a lejátszási listáról</string>
+    <string name="remove_from_playlist_title">Eltávolítás a lejátszási listáról?</string>
+    <string name="remove_from_playlist_message">Ezzel eltávolítod a számot a(z) „%1$s” listáról a YouTube Music-fiókodban. Ez nem vonható vissza.</string>
+    <string name="remove_from_playlist_confirm">Eltávolítás</string>
+    <string name="remove_from_playlist_failed">A YouTube Music nem erősítette meg az eltávolítást. Próbáld újra.</string>
+    <string name="remove_from_playlist_not_found">Ez a szám már nincs a lejátszási listán.</string>
+    <string name="remove_from_playlist_signed_out">Jelentkezz be a YouTube Musicba a lista szerkesztéséhez.</string>
+    <string name="remove_from_playlist_managed_locally">A Wave egy helyi listával tartja szinkronban ezt a lejátszási listát. A számot a helyi listáról távolítsd el, hogy a kettő egyformán maradjon.</string>
+    <string name="remove_from_playlist_open_local">Helyi lista megnyitása</string>
     <string name="home_new_releases">Új kiadványok</string>
     <string name="home_market_releases">Új kiadványok · %1$s</string>
     <string name="home_for_you">Újdonságok neked</string>

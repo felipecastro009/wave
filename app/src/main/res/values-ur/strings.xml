@@ -199,6 +199,14 @@
     <string name="new_playlist_name">نئی پلے لسٹ کا نام</string>
     <string name="create_playlist">پلے لسٹ بنائیں</string>
     <string name="remove_from_playlist">پلے لسٹ سے ہٹائیں</string>
+    <string name="remove_from_playlist_title">پلے لسٹ سے ہٹائیں؟</string>
+    <string name="remove_from_playlist_message">یہ گانا آپ کے YouTube Music اکاؤنٹ میں «%1$s» سے ہٹا دیا جائے گا۔ اسے واپس نہیں کیا جا سکتا۔</string>
+    <string name="remove_from_playlist_confirm">ہٹائیں</string>
+    <string name="remove_from_playlist_failed">YouTube Music نے ہٹانا کنفرم نہیں کیا۔ دوبارہ کوشش کریں۔</string>
+    <string name="remove_from_playlist_not_found">یہ گانا اب پلے لسٹ میں نہیں ہے۔</string>
+    <string name="remove_from_playlist_signed_out">اس پلے لسٹ میں ترمیم کے لیے YouTube Music میں سائن اِن کریں۔</string>
+    <string name="remove_from_playlist_managed_locally">Wave اس پلے لسٹ کو مقامی پلے لسٹ کے ساتھ ہم آہنگ رکھتا ہے۔ دونوں کو یکساں رکھنے کے لیے گانے کو مقامی پلے لسٹ سے ہٹائیں۔</string>
+    <string name="remove_from_playlist_open_local">مقامی پلے لسٹ کھولیں</string>
     <string name="home_new_releases">نئی ریلیزز</string>
     <string name="home_market_releases">نئی ریلیزز · %1$s</string>
     <string name="home_for_you">آپ کے لیے نیا</string>

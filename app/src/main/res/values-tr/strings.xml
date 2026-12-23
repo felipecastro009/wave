@@ -199,6 +199,14 @@
     <string name="new_playlist_name">Yeni çalma listesi adı</string>
     <string name="create_playlist">Çalma listesi oluştur</string>
     <string name="remove_from_playlist">Çalma listesinden çıkar</string>
+    <string name="remove_from_playlist_title">Çalma listesinden çıkarılsın mı?</string>
+    <string name="remove_from_playlist_message">Parça, YouTube Music hesabındaki “%1$s” listesinden çıkarılacak. Bu işlem geri alınamaz.</string>
+    <string name="remove_from_playlist_confirm">Çıkar</string>
+    <string name="remove_from_playlist_failed">YouTube Music çıkarma işlemini doğrulamadı. Tekrar dene.</string>
+    <string name="remove_from_playlist_not_found">Bu parça artık çalma listesinde değil.</string>
+    <string name="remove_from_playlist_signed_out">Bu çalma listesini düzenlemek için YouTube Music’te oturum aç.</string>
+    <string name="remove_from_playlist_managed_locally">Wave bu çalma listesini yerel bir listeyle eşitler. İkisi aynı kalsın diye parçayı yerel listeden çıkar.</string>
+    <string name="remove_from_playlist_open_local">Yerel listeyi aç</string>
     <string name="home_new_releases">Yeni çıkanlar</string>
     <string name="home_market_releases">Yeni çıkanlar · %1$s</string>
     <string name="home_for_you">Senin için yeniler</string>

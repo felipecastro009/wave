@@ -750,7 +750,7 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
             val subtitle = if (prefix == "ytm-album")
                 collectionSubtitle(item.artist, R.string.album_with, R.string.albums)
             else if (filter == "Playlists") null
-            else "${stringResource(R.string.playlists)} · ${stringResource(R.string.audio_sources_youtube_signed_in)}"
+            else stringResource(R.string.playlists)
             Box(Modifier.animateItem()) {
                 MisturaLibraryRow(
                     title = item.name,

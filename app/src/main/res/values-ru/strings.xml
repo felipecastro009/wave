@@ -203,6 +203,14 @@
     <string name="new_playlist_name">Название нового плейлиста</string>
     <string name="create_playlist">Создать плейлист</string>
     <string name="remove_from_playlist">Удалить из плейлиста</string>
+    <string name="remove_from_playlist_title">Удалить из плейлиста?</string>
+    <string name="remove_from_playlist_message">Трек будет удалён из «%1$s» в вашем аккаунте YouTube Music. Отменить это нельзя.</string>
+    <string name="remove_from_playlist_confirm">Удалить</string>
+    <string name="remove_from_playlist_failed">YouTube Music не подтвердил удаление. Повторите попытку.</string>
+    <string name="remove_from_playlist_not_found">Этого трека больше нет в плейлисте.</string>
+    <string name="remove_from_playlist_signed_out">Войдите в YouTube Music, чтобы редактировать этот плейлист.</string>
+    <string name="remove_from_playlist_managed_locally">Wave синхронизирует этот плейлист с локальным. Удалите трек из локального плейлиста, чтобы оба оставались одинаковыми.</string>
+    <string name="remove_from_playlist_open_local">Открыть локальный плейлист</string>
     <string name="home_new_releases">Новые релизы</string>
     <string name="home_market_releases">Новые релизы · %1$s</string>
     <string name="home_for_you">Новинки для вас</string>

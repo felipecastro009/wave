@@ -197,6 +197,14 @@
     <string name="new_playlist_name">Nama senarai main baharu</string>
     <string name="create_playlist">Cipta senarai main</string>
     <string name="remove_from_playlist">Buang daripada senarai main</string>
+    <string name="remove_from_playlist_title">Buang daripada senarai main?</string>
+    <string name="remove_from_playlist_message">Lagu ini akan dibuang daripada “%1$s” dalam akaun YouTube Music anda. Tindakan ini tidak boleh dibatalkan.</string>
+    <string name="remove_from_playlist_confirm">Buang</string>
+    <string name="remove_from_playlist_failed">YouTube Music tidak mengesahkan pembuangan. Cuba lagi.</string>
+    <string name="remove_from_playlist_not_found">Lagu ini tiada lagi dalam senarai main.</string>
+    <string name="remove_from_playlist_signed_out">Log masuk ke YouTube Music untuk mengedit senarai main ini.</string>
+    <string name="remove_from_playlist_managed_locally">Wave menyegerakkan senarai main ini dengan senarai main setempat. Buang lagu daripada senarai main setempat supaya kedua-duanya kekal sama.</string>
+    <string name="remove_from_playlist_open_local">Buka senarai main setempat</string>
     <string name="home_new_releases">Terbitan baharu</string>
     <string name="home_market_releases">Terbitan baharu · %1$s</string>
     <string name="home_for_you">Baharu untuk anda</string>
