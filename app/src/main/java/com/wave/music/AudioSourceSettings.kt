@@ -36,6 +36,32 @@ internal fun ensureQobuzBeforeYouTube(order: List<AudioSourceId>): List<AudioSou
     return updated
 }
 
+/**
+ * Qobuz above YouTube Music is a fresh-install default and a one-time migration, never an
+ * invariant. Running [ensureQobuzBeforeYouTube] on every load made the arrangement the user
+ * chose impossible: putting YouTube Music back above Qobuz was silently reverted, and the
+ * reverted order was even written back to prefs. Once the migration has run, the stored order
+ * is the only authority.
+ */
+internal fun resolveStoredOrder(
+    storedOrder: List<AudioSourceId>,
+    defaults: List<AudioSourceId>,
+    alreadyMigrated: Boolean
+): List<AudioSourceId> {
+    val raw = (storedOrder + defaults).distinct().ifEmpty { defaults }
+    return if (alreadyMigrated) raw else ensureQobuzBeforeYouTube(raw)
+}
+
+/**
+ * Merges a reorder coming from the UI with the sources the UI did not send, keeping the user's
+ * arrangement verbatim. Nothing in this path may enforce a policy: a reorder the user made is
+ * the answer.
+ */
+internal fun mergeReorderedSources(
+    next: List<AudioSourceId>,
+    existing: List<AudioSourceId>
+): List<AudioSourceId> = next.distinct() + existing.filterNot { it in next }
+
 internal data class AudioSourceSettings(
     val order: List<AudioSourceId> = listOf(
         AudioSourceId.Downloads,
@@ -73,7 +99,7 @@ internal class AudioSourceSettingsStore(context: Context, prefsName: String = "a
 
     fun setOrder(order: List<AudioSourceId>) {
         val existing = _settings.value
-        val merged = ensureQobuzBeforeYouTube(order.distinct() + existing.order.filterNot { it in order })
+        val merged = mergeReorderedSources(order, existing.order)
         if (merged == existing.order) return
         update { it.copy(order = merged) }
     }
@@ -105,11 +131,13 @@ internal class AudioSourceSettingsStore(context: Context, prefsName: String = "a
         val storedOrder = prefs.getString("order", null)?.split(',')
             ?.mapNotNull(AudioSourceId::fromKey)
             .orEmpty()
-        val rawOrder = (storedOrder + defaults.order).distinct()
-            .ifEmpty { defaults.order }
-        val order = ensureQobuzBeforeYouTube(rawOrder)
-        if (storedOrder.isNotEmpty() && order != rawOrder) {
-            prefs.edit().putString("order", order.joinToString(",") { it.key }).apply()
+        val alreadyMigrated = prefs.getBoolean("qobuz_order_v1", false)
+        val order = resolveStoredOrder(storedOrder, defaults.order, alreadyMigrated)
+        if (!alreadyMigrated) {
+            prefs.edit()
+                .putString("order", order.joinToString(",") { it.key })
+                .putBoolean("qobuz_order_v1", true)
+                .apply()
         }
         val storedEnabled = prefs.getStringSet("enabled", null)
             ?.mapNotNull(AudioSourceId::fromKey)

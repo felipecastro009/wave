@@ -8,6 +8,13 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ## Estado atual
 
+### Ordem das fontes: padrão e migração, não invariante (2026-12-23, branch `fix/keyless-lyrics-and-lossless-stall`)
+
+- **Estado:** correção local sobre os 22 commits anteriores desta branch, sem push, tag, release ou mudança de versão. Regressão introduzida no beta.11 por `978917b`. Validação de aparelho pendente.
+- **Defeito relatado:** "não consigo ordenar; a ordenação que fiz fica desfeita quando volto à tela". `ensureQobuzBeforeYouTube` era aplicada em **todo** `setOrder` e em **todo** `load()`, e o resultado da interposição era gravado de volta no `SharedPreferences`. Com a ordem padrão, arrastar YouTube Music acima de Qobuz produzia uma lista que a função devolvia idêntica à anterior; `setOrder` então retornava sem persistir, e a tela recarregava a ordem antiga. O CHANGELOG do beta.11 descrevia o comportamento como migração ("existing saved orders migrate automatically"), mas o código o impunha para sempre.
+- **Correção:** `resolveStoredOrder(stored, defaults, alreadyMigrated)` separa as três responsabilidades — padrão de instalação (a ordem padrão continua com Qobuz acima de YouTube Music), migração de uma vez (flag `qobuz_order_v1`, mesmo padrão do `qobuz_seeded_v1` que já existia para as fontes habilitadas) e ordem do usuário, que depois da migração é a única autoridade. `setOrder` passou a usar `mergeReorderedSources(next, existing)`, que preserva a disposição escolhida e apenas acrescenta ao final as fontes ausentes do reenvio da interface. Nenhuma política é aplicada no caminho de escrita.
+- **Teste:** `AudioSourceOrderTest`, sete casos — padrão de instalação, migração aplicada uma vez, ordem escolhida após a migração preservada ao recarregar (o cenário relatado), arrasto de YouTube Music acima de Qobuz preservado, fontes não enviadas pela interface acrescentadas e não descartadas, ordem armazenada não preenchida com o arranjo padrão, e um caso que fixa por que o defeito existia (compor a política antiga sobre a reordenação mesclada devolvia o arranjo anterior). Suíte: **902 testes**, 0 falhas; `lintDebug` 0 erros, 377 avisos, sem delta.
+
 ### Polimento final: timer de sono, estados vazios, movimento reduzido e tokens (2026-12-23, branch `fix/keyless-lyrics-and-lossless-stall`)
 
 - **Estado:** implementação local sobre os 14 commits anteriores desta branch, sem push, tag, release, mudança de versão ou de assinatura. Nenhuma validação física; os gates de aparelho continuam pendentes.
