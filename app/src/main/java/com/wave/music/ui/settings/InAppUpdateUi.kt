@@ -61,6 +61,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -76,6 +77,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
@@ -281,11 +283,16 @@ private fun SheetHeader(
                 // right-to-left paragraph the size unit jumps to the far side of the number. Each
                 // paragraph follows its own first strong character instead.
                 //
-                // That makes the paragraph left-to-right, so `Start` would mean the left edge and
-                // a wrapped line would sit apart from the title. The subtitle is always the same
-                // Latin shape — a version tag and a size — and the title beside it is what sets the
-                // edge, so it is pinned to the end of its own paragraph, which is the right edge.
-                textAlign = TextAlign.End,
+                // That fixes the order but pins the paragraph to left-to-right, and `Start` and
+                // `End` both resolve against the paragraph, not the layout — so neither value alone
+                // stays under the title: `Start` left the wrapped line adrift in Arabic, `End`
+                // pulled it away from the title in English. The edge that is wanted is the title's,
+                // and that one follows the layout.
+                textAlign = if (LocalLayoutDirection.current == LayoutDirection.Rtl) {
+                    TextAlign.End
+                } else {
+                    TextAlign.Start
+                },
                 color = NeutralMuted,
                 style = MaterialTheme.typography.bodySmall.copy(
                     fontFeatureSettings = "tnum",
