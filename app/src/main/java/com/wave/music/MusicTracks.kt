@@ -244,7 +244,8 @@ internal fun DownloadProgressGlyph(
     val isDownloading = progress != null
     val smoothProgress by animateFloatAsState(
         targetValue = (progress ?: 0f).coerceIn(0f, 1f),
-        animationSpec = tween(MotionSystem.feedback),
+        // A progress arc is motion too: reduced motion jumps straight to the new value.
+        animationSpec = if (MotionSystem.reducedMotion()) snap() else tween(MotionSystem.feedback),
         label = "download-progress"
     )
     val stateKey = when {
@@ -299,7 +300,7 @@ private fun TrackDownloadBadge(downloaded: Boolean, colors: Tones, downloadProgr
     if (downloadProgress != null) {
         val smooth by animateFloatAsState(
             targetValue = downloadProgress.coerceIn(0f, 1f),
-            animationSpec = tween(MotionSystem.feedback),
+            animationSpec = if (MotionSystem.reducedMotion()) snap() else tween(MotionSystem.feedback),
             label = "row-download-progress"
         )
         val percent = percentLabel(downloadProgress, LocalConfiguration.current.locales[0])

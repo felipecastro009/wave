@@ -1,8 +1,5 @@
 package com.wave.music
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -12,9 +9,9 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
@@ -99,18 +96,24 @@ internal fun ContentNotice(
     }
 }
 
+/**
+ * Placeholder row for the track lists that are still loading.
+ *
+ * It used to be a second skeleton implementation with its own tone animation: no reduced-motion
+ * guard, no viewport/lifecycle gating and no `stateDescription` for TalkBack. It is now built from
+ * [ShimmerBox], which already owns all three. The row geometry is unchanged, and the row carries
+ * one state description instead of one per bar.
+ */
 @Composable
 internal fun TrackSkeleton() {
-    var show by remember { mutableStateOf(false) }
-    val tone by animateFloatAsState(if (show) .11f else .035f, tween(MotionSystem.color), label = "skeleton")
-    LaunchedEffect(Unit) { show = true }
-    val fill = lerp(Neutral.container, Neutral.ink, tone)
-    Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 16.dp),
+    val loading = stringResource(R.string.loading)
+    Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = SpacingTokens.x16)
+            .clearAndSetSemantics { stateDescription = loading },
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-        Box(Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)).background(fill))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Box(Modifier.fillMaxWidth(.70f).height(16.dp).clip(RoundedCornerShape(4.dp)).background(fill))
-            Box(Modifier.fillMaxWidth(.47f).height(13.dp).clip(RoundedCornerShape(4.dp)).background(fill))
+        ShimmerBox(Modifier.size(44.dp), shape = RoundedCornerShape(RadiusTokens.thumb))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(SpacingTokens.x6)) {
+            ShimmerBox(Modifier.fillMaxWidth(.70f).height(16.dp), shape = RoundedCornerShape(SpacingTokens.x4))
+            ShimmerBox(Modifier.fillMaxWidth(.47f).height(13.dp), shape = RoundedCornerShape(SpacingTokens.x4))
         }
         Spacer(Modifier.width(72.dp))
     }
