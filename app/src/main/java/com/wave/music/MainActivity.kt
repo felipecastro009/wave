@@ -1326,6 +1326,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                     },
                                     accountProfile = model.accountProfile.collectAsStateWithLifecycle().value,
                                     openOnboarding = { open("onboarding") },
+                                    openUpdater = { open(WaveRoute.Updater.route) },
                                     model = model
                                 )
                             }
@@ -1384,6 +1385,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                             composable(WaveRoute.MuzoData.route) { MuzoDataScreen(model, backTo(WaveRoute.AudioSources.route)) }
                             composable(WaveRoute.SoundTransitions.route) { SoundTransitionsScreen(model, backTo(WaveRoute.Settings.route)) }
                             composable(WaveRoute.Scrobbling.route) { ScrobblingScreen(model, back) }
+                            composable(WaveRoute.Updater.route) { UpdaterScreen(backTo(WaveRoute.Settings.route)) }
                             composable(WaveRoute.Queue.route) { if (mediaLoaded) QueueScreen(model, playback, back) }
                             composable(WaveRoute.Lyrics.route) {
                                 if (mediaLoaded) LyricsScreen(model, playback, { if (!nav.popBackStack()) open("tab/0") }, frame,

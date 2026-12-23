@@ -23,6 +23,7 @@ sealed interface WaveRoute {
     @Serializable data object MuzoData : WaveRoute { override val route = "muzo-data" }
     @Serializable data object SoundTransitions : WaveRoute { override val route = "sound-transitions" }
     @Serializable data object Scrobbling : WaveRoute { override val route = "scrobbling" }
+    @Serializable data object Updater : WaveRoute { override val route = "updater" }
     @Serializable data object Queue : WaveRoute { override val route = "queue" }
     @Serializable data object Lyrics : WaveRoute { override val route = "lyrics" }
     @Serializable data object Fixture : WaveRoute { override val route = "fixture" }
@@ -31,7 +32,7 @@ sealed interface WaveRoute {
         val globalRoutes: List<WaveRoute> = listOf(
             Settings, Onboarding, YtmLogin, ListeningInsights, LocalFiles,
             DownloadHealth, LyricPhraseSearch, SmartRadio, AudioSources,
-            YouTubeMusicSource, MuzoData, SoundTransitions, Scrobbling,
+            YouTubeMusicSource, MuzoData, SoundTransitions, Scrobbling, Updater,
             Queue, Lyrics, Fixture
         )
 

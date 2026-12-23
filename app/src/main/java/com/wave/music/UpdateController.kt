@@ -61,7 +61,6 @@ internal sealed interface UpdateUiState {
 
 internal data class UpdatePrefs(
     val autoCheckEnabled: Boolean = true,
-    val includeBeta: Boolean = BuildConfig.VERSION_NAME.substringBefore('+').contains('-'),
     val wifiOnly: Boolean = false,
     val lastCheckedAtMillis: Long = 0L,
     val dismissedTag: String? = null
@@ -70,7 +69,6 @@ internal data class UpdatePrefs(
 internal object UpdateController {
     private const val PREFS_NAME = "wave_updater_prefs"
     private const val KEY_AUTO_CHECK = "auto_check_enabled"
-    private const val KEY_INCLUDE_BETA = "include_beta"
     private const val KEY_WIFI_ONLY = "wifi_only"
     private const val KEY_LAST_CHECKED = "last_checked_at_ms"
     private const val KEY_DISMISSED_TAG = "dismissed_tag"
@@ -109,6 +107,16 @@ internal object UpdateController {
         return String.format(java.util.Locale.getDefault(), "%.1f MB", mb)
     }
 
+    /**
+     * The channel belongs to the build, not to a switch: a prerelease install (its version name
+     * carries a `-suffix`) follows prereleases, and a stable install follows stables. The setting
+     * this replaces could be switched off on a beta build, and then the app reported "you are on
+     * the latest version" forever — every published tag has been a prerelease, so nothing older
+     * than the installed build was ever offered.
+     */
+    internal fun followsPrereleases(versionName: String = BuildConfig.VERSION_NAME): Boolean =
+        versionName.substringBefore('+').contains('-')
+
     internal fun formatLastChecked(millis: Long): String? {
         if (millis <= 0L) return null
         return runCatching {
@@ -120,10 +128,8 @@ internal object UpdateController {
         if (initialized) return
         initialized = true
         val sp = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val defaultBeta = BuildConfig.VERSION_NAME.substringBefore('+').contains('-')
         _prefs.value = UpdatePrefs(
             autoCheckEnabled = sp.getBoolean(KEY_AUTO_CHECK, true),
-            includeBeta = sp.getBoolean(KEY_INCLUDE_BETA, defaultBeta),
             wifiOnly = sp.getBoolean(KEY_WIFI_ONLY, false),
             lastCheckedAtMillis = sp.getLong(KEY_LAST_CHECKED, 0L),
             dismissedTag = sp.getString(KEY_DISMISSED_TAG, null)
@@ -135,7 +141,6 @@ internal object UpdateController {
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putBoolean(KEY_AUTO_CHECK, updated.autoCheckEnabled)
-            .putBoolean(KEY_INCLUDE_BETA, updated.includeBeta)
             .putBoolean(KEY_WIFI_ONLY, updated.wifiOnly)
             .putLong(KEY_LAST_CHECKED, updated.lastCheckedAtMillis)
             .putString(KEY_DISMISSED_TAG, updated.dismissedTag)
@@ -145,12 +150,6 @@ internal object UpdateController {
     fun setAutoCheckEnabled(context: Context, enabled: Boolean) {
         init(context)
         savePrefs(context, _prefs.value.copy(autoCheckEnabled = enabled))
-    }
-
-    fun setIncludeBeta(context: Context, enabled: Boolean) {
-        init(context)
-        savePrefs(context, _prefs.value.copy(includeBeta = enabled))
-        UpdateChecker.clearCache()
     }
 
     fun setWifiOnly(context: Context, enabled: Boolean) {
@@ -179,13 +178,12 @@ internal object UpdateController {
             return
         }
         val appContext = context.applicationContext
-        val includeBeta = _prefs.value.includeBeta
         val stagedReady = _state.value is UpdateUiState.ReadyToInstall
         _state.value = UpdateUiState.Checking
         scope.launch {
             val result = UpdateChecker.checkLatest(
                 currentVersion = BuildConfig.VERSION_NAME,
-                includePrerelease = includeBeta
+                includePrerelease = followsPrereleases()
             )
             savePrefs(appContext, _prefs.value.copy(lastCheckedAtMillis = System.currentTimeMillis()))
             when (result) {
@@ -236,6 +234,23 @@ internal object UpdateController {
         val tag = _availableRelease.value?.tag ?: return
         savePrefs(context, _prefs.value.copy(dismissedTag = tag))
         _sheetVisible.value = false
+    }
+
+    /**
+     * Leaves a finished flow back at rest for hosts that draw the state inline, where closing the
+     * card must not hide a sheet that is not there. A download, a verification or an APK waiting to
+     * install stays put: those are in-flight work, not a message to dismiss.
+     */
+    fun clearTransientState() {
+        val current = _state.value
+        if (current is UpdateUiState.Downloading ||
+            current is UpdateUiState.Verifying ||
+            current is UpdateUiState.ReadyToInstall
+        ) {
+            return
+        }
+        val release = _availableRelease.value
+        _state.value = if (release != null) UpdateUiState.Available(release) else UpdateUiState.Idle
     }
 
     fun startUpdateFlow(

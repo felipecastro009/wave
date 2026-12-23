@@ -471,44 +471,6 @@ internal fun AudioSourcesScreen(
                                                 maxLines = 2,
                                                 overflow = TextOverflow.Ellipsis
                                             )
-                                            AnimatedVisibility(
-                                                visible = id == AudioSourceId.Qobuz && qobuzAddonInfoOpen,
-                                                enter = if (MotionSystem.reducedMotion()) {
-                                                    androidx.compose.animation.fadeIn(androidx.compose.animation.core.snap())
-                                                } else {
-                                                    androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(MotionSystem.state)) +
-                                                        androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(MotionSystem.state))
-                                                },
-                                                exit = if (MotionSystem.reducedMotion()) {
-                                                    androidx.compose.animation.fadeOut(androidx.compose.animation.core.snap())
-                                                } else {
-                                                    androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(MotionSystem.feedback)) +
-                                                        androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(MotionSystem.feedback))
-                                                }
-                                            ) {
-                                                val tipShape = RoundedCornerShape(14.dp)
-                                                Column(
-                                                    Modifier.fillMaxWidth()
-                                                        .padding(top = 6.dp)
-                                                        .clip(tipShape)
-                                                        .background(Neutral.surface)
-                                                        .border(1.dp, Neutral.accent.copy(alpha = .24f), tipShape)
-                                                        .padding(14.dp),
-                                                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                                                ) {
-                                                    Text(
-                                                        stringResource(R.string.audio_sources_qobuz_info_label),
-                                                        color = Neutral.accentText,
-                                                        style = MaterialTheme.typography.labelLarge,
-                                                        fontWeight = FontWeight.SemiBold
-                                                    )
-                                                    Text(
-                                                        stringResource(R.string.audio_sources_qobuz_info_body),
-                                                        color = NeutralMuted,
-                                                        style = MaterialTheme.typography.bodySmall
-                                                    )
-                                                }
-                                            }
                                         }
                                         Switch(
                                             checked = enabled,

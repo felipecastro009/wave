@@ -210,6 +210,7 @@ internal object AppLanguages {
         testGeminiKey: suspend (String?) -> Pair<Boolean, String?> = { false to null },
         accountProfile: AccountProfile? = null,
         openOnboarding: () -> Unit = {},
+        openUpdater: () -> Unit = {},
         model: MusicModel
     ) {
         val activeLang = selected(activity)
@@ -614,7 +615,7 @@ internal object AppLanguages {
                                 SettingsChevron(NeutralMuted)
                             }
                             SettingsDivider()
-                            InAppUpdateSettingsRows()
+                            UpdaterSettingsRow(openUpdater)
                         }
                     }
                 }

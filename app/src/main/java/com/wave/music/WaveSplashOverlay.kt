@@ -88,9 +88,10 @@ internal class SplashCompletionGate {
 }
 
 /**
- * Native three-ribbon opening. The platform splash and the Compose opening share one normalized
- * geometry. After the system's static frame hands over, the ribbons expand with a top-to-bottom
- * lag, fold into one full-width wave, and the paper gives way to the already-composed Home.
+ * Native opening of the launcher artwork. The platform splash and the Compose opening share one
+ * normalized geometry: three overlapping layers, each a pair of ellipses. After the system's
+ * static frame hands over, the pairs slide apart and flatten, multiply along the width into bands,
+ * the deep layer fills below the waterline, and the paper gives way to the already-composed Home.
  * No wordmark and no second splash are drawn.
  */
 @Composable
@@ -121,9 +122,12 @@ internal fun WaveSplashOverlay(
     val paper = colorResource(
         if (systemLight) R.color.wave_start_paper_light else R.color.wave_start_paper_dark
     )
-    val crestColor = colorResource(R.color.wave_ribbon_cyan)
-    val bodyColor = colorResource(R.color.wave_ribbon_blue)
-    val foldColor = colorResource(R.color.wave_ribbon_navy)
+    val crestColor = colorResource(R.color.wave_start_crest)
+    val bodyColor = colorResource(R.color.wave_start_body)
+    val deepColor = colorResource(R.color.wave_start_deep)
+    val layerColors = remember(crestColor, bodyColor, deepColor) {
+        listOf(crestColor, bodyColor, deepColor)
+    }
 
     LaunchedEffect(mode, waitForNativeSplash) {
         // Android 12+ releases the native splash at the first app frame; older platforms signal
@@ -179,8 +183,8 @@ internal fun WaveSplashOverlay(
                 .clearAndSetSemantics { }
         ) {
             val t = progress.value
-            renderer.ensure(size.width, size.height, symbolWidthPx)
-            renderer.draw(this, t, full, bodyColor, crestColor, foldColor)
+            if (full) renderer.drawRings(this, t, crestColor)
+            renderer.draw(this, if (full) t else 0f, full, symbolWidthPx, layerColors)
         }
     }
 }
