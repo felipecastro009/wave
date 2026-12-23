@@ -812,6 +812,7 @@
     <string name="smart_radio_source_mix">Rádio Mistura</string>
     <string name="artist_singles_eps">Singles e EPs</string>
     <string name="loading">A carregar…</string>
+    <string name="player_preparing">A preparar o áudio…</string>
     <string name="updater_available_badge">Atualização disponível</string>
     <string name="updater_available_pill">Disponível: %1$s</string>
     <string name="updater_last_checked">Última verificação: %1$s</string>

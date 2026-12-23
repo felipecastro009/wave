@@ -23,6 +23,7 @@ This project adheres to [Semantic Versioning](https://semver.org/lang/pt-BR/).
 - **Starting, preparing and failing are announced** instead of passing silently. The announcement is scoped to those states, so a track change does not turn the dock into chatter.
 - **Two controls reached the 48 dp minimum:** the Qobuz addon info button and the clear button on the selection bar. Their glyphs are unchanged.
 - **Two chevrons now mirror in right-to-left layouts**, like every neighbouring row.
+- **The mini player says "Preparing audio…" instead of a bare "Loading…".** While a track's stream is still being resolved the dock fell back to the same text used for a loading list, so the artist and codec line vanished into something that said nothing about the song being on its way. Every one of the 32 languages has its own wording for it.
 
 ### Empty states and confirmations
 - **A list that came back empty is no longer a dead end.** On Home's releases shelf and on remote album and artist pages, an empty answer was drawn as a small grey line with no title and no way forward — including when the request had actually failed without saying so. Both now use the same notice as a real error, with the **Try again** action those screens already had. The short grey source labels stay where they belong: for notes that really are only notes.

@@ -816,6 +816,7 @@
     <string name="smart_radio_source_mix">Seed Mix Radio</string>
     <string name="artist_singles_eps">Singles &amp; EPs</string>
     <string name="loading">Loading…</string>
+    <string name="player_preparing">Preparing audio…</string>
     <string name="updater_available_badge">Update available</string>
     <string name="updater_available_pill">Available: %1$s</string>
     <string name="updater_last_checked">Last checked: %1$s</string>

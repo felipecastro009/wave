@@ -827,6 +827,7 @@
     <string name="smart_radio_source_mix">Rádio z mixu</string>
     <string name="artist_singles_eps">Singly a EP</string>
     <string name="loading">Načítání…</string>
+    <string name="player_preparing">Příprava zvuku…</string>
     <string name="updater_available_badge">Update available</string>
     <string name="updater_available_pill">Available: %1$s</string>
     <string name="updater_last_checked">Last checked: %1$s</string>

@@ -827,6 +827,7 @@
     <string name="smart_radio_source_mix">Радио по миксу</string>
     <string name="artist_singles_eps">Синглы и мини-альбомы</string>
     <string name="loading">Загрузка…</string>
+    <string name="player_preparing">Подготовка звука…</string>
     <string name="updater_available_badge">Update available</string>
     <string name="updater_available_pill">Available: %1$s</string>
     <string name="updater_last_checked">Last checked: %1$s</string>

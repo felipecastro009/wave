@@ -798,6 +798,7 @@
     <string name="smart_radio_source_mix">混合电台</string>
     <string name="artist_singles_eps">单曲和迷你专辑</string>
     <string name="loading">加载中…</string>
+    <string name="player_preparing">正在准备音频…</string>
     <string name="updater_available_badge">Update available</string>
     <string name="updater_available_pill">Available: %1$s</string>
     <string name="updater_last_checked">Last checked: %1$s</string>

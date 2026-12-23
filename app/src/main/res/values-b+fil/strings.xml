@@ -805,6 +805,7 @@
     <string name="smart_radio_source_mix">Radyo ng halo-halong kanta</string>
     <string name="artist_singles_eps">Mga single at EP</string>
     <string name="loading">Naglo-load…</string>
+    <string name="player_preparing">Inihahanda ang audio…</string>
     <string name="updater_available_badge">Update available</string>
     <string name="updater_available_pill">Available: %1$s</string>
     <string name="updater_last_checked">Last checked: %1$s</string>

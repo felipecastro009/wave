@@ -805,6 +805,7 @@
     <string name="smart_radio_source_mix">Karışım radyosu</string>
     <string name="artist_singles_eps">Tekliler ve EP’ler</string>
     <string name="loading">Yükleniyor…</string>
+    <string name="player_preparing">Ses hazırlanıyor…</string>
     <string name="updater_available_badge">Update available</string>
     <string name="updater_available_pill">Available: %1$s</string>
     <string name="updater_last_checked">Last checked: %1$s</string>

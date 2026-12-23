@@ -805,6 +805,7 @@
     <string name="smart_radio_source_mix">মিক্স রেডিও</string>
     <string name="artist_singles_eps">সিঙ্গল ও ইপি</string>
     <string name="loading">লোড হচ্ছে…</string>
+    <string name="player_preparing">অডিও প্রস্তুত করা হচ্ছে…</string>
     <string name="updater_available_badge">Update available</string>
     <string name="updater_available_pill">Available: %1$s</string>
     <string name="updater_last_checked">Last checked: %1$s</string>

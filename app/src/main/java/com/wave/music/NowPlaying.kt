@@ -316,7 +316,7 @@ internal fun MiniPlayer(
                     val subtitle = when {
                         failed -> stringResource(R.string.dock_tap_retry)
                         // A start that has not produced audio yet is preparing, not playing.
-                        playback.preparing -> stringResource(R.string.loading)
+                        playback.preparing -> stringResource(R.string.player_preparing)
                         playback.reconnecting && playback.phase != PlaybackPhase.Paused ->
                             stringResource(R.string.reconnecting)
                         else -> {
@@ -1615,7 +1615,7 @@ internal fun showClearQueueAction(tab: String, hasUpcoming: Boolean): Boolean =
 
 internal fun playbackToggleLabelRes(playing: Boolean, failed: Boolean, preparing: Boolean = false): Int = when {
     failed -> R.string.retry
-    preparing -> R.string.loading
+    preparing -> R.string.player_preparing
     playing -> R.string.pause
     else -> R.string.play
 }

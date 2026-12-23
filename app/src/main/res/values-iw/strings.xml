@@ -817,6 +817,7 @@
     <string name="smart_radio_source_mix">רדיו מיקס</string>
     <string name="artist_singles_eps">סינגלים ומיני־אלבומים</string>
     <string name="loading">טוען…</string>
+    <string name="player_preparing">מכין את השמע…</string>
     <string name="updater_available_badge">Update available</string>
     <string name="updater_available_pill">Available: %1$s</string>
     <string name="updater_last_checked">Last checked: %1$s</string>

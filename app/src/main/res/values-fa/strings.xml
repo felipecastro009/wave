@@ -805,6 +805,7 @@
     <string name="smart_radio_source_mix">رادیوی ترکیبی</string>
     <string name="artist_singles_eps">تک‌آهنگ‌ها و آلبوم‌های کوتاه</string>
     <string name="loading">در حال بارگیری…</string>
+    <string name="player_preparing">در حال آماده‌سازی صدا…</string>
     <string name="updater_available_badge">Update available</string>
     <string name="updater_available_pill">Available: %1$s</string>
     <string name="updater_last_checked">Last checked: %1$s</string>

@@ -851,6 +851,7 @@
     <string name="smart_radio_source_mix">راديو المزيج</string>
     <string name="artist_singles_eps">الأغاني المنفردة والألبومات القصيرة</string>
     <string name="loading">جارٍ التحميل…</string>
+    <string name="player_preparing">جارٍ تحضير الصوت…</string>
     <string name="updater_available_badge">تحديث متاح</string>
     <string name="updater_available_pill">متاح: %1$s</string>
     <string name="updater_last_checked">آخر تحقق: %1$s</string>

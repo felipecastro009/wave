@@ -798,6 +798,7 @@
     <string name="smart_radio_source_mix">믹스 라디오</string>
     <string name="artist_singles_eps">싱글 및 EP</string>
     <string name="loading">로딩 중…</string>
+    <string name="player_preparing">오디오 준비 중…</string>
     <string name="updater_available_badge">Update available</string>
     <string name="updater_available_pill">Available: %1$s</string>
     <string name="updater_last_checked">Last checked: %1$s</string>

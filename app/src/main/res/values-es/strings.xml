@@ -811,6 +811,7 @@
     <string name="smart_radio_source_mix">Radio de la mezcla</string>
     <string name="artist_singles_eps">Sencillos y EP</string>
     <string name="loading">Cargando…</string>
+    <string name="player_preparing">Preparando el audio…</string>
     <string name="updater_available_badge">Actualización disponible</string>
     <string name="updater_available_pill">Disponible: %1$s</string>
     <string name="updater_last_checked">Última comprobación: %1$s</string>
