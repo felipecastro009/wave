@@ -8,6 +8,14 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ## Estado atual
 
+### Direção visual aprovada: botão Playlist no player e Pastas na Biblioteca (2026-12-23, `main`)
+
+- **Estado:** direção visual aprovada por Felipe no Sheet antes da implementação; ainda sem código e sem push.
+- **Player — Alt D aprovada (`Letras | Fila | Playlist`):** o rodapé mantém exatamente três pílulas, trocando `Som` por `Playlist` (que abre o `AddToPlaylistDialog` existente). `Som e transições` segue acessível em Ajustes e ganha atalho no menu `⋮` (`TrackActionsSheet`). Em telas de 360 dp, preserva a largura do título (`252 dp`), o botão de favorito e o tamanho da capa, sem repetir a fila de 2+3 chips que encolheria a capa. Alternativas avaliadas e descartadas no Sheet: botão ao lado do favorito (aperta o título em 360 dp), chip na linha "Tocando de" (assimetria), botão no cabeçalho (desloca o rótulo central e fica alto) e dock de duas fileiras 2+3 (capa ~40 dp menor em 360 dp).
+- **Biblioteca — Pastas de playlists (Opção 1 aprovada):** seção **Pastas** acima de **Todas as playlists**, puramente local (sem alterar playlists remotas no YouTube Music). Sem pastas cadastradas, exibe uma **faixa compacta** com borda tracejada sutil (*"Nenhuma pasta ainda — Agrupe suas playlists sem alterar o YT Music"* + botão **Criar**). Com pastas criadas, grade de 2 colunas com mosaico 2×2 e play rápido; ao abrir uma pasta, tela dedicada com **Tocar tudo**, **Aleatório**, **Gerenciar**, reordenação por arrastar e opção de limpar referências de playlists removidas do YouTube Music.
+- **Auditoria de referência (ObscureTune, GPL-3.0, `c5f190d`):** analisado apenas como referência de comportamento (nenhum código copiado por licença GPL-3.0). Decisões adotadas para o Wave: excluir uma pasta nunca apaga suas playlists; uma playlist pode estar em várias pastas; ações de acessibilidade para mover; carregamento transacional antes de trocar a fila. Defeitos encontrados no ObscureTune que o Wave **não** deve repetir: inconsistência de prefixo `VL` entre exibição (`removePrefix("VL")`) e `move()`/checkboxes; e serialização inteira em JSON único dentro de `SharedPreferences` sem escopo de conta nem chave estrangeira. No Wave, a persistência será modelada no **Room**, com `accountScope`, ordem explícita e IDs normalizados.
+- **Próximo passo:** implementar primeiro a **Alt D** no player (com `Som` no menu `⋮` e verificação de largura em alemão/fonte grande), depois as **Pastas** no Room e na Biblioteca em commits separados.
+
 ### Capa da fila restaurada voltando ao lugar (2026-12-23, `main`)
 
 - **Estado:** correção local sobre a beta.14 publicada, sem push e sem nova versão. Defeito relatado por Felipe com três capturas.
