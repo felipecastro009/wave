@@ -326,4 +326,65 @@ class QobuzAddonSourceTest {
         assertEquals("application/dash+xml", StreamManifestRegistry.mimeTypeFor("https://im.manifest.test/1/dash/101"))
         assertEquals(PlaybackFailureStage.MediaTransport, playbackFailureStage(3003, http = false, rangeOrEof = false))
     }
+
+    // ---- B.3: a user-supplied addon address -------------------------------------------------
+
+    private fun request(quality: PlaybackQualityPreference) = AudioSourceRequest(
+        track = track,
+        qualityPreference = quality,
+        youtubeQuality = AudioQuality.High,
+        allowNetwork = true,
+        onWifi = true,
+        allowFallback = true,
+        losslessOnlyOnWifi = true
+    )
+
+    @Test fun theAddonAddressIsReadOnEveryRequest() = runBlocking {
+        var host = "https://first.test"
+        val http = healthyQobuzHttp()
+        val qobuz = QobuzAddonAudioSource(baseUrl = { host }, http = http, streamProbe = FakeProbe())
+
+        assertNotNull(qobuz.resolve(request(PlaybackQualityPreference.Lossless)))
+        assertTrue(http.calls.isNotEmpty())
+        assertTrue(http.calls.all { it.startsWith("https://first.test/") })
+
+        // A different tier is a cache miss, so the next requests read the current address immediately.
+        host = "https://second.test"
+        http.calls.clear()
+        assertNotNull(qobuz.resolve(request(PlaybackQualityPreference.High)))
+        assertTrue(http.calls.isNotEmpty())
+        assertTrue(http.calls.all { it.startsWith("https://second.test/") })
+    }
+
+    @Test fun cachesAreKeyedByTrackSoAChangedAddressNeedsClearCache() = runBlocking {
+        var host = "https://first.test"
+        val http = healthyQobuzHttp()
+        val qobuz = QobuzAddonAudioSource(baseUrl = { host }, http = http, streamProbe = FakeProbe())
+        assertNotNull(qobuz.resolve(request(PlaybackQualityPreference.Lossless)))
+
+        // Nothing is requested from the new addon while the previous one's answers are still cached:
+        // this is exactly why the settings change path calls clearCache().
+        host = "https://third.test"
+        http.calls.clear()
+        assertNotNull(qobuz.resolve(request(PlaybackQualityPreference.Lossless)))
+        assertTrue(http.calls.isEmpty())
+
+        qobuz.clearCache()
+        assertNotNull(qobuz.resolve(request(PlaybackQualityPreference.Lossless)))
+        assertTrue(http.calls.isNotEmpty())
+        assertTrue(http.calls.all { it.startsWith("https://third.test/") })
+    }
+
+    @Test fun anAddonPathSecretIsPreservedInEveryEndpoint() = runBlocking {
+        val http = healthyQobuzHttp()
+        // Self-hosted addons keep their access secret in the path (confih `/s/<id>`).
+        val qobuz = QobuzAddonAudioSource(
+            baseUrl = { "https://addon.test/s/s3cr3t/" },
+            http = http,
+            streamProbe = FakeProbe()
+        )
+        assertNotNull(qobuz.resolve(request(PlaybackQualityPreference.Lossless)))
+        assertTrue(http.calls.isNotEmpty())
+        assertTrue(http.calls.all { it.startsWith("https://addon.test/s/s3cr3t/") })
+    }
 }

@@ -1,6 +1,7 @@
 package com.wave.music
 
 import android.content.Context
+import android.content.SharedPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
@@ -80,20 +81,33 @@ internal data class AudioSourceSettings(
     val losslessOnlyOnWifi: Boolean = true,
     val allowFallback: Boolean = true,
     val prioritizeFastStart: Boolean = true,
-    val showQualityInfo: Boolean = true
+    val showQualityInfo: Boolean = true,
+    /** User-supplied lossless addon address; null keeps the shared community default. */
+    val qobuzAddonUrl: String? = null
 ) {
+    /** The address the Qobuz source actually talks to. */
+    val effectiveQobuzAddonUrl: String get() = qobuzAddonUrl ?: COMMUNITY_QOBUZ_ADDON_URL
+
+    /** True when the user pointed the Qobuz row at their own addon. */
+    val usesCustomQobuzAddon: Boolean get() = qobuzAddonUrl != null
+
     /** Stable identity for the resolver cache; it deliberately excludes account secrets. */
     fun cacheIdentity(): String = buildString {
         append(quality.key).append('|')
         append(order.joinToString(",") { it.key }).append('|')
         append(enabled.map { it.key }.sorted().joinToString(",")).append('|')
         append(losslessOnlyOnWifi).append('|').append(allowFallback).append('|').append(prioritizeFastStart)
+        // The addon address changes which catalog answered, so it must invalidate the cache. Only a
+        // digest is included: a self-hosted addon can carry its secret in the path (confih `/s/<id>`).
+        append('|').append(effectiveQobuzAddonUrl.hashCode())
     }
 }
 
 /** Per-device source order and policy, separate from the per-account YouTube Music quality. */
-internal class AudioSourceSettingsStore(context: Context, prefsName: String = "audio_sources") {
-    private val prefs = context.getSharedPreferences(prefsName, 0)
+internal class AudioSourceSettingsStore(private val prefs: SharedPreferences) {
+    constructor(context: Context, prefsName: String = "audio_sources") :
+        this(context.getSharedPreferences(prefsName, 0))
+
     private val _settings = MutableStateFlow(load())
     val settings = _settings.asStateFlow()
 
@@ -118,6 +132,22 @@ internal class AudioSourceSettingsStore(context: Context, prefsName: String = "a
     fun setAllowFallback(enabled: Boolean) = update { it.copy(allowFallback = enabled) }
     fun setPrioritizeFastStart(enabled: Boolean) = update { it.copy(prioritizeFastStart = enabled) }
     fun setShowQualityInfo(enabled: Boolean) = update { it.copy(showQualityInfo = enabled) }
+
+    /**
+     * Points the Qobuz row at a user-supplied addon. An address that cannot be a public HTTPS addon
+     * is refused instead of being stored and silently breaking lossless; passing null, a blank
+     * value or the community default clears the override.
+     *
+     * @return true when the stored settings changed.
+     */
+    fun setQobuzAddonUrl(raw: String?): Boolean {
+        val normalized = normalizeQobuzAddonUrl(raw)
+        if (normalized == null && !raw.isNullOrBlank()) return false
+        val stored = normalized?.takeUnless { it == COMMUNITY_QOBUZ_ADDON_URL }
+        if (stored == _settings.value.qobuzAddonUrl) return false
+        update { it.copy(qobuzAddonUrl = stored) }
+        return true
+    }
 
     private inline fun update(transform: (AudioSourceSettings) -> AudioSourceSettings) {
         val next = transform(_settings.value)
@@ -163,12 +193,16 @@ internal class AudioSourceSettingsStore(context: Context, prefsName: String = "a
             losslessOnlyOnWifi = prefs.getBoolean("lossless_wifi", defaults.losslessOnlyOnWifi),
             allowFallback = prefs.getBoolean("allow_fallback", defaults.allowFallback),
             prioritizeFastStart = prefs.getBoolean("fast_start", defaults.prioritizeFastStart),
-            showQualityInfo = prefs.getBoolean("show_quality", defaults.showQualityInfo)
+            showQualityInfo = prefs.getBoolean("show_quality", defaults.showQualityInfo),
+            // A stored address that no longer normalizes (edited prefs, older build) falls back to the
+            // community addon instead of leaving the only lossless source permanently dead.
+            qobuzAddonUrl = normalizeQobuzAddonUrl(prefs.getString("qobuz_addon_url", null))
+                ?.takeUnless { it == COMMUNITY_QOBUZ_ADDON_URL }
         )
     }
 
     private fun persist(settings: AudioSourceSettings) {
-        prefs.edit()
+        val editor = prefs.edit()
             .putString("order", settings.order.joinToString(",") { it.key })
             .putStringSet("enabled", settings.enabled.mapTo(HashSet()) { it.key })
             .putBoolean("qobuz_seeded_v1", true)
@@ -177,7 +211,9 @@ internal class AudioSourceSettingsStore(context: Context, prefsName: String = "a
             .putBoolean("allow_fallback", settings.allowFallback)
             .putBoolean("fast_start", settings.prioritizeFastStart)
             .putBoolean("show_quality", settings.showQualityInfo)
-            .apply()
+        val addon = settings.qobuzAddonUrl
+        if (addon == null) editor.remove("qobuz_addon_url") else editor.putString("qobuz_addon_url", addon)
+        editor.apply()
     }
 }
 

@@ -109,7 +109,12 @@ internal class WavePlaybackResolver(
     internal val audioSourceSettings = AudioSourceSettingsStore(app)
     internal val localAudioIndex = LocalAudioIndexRepository(app)
     internal val muzoData = MuzoDataManager(AndroidMuzoCredentialStore(app.noBackupFilesDir))
-    private val qobuzSource = QobuzAddonAudioSource()
+    private val qobuzSource = QobuzAddonAudioSource(
+        // B.3: the address is read per request, so a saved custom addon applies immediately. The
+        // settings change path calls audioResolutionChanged(), which clears this client's caches.
+        baseUrl = { audioSourceSettings.settings.value.effectiveQobuzAddonUrl }
+    )
+    private val qobuzProbe = QobuzAddonProbe()
     internal val audioSourceRegistry = AudioSourceRegistry(
         listOf(
             DownloadsAudioSource(offlineDownloads),
@@ -367,6 +372,13 @@ internal class WavePlaybackResolver(
     }
 
     fun onMuzoConnectionChanged() = audioResolutionChanged()
+
+    /**
+     * B.3 "test connection": one manifest read against a candidate address. It never resolves audio,
+     * never writes the source caches, and never touches the health window, so trying a wrong address
+     * cannot degrade the addon that is currently working.
+     */
+    suspend fun testQobuzAddon(rawUrl: String): QobuzAddonProbeResult = qobuzProbe.probe(rawUrl)
 
     suspend fun setMuzoCreditConsent(granted: Boolean): Boolean {
         val changed = muzoData.setCreditConsent(granted)

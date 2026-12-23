@@ -725,6 +725,22 @@ class MusicModel @JvmOverloads constructor(
         audioSourceSettings.setShowQualityInfo(enabled)
     }
 
+    /**
+     * B.3: points the lossless source at the user's own addon. An address that cannot work is refused
+     * rather than stored, and null (or the community default) restores the shared instance.
+     *
+     * @return true when the stored source changed and playback was re-planned.
+     */
+    internal fun setQobuzAddonUrl(raw: String?): Boolean {
+        val changed = audioSourceSettings.setQobuzAddonUrl(raw)
+        if (changed) audioResolutionChanged()
+        return changed
+    }
+
+    /** Read-only manifest check used by the Settings "test connection" button. */
+    internal suspend fun testQobuzAddon(rawUrl: String): QobuzAddonProbeResult =
+        playbackResolver.testQobuzAddon(rawUrl)
+
     private val runtimeUiHooks = object : WavePlaybackUiHooks {
         override fun onAudioSelectionChanged() {
             audioInfoOperation = null
