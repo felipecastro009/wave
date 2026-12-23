@@ -24,6 +24,9 @@ This project adheres to [Semantic Versioning](https://semver.org/lang/pt-BR/).
 - **Two controls reached the 48 dp minimum:** the Qobuz addon info button and the clear button on the selection bar. Their glyphs are unchanged.
 - **Two chevrons now mirror in right-to-left layouts**, like every neighbouring row.
 
+### Empty states and confirmations
+- **A list that came back empty is no longer a dead end.** On Home's releases shelf and on remote album and artist pages, an empty answer was drawn as a small grey line with no title and no way forward — including when the request had actually failed without saying so. Both now use the same notice as a real error, with the **Try again** action those screens already had. The short grey source labels stay where they belong: for notes that really are only notes.
+
 ### Player and layout
 - **German fits the "Queue" pill again.** On a 360dp phone the footer pill left about 59dp for its label, and `Warteschlange` needs about 80dp, so German users permanently saw `Wartes…`. A label that does not fit now drops to icon-only and the pill keeps its height, its width and the row's rhythm, with the label moved into the control's description for screen readers. English is unchanged.
 - **Queue tabs and the podcast speed and sleep pills survive a large font.** At font scale 2.0 the tabs truncated hard, and the speed pill — fixed at 60dp on both axes with no ellipsis — clipped its last glyph with no sign of it. Both now cap the font scale like the footer pills already did, grow instead of being pinned to a fixed height, and show an ellipsis when the text still does not fit.

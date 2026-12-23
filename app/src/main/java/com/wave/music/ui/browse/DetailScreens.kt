@@ -414,7 +414,14 @@ internal fun RemoteDetail(id: String, artist: Boolean, model: MusicModel, back: 
                         LinearProgressIndicator(Modifier.fillMaxWidth(), color = colors.accent, trackColor = colors.container)
                         Text(stringResource(R.string.mb_loading), color = colors.ink.copy(alpha = .78f), style = MaterialTheme.typography.bodySmall)
                     }
-                    state == CatalogResult.Empty -> SourceNote(stringResource(R.string.no_results), colors)
+                    // An empty answer can be a request that failed quietly: it gets the same
+                    // retry affordance as the error case instead of a grey line with no way out.
+                    state == CatalogResult.Empty -> ContentNotice(
+                        stringResource(R.string.no_results),
+                        stringResource(R.string.catalog_notice_search_retry),
+                        retry = { state = null; request++ },
+                        colors = colors
+                    )
                     state == CatalogResult.NotConfigured -> SourceNote(stringResource(R.string.state_unavailable), colors)
                     else -> ContentNotice(
                         stringResource(R.string.state_unavailable),

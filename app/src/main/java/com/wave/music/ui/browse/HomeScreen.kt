@@ -1058,7 +1058,14 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                         }
                     }
                 }
-                CatalogResult.Empty, is CatalogResult.Success -> SourceNote(stringResource(R.string.no_results))
+                // Empty here can come from a request that failed without saying so; the error case
+                // already offers a retry, so this one must not be a dead end either.
+                CatalogResult.Empty -> ContentNotice(
+                    stringResource(R.string.no_results),
+                    stringResource(R.string.catalog_notice_search_retry),
+                    retryTrending
+                )
+                is CatalogResult.Success -> SourceNote(stringResource(R.string.no_results))
                 CatalogResult.NotConfigured -> SourceNote(stringResource(R.string.state_unavailable))
                 else -> ContentNotice(
                     stringResource(R.string.state_unavailable),
