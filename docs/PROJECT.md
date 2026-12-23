@@ -8,6 +8,12 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ## Estado atual
 
+### Preparação da v1.0.0-beta.15 (2026-12-23, `main`)
+
+- **Estado:** versão preparada e autorizada por Felipe ("Aprovado, mande para a main e suba a Release"). `versionCode = 32`, `versionName = "1.0.0-beta.15"`, tag anotada `v1.0.0-beta.15`, seção `## [v1.0.0-beta.15]` no `CHANGELOG.md`.
+- **Conteúdo:** merge fast-forward de `feat/player-playlist-pill` na `main` (`62ae6dc` — pílula **Playlist** no rodapé + **Som e transições** no menu `⋮`; `78b1e19` — **Pastas de playlists** no Room v5 + altura igual em **Downloads / Arquivos locais**; `ea9d77a` — cabeçalho editorial **Opção A** + cards horizontais **Tipo 1** com mosaico inteligente `1 / 2 / 3 / 4+`), mais a correção de capa da fila restaurada (`7a13f24`) e o registro retroativo no `CHANGELOG.md` do fix de sugestões misturadas em playlists (`08d0912`, já presente desde `beta.13`).
+- **Validação visual antes da release:** **Alt D** e altura igual de **Downloads / Arquivos locais** aprovadas no OPPO (`com.wave.music.rcintegrated`); **Opção A + Tipo 1** e estado vazio aprovados por Felipe via prints reais do emulador `wave-readme-35` (`com.wave.music.rcintegrated`).
+
 ### Direção visual aprovada: botão Playlist no player e Pastas na Biblioteca (2026-12-23, `feat/player-playlist-pill`)
 
 - **Estado:** **Alt D validada no OPPO** por Felipe; **Pastas na Biblioteca (Opção 1)** e **correção de altura dos cards Downloads/Arquivos locais** implementadas localmente na branch `feat/player-playlist-pill`, sem push e sem nova versão.

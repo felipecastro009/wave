@@ -5,6 +5,23 @@ This project adheres to [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+## [v1.0.0-beta.15] - 2026-12-23
+
+### Player
+- **Add to playlist is now one tap from the player footer.** The three footer pills are now **Lyrics · Queue · Playlist**, opening the playlist picker directly without shrinking the song title or the cover on smaller screens. **Sound & transitions** stays available in Settings and now also sits inside the player's **⋮** menu.
+
+### Library
+- **Local playlist folders.** Group local and YouTube Music playlists into local folders stored in Room (`accountScope`, `ON DELETE CASCADE`), without modifying YouTube Music. Deleting a folder never deletes its playlists, a playlist can belong to multiple folders, and references to playlists removed from YouTube Music are flagged with a one-tap cleanup button.
+- **Editorial header and compact smart mosaic cards.** When empty, a subtle dashed strip invites you to create the first folder. With folders created, the **FOLDERS** section uses compact 2-column horizontal cards whose cover adapts automatically to 1, 2, 3 or 4+ playlists — never showing blank gray placeholder rectangles.
+- **Equal-height Library shortcuts.** **Downloads** and **Local files** now always match in height even when subtitles wrap to different line counts.
+
+### Fixes
+- **Restored queue artwork stays attached to each track.** The playback checkpoint used to strip the cover URL before saving, so reopening the app showed the bundled placeholder across tracks until a new search ran. Checkpoints now keep the URL and older checkpoints repair remote covers automatically from the track ID.
+- **Playlist suggestions no longer mix into playlist members (from beta.13).** Documenting the fix that landed in `v1.0.0-beta.13`: YouTube Music playlist parsing now restricts membership to the playlist shelf itself, and remote track removal is available from the track menu.
+
+### Languages
+- Added localized labels and CLDR plural forms for the **Playlist** footer pill and **Playlist folders** across all 31 languages, passing the full translation coverage gate.
+
 ## [v1.0.0-beta.14] - 2026-12-23
 
 ### Updates
