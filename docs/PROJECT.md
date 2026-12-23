@@ -8,6 +8,17 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ## Estado atual
 
+### Portão de tradução para toda a interface (2026-12-23, `main`)
+
+- **Estado:** implementação local sobre as traduções, sem push, tag, release ou mudança de versão.
+- **Por que existe:** duas áreas do app já tinham sido traduzidas depois de aparecerem em captura, e a auditoria seguinte achou mais 820 pares em inglês no resto da interface. Contar com alguém reparar numa imagem não é cobertura; o portão fecha isso. O `MissingTranslation` do lint não serve: ele só dispara para chave **ausente**, nunca para chave presente com o texto em inglês.
+- **O que mede:** seis casos em `TranslationCoverageTest`, sobre as **31 línguas**: toda chave visível do arquivo inglês existe em cada locale (e vale o contrário — o inglês não carrega chave que ninguém alcança); nenhum valor repete o inglês, fora a lista explícita; todo `%1$s`/`%1$d` do inglês sobrevive na tradução; nenhum plurais fica em inglês nem perde marcador; nenhum apóstrofo cru (só o escapado `\'` passa); e nenhum caractere de direção invisível (RLM, LRM, LRE, PDF) escondido no texto.
+- **A lista explícita:** duas tabelas. `sameEverywhere` com as 13 chaves que não são texto traduzível, e `loanword`, que mapeia cada emprestimo aos **idiomas exatos** em que a palavra é daquela língua. Uma chave nova, ou uma língua nova numa chave existente, cai na verificação no dia em que entra — não herda isenção por parecença.
+- **O portão se prova:** troquei uma chave do japonês pelo texto inglês e rodei: `1 string(s) still carry the English text: [ja:queue_up_next_title]`. Ele também pegou, na primeira execução, dois erros meus de medição — o nome do locale com o prefixo `values-` e o `\'` do francês lido como apóstrofo cru — o que mostrou que as checagens estavam medindo de fato.
+- **Gates:** **971 testes em 178 classes, 0 falhas, 0 ignorados**; `assembleDebug` verde; `lintDebug` com **0 erros, 375 avisos e 3 hints**, sem delta.
+- **Arquivos principais:** `app/src/test/java/com/wave/music/TranslationCoverageTest.kt` (novo).
+- **Pendência registrada:** o portão cobre o **texto** — presença, idioma, marcador, escape e direção. Não cobre qualidade de tradução, registro por idioma nem comprimento: uma frase gramaticalmente correta e mal registrada passa. Isso continua exigindo leitura por idioma, e só pt-BR, inglês e árabe foram lidos no aparelho.
+
 ### Interface traduzida nos 31 idiomas (2026-12-23, `main`)
 
 - **Estado:** implementação local, sem push, tag, release ou mudança de versão. Fecha a lacuna apontada pela medição de cobertura de idiomas: duas áreas do app (o add-on Qobuz e o sheet de atualização) já tinham sido traduzidas por terem aparecido em captura, e o resto da interface continuava em inglês fora de pt, pt-PT e es.
