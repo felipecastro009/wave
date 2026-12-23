@@ -8,6 +8,15 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ## Estado atual
 
+### v1.0.0-beta.14 publicada (2026-12-23, `main`)
+
+- **Estado:** **publicada** como pré-release em 2026-12-23, por autorização explícita de Felipe ("Pode subir"). `versionCode = 31`, `versionName = "1.0.0-beta.14"`, tag anotada `v1.0.0-beta.14` em `3854086`. Release: <https://github.com/felipecastro009/wave/releases/tag/v1.0.0-beta.14>.
+- **Conteúdo:** os cinco commits da preparação — o sheet de atualização cabendo na tela, a leitura em RTL, o alinhamento do subtítulo nas duas direções, as 786 strings traduzidas em 30 idiomas e o portão de tradução.
+- **CI:** run `51322809257`, jobs `build` e `draft` verdes. A validação de tag anotada, ascendência na `main`, versão e seção do CHANGELOG passou; a aprovação do ambiente `wave-release` foi dada a pedido de Felipe.
+- **Artefato conferido antes de publicar:** `wave-1.0.0-beta.14.apk`, 10 054 261 bytes, `sha256 df4cf3318eedd1f11829b042c90edd2b66b8ec507f55a784c932bb93fe547d46`, conferido com o `.sha256` do próprio release; `apksigner` mostra `CN=Wave Release, O=Wave, C=BR` com SHA-256 de certificado `d3923fb27b74a31087dc45cc452ec20b562464f25d1e83b1b056a3596f32932d`, idêntico à variável do ambiente e **igual ao da beta.13**, que é o que permite a atualização sobre a instalação anterior; `aapt` confirma `com.wave.music`, `versionCode 31`, `versionName 1.0.0-beta.14`, `minSdk 26`.
+- **Dívida que persiste:** nenhuma validação física desta candidata, e esta é a segunda versão publicada sem ela. O sheet de atualização nunca foi aberto no OPPO, e a atualização sobre a beta.12 ou a beta.13 com a mesma assinatura continua por fazer — é o teste que prova que o caminho in-app funciona.
+- **Selo de versão:** `README.md` e os quatro `docs/assets/wave-release*.svg` passaram de `v1.0.0-beta.13` para `v1.0.0-beta.14`.
+
 ### Preparação da v1.0.0-beta.14 (2026-12-23, `main`)
 
 - **Estado:** versão preparada, sem push, tag ou publicação. `versionCode = 31`, `versionName = "1.0.0-beta.14"`, seção `## [v1.0.0-beta.14]` no CHANGELOG. Cinco commits locais sobre a beta.13: `2b03336` (sheet cabendo na tela), `784b001` (leitura em RTL), `3e69a66` (alinhamento do subtítulo nas duas direções), `ff4a49d` (786 strings em 30 idiomas) e `1938e45` (portão de tradução).
