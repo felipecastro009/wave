@@ -61,6 +61,27 @@ internal fun forceNewPipeOnFinalAttempt(
     stage == PlaybackFailureStage.MediaTransport && failedOrigin != AudioStreamOrigin.NewPipe
 
 /**
+ * The source a recovery must stop using, if any.
+ *
+ * A stream that died mid-track is evidence about the source, but the first recovery still gives it
+ * a chance: an expired URL from a healthy provider is the common case, and re-resolving mints a
+ * fresh one. The final attempt must not repeat that source. Without this, both recoveries ask the
+ * same failing back end for a fresh URL, the budget is spent without ever asking anyone else, and
+ * the track ends in Failed — playback stops while another source could still have played it. That
+ * is exactly what users reported when the community addon was rate limited: turning the addon off
+ * "fixed" playback, because then there was nothing left to re-consult.
+ *
+ * YouTube Music is never demoted: it owns the last-resort ladder (NewPipe lives inside it), so
+ * removing it would leave nothing to fall back to.
+ */
+internal fun demoteOnFinalAttempt(attempt: Int, failedProvider: AudioSourceId?): AudioSourceId? {
+    val candidate = failedProvider ?: return null
+    if (attempt < MaxAppRecoveries) return null
+    if (candidate == AudioSourceId.YouTubeMusic) return null
+    return candidate
+}
+
+/**
  * At most two app-coordinated recoveries per audio incident. The budget survives recovery
  * preparation, internal READY/BUFFERING events, recovery seeks and a second failure; it is
  * renewed only by an intentional new selection/retry or by proven stable playback.

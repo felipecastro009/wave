@@ -58,6 +58,21 @@ class PlaybackRecoveryPolicyTest {
         assertFalse(forceNewPipeOnFinalAttempt(2, 0, AudioStreamOrigin.NewPipe))
     }
 
+    @Test fun theSourceThatLostItsStreamKeepsTheFirstRecoveryAndLosesTheLast() {
+        // First recovery: an expired URL from a healthy provider is the common case, so the source
+        // keeps its place and re-resolving mints a fresh one.
+        assertNull(demoteOnFinalAttempt(1, AudioSourceId.Qobuz))
+        // Final recovery: repeating that source is how the whole budget got spent on it.
+        assertEquals(AudioSourceId.Qobuz, demoteOnFinalAttempt(2, AudioSourceId.Qobuz))
+        assertEquals(AudioSourceId.Qobuz, demoteOnFinalAttempt(3, AudioSourceId.Qobuz))
+        assertEquals(AudioSourceId.MuzoData, demoteOnFinalAttempt(2, AudioSourceId.MuzoData))
+        // YouTube Music owns the last resort (NewPipe lives inside it): demoting it would leave
+        // nothing to answer with.
+        assertNull(demoteOnFinalAttempt(2, AudioSourceId.YouTubeMusic))
+        // No identified source is not evidence about any source.
+        assertNull(demoteOnFinalAttempt(2, null))
+    }
+
     @Test fun contentRangeAndRetryAfterParsingAreDefensive() {
         assertEquals(ParsedContentRange(0L, 511_999L, 1_000_000L), parseContentRange("bytes 0-511999/1000000"))
         assertEquals(ParsedContentRange(null, null, 1_000_000L), parseContentRange("bytes */1000000"))

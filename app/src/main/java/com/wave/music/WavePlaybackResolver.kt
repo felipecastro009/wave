@@ -441,6 +441,13 @@ internal class WavePlaybackResolver(
                 ipv4TrialKey = YouTubeAddressFamily.beginTrial()
             }
         }
+        // The player retried this stream in place before it asked for a recovery, so the first
+        // recovery still asks the same source once — that is how an expired URL from a healthy
+        // provider comes back to life. The final attempt is not allowed to: repeating the source
+        // that just failed spends the last of the budget on it and ends in Failed, which is the
+        // "playback stops" users saw with the community addon. Demoting it here makes the last
+        // attempt land on whatever source can still answer.
+        demoteOnFinalAttempt(attempt, failedSource?.provider)?.let(audioSourceResolver::recordPlaybackFailure)
         val recovered = audioSourceResolver.resolve(
             track,
             audioResolveContext(

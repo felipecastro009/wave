@@ -436,6 +436,20 @@ internal class AudioSourceResolver(
     }
 
     /**
+     * Records that a source handed out a stream that the player then lost mid-track.
+     *
+     * Until this existed the health map only ever heard about resolution attempts, so a source
+     * whose streams die during playback stayed "healthy" forever: the recovery ladder kept asking
+     * it for a fresh URL, spent the whole budget on it, and ended the track in Failed while
+     * YouTube Music was available the entire time. The window is the ordinary per-source cooldown
+     * (30 s rising to 5 min), so a single bad URL costs a short absence, not a verdict, and the
+     * next successful answer from that source clears it.
+     */
+    internal fun recordPlaybackFailure(sourceId: AudioSourceId) {
+        health.recordFailure(sourceId, now())
+    }
+
+    /**
      * Remember a media URL rejected by playback so normal cache/prefetch reuse cannot hand it
      * back. A positive recovery result replaces the old cached resolution for its normal key.
      */
