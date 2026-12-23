@@ -133,7 +133,11 @@ class SleepTimerTest {
     fun reArmingReplacesThePreviousCountdown() = runBlocking {
         val clock = FakeClock()
         val store = FakeStore()
-        val h = Harness(clock, store)
+        // The gate keeps the published countdown still: without it the uncapped ticker drains the
+        // fake clock faster than this thread can read it, and the assertion below measures whatever
+        // the machine happened to reach instead of what re-arming decided.
+        val gate = Channel<Unit>(Channel.UNLIMITED)
+        val h = Harness(clock, store, gate)
 
         h.timer.set(30)
         yield()
@@ -141,6 +145,12 @@ class SleepTimerTest {
         assertEquals(900, h.timer.remainingSeconds.value)
         assertEquals(900_000L, store.snapshot?.remainingMs)
 
+        // Drive the replacement to its end. The surplus is not a magic number: the countdown being
+        // replaced can still claim the tick it was already parked on when the cancellation lands,
+        // and that second of clock time is spent by a timer that no longer exists. Feeding exactly
+        // the 900 seconds of the new timer left it one short, and a countdown waiting on its gate
+        // never finishes — the test hung instead of failing.
+        repeat(1_000) { gate.send(Unit) }
         h.runToCompletion()
         assertEquals("only the second timer fires", 1, h.expired.get())
         h.tearDown()

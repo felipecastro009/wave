@@ -141,7 +141,11 @@ class LosslessMuteProviderTest {
             now = { 1_000L },
             // Enough for a full lossless hunt; the point is that it must not be spent again.
             losslessBudgetMs = 5_000L,
-            compressedBudgetMs = 150L
+            // Generous for a source that answers without suspending: the bound below is about which
+            // ladder ran, so the compressed pass must never be the thing that times out. At 150ms a
+            // loaded runner could lose the answering source to dispatch delay, which measured the
+            // machine instead of the bypass.
+            compressedBudgetMs = 800L
         )
 
         val started = System.nanoTime()
@@ -150,8 +154,9 @@ class LosslessMuteProviderTest {
 
         assertEquals(AudioSourceId.YouTubeMusic, resolution.source?.provider)
         assertTrue(
-            "a resolution that skips the lossless hunt waited ${elapsedMs}ms of a 5s lossless budget",
-            elapsedMs < 1_000L
+            "a resolution that skips the lossless hunt waited ${elapsedMs}ms: one compressed budget " +
+                "is bounded by the bypass, while the muted lossless pass alone costs the 5s budget",
+            elapsedMs < 2_000L
         )
     }
 

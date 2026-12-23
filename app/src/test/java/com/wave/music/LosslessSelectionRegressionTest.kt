@@ -2,7 +2,9 @@ package com.wave.music
 
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -85,7 +87,9 @@ class LosslessSelectionRegressionTest {
         override val costsCredits: Boolean = false,
         private val block: suspend (AudioSourceRequest) -> ResolvedAudioSource?
     ) : AudioSource {
-        var calls = 0
+        // Read from the test thread while the resolver may still be running this source on its own
+        // dispatcher: the count has to cross threads to mean anything here.
+        @Volatile var calls = 0
         override suspend fun resolve(request: AudioSourceRequest): ResolvedAudioSource? {
             calls++
             return block(request)
@@ -371,17 +375,34 @@ class LosslessSelectionRegressionTest {
 
     @Test
     fun cachedPaidResolutionIsReusedAfterSeekWithoutAnotherPaidCall() = runBlocking {
+        val paidStarted = CompletableDeferred<Unit>()
+        val paidAnswers = CompletableDeferred<Unit>()
         val youtube = youtube()
-        val muzo = muzo()
+        val muzo = muzo {
+            paidStarted.complete(Unit)
+            paidAnswers.await()
+            result(AudioSourceId.MuzoData, "https://cdn.example.test/flac", AudioFileFormat.FLAC)
+        }
         val resolver = AudioSourceResolver(AudioSourceRegistry(listOf(youtube, muzo)))
         val ctx = context(order = listOf(AudioSourceId.YouTubeMusic, AudioSourceId.MuzoData))
-        val first = resolver.resolve(track, ctx)
+
+        val first = async { resolver.resolve(track, ctx) }
+        paidStarted.await()
+        // Pass 1 is parked on the paid provider, so the speculative arm has been launched and has
+        // nothing left to wait for. Waiting for it explicitly makes the call count below a fact
+        // about the cache instead of a race against the dispatcher: whether the arm got to run
+        // before its owner returned is scheduling, and on a loaded runner it may not have.
+        withTimeout(10_000) { while (youtube.calls == 0) delay(5) }
+        paidAnswers.complete(Unit)
+        val resolved = first.await()
+
         val second = resolver.resolve(track, ctx)
-        assertEquals(AudioSourceId.MuzoData, first?.provider)
-        assertEquals(first, second)
+
+        assertEquals(AudioSourceId.MuzoData, resolved?.provider)
+        assertEquals(resolved, second)
         assertEquals(1, muzo.calls)
-        // The cached answer is served without resolving again: the speculative arm runs once, when
-        // the first resolution happens, and never on a cache hit.
+        // The cached answer is served without resolving again: the speculative arm ran once, while
+        // the first resolution was in flight, and a cache hit never fires another.
         assertEquals(1, youtube.calls)
     }
 
