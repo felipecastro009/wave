@@ -44,13 +44,18 @@ class SleepTimerTest {
     }
 
     /**
-     * [gate] turns the ticker into a step-by-step control: time only moves when the test releases
-     * one unit, which keeps the countdown value deterministic while the coroutine is in flight.
+     * The ticker is always gated: clock time moves only when a test releases a unit, so a published
+     * countdown can be read before the clock advances under it.
+     *
+     * An ungated ticker advanced the fake clock in a loop with nothing to wait for, on a dispatcher
+     * of its own. Whether it had already drained thirty minutes by the time an assertion ran was a
+     * matter of scheduling — which is why these tests passed on a laptop and failed on a loaded CI
+     * runner, measuring the machine instead of the timer.
      */
     private class Harness(
         private val clock: FakeClock,
         store: SleepTimerStore = FakeStore(),
-        private val gate: Channel<Unit>? = null
+        private val gate: Channel<Unit> = Channel(Channel.UNLIMITED)
     ) {
         val scope: CoroutineScope = CoroutineScope(SupervisorJob())
         val expired = AtomicInteger(0)
@@ -60,15 +65,24 @@ class SleepTimerTest {
             now = clock::now,
             onExpired = { expired.incrementAndGet() },
             tick = { ms ->
-                gate?.receive()
+                gate.receive()
                 clock.advance(ms)
-                if (gate == null) yield()
             }
         )
 
-        /** Lets the countdown run to its end on the process scope. */
+        /**
+         * Releases [seconds] of clock time. A surplus is harmless — the countdown stops taking
+         * ticks once it expires — and a countdown being replaced can still claim the tick it was
+         * parked on when the cancellation lands, so a test that drives a countdown to its end
+         * releases a little more than the countdown needs.
+         */
+        suspend fun spend(seconds: Int) {
+            repeat(seconds) { gate.send(Unit) }
+        }
+
+        /** Lets the countdown run to its end on the process scope; a short budget fails, not hangs. */
         suspend fun runToCompletion() {
-            scope.coroutineContext[Job]?.children?.forEach { it.join() }
+            withTimeout(30_000) { scope.coroutineContext[Job]?.children?.forEach { it.join() } }
         }
 
         fun tearDown() = scope.cancel()
@@ -84,6 +98,7 @@ class SleepTimerTest {
         assertEquals("a one minute timer starts at 60 seconds", 60, h.timer.remainingSeconds.value)
         assertEquals("the armed timer is written before it starts ticking", 60_000L, store.snapshot?.remainingMs)
 
+        h.spend(60)
         h.runToCompletion()
 
         assertEquals("expiry pauses exactly once", 1, h.expired.get())
@@ -97,14 +112,13 @@ class SleepTimerTest {
     fun theDisplayedCountdownTicksDownWhileItRuns() = runBlocking {
         val clock = FakeClock()
         // One second per released tick, so the visible countdown can be observed between ticks.
-        val gate = Channel<Unit>(Channel.UNLIMITED)
-        val h = Harness(clock, gate = gate)
+        val h = Harness(clock)
         h.timer.set(10)
         assertEquals(600, h.timer.remainingSeconds.value)
 
-        gate.send(Unit)
+        h.spend(1)
         withTimeout(2_000) { h.timer.remainingSeconds.first { it == 599 } }
-        gate.send(Unit)
+        h.spend(1)
         withTimeout(2_000) { h.timer.remainingSeconds.first { it == 598 } }
         assertEquals("one second of clock time per published second", 2_000L, clock.now() - 1_700_000_000_000L)
         h.tearDown()
@@ -141,6 +155,8 @@ class SleepTimerTest {
         assertEquals(900, h.timer.remainingSeconds.value)
         assertEquals(900_000L, store.snapshot?.remainingMs)
 
+        // Drive the replacement to its end.
+        h.spend(1_000)
         h.runToCompletion()
         assertEquals("only the second timer fires", 1, h.expired.get())
         h.tearDown()
@@ -149,8 +165,7 @@ class SleepTimerTest {
     @Test
     fun countdownSurvivesTheUiScopeBeingCancelled() = runBlocking {
         val clock = FakeClock()
-        val gate = Channel<Unit>(Channel.UNLIMITED)
-        val h = Harness(clock, gate = gate)
+        val h = Harness(clock)
         val viewModel = CoroutineScope(SupervisorJob())
 
         h.timer.set(15)
@@ -162,7 +177,7 @@ class SleepTimerTest {
         assertEquals("teardown alone does not fire the timer", 0, h.expired.get())
         assertEquals("the timer is still armed after teardown", 900, h.timer.remainingSeconds.value)
 
-        repeat(900) { gate.send(Unit) }
+        h.spend(1_000)
         h.runToCompletion()
         assertEquals("the timer fired after the UI scope was gone", 1, h.expired.get())
         assertNull(h.timer.remainingSeconds.value)
@@ -175,21 +190,20 @@ class SleepTimerTest {
         val store = FakeStore()
 
         // The first process arms the timer and dies without its clock moving any further.
-        val first = Harness(clock, store, Channel(Channel.UNLIMITED))
+        val first = Harness(clock, store)
         first.timer.set(30)
         first.tearDown()
 
         clock.advance(10 * 60_000L) // ten minutes pass with the app gone
 
         // The new process starts with the clock frozen at the gate, so the re-armed value is exact.
-        val gate = Channel<Unit>(Channel.UNLIMITED)
-        val h = Harness(clock, store, gate)
+        val h = Harness(clock, store)
         h.timer.restore()
         assertEquals("ten of the thirty minutes were spent dead", 1_200, h.timer.remainingSeconds.value)
 
         val resumedAt = clock.now()
         // 1200 one-second ticks drain the remaining twenty minutes.
-        repeat(1_200) { gate.send(Unit) }
+        h.spend(1_300)
         h.runToCompletion()
 
         assertEquals("only the re-armed timer fires", 1, h.expired.get())
