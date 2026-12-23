@@ -17,7 +17,7 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 - **Alcance:** o reparo vale para a fila restaurada, que é o caminho do defeito; favoritos e playlists já gravavam a URL, porque usam o mesmo `librarySnapshot()` sem o corte.
 - **Testes:** `PlaybackCheckpointArtworkTest`, cinco casos — a capa é reconstruída a partir do id; uma URL existente é preservada; arquivo local não ganha capa; o gravador não apaga mais a URL nem reescreve o registro; e a restauração passa pelo reparo. O ida-e-volta do JSON não roda na suíte JVM: `org.json` não está disponível nela, então o gravador é verificado onde ele vive.
 - **Gates:** `assembleDebug` verde, **976 testes em 179 classes, 0 falhas, 0 ignorados**, `lintDebug` com **0 erros, 375 avisos e 3 hints**, sem delta.
-- **Pendência:** a confirmação no aparelho. A fila restaurada de uma instalação anterior deve voltar com as capas certas já na primeira abertura, sem precisar de busca nova — é o teste que fecha o caso.
+- **Pendência:** validado por Felipe no OPPO na variante lado a lado `rcIntegrated` (`com.wave.music.rcintegrated`, instalação limpa, `1.0.0-beta.14-rc.1`): fila salva e restaurada com capas reais, e merge feito em `main` (local, sem push). Resta apenas confirmar o reparo automático de um checkpoint antigo já quebrado ao atualizar o `com.wave.music` de release por cima da `beta.14`.
 - **Arquivos principais:** `WavePlaybackRuntime.kt`, `PlaybackSessionCheckpoint.kt`; teste `PlaybackCheckpointArtworkTest` (novo).
 
 ### v1.0.0-beta.14 publicada (2026-12-23, `main`)
