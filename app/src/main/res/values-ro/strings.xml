@@ -895,4 +895,28 @@
     <string name="updater_error_generic_body">Actualizarea nu a putut fi finalizată. Încearcă din nou sau descarc-o de pe GitHub.</string>
     <string name="updater_action_retry">Încearcă din nou</string>
     <string name="updater_action_open_release">Deschide versiunea pe GitHub</string>
+    <string name="playlist_folders_title">Dosare</string>
+    <string name="playlist_folder_new">Dosar nou</string>
+    <string name="playlist_folder_name_label">Numele dosarului</string>
+    <string name="playlist_folder_empty_title">Încă nu ai dosare</string>
+    <string name="playlist_folder_empty_body">Grupează playlisturile fără a modifica YouTube Music.</string>
+    <string name="playlist_folder_create_action">Creează</string>
+    <string name="playlist_folder_manage">Gestionează</string>
+    <string name="playlist_folder_done">Gata</string>
+    <string name="playlist_folder_local_badge">Organizare locală</string>
+    <string name="playlist_folder_play_all">Redă tot</string>
+    <string name="playlist_folder_missing_title">Playlist indisponibil</string>
+    <string name="playlist_folder_missing_body">Eliminat din YouTube Music · atinge coșul pentru curățare</string>
+    <string name="playlist_folder_empty_members">Nu există încă playlisturi în acest dosar.</string>
+    <string name="playlist_folder_delete_title">Ștergi dosarul?</string>
+    <string name="playlist_folder_delete_body">Doar dosarul este șters. Toate playlisturile rămân intacte.</string>
+    <string name="playlist_folder_delete_confirm">Șterge</string>
+    <string name="playlist_folder_rename">Redenumește</string>
+    <string name="playlist_folder_move_up">Mută sus</string>
+    <string name="playlist_folder_move_down">Mută jos</string>
+    <plurals name="playlist_folder_count">
+        <item quantity="one">%1$d playlist</item>
+        <item quantity="few">%1$d playlisturi</item>
+        <item quantity="other">%1$d de playlisturi</item>
+    </plurals>
 </resources>

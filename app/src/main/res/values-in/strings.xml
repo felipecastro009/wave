@@ -876,4 +876,27 @@
     <string name="updater_error_generic_body">Pembaruan tidak dapat diselesaikan. Coba lagi atau unduh dari GitHub.</string>
     <string name="updater_action_retry">Coba lagi</string>
     <string name="updater_action_open_release">Buka rilis di GitHub</string>
+    <string name="playlist_folders_title">Folder</string>
+    <string name="playlist_folder_new">Folder baru</string>
+    <string name="playlist_folder_name_label">Nama folder</string>
+    <string name="playlist_folder_empty_title">Belum ada folder</string>
+    <string name="playlist_folder_empty_body">Kelompokkan playlist tanpa mengubah YouTube Music.</string>
+    <string name="playlist_folder_create_action">Buat</string>
+    <string name="playlist_folder_manage">Kelola</string>
+    <string name="playlist_folder_done">Selesai</string>
+    <string name="playlist_folder_local_badge">Susunan lokal</string>
+    <string name="playlist_folder_play_all">Putar semua</string>
+    <string name="playlist_folder_missing_title">Playlist tidak tersedia</string>
+    <string name="playlist_folder_missing_body">Dihapus dari YouTube Music · ketuk tempat sampah</string>
+    <string name="playlist_folder_empty_members">Belum ada playlist di folder ini.</string>
+    <string name="playlist_folder_delete_title">Hapus folder?</string>
+    <string name="playlist_folder_delete_body">Hanya folder yang dihapus. Semua playlist tetap aman.</string>
+    <string name="playlist_folder_delete_confirm">Hapus</string>
+    <string name="playlist_folder_rename">Ganti nama</string>
+    <string name="playlist_folder_move_up">Geser naik</string>
+    <string name="playlist_folder_move_down">Geser turun</string>
+    <plurals name="playlist_folder_count">
+        <item quantity="one">%1$d playlist</item>
+        <item quantity="other">%1$d playlist</item>
+    </plurals>
 </resources>

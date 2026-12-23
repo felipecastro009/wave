@@ -876,4 +876,27 @@
     <string name="updater_error_generic_body">Kemas kini tidak dapat diselesaikan. Cuba lagi atau muat turun daripada GitHub.</string>
     <string name="updater_action_retry">Cuba lagi</string>
     <string name="updater_action_open_release">Buka keluaran di GitHub</string>
+    <string name="playlist_folders_title">Folder</string>
+    <string name="playlist_folder_new">Folder baharu</string>
+    <string name="playlist_folder_name_label">Nama folder</string>
+    <string name="playlist_folder_empty_title">Belum ada folder</string>
+    <string name="playlist_folder_empty_body">Kumpulkan senarai main tanpa mengubah YouTube Music.</string>
+    <string name="playlist_folder_create_action">Cipta</string>
+    <string name="playlist_folder_manage">Urus</string>
+    <string name="playlist_folder_done">Selesai</string>
+    <string name="playlist_folder_local_badge">Susunan tempatan</string>
+    <string name="playlist_folder_play_all">Main semua</string>
+    <string name="playlist_folder_missing_title">Senarai main tidak tersedia</string>
+    <string name="playlist_folder_missing_body">Dipadam dari YouTube Music · ketik tong sampah</string>
+    <string name="playlist_folder_empty_members">Belum ada senarai main dalam folder ini.</string>
+    <string name="playlist_folder_delete_title">Padam folder?</string>
+    <string name="playlist_folder_delete_body">Hanya folder dipadamkan. Semua senarai main kekal.</string>
+    <string name="playlist_folder_delete_confirm">Padam</string>
+    <string name="playlist_folder_rename">Namakan semula</string>
+    <string name="playlist_folder_move_up">Alih ke atas</string>
+    <string name="playlist_folder_move_down">Alih ke bawah</string>
+    <plurals name="playlist_folder_count">
+        <item quantity="one">%1$d senarai main</item>
+        <item quantity="other">%1$d senarai main</item>
+    </plurals>
 </resources>

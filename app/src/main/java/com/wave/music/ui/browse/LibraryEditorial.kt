@@ -139,7 +139,7 @@ internal fun LibraryDownloadsShortcut(
         )
     )) {
         Column(
-            Modifier.fillMaxWidth().heightIn(min = if (compact) 116.dp else 64.dp)
+            Modifier.fillMaxSize().heightIn(min = if (compact) 116.dp else 64.dp)
                 .tactilePress(interaction, .98f)
                 .clip(shape)
                 .background(Neutral.surfaceLow)

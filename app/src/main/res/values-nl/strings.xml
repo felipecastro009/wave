@@ -883,4 +883,27 @@
     <string name="updater_error_generic_body">De update kon niet worden voltooid. Probeer het opnieuw of download via GitHub.</string>
     <string name="updater_action_retry">Opnieuw proberen</string>
     <string name="updater_action_open_release">Release op GitHub openen</string>
+    <string name="playlist_folders_title">Mappen</string>
+    <string name="playlist_folder_new">Nieuwe map</string>
+    <string name="playlist_folder_name_label">Mapnaam</string>
+    <string name="playlist_folder_empty_title">Nog geen mappen</string>
+    <string name="playlist_folder_empty_body">Groepeer afspeellijsten zonder YouTube Music te wijzigen.</string>
+    <string name="playlist_folder_create_action">Maken</string>
+    <string name="playlist_folder_manage">Beheren</string>
+    <string name="playlist_folder_done">Klaar</string>
+    <string name="playlist_folder_local_badge">Lokale indeling</string>
+    <string name="playlist_folder_play_all">Alles afspelen</string>
+    <string name="playlist_folder_missing_title">Afspeellijst niet beschikbaar</string>
+    <string name="playlist_folder_missing_body">Verwijderd uit YouTube Music · tik om te verwijderen</string>
+    <string name="playlist_folder_empty_members">Nog geen afspeellijsten in deze map.</string>
+    <string name="playlist_folder_delete_title">Map verwijderen?</string>
+    <string name="playlist_folder_delete_body">Alleen de map wordt verwijderd. Alle afspeellijsten blijven behouden.</string>
+    <string name="playlist_folder_delete_confirm">Verwijderen</string>
+    <string name="playlist_folder_rename">Hernoemen</string>
+    <string name="playlist_folder_move_up">Omhoog</string>
+    <string name="playlist_folder_move_down">Omlaag</string>
+    <plurals name="playlist_folder_count">
+        <item quantity="one">%1$d afspeellijst</item>
+        <item quantity="other">%1$d afspeellijsten</item>
+    </plurals>
 </resources>

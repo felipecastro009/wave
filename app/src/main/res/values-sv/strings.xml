@@ -883,4 +883,27 @@
     <string name="updater_error_generic_body">Uppdateringen kunde inte slutföras. Försök igen eller ladda ner den från GitHub.</string>
     <string name="updater_action_retry">Försök igen</string>
     <string name="updater_action_open_release">Öppna utgåvan på GitHub</string>
+    <string name="playlist_folders_title">Mappar</string>
+    <string name="playlist_folder_new">Ny mapp</string>
+    <string name="playlist_folder_name_label">Mappnamn</string>
+    <string name="playlist_folder_empty_title">Inga mappar ännu</string>
+    <string name="playlist_folder_empty_body">Gruppera spellistor utan att ändra YouTube Music.</string>
+    <string name="playlist_folder_create_action">Skapa</string>
+    <string name="playlist_folder_manage">Hantera</string>
+    <string name="playlist_folder_done">Klar</string>
+    <string name="playlist_folder_local_badge">Lokal ordning</string>
+    <string name="playlist_folder_play_all">Spela alla</string>
+    <string name="playlist_folder_missing_title">Spellista otillgänglig</string>
+    <string name="playlist_folder_missing_body">Borttagen från YouTube Music · tryck på papperskorgen</string>
+    <string name="playlist_folder_empty_members">Inga spellistor i den här mappen ännu.</string>
+    <string name="playlist_folder_delete_title">Ta bort mapp?</string>
+    <string name="playlist_folder_delete_body">Endast mappen tas bort. Alla spellistor finns kvar.</string>
+    <string name="playlist_folder_delete_confirm">Ta bort</string>
+    <string name="playlist_folder_rename">Byt namn</string>
+    <string name="playlist_folder_move_up">Flytta upp</string>
+    <string name="playlist_folder_move_down">Flytta ner</string>
+    <plurals name="playlist_folder_count">
+        <item quantity="one">%1$d spellista</item>
+        <item quantity="other">%1$d spellistor</item>
+    </plurals>
 </resources>

@@ -883,4 +883,27 @@
     <string name="updater_error_generic_body">अपडेट पूरा नहीं हो सका। फिर से कोशिश करें या GitHub से डाउनलोड करें।</string>
     <string name="updater_action_retry">फिर से कोशिश करें</string>
     <string name="updater_action_open_release">GitHub पर रिलीज़ खोलें</string>
+    <string name="playlist_folders_title">फ़ोल्डर</string>
+    <string name="playlist_folder_new">नया फ़ोल्डर</string>
+    <string name="playlist_folder_name_label">फ़ोल्डर का नाम</string>
+    <string name="playlist_folder_empty_title">अभी कोई फ़ोल्डर नहीं</string>
+    <string name="playlist_folder_empty_body">YouTube Music बदले बिना अपनी प्लेलिस्ट समूहित करें।</string>
+    <string name="playlist_folder_create_action">बनाएँ</string>
+    <string name="playlist_folder_manage">प्रबंधित करें</string>
+    <string name="playlist_folder_done">पूर्ण</string>
+    <string name="playlist_folder_local_badge">स्थानीय क्रम</string>
+    <string name="playlist_folder_play_all">सभी चलाएँ</string>
+    <string name="playlist_folder_missing_title">प्लेलिस्ट उपलब्ध नहीं</string>
+    <string name="playlist_folder_missing_body">YouTube Music से हटा दी गई · हटाने के लिए कचरा दबाएँ</string>
+    <string name="playlist_folder_empty_members">इस फ़ोल्डर में अभी कोई प्लेलिस्ट नहीं है।</string>
+    <string name="playlist_folder_delete_title">फ़ोल्डर हटाएँ?</string>
+    <string name="playlist_folder_delete_body">केवल फ़ोल्डर हटेगा। सभी प्लेलिस्ट सुरक्षित रहेंगी।</string>
+    <string name="playlist_folder_delete_confirm">हटाएँ</string>
+    <string name="playlist_folder_rename">नाम बदलें</string>
+    <string name="playlist_folder_move_up">ऊपर ले जाएँ</string>
+    <string name="playlist_folder_move_down">नीचे ले जाएँ</string>
+    <plurals name="playlist_folder_count">
+        <item quantity="one">%1$d प्लेलिस्ट</item>
+        <item quantity="other">%1$d प्लेलिस्ट</item>
+    </plurals>
 </resources>

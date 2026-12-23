@@ -883,4 +883,27 @@
     <string name="updater_error_generic_body">به‌روزرسانی کامل نشد. دوباره تلاش کنید یا آن را از GitHub دانلود کنید.</string>
     <string name="updater_action_retry">تلاش دوباره</string>
     <string name="updater_action_open_release">باز کردن انتشار در GitHub</string>
+    <string name="playlist_folders_title">پوشه‌ها</string>
+    <string name="playlist_folder_new">پوشه جدید</string>
+    <string name="playlist_folder_name_label">نام پوشه</string>
+    <string name="playlist_folder_empty_title">هنوز پوشه‌ای نیست</string>
+    <string name="playlist_folder_empty_body">پلی‌لیست‌ها را بدون تغییر در YouTube Music دسته‌بندی کنید.</string>
+    <string name="playlist_folder_create_action">ایجاد</string>
+    <string name="playlist_folder_manage">مدیریت</string>
+    <string name="playlist_folder_done">انجام شد</string>
+    <string name="playlist_folder_local_badge">چیدمان محلی</string>
+    <string name="playlist_folder_play_all">پخش همه</string>
+    <string name="playlist_folder_missing_title">پلی‌لیست در دسترس نیست</string>
+    <string name="playlist_folder_missing_body">از YouTube Music حذف شده · برای پاکسازی سطل را بزنید</string>
+    <string name="playlist_folder_empty_members">هنوز پلی‌لیستی در این پوشه نیست.</string>
+    <string name="playlist_folder_delete_title">پوشه حذف شود؟</string>
+    <string name="playlist_folder_delete_body">فقط پوشه حذف می‌شود. همه پلی‌لیست‌ها حفظ می‌شوند.</string>
+    <string name="playlist_folder_delete_confirm">حذف</string>
+    <string name="playlist_folder_rename">تغییر نام</string>
+    <string name="playlist_folder_move_up">انتقال به بالا</string>
+    <string name="playlist_folder_move_down">انتقال به پایین</string>
+    <plurals name="playlist_folder_count">
+        <item quantity="one">%1$d پلی‌لیست</item>
+        <item quantity="other">%1$d پلی‌لیست</item>
+    </plurals>
 </resources>

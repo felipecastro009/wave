@@ -129,9 +129,14 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
     var showNewPlaylistDialog by remember { mutableStateOf(false) }
     var newPlaylistName by remember { mutableStateOf("") }
     var showSpotifyImport by remember { mutableStateOf(false) }
+    var showCreateFolderDialog by rememberSaveable { mutableStateOf(false) }
+    var selectedFolderId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var busyFolderId by remember { mutableStateOf<Long?>(null) }
+    val folderScope = rememberCoroutineScope()
 
     val downloaded by model.downloaded.collectAsStateWithLifecycle()
     val playlists by model.playlists.collectAsStateWithLifecycle()
+    val playlistFolders by model.playlistFolders.collectAsStateWithLifecycle()
     val signedIn = model.ytmSession?.signedIn?.collectAsStateWithLifecycle()?.value == true
     val ytmPlaylists by model.accountPlaylists.collectAsStateWithLifecycle()
     val ytmAlbums by model.accountAlbums.collectAsStateWithLifecycle()
@@ -324,8 +329,75 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                         Text(stringResource(R.string.spotify_import_card_subtitle), color = NeutralMuted, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                 }
+                Row(
+                    Modifier.fillMaxWidth()
+                        .heightIn(min = 56.dp)
+                        .clip(RoundedCornerShape(SpacingTokens.x16))
+                        .clickable {
+                            showAddMenu = false
+                            showCreateFolderDialog = true
+                        }
+                        .padding(horizontal = SpacingTokens.x12, vertical = SpacingTokens.x10),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x14)
+                ) {
+                    Box(
+                        Modifier.size(44.dp).clip(RoundedCornerShape(SpacingTokens.x12)).background(accent.copy(alpha = .14f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Default.CreateNewFolder, null, Modifier.size(22.dp), accent)
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.playlist_folder_new), color = Neutral.ink, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
+                        Text(stringResource(R.string.playlist_folder_empty_body), color = NeutralMuted, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                }
             }
         }
+    }
+    if (showCreateFolderDialog) {
+        FolderNameDialog(
+            creating = true,
+            onDismiss = { showCreateFolderDialog = false },
+            onSave = { folderName ->
+                showCreateFolderDialog = false
+                model.createPlaylistFolder(folderName) { id -> selectedFolderId = id }
+            }
+        )
+    }
+    val activeFolder = selectedFolderId?.let { id -> playlistFolders.firstOrNull { it.id == id } }
+    if (activeFolder != null) {
+        FolderDetailSheet(
+            folder = activeFolder,
+            model = model,
+            localPlaylists = playlists,
+            ytmPlaylists = ytmPlaylists,
+            busy = busyFolderId == activeFolder.id,
+            onPlay = { shuffle ->
+                if (busyFolderId != null) return@FolderDetailSheet
+                busyFolderId = activeFolder.id
+                folderScope.launch {
+                    try {
+                        val started = model.playPlaylistFolder(activeFolder, shuffle)
+                        if (started) selectedFolderId = null
+                    } finally {
+                        busyFolderId = null
+                    }
+                }
+            },
+            onOpenPlaylist = { member ->
+                selectedFolderId = null
+                when (member) {
+                    is com.wave.music.FolderMember.Local -> open("local-playlist/${member.playlist.id}")
+                    is com.wave.music.FolderMember.Remote -> {
+                        model.remoteRecords[member.record.id] = member.record
+                        open("ytm-playlist/${member.record.id}")
+                    }
+                    is com.wave.music.FolderMember.Missing -> Unit
+                }
+            },
+            onDismiss = { selectedFolderId = null }
+        )
     }
     if (showNewPlaylistDialog) {
         AlertDialog(
@@ -589,7 +661,7 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                         }
                     } else {
                         Row(
-                            Modifier.fillMaxWidth(),
+                            Modifier.fillMaxWidth().height(IntrinsicSize.Max),
                             horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x10),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -597,12 +669,12 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                                 onDownloads = { enterCollection("downloads") },
                                 count = downloaded.size,
                                 offlineSizeLabel = offlineSizeLabel,
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier.weight(1f).fillMaxHeight(),
                                 compact = true
                             )
                             LibraryLocalFilesShortcut(
                                 onOpen = { open("local-files") },
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(1f).fillMaxHeight()
                             )
                         }
                     }
@@ -684,6 +756,33 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                         color = Neutral.ink,
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+        }
+        if (filter in listOf("Tudo", "Playlists") && normalizedQuery.isEmpty()) {
+            item("library-folders-section") {
+                if (playlistFolders.isEmpty()) {
+                    LibraryFoldersEmptyStrip(onCreate = { showCreateFolderDialog = true })
+                } else {
+                    LibraryFoldersGridSection(
+                        folders = playlistFolders,
+                        localPlaylists = playlists,
+                        ytmPlaylists = ytmPlaylists,
+                        busyFolderId = busyFolderId,
+                        onCreate = { showCreateFolderDialog = true },
+                        onOpen = { selectedFolderId = it.id },
+                        onPlay = { folder ->
+                            if (busyFolderId != null) return@LibraryFoldersGridSection
+                            busyFolderId = folder.id
+                            folderScope.launch {
+                                try {
+                                    model.playPlaylistFolder(folder, shuffle = false)
+                                } finally {
+                                    busyFolderId = null
+                                }
+                            }
+                        }
                     )
                 }
             }

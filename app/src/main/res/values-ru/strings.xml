@@ -905,4 +905,29 @@
     <string name="updater_error_generic_body">Не удалось завершить обновление. Повторите попытку или скачайте его с GitHub.</string>
     <string name="updater_action_retry">Повторить</string>
     <string name="updater_action_open_release">Открыть релиз на GitHub</string>
+    <string name="playlist_folders_title">Папки</string>
+    <string name="playlist_folder_new">Новая папка</string>
+    <string name="playlist_folder_name_label">Название папки</string>
+    <string name="playlist_folder_empty_title">Папок пока нет</string>
+    <string name="playlist_folder_empty_body">Группируйте плейлисты, не меняя YouTube Music.</string>
+    <string name="playlist_folder_create_action">Создать</string>
+    <string name="playlist_folder_manage">Управлять</string>
+    <string name="playlist_folder_done">Готово</string>
+    <string name="playlist_folder_local_badge">Локальный порядок</string>
+    <string name="playlist_folder_play_all">Слушать всё</string>
+    <string name="playlist_folder_missing_title">Плейлист недоступен</string>
+    <string name="playlist_folder_missing_body">Удалён из YouTube Music · нажмите корзину для очистки</string>
+    <string name="playlist_folder_empty_members">В этой папке пока нет плейлистов.</string>
+    <string name="playlist_folder_delete_title">Удалить папку?</string>
+    <string name="playlist_folder_delete_body">Удаляется только папка. Все плейлисты сохранятся.</string>
+    <string name="playlist_folder_delete_confirm">Удалить</string>
+    <string name="playlist_folder_rename">Переименовать</string>
+    <string name="playlist_folder_move_up">Вверх</string>
+    <string name="playlist_folder_move_down">Вниз</string>
+    <plurals name="playlist_folder_count">
+        <item quantity="one">%1$d плейлист</item>
+        <item quantity="few">%1$d плейлиста</item>
+        <item quantity="many">%1$d плейлистов</item>
+        <item quantity="other">%1$d плейлистов</item>
+    </plurals>
 </resources>

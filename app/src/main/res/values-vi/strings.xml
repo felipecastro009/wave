@@ -876,4 +876,27 @@
     <string name="updater_error_generic_body">Không thể hoàn tất cập nhật. Hãy thử lại hoặc tải từ GitHub.</string>
     <string name="updater_action_retry">Thử lại</string>
     <string name="updater_action_open_release">Mở bản phát hành trên GitHub</string>
+    <string name="playlist_folders_title">Thư mục</string>
+    <string name="playlist_folder_new">Thư mục mới</string>
+    <string name="playlist_folder_name_label">Tên thư mục</string>
+    <string name="playlist_folder_empty_title">Chưa có thư mục nào</string>
+    <string name="playlist_folder_empty_body">Nhóm danh sách phát mà không thay đổi YouTube Music.</string>
+    <string name="playlist_folder_create_action">Tạo</string>
+    <string name="playlist_folder_manage">Quản lý</string>
+    <string name="playlist_folder_done">Xong</string>
+    <string name="playlist_folder_local_badge">Sắp xếp cục bộ</string>
+    <string name="playlist_folder_play_all">Phát tất cả</string>
+    <string name="playlist_folder_missing_title">Danh sách phát không khả dụng</string>
+    <string name="playlist_folder_missing_body">Đã xóa khỏi YouTube Music · chạm thùng rác để dọn</string>
+    <string name="playlist_folder_empty_members">Chưa có danh sách phát trong thư mục này.</string>
+    <string name="playlist_folder_delete_title">Xóa thư mục?</string>
+    <string name="playlist_folder_delete_body">Chỉ xóa thư mục. Tất cả danh sách phát vẫn còn nguyên.</string>
+    <string name="playlist_folder_delete_confirm">Xóa</string>
+    <string name="playlist_folder_rename">Đổi tên</string>
+    <string name="playlist_folder_move_up">Chuyển lên</string>
+    <string name="playlist_folder_move_down">Chuyển xuống</string>
+    <plurals name="playlist_folder_count">
+        <item quantity="one">%1$d danh sách phát</item>
+        <item quantity="other">%1$d danh sách phát</item>
+    </plurals>
 </resources>

@@ -1,0 +1,796 @@
+package com.wave.music
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.CreateNewFolder
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.LibraryMusic
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
+
+/**
+ * Approved Option 1 empty state: compact dashed prompt strip above All Playlists when 0 folders exist.
+ */
+@Composable
+internal fun LibraryFoldersEmptyStrip(
+    onCreate: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val accent = LocalScreenAccent.current
+    val tone = LocalScreenTones.current
+    val shape = RoundedCornerShape(18.dp)
+    val dashColor = accent.copy(alpha = 0.30f)
+    Column(
+        modifier.fillMaxWidth().padding(horizontal = LibraryLayoutTokens.gutter, vertical = SpacingTokens.x8),
+        verticalArrangement = Arrangement.spacedBy(SpacingTokens.x8)
+    ) {
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x8)
+        ) {
+            Icon(Icons.Default.Folder, null, Modifier.size(16.dp), Neutral.ink)
+            Text(
+                stringResource(R.string.playlist_folders_title),
+                color = Neutral.ink,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Row(
+            Modifier.fillMaxWidth()
+                .clip(shape)
+                .background(Neutral.surfaceLow)
+                .drawBehind {
+                    drawRoundRect(
+                        color = dashColor,
+                        cornerRadius = CornerRadius(18.dp.toPx(), 18.dp.toPx()),
+                        style = Stroke(
+                            width = 1.dp.toPx(),
+                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f)
+                        )
+                    )
+                }
+                .clickable(role = Role.Button, onClick = onCreate)
+                .padding(horizontal = SpacingTokens.x14, vertical = SpacingTokens.x12),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x12)
+        ) {
+            Box(
+                Modifier.size(42.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(tone.accentSoft),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Default.CreateNewFolder, null, Modifier.size(20.dp), tone.accentText)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    stringResource(R.string.playlist_folder_empty_title),
+                    color = Neutral.ink,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    stringResource(R.string.playlist_folder_empty_body),
+                    color = NeutralMuted,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Box(
+                Modifier.heightIn(min = 34.dp)
+                    .clip(CircleShape)
+                    .background(tone.accentSoft)
+                    .border(1.dp, accent.copy(alpha = .32f), CircleShape)
+                    .padding(horizontal = SpacingTokens.x12, vertical = SpacingTokens.x6),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    stringResource(R.string.playlist_folder_create_action),
+                    color = tone.accentText,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Approved 2-column folder card grid with 2x2 mosaic covers and quick-play control.
+ */
+@Composable
+internal fun LibraryFoldersGridSection(
+    folders: List<PlaylistFolderView>,
+    localPlaylists: List<LocalPlaylist>,
+    ytmPlaylists: List<Record>,
+    busyFolderId: Long?,
+    onCreate: () -> Unit,
+    onOpen: (PlaylistFolderView) -> Unit,
+    onPlay: (PlaylistFolderView) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val accent = LocalScreenAccent.current
+    Column(
+        modifier.fillMaxWidth().padding(horizontal = LibraryLayoutTokens.gutter, vertical = SpacingTokens.x8),
+        verticalArrangement = Arrangement.spacedBy(SpacingTokens.x10)
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.Folder, null, Modifier.size(16.dp), Neutral.ink)
+            Spacer(Modifier.width(SpacingTokens.x8))
+            Text(
+                stringResource(R.string.playlist_folders_title),
+                color = Neutral.ink,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(Modifier.width(SpacingTokens.x6))
+            Text(
+                "(${folders.size})",
+                color = NeutralMuted,
+                style = MaterialTheme.typography.bodySmall
+            )
+            Spacer(Modifier.weight(1f))
+            Row(
+                Modifier.clip(CircleShape)
+                    .clickable(role = Role.Button, onClick = onCreate)
+                    .padding(horizontal = SpacingTokens.x8, vertical = SpacingTokens.x6),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Icon(Icons.Default.CreateNewFolder, null, Modifier.size(15.dp), accent)
+                Text(
+                    stringResource(R.string.playlist_folder_new),
+                    color = accent,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1
+                )
+            }
+        }
+        folders.chunked(2).forEach { pair ->
+            Row(
+                Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Max),
+                horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x10)
+            ) {
+                pair.forEach { folder ->
+                    FolderCard(
+                        folder = folder,
+                        localPlaylists = localPlaylists,
+                        ytmPlaylists = ytmPlaylists,
+                        busy = busyFolderId == folder.id,
+                        onOpen = { onOpen(folder) },
+                        onPlay = { onPlay(folder) },
+                        modifier = Modifier.weight(1f).fillMaxHeight()
+                    )
+                }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun FolderCard(
+    folder: PlaylistFolderView,
+    localPlaylists: List<LocalPlaylist>,
+    ytmPlaylists: List<Record>,
+    busy: Boolean,
+    onOpen: () -> Unit,
+    onPlay: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val shape = RoundedCornerShape(18.dp)
+    val members = remember(folder.memberKeys, localPlaylists, ytmPlaylists) {
+        resolveFolderMembers(folder.memberKeys, localPlaylists, ytmPlaylists)
+    }
+    Column(
+        modifier
+            .clip(shape)
+            .background(Neutral.surfaceLow)
+            .border(1.dp, Neutral.borderSubtle, shape)
+            .clickable(role = Role.Button, onClick = onOpen)
+            .padding(SpacingTokens.x12),
+        verticalArrangement = Arrangement.spacedBy(SpacingTokens.x10)
+    ) {
+        FolderMosaic(members = members, modifier = Modifier.fillMaxWidth().height(72.dp))
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x6)
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    folder.name,
+                    color = Neutral.ink,
+                    style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    pluralStringResource(R.plurals.playlist_folder_count, members.size, members.size),
+                    color = NeutralMuted,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1
+                )
+            }
+            Box(
+                Modifier.size(30.dp)
+                    .clip(CircleShape)
+                    .background(Neutral.surfaceHigh)
+                    .clickable(enabled = !busy && members.isNotEmpty(), role = Role.Button, onClick = onPlay),
+                contentAlignment = Alignment.Center
+            ) {
+                if (busy) {
+                    CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp, color = Neutral.ink)
+                } else {
+                    Icon(
+                        Icons.Default.PlayArrow,
+                        stringResource(R.string.playlist_folder_play_all),
+                        Modifier.size(16.dp),
+                        tint = if (members.isNotEmpty()) Neutral.ink else NeutralMuted
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FolderMosaic(members: List<FolderMember>, modifier: Modifier = Modifier) {
+    val palette = listOf(
+        Color(0xFF284688),
+        Color(0xFF42367A),
+        Color(0xFF14597B),
+        Color(0xFF1E222B)
+    )
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        for (row in 0..1) {
+            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                for (col in 0..1) {
+                    val idx = row * 2 + col
+                    val member = members.getOrNull(idx)
+                    val tileColor = palette[idx % palette.size]
+                    Box(
+                        Modifier.weight(1f).fillMaxHeight()
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (member != null) tileColor else Neutral.surfaceMid),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        when (member) {
+                            is FolderMember.Remote -> if (member.record.artworkUrl != null) {
+                                PlaybackArtwork(
+                                    member.record.art,
+                                    Modifier.fillMaxSize(),
+                                    8.dp,
+                                    Neutral,
+                                    member.record.artworkUrl
+                                )
+                            } else {
+                                Icon(Icons.Default.LibraryMusic, null, Modifier.size(14.dp), Color.White.copy(alpha = .75f))
+                            }
+                            is FolderMember.Local -> Icon(Icons.Default.LibraryMusic, null, Modifier.size(14.dp), Color.White.copy(alpha = .75f))
+                            is FolderMember.Missing -> Icon(Icons.Default.CloudOff, null, Modifier.size(13.dp), NeutralMuted)
+                            null -> Unit
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun FolderNameDialog(
+    initialName: String = "",
+    creating: Boolean,
+    onDismiss: () -> Unit,
+    onSave: (String) -> Unit
+) {
+    var name by rememberSaveable { mutableStateOf(initialName) }
+    val accent = LocalScreenAccent.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Neutral.container,
+        titleContentColor = Neutral.ink,
+        textContentColor = Neutral.inkSecondary,
+        title = {
+            Text(
+                stringResource(if (creating) R.string.playlist_folder_new else R.string.playlist_folder_rename),
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                singleLine = true,
+                label = { Text(stringResource(R.string.playlist_folder_name_label)) },
+                shape = RoundedCornerShape(14.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = Neutral.surface,
+                    unfocusedContainerColor = Neutral.surface,
+                    focusedBorderColor = accent,
+                    unfocusedBorderColor = Neutral.borderSubtle,
+                    focusedTextColor = Neutral.ink,
+                    unfocusedTextColor = Neutral.ink
+                )
+            )
+        },
+        confirmButton = {
+            Button(
+                enabled = name.isNotBlank(),
+                onClick = { onSave(name.trim()) },
+                shape = CircleShape,
+                colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = readableOn(accent))
+            ) {
+                Text(stringResource(if (creating) R.string.playlist_folder_create_action else R.string.playlist_folder_done))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.cancel), color = NeutralMuted)
+            }
+        }
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun FolderDetailSheet(
+    folder: PlaylistFolderView,
+    model: MusicModel,
+    localPlaylists: List<LocalPlaylist>,
+    ytmPlaylists: List<Record>,
+    busy: Boolean,
+    onPlay: (Boolean) -> Unit,
+    onOpenPlaylist: (FolderMember) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val accent = LocalScreenAccent.current
+    val tone = LocalScreenTones.current
+    val haptics = LocalHapticFeedback.current
+    var managing by rememberSaveable(folder.id) { mutableStateOf(false) }
+    var renaming by rememberSaveable(folder.id) { mutableStateOf(false) }
+    var confirmDelete by rememberSaveable(folder.id) { mutableStateOf(false) }
+    var menuExpanded by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    val members = remember(folder.memberKeys, localPlaylists, ytmPlaylists) {
+        resolveFolderMembers(folder.memberKeys, localPlaylists, ytmPlaylists)
+    }
+    val allAvailableKeys = remember(localPlaylists, ytmPlaylists) {
+        localPlaylists.map { localPlaylistFolderKey(it.id) to it.name } +
+            ytmPlaylists.map { ytmPlaylistFolderKey(it.id) to it.name }
+    }
+    val normalizedSelected = remember(folder.memberKeys) {
+        folder.memberKeys.map(::normalizeFolderPlaylistKey).toSet()
+    }
+    val moveUpLabel = stringResource(R.string.playlist_folder_move_up)
+    val moveDownLabel = stringResource(R.string.playlist_folder_move_down)
+
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        shape = RoundedCornerShape(topStart = RadiusTokens.sheet, topEnd = RadiusTokens.sheet),
+        containerColor = Neutral.surface,
+        contentColor = Neutral.ink
+    ) {
+        Column(
+            Modifier.fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = SpacingTokens.x20)
+                .padding(bottom = SpacingTokens.x20),
+            verticalArrangement = Arrangement.spacedBy(SpacingTokens.x14)
+        ) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x12)
+            ) {
+                Box(Modifier.size(64.dp)) {
+                    FolderMosaic(members = members, modifier = Modifier.fillMaxSize())
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(
+                        folder.name,
+                        color = Neutral.ink,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        pluralStringResource(R.plurals.playlist_folder_count, members.size, members.size) +
+                            " · " + stringResource(R.string.playlist_folder_local_badge),
+                        color = NeutralMuted,
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Box {
+                    IconButton(onClick = { menuExpanded = true }) {
+                        Icon(Icons.Default.MoreVert, null, tint = Neutral.ink)
+                    }
+                    DropdownMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false },
+                        containerColor = Neutral.container
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.playlist_folder_rename), color = Neutral.ink) },
+                            onClick = {
+                                menuExpanded = false
+                                renaming = true
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.playlist_folder_manage), color = Neutral.ink) },
+                            onClick = {
+                                menuExpanded = false
+                                managing = true
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.playlist_folder_delete_confirm), color = MaterialTheme.colorScheme.error) },
+                            onClick = {
+                                menuExpanded = false
+                                confirmDelete = true
+                            }
+                        )
+                    }
+                }
+            }
+
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x8),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Button(
+                    enabled = !busy && members.any { it !is FolderMember.Missing },
+                    onClick = { onPlay(false) },
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = readableOn(accent)),
+                    modifier = Modifier.heightIn(min = 44.dp)
+                ) {
+                    if (busy) {
+                        CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = readableOn(accent))
+                    } else {
+                        Icon(Icons.Default.PlayArrow, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.playlist_folder_play_all), maxLines = 1)
+                    }
+                }
+                FilledTonalButton(
+                    enabled = !busy && members.any { it !is FolderMember.Missing },
+                    onClick = { onPlay(true) },
+                    shape = CircleShape,
+                    colors = ButtonDefaults.filledTonalButtonColors(containerColor = Neutral.surfaceLow, contentColor = Neutral.ink),
+                    modifier = Modifier.heightIn(min = 44.dp)
+                ) {
+                    Icon(Icons.Default.Shuffle, null, Modifier.size(17.dp))
+                }
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = { managing = !managing }) {
+                    Icon(Icons.Default.Tune, null, Modifier.size(15.dp), tone.accentText)
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        stringResource(if (managing) R.string.playlist_folder_done else R.string.playlist_folder_manage),
+                        color = tone.accentText,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1
+                    )
+                }
+            }
+
+            if (managing) {
+                LazyColumn(
+                    Modifier.fillMaxWidth().heightIn(max = 360.dp),
+                    verticalArrangement = Arrangement.spacedBy(SpacingTokens.x6)
+                ) {
+                    itemsIndexed(allAvailableKeys, key = { _, pair -> pair.first }) { _, (key, title) ->
+                        val checked = key in normalizedSelected
+                        val shape = RoundedCornerShape(14.dp)
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .clip(shape)
+                                .background(Neutral.surfaceLow)
+                                .border(1.dp, Neutral.borderSubtle, shape)
+                                .clickable {
+                                    val next = if (checked) folder.memberKeys.filterNot { normalizeFolderPlaylistKey(it) == key }
+                                    else folder.memberKeys + key
+                                    model.setPlaylistFolderMembers(folder.id, next)
+                                }
+                                .padding(horizontal = SpacingTokens.x10, vertical = SpacingTokens.x6),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x8)
+                        ) {
+                            Checkbox(
+                                checked = checked,
+                                onCheckedChange = { want ->
+                                    val next = if (!want) folder.memberKeys.filterNot { normalizeFolderPlaylistKey(it) == key }
+                                    else folder.memberKeys + key
+                                    model.setPlaylistFolderMembers(folder.id, next)
+                                },
+                                colors = CheckboxDefaults.colors(checkedColor = accent, checkmarkColor = readableOn(accent))
+                            )
+                            Text(
+                                title,
+                                color = Neutral.ink,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                }
+            } else if (members.isEmpty()) {
+                Column(
+                    Modifier.fillMaxWidth().padding(vertical = SpacingTokens.x24),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(SpacingTokens.x8)
+                ) {
+                    Text(
+                        stringResource(R.string.playlist_folder_empty_members),
+                        color = NeutralMuted,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    FilledTonalButton(onClick = { managing = true }, shape = CircleShape) {
+                        Text(stringResource(R.string.playlist_folder_manage))
+                    }
+                }
+            } else {
+                LazyColumn(
+                    Modifier.fillMaxWidth().heightIn(max = 360.dp),
+                    verticalArrangement = Arrangement.spacedBy(SpacingTokens.x8)
+                ) {
+                    itemsIndexed(members, key = { _, member -> member.key }) { index, member ->
+                        val canUp = index > 0
+                        val canDown = index < members.lastIndex
+                        val shape = RoundedCornerShape(16.dp)
+                        val rowModifier = Modifier.fillMaxWidth()
+                            .clip(shape)
+                            .background(Neutral.surfaceLow)
+                            .border(1.dp, Neutral.borderSubtle, shape)
+                            .semantics {
+                                customActions = listOfNotNull(
+                                    if (canUp) CustomAccessibilityAction(moveUpLabel) {
+                                        model.movePlaylistInFolderByOffset(folder.id, member.key, -1); true
+                                    } else null,
+                                    if (canDown) CustomAccessibilityAction(moveDownLabel) {
+                                        model.movePlaylistInFolderByOffset(folder.id, member.key, 1); true
+                                    } else null
+                                )
+                            }
+                        when (member) {
+                            is FolderMember.Local -> {
+                                val entries by remember(member.playlist.id) { model.playlistEntries(member.playlist.id) }
+                                    .collectAsStateWithLifecycle(initialValue = emptyList())
+                                val firstTrack = remember(entries) { entries.firstOrNull()?.let { libraryTrack(it.snapshot) } }
+                                Row(
+                                    rowModifier.clickable { onOpenPlaylist(member) }.padding(horizontal = SpacingTokens.x12, vertical = SpacingTokens.x10),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x10)
+                                ) {
+                                    if (firstTrack != null) {
+                                        PlaybackArtwork(firstTrack.artwork, Modifier.size(44.dp), 10.dp, Neutral, firstTrack.record.artworkUrl)
+                                    } else {
+                                        Box(
+                                            Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)).background(Neutral.surfaceMid),
+                                            contentAlignment = Alignment.Center
+                                        ) { Icon(Icons.Default.LibraryMusic, null, Modifier.size(18.dp), NeutralMuted) }
+                                    }
+                                    Column(Modifier.weight(1f)) {
+                                        Text(member.playlist.name, color = Neutral.ink, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(stringResource(R.string.sync_playlist_local), color = NeutralMuted, style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    MoveButtons(
+                                        canUp = canUp,
+                                        canDown = canDown,
+                                        onUp = {
+                                            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                            model.movePlaylistInFolderByOffset(folder.id, member.key, -1)
+                                        },
+                                        onDown = {
+                                            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                            model.movePlaylistInFolderByOffset(folder.id, member.key, 1)
+                                        }
+                                    )
+                                }
+                            }
+                            is FolderMember.Remote -> {
+                                Row(
+                                    rowModifier.clickable { onOpenPlaylist(member) }.padding(horizontal = SpacingTokens.x12, vertical = SpacingTokens.x10),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x10)
+                                ) {
+                                    PlaybackArtwork(member.record.art, Modifier.size(44.dp), 10.dp, Neutral, member.record.artworkUrl)
+                                    Column(Modifier.weight(1f)) {
+                                        Text(member.record.name, color = Neutral.ink, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(stringResource(R.string.playlists), color = NeutralMuted, style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    MoveButtons(
+                                        canUp = canUp,
+                                        canDown = canDown,
+                                        onUp = {
+                                            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                            model.movePlaylistInFolderByOffset(folder.id, member.key, -1)
+                                        },
+                                        onDown = {
+                                            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                            model.movePlaylistInFolderByOffset(folder.id, member.key, 1)
+                                        }
+                                    )
+                                }
+                            }
+                            is FolderMember.Missing -> {
+                                Row(
+                                    rowModifier.padding(horizontal = SpacingTokens.x12, vertical = SpacingTokens.x10),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x10)
+                                ) {
+                                    Box(
+                                        Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)).background(Neutral.surfaceMid),
+                                        contentAlignment = Alignment.Center
+                                    ) { Icon(Icons.Default.CloudOff, null, Modifier.size(18.dp), NeutralMuted) }
+                                    Column(Modifier.weight(1f)) {
+                                        Text(stringResource(R.string.playlist_folder_missing_title), color = Neutral.inkSecondary, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                                        Text(stringResource(R.string.playlist_folder_missing_body), color = NeutralMuted, style = MaterialTheme.typography.bodySmall, maxLines = 2)
+                                    }
+                                    IconButton(onClick = { scope.launch { model.removePlaylistFromFolder(folder.id, member.key) } }) {
+                                        Icon(Icons.Default.DeleteOutline, null, tint = NeutralMuted)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (renaming) {
+        FolderNameDialog(
+            initialName = folder.name,
+            creating = false,
+            onDismiss = { renaming = false },
+            onSave = {
+                model.renamePlaylistFolder(folder.id, it)
+                renaming = false
+            }
+        )
+    }
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            containerColor = Neutral.container,
+            titleContentColor = Neutral.ink,
+            textContentColor = Neutral.inkSecondary,
+            title = { Text(stringResource(R.string.playlist_folder_delete_title), fontWeight = FontWeight.Bold) },
+            text = { Text(stringResource(R.string.playlist_folder_delete_body)) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        confirmDelete = false
+                        model.deletePlaylistFolder(folder.id)
+                        onDismiss()
+                    },
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) { Text(stringResource(R.string.playlist_folder_delete_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = false }) {
+                    Text(stringResource(R.string.cancel), color = NeutralMuted)
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun MoveButtons(canUp: Boolean, canDown: Boolean, onUp: () -> Unit, onDown: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = onUp, enabled = canUp, modifier = Modifier.size(34.dp)) {
+            Icon(
+                Icons.Default.ArrowUpward,
+                stringResource(R.string.playlist_folder_move_up),
+                Modifier.size(16.dp),
+                tint = if (canUp) Neutral.ink else NeutralMuted.copy(alpha = .35f)
+            )
+        }
+        IconButton(onClick = onDown, enabled = canDown, modifier = Modifier.size(34.dp)) {
+            Icon(
+                Icons.Default.ArrowDownward,
+                stringResource(R.string.playlist_folder_move_down),
+                Modifier.size(16.dp),
+                tint = if (canDown) Neutral.ink else NeutralMuted.copy(alpha = .35f)
+            )
+        }
+    }
+}

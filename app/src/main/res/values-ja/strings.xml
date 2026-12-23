@@ -876,4 +876,27 @@
     <string name="updater_error_generic_body">アップデートを完了できませんでした。再試行するか、GitHub からダウンロードしてください。</string>
     <string name="updater_action_retry">再試行</string>
     <string name="updater_action_open_release">GitHub でリリースを開く</string>
+    <string name="playlist_folders_title">フォルダ</string>
+    <string name="playlist_folder_new">新しいフォルダ</string>
+    <string name="playlist_folder_name_label">フォルダ名</string>
+    <string name="playlist_folder_empty_title">フォルダはまだありません</string>
+    <string name="playlist_folder_empty_body">YouTube Music を変更せずにプレイリストを整理できます。</string>
+    <string name="playlist_folder_create_action">作成</string>
+    <string name="playlist_folder_manage">管理</string>
+    <string name="playlist_folder_done">完了</string>
+    <string name="playlist_folder_local_badge">ローカル整理</string>
+    <string name="playlist_folder_play_all">すべて再生</string>
+    <string name="playlist_folder_missing_title">プレイリストが利用できません</string>
+    <string name="playlist_folder_missing_body">YouTube Music から削除済み · ゴミ箱で整理できます</string>
+    <string name="playlist_folder_empty_members">このフォルダにはまだプレイリストがありません。</string>
+    <string name="playlist_folder_delete_title">フォルダを削除しますか？</string>
+    <string name="playlist_folder_delete_body">削除されるのはフォルダのみです。プレイリストは保持されます。</string>
+    <string name="playlist_folder_delete_confirm">削除</string>
+    <string name="playlist_folder_rename">名前を変更</string>
+    <string name="playlist_folder_move_up">上へ移動</string>
+    <string name="playlist_folder_move_down">下へ移動</string>
+    <plurals name="playlist_folder_count">
+        <item quantity="one">%1$d 件のプレイリスト</item>
+        <item quantity="other">%1$d 件のプレイリスト</item>
+    </plurals>
 </resources>

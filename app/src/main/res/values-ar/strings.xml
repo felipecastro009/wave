@@ -929,4 +929,31 @@
     <string name="updater_error_generic_body">تعذّر إكمال التحديث. أعد المحاولة أو نزّله من GitHub.</string>
     <string name="updater_action_retry">إعادة المحاولة</string>
     <string name="updater_action_open_release">فتح الإصدار على GitHub</string>
+    <string name="playlist_folders_title">المجلدات</string>
+    <string name="playlist_folder_new">مجلد جديد</string>
+    <string name="playlist_folder_name_label">اسم المجلد</string>
+    <string name="playlist_folder_empty_title">لا توجد مجلدات بعد</string>
+    <string name="playlist_folder_empty_body">نظّم قوائمك دون تعديل YouTube Music.</string>
+    <string name="playlist_folder_create_action">إنشاء</string>
+    <string name="playlist_folder_manage">إدارة</string>
+    <string name="playlist_folder_done">تم</string>
+    <string name="playlist_folder_local_badge">تنظيم محلي</string>
+    <string name="playlist_folder_play_all">تشغيل الكل</string>
+    <string name="playlist_folder_missing_title">القائمة غير متاحة</string>
+    <string name="playlist_folder_missing_body">أُزيلت من YouTube Music · اضغط سلة المهملات للحذف</string>
+    <string name="playlist_folder_empty_members">لا توجد قوائم في هذا المجلد بعد.</string>
+    <string name="playlist_folder_delete_title">حذف المجلد؟</string>
+    <string name="playlist_folder_delete_body">يُحذف المجلد فقط. تبقى جميع القوائم محفوظة.</string>
+    <string name="playlist_folder_delete_confirm">حذف</string>
+    <string name="playlist_folder_rename">إعادة التسمية</string>
+    <string name="playlist_folder_move_up">نقل لأعلى</string>
+    <string name="playlist_folder_move_down">نقل لأسفل</string>
+    <plurals name="playlist_folder_count">
+        <item quantity="zero">%1$d قائمة</item>
+        <item quantity="one">قائمة واحدة</item>
+        <item quantity="two">قائمتان</item>
+        <item quantity="few">%1$d قوائم</item>
+        <item quantity="many">%1$d قائمة</item>
+        <item quantity="other">%1$d قائمة</item>
+    </plurals>
 </resources>

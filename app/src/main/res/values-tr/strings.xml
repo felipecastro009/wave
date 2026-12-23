@@ -883,4 +883,27 @@
     <string name="updater_error_generic_body">Güncelleme tamamlanamadı. Yeniden deneyin veya GitHub üzerinden indirin.</string>
     <string name="updater_action_retry">Yeniden dene</string>
     <string name="updater_action_open_release">Sürümü GitHub üzerinde aç</string>
+    <string name="playlist_folders_title">Klasörler</string>
+    <string name="playlist_folder_new">Yeni klasör</string>
+    <string name="playlist_folder_name_label">Klasör adı</string>
+    <string name="playlist_folder_empty_title">Henüz klasör yok</string>
+    <string name="playlist_folder_empty_body">YouTube Music’i değiştirmeden listelerini grupla.</string>
+    <string name="playlist_folder_create_action">Oluştur</string>
+    <string name="playlist_folder_manage">Yönet</string>
+    <string name="playlist_folder_done">Bitti</string>
+    <string name="playlist_folder_local_badge">Yerel düzen</string>
+    <string name="playlist_folder_play_all">Tümünü çal</string>
+    <string name="playlist_folder_missing_title">Liste kullanılamıyor</string>
+    <string name="playlist_folder_missing_body">YouTube Music’ten silindi · temizlemek için çöpe dokun</string>
+    <string name="playlist_folder_empty_members">Bu klasörde henüz çalma listesi yok.</string>
+    <string name="playlist_folder_delete_title">Klasör silinsin mi?</string>
+    <string name="playlist_folder_delete_body">Yalnızca klasör kaldırılır. Tüm listeler korunur.</string>
+    <string name="playlist_folder_delete_confirm">Sil</string>
+    <string name="playlist_folder_rename">Yeniden adlandır</string>
+    <string name="playlist_folder_move_up">Yukarı taşı</string>
+    <string name="playlist_folder_move_down">Aşağı taşı</string>
+    <plurals name="playlist_folder_count">
+        <item quantity="one">%1$d çalma listesi</item>
+        <item quantity="other">%1$d çalma listesi</item>
+    </plurals>
 </resources>

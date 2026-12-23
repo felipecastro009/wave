@@ -204,6 +204,7 @@ class TranslationCoverageTest {
         val sharedPlural: Map<String, Set<String>> = mapOf(
             "wave_stations_ready" to setOf("fr", "nl"),
             "library_item_count" to setOf("nl"),
+            "playlist_folder_count" to setOf("es", "fr", "pt", "pt-rPT"),
         )
 
         /**

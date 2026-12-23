@@ -212,13 +212,16 @@ internal abstract class LibraryDao {
         PlaylistSyncRow::class,
         PlaylistEntrySyncRow::class,
         SpotifySyncRow::class,
-        SyncMetaRow::class
+        SyncMetaRow::class,
+        PlaylistFolderRow::class,
+        PlaylistFolderItemRow::class
     ],
-    version = 4, exportSchema = false
+    version = 5, exportSchema = false
 )
 internal abstract class LocalLibrary : RoomDatabase() {
     abstract fun dao(): LibraryDao
     abstract fun syncDao(): SyncDao
+    abstract fun folderDao(): PlaylistFolderDao
 
     companion object {
         private var instance: LocalLibrary? = null
@@ -352,9 +355,44 @@ internal abstract class LocalLibrary : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `playlist_folders` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `accountScope` TEXT NOT NULL,
+                        `name` TEXT NOT NULL,
+                        `position` INTEGER NOT NULL,
+                        `createdAtMs` INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_playlist_folders_accountScope_position` " +
+                        "ON `playlist_folders` (`accountScope`, `position`)"
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `playlist_folder_items` (
+                        `folderId` INTEGER NOT NULL,
+                        `playlistKey` TEXT NOT NULL,
+                        `position` INTEGER NOT NULL,
+                        PRIMARY KEY(`folderId`, `playlistKey`),
+                        FOREIGN KEY(`folderId`) REFERENCES `playlist_folders`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_playlist_folder_items_folderId` " +
+                        "ON `playlist_folder_items` (`folderId`)"
+                )
+            }
+        }
+
         @Synchronized fun get(context: Context, legacyFavorites: Set<String>): LocalLibrary =
             instance ?: Room.databaseBuilder(context.applicationContext, LocalLibrary::class.java, "wave-library.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                 .addCallback(object : Callback() {
                     override fun onCreate(db: SupportSQLiteDatabase) {
                         for (id in legacyFavorites) db.execSQL("INSERT INTO favorites (id) VALUES (?)", arrayOf(id))

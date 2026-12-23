@@ -883,4 +883,27 @@
     <string name="updater_error_generic_body">Hindi natapos ang update. Subukan muli o i-download mula sa GitHub.</string>
     <string name="updater_action_retry">Subukan muli</string>
     <string name="updater_action_open_release">Buksan ang release sa GitHub</string>
+    <string name="playlist_folders_title">Mga Folder</string>
+    <string name="playlist_folder_new">Bagong folder</string>
+    <string name="playlist_folder_name_label">Pangalan ng folder</string>
+    <string name="playlist_folder_empty_title">Wala pang folder</string>
+    <string name="playlist_folder_empty_body">Pagsamahin ang mga playlist nang hindi binabago ang YouTube Music.</string>
+    <string name="playlist_folder_create_action">Gumawa</string>
+    <string name="playlist_folder_manage">Pamahalaan</string>
+    <string name="playlist_folder_done">Tapos na</string>
+    <string name="playlist_folder_local_badge">Lokal na ayos</string>
+    <string name="playlist_folder_play_all">I-play lahat</string>
+    <string name="playlist_folder_missing_title">Hindi magamit ang playlist</string>
+    <string name="playlist_folder_missing_body">Inalis sa YouTube Music · i-tap ang basurahan</string>
+    <string name="playlist_folder_empty_members">Wala pang playlist sa folder na ito.</string>
+    <string name="playlist_folder_delete_title">I-delete ang folder?</string>
+    <string name="playlist_folder_delete_body">Folder lang ang tatanggalin. Mananatili ang lahat ng playlist.</string>
+    <string name="playlist_folder_delete_confirm">I-delete</string>
+    <string name="playlist_folder_rename">Palitan ang pangalan</string>
+    <string name="playlist_folder_move_up">Ilipat pataas</string>
+    <string name="playlist_folder_move_down">Ilipat pababa</string>
+    <plurals name="playlist_folder_count">
+        <item quantity="one">%1$d playlist</item>
+        <item quantity="other">%1$d mga playlist</item>
+    </plurals>
 </resources>

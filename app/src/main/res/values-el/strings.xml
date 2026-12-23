@@ -883,4 +883,27 @@
     <string name="updater_error_generic_body">Η ενημέρωση δεν ολοκληρώθηκε. Δοκιμάστε ξανά ή κατεβάστε την από το GitHub.</string>
     <string name="updater_action_retry">Δοκιμή ξανά</string>
     <string name="updater_action_open_release">Άνοιγμα έκδοσης στο GitHub</string>
+    <string name="playlist_folders_title">Φάκελοι</string>
+    <string name="playlist_folder_new">Νέος φάκελος</string>
+    <string name="playlist_folder_name_label">Όνομα φακέλου</string>
+    <string name="playlist_folder_empty_title">Δεν υπάρχουν φάκελοι ακόμα</string>
+    <string name="playlist_folder_empty_body">Ομαδοποιήστε λίστες χωρίς αλλαγή στο YouTube Music.</string>
+    <string name="playlist_folder_create_action">Δημιουργία</string>
+    <string name="playlist_folder_manage">Διαχείριση</string>
+    <string name="playlist_folder_done">Τέλος</string>
+    <string name="playlist_folder_local_badge">Τοπική οργάνωση</string>
+    <string name="playlist_folder_play_all">Αναπαραγωγή όλων</string>
+    <string name="playlist_folder_missing_title">Μη διαθέσιμη λίστα</string>
+    <string name="playlist_folder_missing_body">Αφαιρέθηκε από το YouTube Music · πατήστε τον κάδο</string>
+    <string name="playlist_folder_empty_members">Δεν υπάρχουν λίστες σε αυτόν τον φάκελο.</string>
+    <string name="playlist_folder_delete_title">Διαγραφή φακέλου;</string>
+    <string name="playlist_folder_delete_body">Αφαιρείται μόνο ο φάκελος. Όλες οι λίστες παραμένουν.</string>
+    <string name="playlist_folder_delete_confirm">Διαγραφή</string>
+    <string name="playlist_folder_rename">Μετονομασία</string>
+    <string name="playlist_folder_move_up">Μετακίνηση πάνω</string>
+    <string name="playlist_folder_move_down">Μετακίνηση κάτω</string>
+    <plurals name="playlist_folder_count">
+        <item quantity="one">%1$d λίστα</item>
+        <item quantity="other">%1$d λίστες</item>
+    </plurals>
 </resources>

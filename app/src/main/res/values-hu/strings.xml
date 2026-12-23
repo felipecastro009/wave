@@ -883,4 +883,27 @@
     <string name="updater_error_generic_body">A frissítés nem fejeződött be. Próbáld újra, vagy töltsd le a GitHubról.</string>
     <string name="updater_action_retry">Újrapróbálás</string>
     <string name="updater_action_open_release">Kiadás megnyitása a GitHubon</string>
+    <string name="playlist_folders_title">Mappák</string>
+    <string name="playlist_folder_new">Új mappa</string>
+    <string name="playlist_folder_name_label">Mappa neve</string>
+    <string name="playlist_folder_empty_title">Még nincsenek mappák</string>
+    <string name="playlist_folder_empty_body">Rendszerezd a listákat a YouTube Music módosítása nélkül.</string>
+    <string name="playlist_folder_create_action">Létrehozás</string>
+    <string name="playlist_folder_manage">Kezelés</string>
+    <string name="playlist_folder_done">Kész</string>
+    <string name="playlist_folder_local_badge">Helyi rendszerezés</string>
+    <string name="playlist_folder_play_all">Összes lejátszása</string>
+    <string name="playlist_folder_missing_title">Lista nem elérhető</string>
+    <string name="playlist_folder_missing_body">Törölve a YouTube Musicból · kukával eltávolítható</string>
+    <string name="playlist_folder_empty_members">Még nincs lista ebben a mappában.</string>
+    <string name="playlist_folder_delete_title">Törlöd a mappát?</string>
+    <string name="playlist_folder_delete_body">Csak a mappa törlődik. A lejátszási listák megmaradnak.</string>
+    <string name="playlist_folder_delete_confirm">Törlés</string>
+    <string name="playlist_folder_rename">Átnevezés</string>
+    <string name="playlist_folder_move_up">Feljebb</string>
+    <string name="playlist_folder_move_down">Lejjebb</string>
+    <plurals name="playlist_folder_count">
+        <item quantity="one">%1$d lejátszási lista</item>
+        <item quantity="other">%1$d lejátszási lista</item>
+    </plurals>
 </resources>

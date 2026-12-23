@@ -876,4 +876,27 @@
     <string name="updater_error_generic_body">อัปเดตไม่สำเร็จ ลองอีกครั้งหรือดาวน์โหลดจาก GitHub</string>
     <string name="updater_action_retry">ลองอีกครั้ง</string>
     <string name="updater_action_open_release">เปิดรีลีสบน GitHub</string>
+    <string name="playlist_folders_title">โฟลเดอร์</string>
+    <string name="playlist_folder_new">โฟลเดอร์ใหม่</string>
+    <string name="playlist_folder_name_label">ชื่อโฟลเดอร์</string>
+    <string name="playlist_folder_empty_title">ยังไม่มีโฟลเดอร์</string>
+    <string name="playlist_folder_empty_body">จัดกลุ่มเพลย์ลิสต์โดยไม่เปลี่ยน YouTube Music</string>
+    <string name="playlist_folder_create_action">สร้าง</string>
+    <string name="playlist_folder_manage">จัดการ</string>
+    <string name="playlist_folder_done">เสร็จสิ้น</string>
+    <string name="playlist_folder_local_badge">จัดเรียงในเครื่อง</string>
+    <string name="playlist_folder_play_all">เล่นทั้งหมด</string>
+    <string name="playlist_folder_missing_title">เพลย์ลิสต์ไม่พร้อมใช้งาน</string>
+    <string name="playlist_folder_missing_body">ถูกลบออกจาก YouTube Music · แตะถังขยะเพื่อล้าง</string>
+    <string name="playlist_folder_empty_members">ยังไม่มีเพลย์ลิสต์ในโฟลเดอร์นี้</string>
+    <string name="playlist_folder_delete_title">ลบโฟลเดอร์หรือไม่?</string>
+    <string name="playlist_folder_delete_body">ลบเฉพาะโฟลเดอร์ เพลย์ลิสต์ทั้งหมดยังคงอยู่</string>
+    <string name="playlist_folder_delete_confirm">ลบ</string>
+    <string name="playlist_folder_rename">เปลี่ยนชื่อ</string>
+    <string name="playlist_folder_move_up">เลื่อนขึ้น</string>
+    <string name="playlist_folder_move_down">เลื่อนลง</string>
+    <plurals name="playlist_folder_count">
+        <item quantity="one">%1$d เพลย์ลิสต์</item>
+        <item quantity="other">%1$d เพลย์ลิสต์</item>
+    </plurals>
 </resources>

@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.async
@@ -1224,6 +1225,7 @@ class MusicModel @JvmOverloads constructor(
 
     private val libraryDb = LocalLibrary.get(application, legacyFavorites)
     private val library = libraryDb.dao()
+    private val folderDao = libraryDb.folderDao()
     private val syncDao = libraryDb.syncDao()
     private val syncController = SyncController(
         scope = viewModelScope,
@@ -1326,6 +1328,23 @@ class MusicModel @JvmOverloads constructor(
     val savedTracks = favorites.map { entries -> entries.mapNotNull { it.snapshot?.let(::libraryTrack) } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     internal val playlists = library.playlists().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    private val folderScopeFlow: StateFlow<String> = ytmSession?.cacheScopeFlow ?: MutableStateFlow("anonymous")
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    internal val playlistFolders: StateFlow<List<PlaylistFolderView>> = folderScopeFlow
+        .flatMapLatest { scope ->
+            combine(folderDao.observeFolders(scope), folderDao.observeFolderItems(scope)) { folders, items ->
+                val byFolder = items.groupBy { it.folderId }
+                folders.map { row ->
+                    PlaylistFolderView(
+                        id = row.id,
+                        name = row.name,
+                        position = row.position,
+                        memberKeys = byFolder[row.id].orEmpty().map { normalizeFolderPlaylistKey(it.playlistKey) }
+                    )
+                }
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val listeningHistory = library.history().map { entries -> entries.map { libraryTrack(it.snapshot) } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val dislikedTrackIds = library.dislikedTrackIds().map { it.toSet() }
@@ -1608,6 +1627,85 @@ class MusicModel @JvmOverloads constructor(
     }
 
     internal fun playlistEntries(id: Long) = library.entries(id)
+
+    internal fun createPlaylistFolder(name: String, onCreated: (Long) -> Unit = {}) {
+        val clean = name.trim()
+        if (clean.isEmpty()) return
+        val scope = folderScopeFlow.value
+        viewModelScope.launch {
+            val id = folderDao.createFolder(scope, clean, System.currentTimeMillis())
+            onCreated(id)
+        }
+    }
+
+    internal fun renamePlaylistFolder(folderId: Long, name: String) {
+        val clean = name.trim()
+        if (clean.isEmpty()) return
+        viewModelScope.launch { folderDao.renameFolder(folderId, clean) }
+    }
+
+    internal fun deletePlaylistFolder(folderId: Long) {
+        viewModelScope.launch { folderDao.deleteFolder(folderId) }
+    }
+
+    internal fun setPlaylistFolderMembers(folderId: Long, playlistKeys: List<String>) {
+        viewModelScope.launch { folderDao.replaceFolderMembers(folderId, playlistKeys) }
+    }
+
+    internal fun movePlaylistInFolder(folderId: Long, fromKey: String, toKey: String) {
+        viewModelScope.launch { folderDao.reorderMembers(folderId, fromKey, toKey) }
+    }
+
+    internal fun movePlaylistInFolderByOffset(folderId: Long, key: String, delta: Int) {
+        viewModelScope.launch { folderDao.moveMember(folderId, key, delta) }
+    }
+
+    internal fun removePlaylistFromFolder(folderId: Long, playlistKey: String) {
+        viewModelScope.launch { folderDao.deleteFolderItem(folderId, normalizeFolderPlaylistKey(playlistKey)) }
+    }
+
+    /** Loads all playable tracks from the folder before replacing the queue; leaves queue intact on failure. */
+    internal suspend fun playPlaylistFolder(folder: PlaylistFolderView, shuffle: Boolean): Boolean {
+        val offlineOnly = offlineOnlyMode.value
+        val downloadedIds = downloaded.value
+        val collected = mutableListOf<Track>()
+        val members = resolveFolderMembers(folder.memberKeys, playlists.value, _accountPlaylists.value)
+        for (member in members) {
+            when (member) {
+                is FolderMember.Local -> {
+                    val entries = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        library.readEntries(member.playlist.id)
+                    }
+                    val tracks = entries.map { libraryTrack(it.snapshot) }
+                    collected += if (offlineOnly) tracks.filter { it.id in downloadedIds } else tracks
+                }
+                is FolderMember.Remote -> {
+                    if (offlineOnly) continue
+                    val yt = youtube ?: continue
+                    val ytmId = extractYtmPlaylistId(member.key) ?: continue
+                    var cursor: CatalogCursor? = null
+                    var pages = 0
+                    while (pages < 10) {
+                        when (val result = yt.playlist(ytmId, cursor)) {
+                            is CatalogResult.Success -> {
+                                result.items.firstOrNull()?.entries?.forEach { collected += it.track }
+                                cursor = result.next
+                                if (cursor == null) break
+                            }
+                            else -> break
+                        }
+                        pages++
+                    }
+                }
+                is FolderMember.Missing -> Unit
+            }
+        }
+        val playable = collected.filter { it.available }
+        if (playable.isEmpty()) return false
+        val ordered = if (shuffle) playable.shuffled() else playable
+        play(ordered)
+        return true
+    }
     internal fun playlistLink(id: Long) = syncDao.observeLink(id)
     internal fun unlinkLocalPlaylist(id: Long) {
         viewModelScope.launch { syncController.unlinkPlaylist(id) }

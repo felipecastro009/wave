@@ -889,4 +889,27 @@
     <string name="updater_error_generic_body">No se pudo completar la actualización. Reintenta o descarga desde GitHub.</string>
     <string name="updater_action_retry">Reintentar</string>
     <string name="updater_action_open_release">Abrir release en GitHub</string>
+    <string name="playlist_folders_title">Carpetas</string>
+    <string name="playlist_folder_new">Nueva carpeta</string>
+    <string name="playlist_folder_name_label">Nombre de la carpeta</string>
+    <string name="playlist_folder_empty_title">Aún no hay carpetas</string>
+    <string name="playlist_folder_empty_body">Agrupa tus playlists sin cambiar YouTube Music.</string>
+    <string name="playlist_folder_create_action">Crear</string>
+    <string name="playlist_folder_manage">Gestionar</string>
+    <string name="playlist_folder_done">Listo</string>
+    <string name="playlist_folder_local_badge">Organización local</string>
+    <string name="playlist_folder_play_all">Reproducir todo</string>
+    <string name="playlist_folder_missing_title">Playlist no disponible</string>
+    <string name="playlist_folder_missing_body">Eliminada de YouTube Music · toca la papelera para limpiar</string>
+    <string name="playlist_folder_empty_members">Aún no hay playlists en esta carpeta.</string>
+    <string name="playlist_folder_delete_title">¿Eliminar carpeta?</string>
+    <string name="playlist_folder_delete_body">Solo se elimina la carpeta. Todas las playlists permanecen intactas.</string>
+    <string name="playlist_folder_delete_confirm">Eliminar</string>
+    <string name="playlist_folder_rename">Renombrar</string>
+    <string name="playlist_folder_move_up">Subir</string>
+    <string name="playlist_folder_move_down">Bajar</string>
+    <plurals name="playlist_folder_count">
+        <item quantity="one">%1$d playlist</item>
+        <item quantity="other">%1$d playlists</item>
+    </plurals>
 </resources>

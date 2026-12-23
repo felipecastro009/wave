@@ -894,4 +894,27 @@
     <string name="updater_error_generic_body">Could not complete the update. You can retry or download from GitHub.</string>
     <string name="updater_action_retry">Try again</string>
     <string name="updater_action_open_release">Open release on GitHub</string>
+    <string name="playlist_folders_title">Folders</string>
+    <string name="playlist_folder_new">New folder</string>
+    <string name="playlist_folder_name_label">Folder name</string>
+    <string name="playlist_folder_empty_title">No folders yet</string>
+    <string name="playlist_folder_empty_body">Group your playlists without changing YouTube Music.</string>
+    <string name="playlist_folder_create_action">Create</string>
+    <string name="playlist_folder_manage">Manage</string>
+    <string name="playlist_folder_done">Done</string>
+    <string name="playlist_folder_local_badge">Local organization</string>
+    <string name="playlist_folder_play_all">Play all</string>
+    <string name="playlist_folder_missing_title">Playlist unavailable</string>
+    <string name="playlist_folder_missing_body">Removed from YouTube Music · tap trash to clean up</string>
+    <string name="playlist_folder_empty_members">No playlists in this folder yet.</string>
+    <string name="playlist_folder_delete_title">Delete folder?</string>
+    <string name="playlist_folder_delete_body">Only the folder is removed. All playlists stay intact.</string>
+    <string name="playlist_folder_delete_confirm">Delete</string>
+    <string name="playlist_folder_rename">Rename</string>
+    <string name="playlist_folder_move_up">Move up</string>
+    <string name="playlist_folder_move_down">Move down</string>
+    <plurals name="playlist_folder_count">
+        <item quantity="one">%1$d playlist</item>
+        <item quantity="other">%1$d playlists</item>
+    </plurals>
 </resources>

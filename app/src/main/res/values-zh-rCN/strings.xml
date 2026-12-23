@@ -876,4 +876,27 @@
     <string name="updater_error_generic_body">无法完成更新。你可以重试，或从 GitHub 下载。</string>
     <string name="updater_action_retry">重试</string>
     <string name="updater_action_open_release">在 GitHub 上打开发布</string>
+    <string name="playlist_folders_title">文件夹</string>
+    <string name="playlist_folder_new">新建文件夹</string>
+    <string name="playlist_folder_name_label">文件夹名称</string>
+    <string name="playlist_folder_empty_title">暂无文件夹</string>
+    <string name="playlist_folder_empty_body">在不更改 YouTube Music 的前提下分组管理歌单。</string>
+    <string name="playlist_folder_create_action">创建</string>
+    <string name="playlist_folder_manage">管理</string>
+    <string name="playlist_folder_done">完成</string>
+    <string name="playlist_folder_local_badge">本地整理</string>
+    <string name="playlist_folder_play_all">全部播放</string>
+    <string name="playlist_folder_missing_title">歌单不可用</string>
+    <string name="playlist_folder_missing_body">已从 YouTube Music 移除 · 点击垃圾桶清理</string>
+    <string name="playlist_folder_empty_members">此文件夹中暂无歌单。</string>
+    <string name="playlist_folder_delete_title">删除文件夹？</string>
+    <string name="playlist_folder_delete_body">仅删除文件夹，所有歌单都会保留。</string>
+    <string name="playlist_folder_delete_confirm">删除</string>
+    <string name="playlist_folder_rename">重命名</string>
+    <string name="playlist_folder_move_up">上移</string>
+    <string name="playlist_folder_move_down">下移</string>
+    <plurals name="playlist_folder_count">
+        <item quantity="one">%1$d 个歌单</item>
+        <item quantity="other">%1$d 个歌单</item>
+    </plurals>
 </resources>

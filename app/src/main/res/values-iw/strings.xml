@@ -895,4 +895,28 @@
     <string name="updater_error_generic_body">לא ניתן היה להשלים את העדכון. נסו שוב או הורידו אותו מ-GitHub.</string>
     <string name="updater_action_retry">ניסיון נוסף</string>
     <string name="updater_action_open_release">פתיחת המהדורה ב-GitHub</string>
+    <string name="playlist_folders_title">תיקיות</string>
+    <string name="playlist_folder_new">תיקייה חדשה</string>
+    <string name="playlist_folder_name_label">שם התיקייה</string>
+    <string name="playlist_folder_empty_title">אין עדיין תיקיות</string>
+    <string name="playlist_folder_empty_body">ארגן פלייליסטים בלי לשנות את YouTube Music.</string>
+    <string name="playlist_folder_create_action">צור</string>
+    <string name="playlist_folder_manage">נהל</string>
+    <string name="playlist_folder_done">סיום</string>
+    <string name="playlist_folder_local_badge">סדר מקומי</string>
+    <string name="playlist_folder_play_all">נגן הכול</string>
+    <string name="playlist_folder_missing_title">הפלייליסט לא זמין</string>
+    <string name="playlist_folder_missing_body">הוסר מ-YouTube Music · הקש על הפח לניקוי</string>
+    <string name="playlist_folder_empty_members">אין עדיין פלייליסטים בתיקייה זו.</string>
+    <string name="playlist_folder_delete_title">למחוק את התיקייה?</string>
+    <string name="playlist_folder_delete_body">רק התיקייה נמחקת. כל הפלייליסטים נשארים.</string>
+    <string name="playlist_folder_delete_confirm">מחק</string>
+    <string name="playlist_folder_rename">שנה שם</string>
+    <string name="playlist_folder_move_up">הזז למעלה</string>
+    <string name="playlist_folder_move_down">הזז למטה</string>
+    <plurals name="playlist_folder_count">
+        <item quantity="one">%1$d פלייליסט</item>
+        <item quantity="two">%1$d פלייליסטים</item>
+        <item quantity="other">%1$d פלייליסטים</item>
+    </plurals>
 </resources>

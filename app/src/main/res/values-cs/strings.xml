@@ -905,4 +905,29 @@
     <string name="updater_error_generic_body">Aktualizaci se nepodařilo dokončit. Zkuste to znovu nebo ji stáhněte z GitHubu.</string>
     <string name="updater_action_retry">Zkusit znovu</string>
     <string name="updater_action_open_release">Otevřít vydání na GitHubu</string>
+    <string name="playlist_folders_title">Složky</string>
+    <string name="playlist_folder_new">Nová složka</string>
+    <string name="playlist_folder_name_label">Název složky</string>
+    <string name="playlist_folder_empty_title">Zatím žádné složky</string>
+    <string name="playlist_folder_empty_body">Seskupujte playlisty bez úprav v YouTube Music.</string>
+    <string name="playlist_folder_create_action">Vytvořit</string>
+    <string name="playlist_folder_manage">Spravovat</string>
+    <string name="playlist_folder_done">Hotovo</string>
+    <string name="playlist_folder_local_badge">Místní uspořádání</string>
+    <string name="playlist_folder_play_all">Přehrát vše</string>
+    <string name="playlist_folder_missing_title">Playlist není dostupný</string>
+    <string name="playlist_folder_missing_body">Odstraněn z YouTube Music · klepnutím na koš smažete</string>
+    <string name="playlist_folder_empty_members">V této složce zatím nejsou žádné playlisty.</string>
+    <string name="playlist_folder_delete_title">Smazat složku?</string>
+    <string name="playlist_folder_delete_body">Smaže se jen složka. Všechny playlisty zůstanou.</string>
+    <string name="playlist_folder_delete_confirm">Smazat</string>
+    <string name="playlist_folder_rename">Přejmenovat</string>
+    <string name="playlist_folder_move_up">Nahoru</string>
+    <string name="playlist_folder_move_down">Dolů</string>
+    <plurals name="playlist_folder_count">
+        <item quantity="one">%1$d playlist</item>
+        <item quantity="few">%1$d playlisty</item>
+        <item quantity="many">%1$d playlistu</item>
+        <item quantity="other">%1$d playlistů</item>
+    </plurals>
 </resources>
