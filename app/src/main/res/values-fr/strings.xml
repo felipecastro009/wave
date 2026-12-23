@@ -201,6 +201,14 @@
     <string name="new_playlist_name">Nom de la nouvelle playlist</string>
     <string name="create_playlist">Créer une playlist</string>
     <string name="remove_from_playlist">Retirer de la playlist</string>
+    <string name="remove_from_playlist_title">Retirer de la playlist ?</string>
+    <string name="remove_from_playlist_message">Le titre sera retiré de « %1$s » dans votre compte YouTube Music. Cette action est irréversible.</string>
+    <string name="remove_from_playlist_confirm">Retirer</string>
+    <string name="remove_from_playlist_failed">YouTube Music n’a pas confirmé le retrait. Réessayez.</string>
+    <string name="remove_from_playlist_not_found">Ce titre n’est plus dans la playlist.</string>
+    <string name="remove_from_playlist_signed_out">Connectez-vous à YouTube Music pour modifier cette playlist.</string>
+    <string name="remove_from_playlist_managed_locally">Wave synchronise cette playlist avec une playlist locale. Retirez le titre de la playlist locale pour que les deux restent identiques.</string>
+    <string name="remove_from_playlist_open_local">Ouvrir la playlist locale</string>
     <string name="home_new_releases">Sorties récentes</string>
     <string name="home_market_releases">Sorties récentes · %1$s</string>
     <string name="home_for_you">Nouveautés pour vous</string>

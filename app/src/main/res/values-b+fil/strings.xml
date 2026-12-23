@@ -199,6 +199,14 @@
     <string name="new_playlist_name">Pangalan ng bagong playlist</string>
     <string name="create_playlist">Gumawa ng playlist</string>
     <string name="remove_from_playlist">Alisin sa playlist</string>
+    <string name="remove_from_playlist_title">Alisin sa playlist?</string>
+    <string name="remove_from_playlist_message">Aalisin nito ang kanta mula sa “%1$s” sa iyong YouTube Music account. Hindi na ito maibabalik.</string>
+    <string name="remove_from_playlist_confirm">Alisin</string>
+    <string name="remove_from_playlist_failed">Hindi kinumpirma ng YouTube Music ang pag-alis. Subukan ulit.</string>
+    <string name="remove_from_playlist_not_found">Wala na ang kantang ito sa playlist.</string>
+    <string name="remove_from_playlist_signed_out">Mag-sign in sa YouTube Music para i-edit ang playlist na ito.</string>
+    <string name="remove_from_playlist_managed_locally">Pinapanatiling naka-sync ng Wave ang playlist na ito sa isang lokal na playlist. Alisin ang kanta sa lokal na playlist para manatiling magkatugma ang dalawa.</string>
+    <string name="remove_from_playlist_open_local">Buksan ang lokal na playlist</string>
     <string name="home_new_releases">Mga bagong labas</string>
     <string name="home_market_releases">Mga bagong labas · %1$s</string>
     <string name="home_for_you">Bago para sa iyo</string>

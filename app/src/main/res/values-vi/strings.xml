@@ -197,6 +197,14 @@
     <string name="new_playlist_name">Tên danh sách phát mới</string>
     <string name="create_playlist">Tạo danh sách phát</string>
     <string name="remove_from_playlist">Xóa khỏi danh sách phát</string>
+    <string name="remove_from_playlist_title">Xóa khỏi danh sách phát?</string>
+    <string name="remove_from_playlist_message">Bài hát sẽ bị xóa khỏi “%1$s” trong tài khoản YouTube Music của bạn. Không thể hoàn tác.</string>
+    <string name="remove_from_playlist_confirm">Xóa</string>
+    <string name="remove_from_playlist_failed">YouTube Music chưa xác nhận việc xóa. Hãy thử lại.</string>
+    <string name="remove_from_playlist_not_found">Bài hát này không còn trong danh sách phát.</string>
+    <string name="remove_from_playlist_signed_out">Đăng nhập YouTube Music để chỉnh sửa danh sách phát này.</string>
+    <string name="remove_from_playlist_managed_locally">Wave giữ danh sách phát này đồng bộ với một danh sách phát cục bộ. Hãy xóa bài hát khỏi danh sách phát cục bộ để cả hai luôn giống nhau.</string>
+    <string name="remove_from_playlist_open_local">Mở danh sách phát cục bộ</string>
     <string name="home_new_releases">Bản phát hành mới</string>
     <string name="home_market_releases">Bản phát hành mới · %1$s</string>
     <string name="home_for_you">Mới dành cho bạn</string>

@@ -1960,6 +1960,14 @@ class MusicModel @JvmOverloads constructor(
         }
     }
 
+    /**
+     * Explicit, user-approved removal of one track from a remote playlist the app does not manage
+     * locally. The caller shows the approval sheet first; this performs the confirmed mutation.
+     */
+    internal suspend fun removeRemotePlaylistTrack(remotePlaylistId: String, videoId: String): RemoteTrackRemoval =
+        if (!realPlayback || ytmSession?.signedIn?.value != true) RemoteTrackRemoval.SignedOut
+        else syncController.removeRemoteTrack(remotePlaylistId, videoId)
+
     internal fun restorePlaylistEntry(entry: LocalPlaylistEntry) {
         viewModelScope.launch {
             library.restoreEntry(entry)

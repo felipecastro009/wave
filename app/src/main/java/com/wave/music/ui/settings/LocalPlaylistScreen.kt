@@ -35,6 +35,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
@@ -573,6 +575,9 @@ internal fun RemotePlaylistScreen(
     var requesting by remember(id) { mutableStateOf(initial == null) }
     var failed by remember(id) { mutableStateOf(false) }
     var request by remember(id) { mutableIntStateOf(0) }
+    // The header is the only place that reports whether this account may edit the playlist.
+    var editable by remember(id) { mutableStateOf(initial?.items?.singleOrNull()?.editable == true) }
+    var removal by remember(id) { mutableStateOf<Track?>(null) }
     // Loading all remaining pages is only performed for an explicit play-all/shuffle/enqueue.
     // The first page renders immediately; the footer remains the ordinary pagination path.
     val loadAllEntries: suspend () -> CollectionLoadResult = {
@@ -592,6 +597,7 @@ internal fun RemotePlaylistScreen(
                     val details = result.items.single()
                     releaseYear = details.releaseYear ?: releaseYear
                     description = details.description ?: description
+                    if (details.editable) editable = true
                     val incoming = details.record
                     record = when {
                         record == null -> incoming
@@ -694,12 +700,18 @@ internal fun RemotePlaylistScreen(
                     { model.save(trackKey, entry.track) }, { model.toggleDownload(entry.track) },
                     downloadProgress = downloading[entry.track.id]
                 ) {
-                    if (model.realPlayback) TrackMenu(entry.track, model, saved, colors, open)
+                    if (model.realPlayback) TrackMenu(
+                        entry.track, model, saved, colors, open,
+                        onRemoveFromPlaylist = if (editable) ({ removal = entry.track }) else null
+                    )
                 } else PlaylistTrackItem(
                     entry.track, index + 1, active, playback.playing, entry.track.id in downloaded,
                     null, colors, onTap, downloadProgress = downloading[entry.track.id]
                 ) {
-                    if (model.realPlayback) TrackMenu(entry.track, model, saved, colors, open)
+                    if (model.realPlayback) TrackMenu(
+                        entry.track, model, saved, colors, open,
+                        onRemoveFromPlaylist = if (editable) ({ removal = entry.track }) else null
+                    )
                 }
             }
             if (requesting || failed || cursor != null || entries.isEmpty()) item("playlist-footer") {
@@ -777,5 +789,139 @@ internal fun RemotePlaylistScreen(
                     }
                 }
             }
+    }
+    removal?.let { pending ->
+        RemoveFromPlaylistSheet(
+            track = pending,
+            playlist = record?.name.orEmpty(),
+            colors = colors,
+            confirm = { model.removeRemotePlaylistTrack(id, pending.id.removePrefix(YTM_PREFIX)) },
+            onOpenLocal = { localId ->
+                removal = null
+                open?.invoke("local-playlist/$localId")
+            },
+            onRemoved = {
+                // The list renders one row per video, so the confirmation read removed them all.
+                entries = entries.filterNot { it.track.id == pending.id }
+                removal = null
+            },
+            onDismiss = { removal = null }
+        )
+    }
+}
+
+/**
+ * Approval step for a destructive edit that has no undo. A local playlist removal keeps its
+ * instant snackbar path; only the remote playlist, whose change lands on the account, asks first.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun RemoveFromPlaylistSheet(
+    track: Track,
+    playlist: String,
+    colors: Tones,
+    confirm: suspend () -> RemoteTrackRemoval,
+    onOpenLocal: (Long) -> Unit,
+    onRemoved: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val haptics = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var outcome by remember { mutableStateOf<RemoteTrackRemoval?>(null) }
+    val current = outcome
+    ModalBottomSheet(
+        onDismissRequest = { if (!busy) onDismiss() },
+        containerColor = colors.container,
+        contentColor = colors.ink,
+        shape = RoundedCornerShape(topStart = RadiusTokens.sheet, topEnd = RadiusTokens.sheet),
+        contentWindowInsets = { WindowInsets(0, 0, 0, 0) }
+    ) {
+        Column(
+            Modifier.fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                stringResource(R.string.remove_from_playlist_title),
+                color = colors.ink,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                TrackArtwork(track, colors, size = 52.dp)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        track.title,
+                        color = colors.ink,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        playlist,
+                        color = colors.ink.copy(alpha = .7f),
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            val message: String? = when (current) {
+                null -> stringResource(R.string.remove_from_playlist_message, playlist)
+                is RemoteTrackRemoval.ManagedLocally -> stringResource(R.string.remove_from_playlist_managed_locally)
+                RemoteTrackRemoval.NotFound -> stringResource(R.string.remove_from_playlist_not_found)
+                RemoteTrackRemoval.SignedOut -> stringResource(R.string.remove_from_playlist_signed_out)
+                RemoteTrackRemoval.Removed -> null
+                RemoteTrackRemoval.Rejected, RemoteTrackRemoval.Failed ->
+                    stringResource(R.string.remove_from_playlist_failed)
+            }
+            message?.let {
+                Text(it, color = colors.ink.copy(alpha = .72f), style = MaterialTheme.typography.bodyMedium)
+            }
+            if (current is RemoteTrackRemoval.ManagedLocally) {
+                TextButton(onClick = { onOpenLocal(current.localPlaylistId) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.remove_from_playlist_open_local), color = colors.accent)
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
+                TextButton(onClick = onDismiss, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.cancel), color = colors.ink.copy(alpha = .72f))
+                }
+                if (current !is RemoteTrackRemoval.ManagedLocally) {
+                    Button(
+                        enabled = !busy,
+                        onClick = {
+                            if (busy) return@Button
+                            busy = true
+                            scope.launch {
+                                val result = confirm()
+                                busy = false
+                                if (result == RemoteTrackRemoval.Removed) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                                    onRemoved()
+                                } else {
+                                    outcome = result
+                                }
+                            }
+                        },
+                        shape = RoundedCornerShape(RadiusTokens.pill),
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.ink, contentColor = colors.surface)
+                    ) {
+                        if (busy) {
+                            CircularProgressIndicator(Modifier.size(16.dp), color = colors.surface, strokeWidth = 2.dp)
+                        } else {
+                            Text(stringResource(R.string.remove_from_playlist_confirm))
+                        }
+                    }
+                }
+            }
+        }
     }
 }

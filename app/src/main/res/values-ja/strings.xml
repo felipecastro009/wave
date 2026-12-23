@@ -197,6 +197,14 @@
     <string name="new_playlist_name">新しいプレイリスト名</string>
     <string name="create_playlist">プレイリストを作成</string>
     <string name="remove_from_playlist">プレイリストから削除</string>
+    <string name="remove_from_playlist_title">プレイリストから削除しますか?</string>
+    <string name="remove_from_playlist_message">YouTube Music アカウントの「%1$s」から曲を削除します。元に戻せません。</string>
+    <string name="remove_from_playlist_confirm">削除</string>
+    <string name="remove_from_playlist_failed">YouTube Music が削除を確認できませんでした。もう一度お試しください。</string>
+    <string name="remove_from_playlist_not_found">この曲はプレイリストにありません。</string>
+    <string name="remove_from_playlist_signed_out">このプレイリストを編集するには YouTube Music にログインしてください。</string>
+    <string name="remove_from_playlist_managed_locally">Wave はこのプレイリストをローカルのプレイリストと同期しています。両方を揃えるには、ローカルのプレイリストから曲を削除してください。</string>
+    <string name="remove_from_playlist_open_local">ローカルのプレイリストを開く</string>
     <string name="home_new_releases">ニューリリース</string>
     <string name="home_market_releases">ニューリリース · %1$s</string>
     <string name="home_for_you">あなたへの新着</string>

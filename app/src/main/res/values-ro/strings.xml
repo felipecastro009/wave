@@ -201,6 +201,14 @@
     <string name="new_playlist_name">Numele noului playlist</string>
     <string name="create_playlist">Creează playlist</string>
     <string name="remove_from_playlist">Elimină din playlist</string>
+    <string name="remove_from_playlist_title">Eliminați din playlistă?</string>
+    <string name="remove_from_playlist_message">Piesa va fi eliminată din „%1$s” în contul dvs. YouTube Music. Nu se poate anula.</string>
+    <string name="remove_from_playlist_confirm">Eliminați</string>
+    <string name="remove_from_playlist_failed">YouTube Music nu a confirmat eliminarea. Încercați din nou.</string>
+    <string name="remove_from_playlist_not_found">Această piesă nu mai este în playlistă.</string>
+    <string name="remove_from_playlist_signed_out">Conectați-vă la YouTube Music pentru a edita această playlistă.</string>
+    <string name="remove_from_playlist_managed_locally">Wave ține această playlistă sincronizată cu una locală. Eliminați piesa din playlistă locală pentru ca ambele să rămână identice.</string>
+    <string name="remove_from_playlist_open_local">Deschideți playlistă locală</string>
     <string name="home_new_releases">Lansări noi</string>
     <string name="home_market_releases">Lansări noi · %1$s</string>
     <string name="home_for_you">Nou pentru tine</string>

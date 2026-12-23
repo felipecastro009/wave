@@ -201,6 +201,14 @@
     <string name="new_playlist_name">Nombre de la lista nueva</string>
     <string name="create_playlist">Crear lista</string>
     <string name="remove_from_playlist">Quitar de la lista</string>
+    <string name="remove_from_playlist_title">¿Quitar de la lista?</string>
+    <string name="remove_from_playlist_message">Se quitará la canción de «%1$s» en tu cuenta de YouTube Music. No se puede deshacer.</string>
+    <string name="remove_from_playlist_confirm">Quitar</string>
+    <string name="remove_from_playlist_failed">YouTube Music no confirmó la retirada. Inténtalo de nuevo.</string>
+    <string name="remove_from_playlist_not_found">Esta canción ya no está en la lista.</string>
+    <string name="remove_from_playlist_signed_out">Inicia sesión en YouTube Music para editar esta lista.</string>
+    <string name="remove_from_playlist_managed_locally">Wave mantiene esta lista sincronizada con una lista local. Quita la canción de la lista local para que ambas sigan iguales.</string>
+    <string name="remove_from_playlist_open_local">Abrir lista local</string>
     <string name="home_new_releases">Lanzamientos recientes</string>
     <string name="home_market_releases">Lanzamientos recientes · %1$s</string>
     <string name="home_for_you">Novedades para ti</string>

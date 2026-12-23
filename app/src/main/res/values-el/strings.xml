@@ -199,6 +199,14 @@
     <string name="new_playlist_name">Όνομα νέας playlist</string>
     <string name="create_playlist">Δημιουργία playlist</string>
     <string name="remove_from_playlist">Αφαίρεση από playlist</string>
+    <string name="remove_from_playlist_title">Αφαίρεση από τη playlist;</string>
+    <string name="remove_from_playlist_message">Το τραγούδι θα αφαιρεθεί από τη «%1$s» στον λογαριασμό σας στο YouTube Music. Δεν είναι δυνατή η αναίρεση.</string>
+    <string name="remove_from_playlist_confirm">Αφαίρεση</string>
+    <string name="remove_from_playlist_failed">Το YouTube Music δεν επιβεβαίωσε την αφαίρεση. Δοκιμάστε ξανά.</string>
+    <string name="remove_from_playlist_not_found">Αυτό το τραγούδι δεν βρίσκεται πλέον στη playlist.</string>
+    <string name="remove_from_playlist_signed_out">Συνδεθείτε στο YouTube Music για να επεξεργαστείτε αυτή τη playlist.</string>
+    <string name="remove_from_playlist_managed_locally">Το Wave διατηρεί αυτή τη playlist συγχρονισμένη με μια τοπική playlist. Αφαιρέστε το τραγούδι από την τοπική playlist για να μείνουν ίδιες.</string>
+    <string name="remove_from_playlist_open_local">Άνοιγμα τοπικής playlist</string>
     <string name="home_new_releases">Νέες κυκλοφορίες</string>
     <string name="home_market_releases">Νέες κυκλοφορίες · %1$s</string>
     <string name="home_for_you">Νέα για εσάς</string>

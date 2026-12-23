@@ -199,6 +199,14 @@
     <string name="new_playlist_name">Namn på ny spellista</string>
     <string name="create_playlist">Skapa spellista</string>
     <string name="remove_from_playlist">Ta bort från spellista</string>
+    <string name="remove_from_playlist_title">Ta bort från spellistan?</string>
+    <string name="remove_from_playlist_message">Låten tas bort från ”%1$s” i ditt YouTube Music-konto. Det går inte att ångra.</string>
+    <string name="remove_from_playlist_confirm">Ta bort</string>
+    <string name="remove_from_playlist_failed">YouTube Music bekräftade inte borttagningen. Försök igen.</string>
+    <string name="remove_from_playlist_not_found">Låten finns inte längre i spellistan.</string>
+    <string name="remove_from_playlist_signed_out">Logga in på YouTube Music för att redigera spellistan.</string>
+    <string name="remove_from_playlist_managed_locally">Wave håller spellistan synkroniserad med en lokal spellista. Ta bort låten från den lokala spellistan så att båda förblir lika.</string>
+    <string name="remove_from_playlist_open_local">Öppna lokal spellista</string>
     <string name="home_new_releases">Nya släpp</string>
     <string name="home_market_releases">Nya släpp · %1$s</string>
     <string name="home_for_you">Nytt för dig</string>

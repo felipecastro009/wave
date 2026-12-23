@@ -136,6 +136,16 @@ internal fun canDeleteSyncPlaylist(row: SyncOutboxRow, link: PlaylistSyncRow): B
     ownsSyncPlaylist(row, link) && link.ownership == PlaylistOwnership.OWNED &&
         !row.remotePlaylistId.isNullOrBlank()
 
+/**
+ * The local playlist that publishes [remoteId], when this account still syncs it. A removal from
+ * that remote playlist belongs in the local owner, which is what keeps the two copies equal.
+ */
+internal fun syncWriterOfRemotePlaylist(links: List<PlaylistSyncRow>, remoteId: String): Long? =
+    links.firstOrNull { link ->
+        link.remotePlaylistId == remoteId && link.syncEnabled &&
+            link.ownership in setOf(PlaylistOwnership.LOCAL, PlaylistOwnership.OWNED)
+    }?.localPlaylistId
+
 @Dao
 internal abstract class SyncDao {
     @Insert

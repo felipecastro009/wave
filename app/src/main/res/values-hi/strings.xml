@@ -199,6 +199,14 @@
     <string name="new_playlist_name">नई प्लेलिस्ट का नाम</string>
     <string name="create_playlist">प्लेलिस्ट बनाएं</string>
     <string name="remove_from_playlist">प्लेलिस्ट से हटाएं</string>
+    <string name="remove_from_playlist_title">प्लेलिस्ट से हटाएं?</string>
+    <string name="remove_from_playlist_message">इससे गाना आपके YouTube Music खाते की “%1$s” से हट जाएगा। इसे पूर्ववत नहीं किया जा सकता।</string>
+    <string name="remove_from_playlist_confirm">हटाएं</string>
+    <string name="remove_from_playlist_failed">YouTube Music ने हटाना पुष्टि नहीं की। पुनः प्रयास करें।</string>
+    <string name="remove_from_playlist_not_found">यह गाना अब प्लेलिस्ट में नहीं है।</string>
+    <string name="remove_from_playlist_signed_out">इस प्लेलिस्ट को संपादित करने के लिए YouTube Music में साइन इन करें।</string>
+    <string name="remove_from_playlist_managed_locally">Wave इस प्लेलिस्ट को एक स्थानीय प्लेलिस्ट के साथ सिंक रखता है। दोनों को एक जैसा रखने के लिए गाने को स्थानीय प्लेलिस्ट से हटाएं।</string>
+    <string name="remove_from_playlist_open_local">स्थानीय प्लेलिस्ट खोलें</string>
     <string name="home_new_releases">नई रिलीज़</string>
     <string name="home_market_releases">नई रिलीज़ · %1$s</string>
     <string name="home_for_you">आपके लिए नया</string>

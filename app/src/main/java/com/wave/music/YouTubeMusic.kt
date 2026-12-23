@@ -1242,6 +1242,11 @@ internal object NativeInnerTubeBackend : YouTubeMusicBackend {
 
     override suspend fun playlist(id: String, cursor: CatalogCursor?, cookie: String?): CatalogResult<RemotePlaylist> {
         if (!SAFE_COLLECTION_ID.matches(id)) return CatalogResult.Empty
+        // A playlist's own rows live in its playlist shelf. The suggestions YouTube Music offers
+        // underneath are not members, and the playlist's continuation returns that shelf alone, so
+        // both the first page and every continuation are read for membership only. Albums and the
+        // podcast page (direct browse) keep their own shelf reading.
+        val membershipOnly = !(id.startsWith("MPREb_") || id.startsWith("MPSPP") || id.startsWith("FEmusic_"))
         // Dynamic YouTube Music mixes/radios (RDAMVM*, RDEM*, RDTMAK*, etc.) use `next`, not `browse("VLRD...")`.
         if (cursor == null && id.startsWith("RD") && !id.startsWith("RDCLAK")) {
             val watch = try {
@@ -1263,7 +1268,7 @@ internal object NativeInnerTubeBackend : YouTubeMusicBackend {
             val browseId = if (isDirectBrowse || id.startsWith("VL")) id else "VL$id"
             suspend fun fetchViaInnerTube(authCookie: String?): CatalogResult<RemotePlaylist>? = try {
                 val res = innerTube.browse(browseId, cookie = authCookie)
-                val first = InnerTubeParser.parseCollectionPage(id, res, offset = 0)
+                val first = InnerTubeParser.parseCollectionPage(id, res, offset = 0, membershipOnly = membershipOnly)
                 if (first.entries.isNotEmpty()) {
                     // Return the first page immediately. The cursor is an explicit on-demand contract;
                     // preloading up to four serial pages used to delay the first actionable track.
@@ -1291,7 +1296,9 @@ internal object NativeInnerTubeBackend : YouTubeMusicBackend {
             return try {
                 if (curToken == null) return CatalogResult.Empty
                 val res = innerTube.browseContinuation(curToken, cookie = cookie)
-                val parsed = InnerTubeParser.parseCollectionPage(id, res, offset = startOffset)
+                val parsed = InnerTubeParser.parseCollectionPage(
+                    id, res, offset = startOffset, membershipOnly = membershipOnly
+                )
                 val entries = parsed.entries.distinctBy(TrackEntry::id)
                 if (entries.isEmpty()) {
                     CatalogResult.Empty

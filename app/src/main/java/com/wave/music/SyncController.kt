@@ -37,6 +37,18 @@ private class SyncConflict : IOException("conflict")
 private class SyncTemporary(message: String) : IOException(message)
 private class SyncUnknownResult : IOException(SYNC_RESULT_UNKNOWN)
 
+/** Outcome of an explicit, user-approved removal of one track from a remote playlist. */
+internal sealed interface RemoteTrackRemoval {
+    data object Removed : RemoteTrackRemoval
+    data object SignedOut : RemoteTrackRemoval
+    data object NotFound : RemoteTrackRemoval
+    data object Rejected : RemoteTrackRemoval
+
+    /** A local playlist owns this remote id; the removal belongs in that playlist, not the remote copy. */
+    data class ManagedLocally(val localPlaylistId: Long) : RemoteTrackRemoval
+    data object Failed : RemoteTrackRemoval
+}
+
 /**
  * Durable, account-scoped outbox worker. Every network mutation is first written to Room, so a
  * process death or a temporary outage cannot silently lose the user's intent. A single worker
@@ -340,6 +352,48 @@ internal class SyncController(
         wake()
     }
 
+    suspend fun removeRemoteTrack(remoteId: String, videoId: String): RemoteTrackRemoval {
+        if (!SAFE_PLAYLIST_ID.matches(remoteId) || !SAFE_VIDEO_ID.matches(videoId)) return RemoteTrackRemoval.Rejected
+        val auth = grant() ?: return RemoteTrackRemoval.SignedOut
+        return try {
+            processMutex.withLock {
+                if (!recoverAbandonedClaimsLocked(auth)) return@withLock RemoteTrackRemoval.SignedOut
+                syncWriterOfRemotePlaylist(dao.links(auth.accountScope), remoteId)?.let { localId ->
+                    return@withLock RemoteTrackRemoval.ManagedLocally(localId)
+                }
+                val remote = currentRemote(auth, explicit = true)
+                val targets = remote.read(remoteId).entries.filter { it.videoId == videoId }
+                if (targets.isEmpty()) return@withLock RemoteTrackRemoval.NotFound
+                for (entry in targets) {
+                    try {
+                        remote.edit(remoteId, "remove", entry.videoId, entry.setVideoId)
+                    } catch (e: SyncAuthorizationChanged) {
+                        throw e
+                    } catch (e: SyncExpired) {
+                        throw e
+                    } catch (_: IOException) {
+                        // A duplicate may already be gone or rejected; the confirmation read decides.
+                    }
+                }
+                remote.requireActive()
+                // A 200 is never proof: read back and only report success when the track is gone.
+                if (remote.read(remoteId).entries.any { it.videoId == videoId }) {
+                    return@withLock RemoteTrackRemoval.Failed
+                }
+                onRemoteLibraryChanged()
+                RemoteTrackRemoval.Removed
+            }
+        } catch (_: SyncAuthorizationChanged) {
+            RemoteTrackRemoval.SignedOut
+        } catch (_: SyncExpired) {
+            RemoteTrackRemoval.SignedOut
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            RemoteTrackRemoval.Failed
+        }
+    }
+
     suspend fun resolveConflict(localPlaylistId: Long, choice: String) {
         val auth = grant() ?: return
         val link = dao.link(localPlaylistId) ?: return
@@ -399,13 +453,17 @@ internal class SyncController(
         valid(auth) && networkAllowed() && autoSyncEnabled(auth.accountScope) &&
             (!history || historyEnabled(auth.accountScope))
 
+    /** An explicit user action bypasses the automatic-sync preference; the grant and offline mode still apply. */
+    private fun permitsExplicit(auth: SyncSessionGrant): Boolean = valid(auth) && networkAllowed()
+
     private fun currentRemote(
         auth: SyncSessionGrant,
         history: Boolean = false,
+        explicit: Boolean = false,
         claimMutation: () -> Unit = {}
     ): SyncRemote {
         val owner = session ?: throw SyncAuthorizationChanged()
-        val check = { if (!permits(auth, history)) throw SyncAuthorizationChanged() }
+        val check = { if (!if (explicit) permitsExplicit(auth) else permits(auth, history)) throw SyncAuthorizationChanged() }
         check()
         val lease = SyncRequestLease(check, { call, mutating, begin ->
             owner.dispatchSync(auth, call) {
@@ -794,5 +852,7 @@ internal class SyncController(
         private const val CONFLICT = "CONFLICT"
         private const val OWNERSHIP_UNVERIFIED = "PLAYLIST_OWNERSHIP_UNVERIFIED"
         private const val MAX_ATTEMPTS = 10
+        private val SAFE_VIDEO_ID = Regex("^[A-Za-z0-9_-]{6,32}$")
+        private val SAFE_PLAYLIST_ID = Regex("^[A-Za-z0-9_-]{8,64}$")
     }
 }

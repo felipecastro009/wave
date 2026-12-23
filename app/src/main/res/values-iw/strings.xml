@@ -201,6 +201,14 @@
     <string name="new_playlist_name">שם הפלייליסט החדש</string>
     <string name="create_playlist">צור פלייליסט</string>
     <string name="remove_from_playlist">הסר מהפלייליסט</string>
+    <string name="remove_from_playlist_title">להסיר מהפלייליסט?</string>
+    <string name="remove_from_playlist_message">השיר יוסר מ״%1$s״ בחשבון ה-YouTube Music שלך. לא ניתן לבטל פעולה זו.</string>
+    <string name="remove_from_playlist_confirm">הסרה</string>
+    <string name="remove_from_playlist_failed">YouTube Music לא אישר את ההסרה. נסו שוב.</string>
+    <string name="remove_from_playlist_not_found">השיר הזה כבר לא נמצא בפלייליסט.</string>
+    <string name="remove_from_playlist_signed_out">התחברו ל-YouTube Music כדי לערוך את הפלייליסט הזה.</string>
+    <string name="remove_from_playlist_managed_locally">Wave שומר את הפלייליסט הזה מסונכרן עם פלייליסט מקומי. הסירו את השיר מהפלייליסט המקומי כדי ששניהם יישארו זהים.</string>
+    <string name="remove_from_playlist_open_local">פתח פלייליסט מקומי</string>
     <string name="home_new_releases">השקות חדשות</string>
     <string name="home_market_releases">השקות חדשות · %1$s</string>
     <string name="home_for_you">חדש בשבילך</string>

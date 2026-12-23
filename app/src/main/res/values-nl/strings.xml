@@ -199,6 +199,14 @@
     <string name="new_playlist_name">Naam nieuwe afspeellijst</string>
     <string name="create_playlist">Afspeellijst maken</string>
     <string name="remove_from_playlist">Verwijderen uit afspeellijst</string>
+    <string name="remove_from_playlist_title">Verwijderen uit afspeellijst?</string>
+    <string name="remove_from_playlist_message">Het nummer wordt verwijderd uit ‘%1$s’ in je YouTube Music-account. Dit kan niet ongedaan worden gemaakt.</string>
+    <string name="remove_from_playlist_confirm">Verwijderen</string>
+    <string name="remove_from_playlist_failed">YouTube Music heeft het verwijderen niet bevestigd. Probeer het opnieuw.</string>
+    <string name="remove_from_playlist_not_found">Dit nummer staat niet meer in de afspeellijst.</string>
+    <string name="remove_from_playlist_signed_out">Log in bij YouTube Music om deze afspeellijst te bewerken.</string>
+    <string name="remove_from_playlist_managed_locally">Wave houdt deze afspeellijst gesynchroniseerd met een lokale afspeellijst. Verwijder het nummer uit de lokale afspeellijst, zodat beide gelijk blijven.</string>
+    <string name="remove_from_playlist_open_local">Lokale afspeellijst openen</string>
     <string name="home_new_releases">Nieuwe releases</string>
     <string name="home_market_releases">Nieuwe releases · %1$s</string>
     <string name="home_for_you">Nieuw voor jou</string>
