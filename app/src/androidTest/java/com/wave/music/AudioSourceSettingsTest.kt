@@ -3,6 +3,7 @@ package com.wave.music
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -13,12 +14,13 @@ class AudioSourceSettingsTest {
         context.deleteSharedPreferences(prefsName)
         try {
             val store = AudioSourceSettingsStore(context, prefsName)
+            // Qobuz is the only lossless source, so a fresh install seeds it above YouTube Music.
             assertEquals(
                 listOf(
                     AudioSourceId.Downloads,
                     AudioSourceId.LocalFiles,
-                    AudioSourceId.YouTubeMusic,
                     AudioSourceId.Qobuz,
+                    AudioSourceId.YouTubeMusic,
                     AudioSourceId.MuzoData
                 ),
                 store.settings.value.order
@@ -52,6 +54,29 @@ class AudioSourceSettingsTest {
             assertFalse(persisted.allowFallback)
             assertFalse(persisted.prioritizeFastStart)
             assertFalse(persisted.showQualityInfo)
+        } finally {
+            context.deleteSharedPreferences(prefsName)
+        }
+    }
+
+    @Test fun aCustomLosslessAddonSurvivesOnRealPreferences() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefsName = "audio_sources_addon_test_${System.nanoTime()}"
+        context.deleteSharedPreferences(prefsName)
+        try {
+            val store = AudioSourceSettingsStore(context, prefsName)
+            // Typed the way a user types it: no scheme, trailing slash.
+            assertTrue(store.setQobuzAddonUrl("addon.test/lossless/"))
+            assertEquals("https://addon.test/lossless", store.settings.value.effectiveQobuzAddonUrl)
+
+            val reopened = AudioSourceSettingsStore(context, prefsName).settings.value
+            assertEquals("https://addon.test/lossless", reopened.qobuzAddonUrl)
+            assertTrue(reopened.usesCustomQobuzAddon)
+
+            assertTrue(store.setQobuzAddonUrl(DEFAULT_QOBUZ_ADDON_URL))
+            val cleared = AudioSourceSettingsStore(context, prefsName).settings.value
+            assertNull(cleared.qobuzAddonUrl)
+            assertEquals(COMMUNITY_QOBUZ_ADDON_URL, cleared.effectiveQobuzAddonUrl)
         } finally {
             context.deleteSharedPreferences(prefsName)
         }

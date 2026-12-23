@@ -14,7 +14,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
@@ -273,12 +272,17 @@ internal fun isMalformedAddonStreamUrl(url: String): Boolean {
 }
 
 /**
- * Declarative HTTP addon client for Qobuz (`https://qbz-api.fly.dev`).
+ * Declarative HTTP addon client for Qobuz, defaulting to the shared community instance.
  * Fast-failing by design: short timeouts, bounded rate-limit backoff, single-flight deduplication,
  * and zero credential/cookie leakage so any outage immediately hands off to Muzo or YouTube.
  */
 internal class QobuzAddonAudioSource(
-    private val baseUrl: String = DEFAULT_QOBUZ_ADDON_URL,
+    /**
+     * Read on every request, so a user-supplied addon address (B.3) takes effect without rebuilding
+     * the source graph. Whoever changes it must call [clearCache]: search and stream caches are keyed
+     * by track, not by host, and would otherwise keep answering from the previous addon.
+     */
+    private val baseUrl: () -> String = { DEFAULT_QOBUZ_ADDON_URL },
     private val http: QobuzAddonHttp = OkHttpQobuzAddonHttp(),
     private val now: () -> Long = { System.currentTimeMillis() },
     /** Verifies that the bytes are really lossless audio of the recording the catalog asked for. */
@@ -300,12 +304,7 @@ internal class QobuzAddonAudioSource(
         authRequired = false
     )
 
-    private val json = Json {
-        isLenient = true
-        ignoreUnknownKeys = true
-        explicitNulls = false
-        coerceInputValues = true
-    }
+    private val json = QobuzAddonJson
 
     private data class CachedValue<T>(val value: T, val expiresAtMs: Long)
 
@@ -529,7 +528,7 @@ internal class QobuzAddonAudioSource(
     private suspend fun fetchManifestBestEffort(): QobuzAddonManifest? {
         val nowMs = now()
         cachedManifest?.takeIf { it.expiresAtMs > nowMs }?.let { return it.value }
-        val url = buildEndpoint(listOf("manifest.json"), emptyMap()) ?: return null
+        val url = buildAddonEndpoint(baseUrl(), listOf("manifest.json"), emptyMap()) ?: return null
         val parsed = runCatching {
             val response = http.get(url)
             if (response.code in 200..299 && response.body.isNotBlank()) {
@@ -547,9 +546,7 @@ internal class QobuzAddonAudioSource(
             val key = setting.key.takeIf(String::isNotBlank) ?: return@forEach
             setting.defaultValue?.let { params[key] = it }
         }
-        val options = declared.firstOrNull { it.key == QUALITY_KEY }
-            ?.options.orEmpty()
-            .mapNotNull { it.stringValue }
+        val options = manifest?.qualityOptions().orEmpty()
         val chosen = if (options.isEmpty()) {
             tier
         } else if (tier == TIER_LOSSLESS) {
@@ -581,7 +578,7 @@ internal class QobuzAddonAudioSource(
             put("title", title)
             if (artist.isNotBlank()) put("artist", artist)
         }
-        val url = buildEndpoint(listOf("search"), queryParams) ?: return emptyList()
+        val url = buildAddonEndpoint(baseUrl(), listOf("search"), queryParams) ?: return emptyList()
         val body = fetchJsonOrNull(url) ?: return emptyList()
         val tracks = runCatching { json.decodeFromString<QobuzAddonSearchResponse>(body).tracks }
             .getOrDefault(emptyList())
@@ -598,7 +595,7 @@ internal class QobuzAddonAudioSource(
         synchronized(streamCache) {
             streamCache[cacheKey]?.takeIf { it.expiresAtMs > nowMs }?.let { return it.value }
         }
-        val url = buildEndpoint(listOf("stream", candidate.id), params)
+        val url = buildAddonEndpoint(baseUrl(), listOf("stream", candidate.id), params)
         val parsed = if (url != null) {
             fetchJsonOrNull(url)?.let { body ->
                 runCatching { json.decodeFromString<QobuzAddonStream>(body) }.getOrNull()
@@ -627,7 +624,7 @@ internal class QobuzAddonAudioSource(
             response.code in 200..299 -> response.body.takeIf(String::isNotBlank)
             response.code == 404 -> null
             response.code == 429 -> {
-                val retryAfter = parseRetryAfterMs(response.retryAfterHeader) ?: RATE_LIMIT_COOLDOWN_MS
+                val retryAfter = parseAddonRetryAfterMs(response.retryAfterHeader) ?: RATE_LIMIT_COOLDOWN_MS
                 quietUntilMs = now() + retryAfter
                 throw QobuzAddonRateLimitedException("Qobuz rate limited (429)", retryAfterMs = retryAfter)
             }
@@ -636,20 +633,6 @@ internal class QobuzAddonAudioSource(
             }
             else -> null
         }
-    }
-
-    private fun parseRetryAfterMs(header: String?): Long? {
-        val seconds = header?.trim()?.toDoubleOrNull() ?: return null
-        return (seconds * 1_000.0).toLong().coerceIn(5_000L, 60_000L)
-    }
-
-    private fun buildEndpoint(segments: List<String>, params: Map<String, String>): String? {
-        val trimmed = baseUrl.trim().trimEnd('/').removeSuffix("/manifest.json")
-        val base = trimmed.toHttpUrlOrNull() ?: return null
-        val builder = base.newBuilder()
-        segments.forEach(builder::addPathSegment)
-        params.forEach { (key, value) -> builder.addQueryParameter(key, value) }
-        return builder.build().toString()
     }
 
     private fun classifyFormat(stream: QobuzAddonStream, url: String): Pair<AudioFileFormat, String> {
@@ -683,14 +666,14 @@ internal class QobuzAddonAudioSource(
     }
 
     private companion object {
-        const val QUALITY_KEY = "quality"
+        const val QUALITY_KEY = ADDON_QUALITY_SETTING_KEY
         const val TIER_LOSSLESS = "LOSSLESS"
         const val TIER_HIGH = "HIGH"
         const val MANIFEST_TTL_MS = 30L * 60L * 1_000L
         const val SEARCH_TTL_MS = 10L * 60L * 1_000L
         const val STREAM_TTL_MS = 10L * 60L * 1_000L
         const val REJECTED_URI_TTL_MS = 10L * 60L * 1_000L
-        const val RATE_LIMIT_COOLDOWN_MS = 15_000L
+        const val RATE_LIMIT_COOLDOWN_MS = ADDON_DEFAULT_RETRY_AFTER_MS
         const val MAX_CANDIDATES_TO_TRY = 3
         /** A catalog entry whose declared length differs by more than this is another recording. */
         const val MATCH_DURATION_TOLERANCE_SEC = 3

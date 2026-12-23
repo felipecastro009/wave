@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DragIndicator
 import androidx.compose.material.icons.filled.Info
@@ -34,6 +35,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -44,6 +47,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -64,6 +68,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -73,6 +78,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.util.Locale
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -279,7 +285,10 @@ internal fun AudioSourcesScreen(
                                         summaryAccent = false
                                     }
                                     AudioSourceId.Qobuz -> {
-                                        summary = stringResource(R.string.audio_sources_qobuz_desc)
+                                        summary = stringResource(
+                                            if (settings.usesCustomQobuzAddon) R.string.audio_sources_qobuz_desc_custom
+                                            else R.string.audio_sources_qobuz_desc
+                                        )
                                         summaryAccent = false
                                     }
                                     AudioSourceId.MuzoData -> {
@@ -440,7 +449,8 @@ internal fun AudioSourcesScreen(
                                                         onClick = {
                                                             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                             qobuzAddonInfoOpen = !qobuzAddonInfoOpen
-                                                        }
+                                                        },
+                                                        modifier = Modifier.size(40.dp)
                                                     ) {
                                                         Icon(
                                                             Icons.Default.Info,
@@ -507,6 +517,9 @@ internal fun AudioSourcesScreen(
                                             colors = settingsSwitchColors()
                                         )
                                     }
+                                    if (id == AudioSourceId.Qobuz) {
+                                        QobuzAddonPanel(model = model, expanded = qobuzAddonInfoOpen)
+                                    }
                                     if (index < shown.lastIndex) SettingsDivider()
                                 }
                             }
@@ -552,6 +565,181 @@ internal fun AudioSourcesScreen(
                 }
             }
         }
+    }
+}
+
+/**
+ * The Qobuz disclosure sits under the row at full width: it now holds an address field, and the
+ * row's text column is too narrow to read or edit one.
+ */
+@Composable
+private fun QobuzAddonPanel(model: MusicModel, expanded: Boolean) {
+    AnimatedVisibility(
+        visible = expanded,
+        enter = if (MotionSystem.reducedMotion()) {
+            androidx.compose.animation.fadeIn(androidx.compose.animation.core.snap())
+        } else {
+            androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(MotionSystem.state)) +
+                androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(MotionSystem.state))
+        },
+        exit = if (MotionSystem.reducedMotion()) {
+            androidx.compose.animation.fadeOut(androidx.compose.animation.core.snap())
+        } else {
+            androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(MotionSystem.feedback)) +
+                androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(MotionSystem.feedback))
+        }
+    ) {
+        val tipShape = RoundedCornerShape(14.dp)
+        Column(
+            Modifier.fillMaxWidth()
+                .padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
+                .clip(tipShape)
+                .background(Neutral.surface)
+                .border(1.dp, Neutral.accent.copy(alpha = .24f), tipShape)
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(
+                stringResource(R.string.audio_sources_qobuz_info_label),
+                color = Neutral.accentText,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                stringResource(R.string.audio_sources_qobuz_info_body),
+                color = NeutralMuted,
+                style = MaterialTheme.typography.bodySmall
+            )
+            QobuzAddonEditor(model)
+        }
+    }
+}
+
+/**
+ * B.3: point the only lossless source at your own addon. It lives inside the existing Qobuz
+ * disclosure, so nothing new appears for anyone who never opens it, and saving is an explicit
+ * action — every save re-plans playback, so it must not fire on each keystroke.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun QobuzAddonEditor(model: MusicModel) {
+    val settings by model.audioSourceSettings.settings.collectAsStateWithLifecycle()
+    // Re-seeded whenever the stored address changes, so a reset never leaves stale text behind.
+    var input by rememberSaveable(settings.qobuzAddonUrl) { mutableStateOf(settings.effectiveQobuzAddonUrl) }
+    var testing by remember { mutableStateOf(false) }
+    var probe by remember { mutableStateOf<QobuzAddonProbeResult?>(null) }
+    var savedCustom by remember { mutableStateOf<Boolean?>(null) }
+    val scope = rememberCoroutineScope()
+    val normalized = normalizeQobuzAddonUrl(input)
+    val canSave = canSaveQobuzAddon(input, settings)
+    // Typing something unusable disables both actions, so say why instead of leaving them dead.
+    val typedButInvalid = input.isNotBlank() && normalized == null
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedContainerColor = Neutral.surface,
+        unfocusedContainerColor = Neutral.surface,
+        focusedBorderColor = Neutral.accent.copy(alpha = .6f),
+        unfocusedBorderColor = Neutral.ink.copy(alpha = .10f),
+        focusedTextColor = Neutral.ink,
+        unfocusedTextColor = Neutral.ink
+    )
+
+    OutlinedTextField(
+        value = input,
+        onValueChange = {
+            input = it
+            probe = null
+            savedCustom = null
+        },
+        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+        singleLine = true,
+        label = { Text(stringResource(R.string.audio_sources_qobuz_addon_url_label)) },
+        keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Uri),
+        shape = RoundedCornerShape(16.dp),
+        colors = fieldColors
+    )
+    Text(
+        stringResource(R.string.audio_sources_qobuz_addon_url_help),
+        color = NeutralMuted,
+        style = MaterialTheme.typography.bodySmall
+    )
+    FlowRow(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        TextButton(
+            onClick = {
+                testing = true
+                probe = null
+                savedCustom = null
+                scope.launch {
+                    val result = model.testQobuzAddon(input)
+                    probe = result
+                    testing = false
+                }
+            },
+            enabled = normalized != null && !testing
+        ) {
+            Text(
+                stringResource(
+                    if (testing) R.string.audio_sources_qobuz_addon_testing
+                    else R.string.audio_sources_qobuz_addon_test
+                )
+            )
+        }
+        TextButton(
+            onClick = {
+                if (model.setQobuzAddonUrl(input)) {
+                    savedCustom = model.audioSourceSettings.settings.value.usesCustomQobuzAddon
+                    probe = null
+                }
+            },
+            enabled = canSave
+        ) {
+            Text(stringResource(R.string.audio_sources_qobuz_addon_save))
+        }
+        if (settings.usesCustomQobuzAddon) {
+            TextButton(
+                onClick = {
+                    if (model.setQobuzAddonUrl(null)) {
+                        savedCustom = false
+                        probe = null
+                    }
+                }
+            ) {
+                Text(stringResource(R.string.audio_sources_qobuz_addon_reset))
+            }
+        }
+    }
+    val status: Pair<String, Boolean>? = when (val result = probe) {
+        null -> when {
+            typedButInvalid -> stringResource(R.string.audio_sources_qobuz_addon_invalid) to true
+            savedCustom == true -> stringResource(R.string.audio_sources_qobuz_addon_saved) to false
+            savedCustom == false -> stringResource(R.string.audio_sources_qobuz_addon_saved_community) to false
+            else -> null
+        }
+        is QobuzAddonProbeResult.Ok ->
+            stringResource(R.string.audio_sources_qobuz_addon_ok, result.name) to false
+        QobuzAddonProbeResult.InsecureUrl ->
+            stringResource(R.string.audio_sources_qobuz_addon_invalid) to true
+        is QobuzAddonProbeResult.InvalidUrl ->
+            stringResource(R.string.audio_sources_qobuz_addon_invalid) to true
+        is QobuzAddonProbeResult.NotAnAddon ->
+            stringResource(R.string.audio_sources_qobuz_addon_not_addon) to true
+        is QobuzAddonProbeResult.Unreachable ->
+            stringResource(R.string.audio_sources_qobuz_addon_unreachable) to true
+        is QobuzAddonProbeResult.RateLimited ->
+            stringResource(
+                R.string.audio_sources_qobuz_addon_ratelimited,
+                (result.retryAfterMs / 1_000L).toInt()
+            ) to true
+    }
+    status?.let { (text, isError) ->
+        Text(
+            text,
+            color = if (isError) MaterialTheme.colorScheme.error else Neutral.accent,
+            style = MaterialTheme.typography.bodySmall
+        )
     }
 }
 
