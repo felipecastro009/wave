@@ -31,6 +31,13 @@ Wave é um player nativo (Kotlin, Jetpack Compose, Media3) para YouTube Music e 
 - Sem contorno de DRM. O login Google é feito pelo próprio Felipe no aparelho.
 - O repositório é público: nenhum dado pessoal, e-mail, caminho local ou número de série de aparelho em arquivos versionados.
 
+## Tool selection
+
+- Before starting, check which tool fits the task. Do not run tools just because they are installed.
+- Use pstack for hard-to-reproduce bugs, changes that span several modules, or architecture decisions that need investigation.
+- Use mcpgw to configure, verify, or troubleshoot MCP connections.
+- If a relevant tool is unavailable, say so. Continue with a safe alternative when possible, and report what you actually verified.
+
 ## Workspace e QA
 
 - Descubra o checkout ativo pelo Git e pelo inventário em WAVE_HOME, e a memória privada em WAVE_LOOP_DIR. Não inclua caminhos pessoais absolutos, snapshots ou credenciais nos arquivos versionados.
