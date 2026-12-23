@@ -8,6 +8,17 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ## Estado atual
 
+### Sheet de atualização cabendo na tela (2026-12-23, `main`, depois da beta.13)
+
+- **Estado:** correção local sobre a beta.13 publicada, sem push e sem nova versão. Encontrada por Felipe na primeira abertura do app atualizado: "não aparece tudo".
+- **Defeito:** o sheet abria parado na metade da tela, porque `ModalBottomSheet` usa `rememberModalBottomSheetState()` com `skipPartiallyExpanded = false` — quando o conteúdo é mais alto que meia tela, o sheet assenta na âncora parcial e corta a si mesmo. O botão principal e as duas ações secundárias ficavam abaixo do corte, e nada na tela dizia que havia mais para rolar.
+- **Correção:** `skipPartiallyExpanded = true`, o conteúdo passa a decidir a altura; um teto de 92% da janela (`LocalWindowInfo.current.containerSize`) dá ao `verticalScroll` um limite de verdade em vez de altura infinita, e o bloco de novidades troca o corte em seis linhas por uma caixa rolável — o texto completo passa a ser alcançável. Com fonte grande, essa caixa e o respiro inferior encolhem para os botões manterem o lugar.
+- **Ação repetida corrigida:** em build sem instalação interna (debug e QA, `IN_APP_UPDATER_ENABLED = false`), o botão principal já era "Ver no GitHub" e a linha secundária repetia o mesmo rótulo. Agora a ação secundária de GitHub só aparece quando o principal instala.
+- **Por que o portão não pegou:** o `LayoutCoverageTest` monta telas numa moldura de tamanho fixo, e o `ModalBottomSheet` desenha na própria janela, no tamanho real do aparelho. As 175 combinações verdes não cobriam esse sheet.
+- **Cobertura nova:** `UpdateSheetLayoutTest` (instrumentado) monta o sheet real com o release e as notas da beta.13, exige que as ações estejam na tela e grava uma captura por configuração. Rodado em sete combinações no emulador — 320, 360, 411 e 480 dp em 1×, e 360, 411 e 480 dp em 2× — todas verdes. RTL não entrou nesta rodada: a direção não muda o empilhamento vertical, e os mesmos rótulos já são cobertos em RTL pelo portão de layout.
+- **Gates:** `assembleDebug` verde, **965 testes em 177 classes, 0 falhas**, `lintDebug` com **0 erros, 375 avisos e 3 hints**, sem delta.
+- **Arquivos principais:** `ui/settings/InAppUpdateUi.kt`; teste `app/src/androidTest/java/com/wave/music/UpdateSheetLayoutTest.kt` (novo).
+
 ### v1.0.0-beta.13 publicada (2026-12-23, `main`)
 
 - **Estado:** **publicada** como pré-release em 2026-12-23, por autorização explícita de Felipe ("suba uma nova release" e depois "pode publicar"). `main` integrada com a branch `feat/sheet-cold-open` por merge commit, `versionCode = 30`, `versionName = "1.0.0-beta.13"`, tag anotada `v1.0.0-beta.13` em `2a97d74`. Release: <https://github.com/felipecastro009/wave/releases/tag/v1.0.0-beta.13>.

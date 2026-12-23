@@ -47,6 +47,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -59,6 +60,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -131,8 +133,14 @@ internal fun InAppUpdateSheetHost(context: Context) {
     if (!visible) return
 
     val canDismiss = state !is UpdateUiState.Verifying
+    // A sheet that settles at half height cuts its own last row: the primary action and the two
+    // secondary ones sat below the fold, with nothing on screen saying there was more to scroll.
+    // The content decides the height, and the column inside scrolls on the screens where it is
+    // taller than the window.
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
         onDismissRequest = { if (canDismiss) UpdateController.dismissSheet() },
+        sheetState = sheetState,
         shape = RoundedCornerShape(topStart = RadiusTokens.sheet, topEnd = RadiusTokens.sheet),
         containerColor = Neutral.container,
         contentColor = Neutral.ink
@@ -151,12 +159,18 @@ private fun InAppUpdateSheetContent(
     context: Context,
     onDismiss: () -> Unit
 ) {
+    // The ceiling is the window: `verticalScroll` only bounds itself when something above it does,
+    // so a screen with large text would otherwise push the actions past the bottom edge. Eight
+    // percent of the window is left above the sheet, which keeps the drag handle reachable.
+    val maxHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() * 0.92f }
+    val stacked = LocalDensity.current.fontScale >= 1.3f
     Column(
         Modifier.fillMaxWidth()
+            .heightIn(max = maxHeight)
             .verticalScroll(rememberScrollState())
             .navigationBarsPadding()
             .padding(horizontal = SpacingTokens.x20)
-            .padding(bottom = SpacingTokens.x24),
+            .padding(bottom = if (stacked) SpacingTokens.x12 else SpacingTokens.x24),
         verticalArrangement = Arrangement.spacedBy(SpacingTokens.x14)
     ) {
         UpdateStateBody(state = state, context = context, onDismiss = onDismiss)
@@ -297,7 +311,7 @@ private fun SemanticBanner(
 @Composable
 private fun SecondaryActionsRow(
     stacked: Boolean,
-    firstLabel: String,
+    firstLabel: String?,
     onFirst: () -> Unit,
     secondLabel: String,
     onSecond: () -> Unit,
@@ -305,10 +319,12 @@ private fun SecondaryActionsRow(
 ) {
     if (stacked) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(SpacingTokens.x4)) {
-            TextButton(
-                onClick = onFirst,
-                modifier = Modifier.fillMaxWidth().heightIn(min = SpacingTokens.x48)
-            ) { Text(firstLabel, color = Neutral.accent, fontWeight = FontWeight.SemiBold) }
+            if (firstLabel != null) {
+                TextButton(
+                    onClick = onFirst,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = SpacingTokens.x48)
+                ) { Text(firstLabel, color = Neutral.accent, fontWeight = FontWeight.SemiBold) }
+            }
             TextButton(
                 onClick = onSecond,
                 modifier = Modifier.fillMaxWidth().heightIn(min = SpacingTokens.x48)
@@ -316,10 +332,12 @@ private fun SecondaryActionsRow(
         }
     } else {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x8)) {
-            TextButton(
-                onClick = onFirst,
-                modifier = Modifier.weight(1f).heightIn(min = SpacingTokens.x48)
-            ) { Text(firstLabel, color = Neutral.accent, fontWeight = FontWeight.SemiBold) }
+            if (firstLabel != null) {
+                TextButton(
+                    onClick = onFirst,
+                    modifier = Modifier.weight(1f).heightIn(min = SpacingTokens.x48)
+                ) { Text(firstLabel, color = Neutral.accent, fontWeight = FontWeight.SemiBold) }
+            }
             TextButton(
                 onClick = onSecond,
                 modifier = Modifier.weight(1f).heightIn(min = SpacingTokens.x48)
@@ -386,10 +404,15 @@ private fun AvailableContent(
             )
             Text(
                 releaseNotesText(notes),
+                // Bounded and scrollable instead of cut at six lines: the notes are the reason the
+                // sheet exists, and an ellipsis in the middle of a sentence hides the one thing the
+                // user opened it to read. The box gives up height when the text is already large,
+                // so the buttons keep their place on the screen.
+                modifier = Modifier
+                    .heightIn(max = if (stacked) 120.dp else 176.dp)
+                    .verticalScroll(rememberScrollState()),
                 color = Neutral.ink,
-                style = MaterialTheme.typography.bodySmall,
-                maxLines = 6,
-                overflow = TextOverflow.Ellipsis
+                style = MaterialTheme.typography.bodySmall
             )
         }
     }
@@ -399,7 +422,10 @@ private fun AvailableContent(
         bg = stateSuccessSoft,
         fg = stateSuccess
     )
-    val primaryLabel = if (BuildConfig.IN_APP_UPDATER_ENABLED && release.asset != null) {
+    // A build without in-app installation sends the primary button to GitHub, so repeating the
+    // same label underneath would offer the same destination twice. Only the dismissal remains.
+    val installsInApp = BuildConfig.IN_APP_UPDATER_ENABLED && release.asset != null
+    val primaryLabel = if (installsInApp) {
         stringResource(R.string.updater_action_update_now)
     } else {
         stringResource(R.string.updater_action_view_github)
@@ -411,7 +437,7 @@ private fun AvailableContent(
         colors = ButtonDefaults.buttonColors(containerColor = Neutral.accent, contentColor = Neutral.onAccent)
     ) {
         Icon(
-            if (BuildConfig.IN_APP_UPDATER_ENABLED && release.asset != null) StrokeIcons.Download else Icons.AutoMirrored.Filled.OpenInNew,
+            if (installsInApp) StrokeIcons.Download else Icons.AutoMirrored.Filled.OpenInNew,
             contentDescription = null,
             modifier = Modifier.size(18.dp)
         )
@@ -420,7 +446,7 @@ private fun AvailableContent(
     }
     SecondaryActionsRow(
         stacked = stacked,
-        firstLabel = stringResource(R.string.updater_action_view_github),
+        firstLabel = stringResource(R.string.updater_action_view_github).takeIf { installsInApp },
         onFirst = onViewGitHub,
         secondLabel = stringResource(R.string.updater_action_later),
         onSecond = onLater
