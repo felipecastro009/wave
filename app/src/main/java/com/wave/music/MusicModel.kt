@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
@@ -796,9 +797,17 @@ class MusicModel @JvmOverloads constructor(
     private val engine: PlaybackController =
         runtime?.engine ?: SimulatedPlaybackEngine(viewModelScope, catalog, startEmpty = false)
 
-    private val _sleepTimerSeconds = MutableStateFlow<Int?>(null)
-    val sleepTimerSeconds = _sleepTimerSeconds.asStateFlow()
-    private var sleepTimerJob: Job? = null
+    /**
+     * The countdown is owned by the process runtime when real playback is on, so it keeps ticking
+     * after this model is cleared. The simulated engine has no runtime (and its playback stops with
+     * the UI anyway), so it gets a controller bound to the model scope.
+     */
+    private val sleepTimer: SleepTimerController =
+        runtime?.sleepTimer ?: SleepTimerController(
+            scope = viewModelScope,
+            onExpired = { if (playback.value.playing) toggle() }
+        )
+    val sleepTimerSeconds: StateFlow<Int?> get() = sleepTimer.remainingSeconds
 
     private val _playbackSpeed = MutableStateFlow(1f)
     val playbackSpeed = _playbackSpeed.asStateFlow()
@@ -936,23 +945,7 @@ class MusicModel @JvmOverloads constructor(
         }
     }
 
-    fun setSleepTimer(minutes: Int?) {
-        sleepTimerJob?.cancel()
-        sleepTimerJob = null
-        if (minutes == null || minutes <= 0) {
-            _sleepTimerSeconds.value = null
-            return
-        }
-        _sleepTimerSeconds.value = minutes * 60
-        sleepTimerJob = viewModelScope.launch {
-            while ((_sleepTimerSeconds.value ?: 0) > 0) {
-                kotlinx.coroutines.delay(1_000L)
-                val next = (_sleepTimerSeconds.value ?: 1) - 1
-                _sleepTimerSeconds.value = next.takeIf { it > 0 }
-            }
-            if (playback.value.playing) toggle()
-        }
-    }
+    fun setSleepTimer(minutes: Int?) = sleepTimer.set(minutes)
 
     private fun invalidateRemoteSession() {
         playbackResolver.invalidateRemoteSession()
@@ -1010,7 +1003,9 @@ class MusicModel @JvmOverloads constructor(
     override fun onCleared() {
         ytmSession?.onScopeChanged = null
         profileJob?.cancel()
-        sleepTimerJob?.cancel()
+        // The countdown is deliberately not cancelled here: with real playback it belongs to the
+        // process runtime and must outlive this model (the timer's whole point is the phone being
+        // locked with the UI gone). Without a runtime, viewModelScope cancels it with the model.
         resumeSeekJob?.cancel()
         if (runtime != null) {
             // Keep the runtime engine, queue, recovery and service callbacks alive in the

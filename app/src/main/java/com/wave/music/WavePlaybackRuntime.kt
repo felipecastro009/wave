@@ -98,6 +98,17 @@ internal class WavePlaybackRuntime private constructor(
 
     val engine: TransportPlaybackEngine
 
+    /**
+     * The sleep timer lives here, not in the UI model: playback survives the Activity and the
+     * ViewModel, so a countdown on `viewModelScope` was silently cancelled in exactly the case the
+     * timer exists for. The remaining time is persisted, so a process restart re-arms it.
+     */
+    internal val sleepTimer = SleepTimerController(
+        scope = scope,
+        store = PrefsSleepTimerStore(appContext.getSharedPreferences("sleep_timer", 0)),
+        onExpired = { if (engine.playback.value.playing) engine.toggle() }
+    )
+
     init {
         resolver.failureState = { transport.failureHttpStatus to transport.failureStage }
         resolver.onResolutionChanged = { engine.invalidatePrefetch() }
@@ -155,6 +166,7 @@ internal class WavePlaybackRuntime private constructor(
             ui?.onAudioFormatChanged(operation, live)
         }
         installServiceBridge()
+        sleepTimer.restore()
         startCheckpointing()
     }
 
