@@ -8,14 +8,16 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ## Estado atual
 
-### Preparação da v1.0.0-beta.13 (2026-12-23, `main`)
+### v1.0.0-beta.13 publicada (2026-12-23, `main`)
 
-- **Estado:** versão preparada por autorização de Felipe ("suba uma nova release"). `main` integrada com a branch `feat/sheet-cold-open` por merge commit, `versionCode = 30`, `versionName = "1.0.0-beta.13"`, seção `## [v1.0.0-beta.13]` no CHANGELOG. A tag anotada `v1.0.0-beta.13` dispara o `release.yml`, que gera **rascunho**; a publicação continua manual e depois da validação no aparelho.
+- **Estado:** **publicada** como pré-release em 2026-12-23, por autorização explícita de Felipe ("suba uma nova release" e depois "pode publicar"). `main` integrada com a branch `feat/sheet-cold-open` por merge commit, `versionCode = 30`, `versionName = "1.0.0-beta.13"`, tag anotada `v1.0.0-beta.13` em `2a97d74`. Release: <https://github.com/felipecastro009/wave/releases/tag/v1.0.0-beta.13>.
 - **Conteúdo:** a abertura fria a partir da arte do launcher, a identidade unificada (WaveMark, notificação, widget e símbolo nativo derivados do vetor do launcher, geometria das fitas aposentada), a página de atualizações com o canal derivado do build, as traduções do bloco do add-on e do sheet de atualização, e o portão de layout com 175 combinações.
 - **Integração:** a `main` estava 5 commits à frente, com o add-on já integrado em `8cab23a` (squash) e as correções de teste da beta.12. O merge conflitou em 31 `strings.xml` — as traduções desta branch contra o inglês da `main` — e no `PROJECT.md`. Resolução: as traduções prevalecem, e uma conferência por chave confirmou que nenhuma chave alterada pela `main` ficou com o valor antigo.
-- **Gates locais na árvore integrada:** `assembleDebug` verde, **965 testes em 177 classes, 0 falhas, 0 ignorados**, `lintDebug` com **0 erros, 375 avisos e 3 hints**.
-- **Bloqueio que permanece:** nenhuma validação física desta candidata. O teste em emulador não substitui a prova no OPPO, e o ciclo exige as duas rodadas finais na mesma revisão e nos mesmos binários antes de recomendar ao CI. A publicação fica bloqueada até a validação do APK saído do rascunho — login, reprodução, avanço, fila, abertura fria pelo launcher, notificação e atualização sobre a beta.12 com a mesma assinatura.
-- **Pendência registrada:** o selo de versão do `README.md` (`docs/assets/wave-release*.svg`) ainda anuncia `v1.0.0-beta.11`; ele descreve a última release **publicada** e deve ser atualizado quando a beta.13 for publicada.
+- **Gates locais na árvore integrada:** `assembleDebug` verde, **965 testes em 177 classes, 0 falhas, 0 ignorados**, `lintDebug` com **0 erros, 375 avisos e 3 hints**, e `assembleRelease` com R8 rodado aqui antes do push para não descobrir no CI.
+- **CI:** run `51306586110`, jobs `build` e `draft` verdes. A validação de tag anotada, ascendência na `main`, versão e seção do CHANGELOG passou; a aprovação do ambiente `wave-release` foi dada nesta sessão a pedido de Felipe.
+- **Artefato conferido antes de publicar:** `wave-1.0.0-beta.13.apk`, 10 029 685 bytes, `sha256 05602fd018f67e559b2bd132c34969c0b75dd7573035a04b71c5da2a57760955`, conferido com o `.sha256` do próprio release; `apksigner` mostra `CN=Wave Release, O=Wave, C=BR` com SHA-256 de certificado `d3923fb27b74a31087dc45cc452ec20b562464f25d1e83b1b056a3596f32932d`, idêntico à variável `WAVE_RELEASE_CERT_SHA256` do ambiente; `aapt` confirma `com.wave.music`, `versionCode 30`, `versionName 1.0.0-beta.13`, `minSdk 26`, `targetSdk 36`.
+- **Dívida registrada, não resolvida:** esta versão foi publicada **sem validação física**. O ciclo exige duas rodadas finais no mesmo SHA e nos mesmos binários antes de recomendar ao CI, e o teste em emulador não substitui a prova no OPPO (abertura fria pelo launcher no ColorOS, ícone na gaveta, página de atualizações e atualização sobre a beta.12 com a mesma assinatura). A decisão de publicar foi de Felipe; a validação continua pendente e é a próxima ação antes da próxima versão.
+- **Selo de versão:** o `README.md` e os quatro `docs/assets/wave-release*.svg` foram atualizados de `v1.0.0-beta.11` para `v1.0.0-beta.13`; a largura dos selos foi mantida porque a cadeia tem o mesmo comprimento.
 
 ### Portão de layout nas larguras, escalas de fonte e RTL (2026-12-23, branch `feat/sheet-cold-open`)
 

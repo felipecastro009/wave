@@ -20,7 +20,7 @@ One native Android player whose Acústica Tinta interface takes its colors from 
     <source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="docs/assets/wave-release-mobile-light.svg" />
     <source media="(max-width: 600px)" srcset="docs/assets/wave-release-mobile.svg" />
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/wave-release-light.svg" />
-    <img src="docs/assets/wave-release.svg" alt="Latest pre-release v1.0.0-beta.11" />
+    <img src="docs/assets/wave-release.svg" alt="Latest pre-release v1.0.0-beta.13" />
   </picture>
 </a>
 &nbsp;
