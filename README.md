@@ -155,7 +155,7 @@ Default resolution order prioritizes local files and lossless streaming before s
 
 ### Lyrics & discovery
 - **Synced lyrics & lyric search:** Line-synced and plain lyrics via **LRCLIB** with YouTube Music fallback, tap-to-seek verses, **Search by lyrics** to find a song from a remembered line, and **Live lyrics in notification** (media notification and compatible Dynamic/Atomic Islands on ColorOS, OriginOS, and HyperOS).
-- **Shareable lyric cards & optional translation:** Render 1080×1350 editorial lyric quote cards in the active track’s dynamic palette, and optionally translate lyrics live with your own Gemini API key.
+- **Shareable lyric cards & translation:** Render 1080×1350 editorial lyric quote cards in the active track’s dynamic palette, and translate lyrics into your app language with nothing to configure — a Gemini API key, when you add one, is used as an optional upgrade.
 - **Smart Radio & modular Home:** Start a radio mix from favorites, discover new tracks, or blend up to five seed songs. **Home** defaults to **Featured Today** above **Jump back in**, with customizable shelf ordering and visibility. **DiversityEngine** deduplicates clones, enforces artist cooldown, and respects **Don’t recommend** and excluded artists.
 
 ### Podcasts
@@ -168,6 +168,7 @@ Default resolution order prioritizes local files and lossless streaming before s
 - **On-device Listening Insights:** Listening time, tracks played, unique and discovered artists, streaks, peak hour, hourly activity, and top artists/tracks/albums across 7 d, 30 d, 6 m, Year, or All time — with history clearing and **LGPD JSON export**.
 - **Hardened local storage:** Session cookies, Gemini API key, Muzo API key, and scrobbling credentials are encrypted with **Android Keystore AES-GCM** in `noBackupFilesDir`, with `android:allowBackup="false"`, `usesCleartextTraffic="false"`, and no bundled analytics SDKs.
 - **Optional integrations:** **SponsorBlock**, **Last.fm / Libre.fm** and **ListenBrainz** scrobbling, optional BYOK **Gemini API**, Android Auto (`MediaLibrarySession`), Home Screen widget, and an in-app **GitHub Releases** update checker.
+- **What leaves the device, and when:** lyric translation sends the lyric text to Google’s public translate endpoint (`translate.googleapis.com`, plus `inputtools.google.com` for romanization) — no key, no account, and only for the song you asked to translate. The update check asks `api.github.com` for Wave’s own releases with a `WaveMusic/<version>` user agent, at most once every 24 hours, and **Check automatically** in Settings turns it off. Beyond that, requests only go where the feature you are using needs them: catalogue and stream lookups to YouTube Music and to the sources you enable in **Quality & sources**, metadata to MusicBrainz, lyrics to LRCLIB, scrobbles only to the account you connected, and Gemini or Muzo calls only when you have added their key.
 
 ## Languages
 
