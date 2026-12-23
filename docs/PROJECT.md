@@ -8,6 +8,14 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ## Estado atual
 
+### Varredura visual das larguras de celular (2026-12-23, branch `feat/sheet-cold-open`)
+
+- **Estado:** ferramenta de captura local, sem push, tag, release ou mudança de versão. Não é uma verificação: fica `@Ignore` para não rodar junto da suíte.
+- **Motivo:** Felipe pediu para ver o estado real das telas nas larguras de celular em vez de discutir por descrição. As capturas provaram que nenhuma das cinco telas principais quebra entre 320 e 480 dp.
+- **Ferramenta:** `LayoutSweepTest` renderiza cinco telas (Home, Biblioteca, Configurações, Qualidade e fontes, Atualizações) em sete larguras (320, 360, 384, 411, 432, 448, 480 dp), uma PNG por célula — 35 no total, em `files/sweep`. A moldura é um `Box` de tamanho fixo com `LocalConfiguration`, `LocalDensity` e `LocalLayoutDirection` sobrescritos, porque as telas leem a largura de `LocalConfiguration.screenWidthDp`.
+- **Como rodar:** emulador redimensionado além da moldura mais larga (`adb shell wm size 1440x3120`, `wm density 160`), instalar os APKs de `-PwaveSyncTest=true` e chamar `am instrument -e class com.wave.music.LayoutSweepTest#sweep`. Restaurar com `wm size reset` e `wm density reset`.
+- **Arquivos principais:** `app/src/androidTest/java/com/wave/music/LayoutSweepTest.kt` (novo).
+
 ### Sheet de atualização traduzido nos 31 idiomas (2026-12-23, branch `feat/sheet-cold-open`)
 
 - **Estado:** implementação local sobre o commit da página de atualizações, sem push, tag, release ou mudança de versão. Sem validação de aparelho; a publicação continua bloqueada.
