@@ -5,12 +5,6 @@
     <color name="wave_start_paper_dark">#0F0E0D</color>
     <color name="wave_start_paper">@color/wave_start_paper_light</color>
     <!-- The launcher uses the light squircle background from the Sheet app icon. -->
-    <!-- Three-ribbon artwork sampled from the master PNG, not the app's global surface tokens. -->
-    <color name="wave_ribbon_cyan">#03CFFD</color>
-    <color name="wave_ribbon_blue">#0071F4</color>
-    <color name="wave_ribbon_navy">#0337AF</color>
-    <color name="wave_start_cyan">@color/wave_ribbon_cyan</color>
-    <color name="wave_start_blue">@color/wave_ribbon_blue</color>
     <!-- Cold-start artwork: the launcher Sheet layers. The native symbol and the first Compose
          frame are the same drawing, so these are the only colors the opening introduces. -->
     <color name="wave_start_crest">#00B4FF</color>

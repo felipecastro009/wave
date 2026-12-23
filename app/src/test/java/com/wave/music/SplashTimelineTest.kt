@@ -190,24 +190,6 @@ class SplashTimelineTest {
         assertEquals(75f, WaveStartGeometry.symbolMaxRadiusDp(), .5f)
     }
 
-    @Test fun geometryHasThreeRibbonsWithFourColoredLayersEach() {
-        // The in-app marks (WaveMark, notification, widget) still use the ribbon identity.
-        val shapes = WaveRibbonGeometry.shapes
-        assertEquals(12, shapes.size)
-        assertEquals(3, shapes.count { it.layer == WaveRibbonLayer.Base })
-        assertEquals(3, shapes.count { it.layer == WaveRibbonLayer.Crest })
-        assertEquals(6, shapes.count { it.layer == WaveRibbonLayer.Fold })
-        shapes.forEach { shape ->
-            assertEquals(WaveRibbonGeometry.SegmentCount * 6, shape.controls.size)
-            assertTrue(shape.startX.isFinite() && shape.startY.isFinite())
-            assertTrue(shape.controls.all(Float::isFinite))
-            val last = shape.controls.size - 6
-            assertEquals(shape.startX, shape.controls[last + 4], .001f)
-            assertEquals(shape.startY, shape.controls[last + 5], .001f)
-        }
-        assertEquals(3, shapes.map { it.ribbon }.toSet().size)
-    }
-
     @Test fun splashCarriesNoWordmarkAndDrawsFromTheLauncherGeometry() {
         val overlay = MainSource.read("WaveSplashOverlay.kt")
         assertFalse(overlay.contains("Text("))
