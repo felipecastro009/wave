@@ -8,6 +8,14 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ## Estado atual
 
+### Divulgação do add-on Qobuz sem repetição (2026-12-23, branch `feat/sheet-cold-open`)
+
+- **Estado:** implementação local sobre o commit da aposentadoria das fitas, sem push, tag, release ou mudança de versão. Sem validação de aparelho; a publicação continua bloqueada.
+- **Defeito relatado por Felipe (captura de tela):** ao abrir o *i* da fonte Qobuz em **Qualidade e fontes**, o parágrafo "Sobre o add-on Qobuz" aparecia duas vezes — a primeira comprimida na coluna estreita da linha, com a alça de arraste e o interruptor por cima dela. Causa: em `e49d48d` o `QobuzAddonPanel` (largura cheia, com o campo de endereço) foi acrescentado *ao lado* do cartão de dica que já existia dentro da linha, e esse cartão nunca foi removido. Como o painel já repetia título e corpo, os dois ficavam visíveis ao mesmo tempo.
+- **Correção:** o cartão de dica dentro da linha foi removido. O *i* continua sendo o botão que abre a divulgação, e o painel de largura cheia passou a ser o único lugar que desenha título, corpo e o editor de endereço. Nada de novo foi desenhado: é a tela que a `568+` do `AudioSourcesScreen.kt` já tinha.
+- **Contrato:** `AddonDisclosureTest.theDisclosureExplainsTheAddonOnce` fixa o corpo do texto em exatamente uma ocorrência no arquivo, e o título em duas — uma como `contentDescription` do botão (nome acessível) e outra como título do painel. Um segundo cartão com o mesmo parágrafo volta a quebrar o teste.
+- **Arquivos principais:** `ui/settings/AudioSourcesScreen.kt`; teste `AddonDisclosureTest`.
+
 ### Identidade das três fitas aposentada (2026-12-23, branch `feat/sheet-cold-open`)
 
 - **Estado:** implementação local sobre o commit da notificação, sem push, tag, release ou mudança de versão. Sem validação de aparelho; a publicação continua bloqueada.
