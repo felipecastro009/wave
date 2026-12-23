@@ -27,7 +27,12 @@ class LauncherMarkTest {
 
     @Test fun everyDerivedMarkCarriesTheLauncherEllipses() {
         val master = ellipses(drawable("ic_wave_foreground"))
-        listOf("ic_wave_monochrome", "ic_wave_mark", "ic_wave_start_symbol").forEach { name ->
+        listOf(
+            "ic_wave_monochrome",
+            "ic_wave_mark",
+            "ic_wave_notification",
+            "ic_wave_start_symbol",
+        ).forEach { name ->
             val derived = ellipses(drawable(name))
             assertEquals("$name must carry the six launcher ellipses", master.size, derived.size)
             master.forEachIndexed { index, expected ->
@@ -56,6 +61,18 @@ class LauncherMarkTest {
         assertTrue("the mark must not shrink into a dot", reach >= 40f)
     }
 
+    @Test fun theNotificationIsOneWhiteSilhouetteInsideTheSlot() {
+        // The status bar tints what it finds and shows nothing else: one colour, no shading, and
+        // 22 dp of the 24 dp slot, which is the widest the artwork can go and still be drawn whole.
+        val xml = drawable("ic_wave_notification")
+        assertEquals(3, paths(xml).size)
+        assertEquals(setOf("#FFFFFFFF"), paths(xml).map { it.color }.toSet())
+        val reach = reachInDp(xml)
+        assertEquals(11.01f, reach, .1f)
+        assertTrue("the silhouette must not be cropped by the slot", reach <= 11.5f)
+        assertTrue("the silhouette must not shrink into a dot", reach >= 10f)
+    }
+
     @Test fun noMarkDrawsAHandTunedCurve() {
         // The retired three-ribbon identity was a chain of hand-fitted cubic segments. Any mark
         // that still carries one has not been migrated to the launcher artwork.
@@ -63,6 +80,7 @@ class LauncherMarkTest {
             "ic_wave_foreground",
             "ic_wave_monochrome",
             "ic_wave_mark",
+            "ic_wave_notification",
             "ic_wave_start_symbol",
         ).forEach { name ->
             paths(drawable(name)).forEach { path ->

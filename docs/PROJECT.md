@@ -8,6 +8,15 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ## Estado atual
 
+### Notificação e widget a partir da arte do launcher (2026-12-23, branch `feat/sheet-cold-open`)
+
+- **Estado:** implementação local sobre o commit do WaveMark, sem push, tag, release ou mudança de versão. Sem validação de aparelho; a publicação continua bloqueada.
+- **Defeito:** `ic_wave_notification.xml` continuava as três fitas — três contornos brancos de 48 segmentos cúbicos, 9 KB. O arquivo serve dois lugares, então a divergência aparecia duas vezes: `setSmallIcon` da `DefaultMediaNotificationProvider` (`WavePlaybackService.kt:263`) e o `widget_art` do layout do widget (`widget_wave_player.xml:22`), que usava o mesmo desenho como arte de espera sobre o círculo `#1D49C8`. O widget não precisou de mudança própria: ele migra com o vetor.
+- **Mudança:** silhueta branca das três camadas do `ic_wave_foreground`, grupo `scale 18.5` no slot de 24 dp — 22 dp de largura, 1 dp de folga de cada lado, alcance de 11,01 dp do centro. Alcance de 22 dp é o limite da plataforma para o ícone pequeno; a arte do Sheet é mais larga que alta (1,19:1), então manter a largura da fita (19 dp) teria encolhido a altura para 15,9 dp e o marco sumiria dentro da barra de status.
+- **Efeito assumido (ponto de atenção para Felipe):** em silhueta branca as três camadas sobrepostas viram uma massa convexa — o relevo ciano/azul/navy existe só na cor. Não é uma redução nova: é a mesma silhueta do ícone monocromático temático que o launcher já usa desde o Sheet. Ainda assim, a barra de status perde as três listras onduladas e ganha um marco compacto. As alternativas — corpo e navy com `fillAlpha` menor, ou um glifo derivado só para a barra — não foram feitas: seriam direção visual nova, e a regra manda aprovar antes de implementar.
+- **Contrato:** `LauncherMarkTest` cresceu para seis casos; a notificação entrou em `everyDerivedMarkCarriesTheLauncherEllipses` (mesmas seis elipses do mestre), em `noMarkDrawsAHandTunedCurve` e no caso próprio `theNotificationIsOneWhiteSilhouetteInsideTheSlot`, que exige uma única cor, três camadas e alcance entre 10 e 11,5 dp — nem cortado pelo slot, nem encolhido a um ponto.
+- **Arquivos principais:** `res/drawable/ic_wave_notification.xml` (regerado); teste `LauncherMarkTest`.
+
 ### WaveMark a partir da arte do launcher (2026-12-23, branch `feat/sheet-cold-open`)
 
 - **Estado:** implementação local sobre o commit da abertura fria, sem push, tag, release ou mudança de versão. Sem validação de aparelho; a publicação continua bloqueada. A escolha de tamanho foi apresentada a Felipe como comparação renderizada antes de o vetor ser reescrito.
