@@ -11,4 +11,9 @@
     <color name="wave_ribbon_navy">#0337AF</color>
     <color name="wave_start_cyan">@color/wave_ribbon_cyan</color>
     <color name="wave_start_blue">@color/wave_ribbon_blue</color>
+    <!-- Cold-start artwork: the launcher Sheet layers. The native symbol and the first Compose
+         frame are the same drawing, so these are the only colors the opening introduces. -->
+    <color name="wave_start_crest">#00B4FF</color>
+    <color name="wave_start_body">#0055FF</color>
+    <color name="wave_start_deep">#1842C8</color>
 </resources>
