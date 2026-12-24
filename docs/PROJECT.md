@@ -8,9 +8,27 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ## Estado atual
 
+### O matcher recusa a faixa certa pela duração (2026-12-24, `main`, `97dcfe2`)
+
+- **Estado:** diagnóstico medido no OPPO com autorização de Felipe. Sem alteração de código; a correção depende de decisão dele.
+- **Como foi medido:** build `assembleRcIntegrated -PwaveDiagLog=true` do topo `97dcfe2`, instalado só sobre `com.wave.music.rcintegrated` (`lastUpdateTime=2026-12-24 13:19:27`); instalação diária `com.wave.music` conferida e intocada.
+- **Letras no aparelho: PASS no que a rodada testava.** A refatoração `LrclibClient` → `LrclibApi` (cliente e host injetáveis) mexeu em código de produção depois do último teste físico e funcionou: no resultado "The Police" a tela trouxe letra real e sincronizada (`Every breath you take`, `And every move you make`, `Every bond you break`…). No resultado do canal **SoundSense** a mesma música mostrou `Letra indisponível`, duas vezes.
+- **A causa das letras indisponíveis é a mesma do lossless:** quando o rótulo de artista que chega do YouTube Music é nome de canal de upload, tudo o que resolve por nome de artista falha junto — o `rankMatches` do Qobuz e o `/api/get` + `/api/search` do LRCLIB. A mesma faixa tem ou não tem letra dependendo de qual resultado da busca é tocado.
+- **Codec: 0 de 4 rodadas em FLAC, e o motivo não é mais prazo.** O add-on respondeu em **2 406 ms** com 30 faixas, e o log mostra a recusa:
+  ```
+  qobuz rank query="Every Breath You Take" by="The Police" dur=229 total=30 accepted=0
+  qobuz rank "Every Breath You Take" / "The Police" dur=247 dDur=18 score=0.900 tier=Exact accepted=false
+  ```
+  Título certo, artista certo, tier `Exact`, score 0,900 — recusado por `abs(qDur - cDur) <= MATCH_DURATION_TOLERANCE_SEC` (`QobuzAddonSource.kt:575`, tolerância de 3 s). A origem toca uma edição de 229 s e o catálogo do Qobuz só tem as de 240–253 s.
+- **Consequência para a investigação:** nesta rodada o teto de 2,8 s, a sonda de 8 KB e o manifest em paralelo **não foram o gargalo** — todos cumpriram o papel. O gargalo passou a ser a regra de duração, que é justamente a que impede tocar cover, ao vivo ou edição diferente.
+- **Decisão pendente de Felipe (não implementada):** afrouxar a duração quando título e artista são exatos, trocando a recusa dura por uma janela maior com penalização no ranking. O trade-off é explícito: passa a ser possível tocar a versão de álbum quando a escolhida foi a de rádio, em troca de não ficar sem lossless com o catálogo tendo a faixa.
+- **Crash:** `logcat -b crash -d` com **0 bytes** durante toda a rodada. Aparelho devolvido com `stay_on_while_plugged_in=0`.
+- **Lacuna de evidência registrada:** o caminho de letras não emite nenhum log (`Lyrics.kt` e `MultiProviderLyrics.kt` não usam `debugLog`), então o PASS das letras se apoia no texto observado na tela, não em log de rede. Só o caminho Qobuz tem instrumentação.
+- **Não testado, e por quê:** chip de IA (gastaria a cota Gemini de Felipe) e import de playlist Spotify (conta dele) seguem com prova JVM apenas; a recuperação do YouTube não tem como ser provocada com segurança.
+
 ### Revertido o descarte paralelo na recuperação do YouTube (2026-12-24, `main`)
 
-- **Estado:** `git revert` de `abc60d0`, local, sem push.
+- **Estado:** `git revert` de `abc60d0`, incluído no push da `main` até `97dcfe2` (o CI só roda em tag `v*`; nenhum binário ou release foi gerado).
 - **Por que reverte:** era o único patch da série sem nenhum teste, entregava 350 ms num caminho raro (`recover`) e mexia na janela em que o player re-tenta — a revisão independente já tinha achado ali um defeito real (o job filho mantinha `resolving.isActive` verdadeiro por ~350 ms, e `Playback.kt` tratava recuperação ativa como uma que não precisa ser iniciada). Ganho pequeno, superfície de risco desproporcional.
 - **O que o arquivo voltou a fazer:** `delay(350L)` e `WaveAudioCache.discard` em série, dentro do `withContext(IO)`, antes da re-resolução — exatamente o comportamento de antes. Nenhum chamador mudou.
 - **Correção que veio junto da revisão:** o `join()` nos dois caminhos de saída (sucesso e falha) e o `runCatching` no corpo do job desaparecem com o revert, e isso é intencional — eles existiam para tornar o job paralelo seguro, não por si.
@@ -19,7 +37,7 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ### O cancelamento do LRCLIB agora tem prova, não só revisão (2026-12-24, `main`)
 
-- **Estado:** refatoração pequena mais dois testes, local, sem push.
+- **Estado:** refatoração pequena mais dois testes, publicada em `origin/main` (`97dcfe2`) em 2026-12-24.
 - **O que faltava:** a mudança que trocou `execute()` por `executeCancellable` em `LrclibClient` era o patch com o pior modo de falha de toda a rodada — uma letra podia segurar o provider por 10 s contra um orçamento de 8 s — e não tinha teste. Não dava para provar porque o cliente e o host estavam cravados dentro de um `object`.
 - **O seam:** a metade de rede saiu para `LrclibApi(http: OkHttpClient, baseUrl: String = "https://lrclib.net")`, que só fala HTTP. `LrclibClient` continuou `object` e ficou com o que sempre foi dele: o cliente de produção (rede "lyrics", 8 s de conexão, 10 s de leitura, `qaAudit`) e o cache de 64 entradas. `LrclibOutcome` e `LyricsPhraseHit` passaram a ser top-level; a busca por frase na tela acompanhou o nome novo (uma linha, mesmo pacote).
 - **`LrclibCancellationTest` (2 testes):** com um servidor local que lê a requisição e fica mudo, `withTimeoutOrNull(200)` sobre `lookup` tem de voltar em menos de 1,5 s e o servidor tem de **ter recebido** a conexão; com um servidor que responde, o caminho de letras inteiro (requisição, JSON, `parseLrc`) tem de devolver as duas linhas sincronizadas. O primeiro guarda o cancelamento, o segundo guarda o seam — sem ele, um `assertNull` poderia passar por o teste nunca ter falado com ninguém.
@@ -29,7 +47,7 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ### Provas JVM dos fan-outs do import e do chip de IA (2026-12-24, `main`)
 
-- **Estado:** testes novos, local, sem push.
+- **Estado:** testes novos, publicados em `origin/main` (`97dcfe2`) em 2026-12-24.
 - **Por que existem:** as duas mudanças de fan-out da rodada anterior entraram sem cobertura — `matchSpotifyTracks` nunca teve teste, e o chip de IA só era exercitado abrindo a tela. Concorrência sem prova é confiança, não engenharia.
 - **Refatoração mínima para testar:** a orquestração do import saiu de `MusicModel.matchSpotifyTracks` para `matchSpotifyTracksInFanOut` (top-level, em `SpotifyPlaylistImporter.kt`), recebendo a função de resolução por parâmetro. O `MusicModel` ficou só com o que depende do grafo Android: escolher `playbackResolver.ytm`, montar a `MatchQuery` e cair no catálogo local quando não há sessão.
 - **`SpotifyImportFanOutTest`** (4 testes): ordem da playlist preservada mesmo quando as faixas terminam ao contrário; progresso exatamente uma vez por faixa, com contagem monotônica; teto de concorrência respeitado (pico entre 2 e 3); faixa sem correspondência é descartada sem derrubar o import.
@@ -50,7 +68,7 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ### O matcher recusa a faixa quando o artista vem com nome de canal (2026-12-24, `main`)
 
-- **Estado:** instrumentação do `rankMatches` no build de diagnóstico, local, sem push.
+- **Estado:** instrumentação do `rankMatches` no build de diagnóstico, publicada em `origin/main` (`97dcfe2`) em 2026-12-24.
 - **O que a instrumentação mostra** (uma linha por consulta, mais os cinco melhores candidatos com score, tier, diferença de duração e se passaram):
   - mesma faixa, mesma busca, **duas consultas diferentes**: `by="The Police" dur=254` → `accepted=6`, score **1.000**, tier `Exact`; e `by="SoundSense" dur=248` → **`accepted=0`**, melhor score **0.700**, tier `Medium`.
   - Ou seja: quando o rótulo de artista que chega do YouTube Music é o **nome de um canal de upload** ("SoundSense"), o requisito de correspondência exata derruba todas as 30 faixas — inclusive a gravação certa, que está na lista com o mesmo título e duração a 3–5 s. O app cai para Opus com o catálogo tendo a faixa.
@@ -61,7 +79,7 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ### Diagnóstico sob demanda no build RC (2026-12-24, `main`)
 
-- **Estado:** capacidade nova de diagnóstico, local, sem push, tag ou release.
+- **Estado:** capacidade nova de diagnóstico, publicada em `origin/main` (`97dcfe2`) em 2026-12-24, sem tag ou release.
 - **O problema que ela resolve:** o build `rcIntegrated` tem forma de release, e `debugLog` era compilado fora (`BuildConfig.DEBUG`). Diagnosticar no aparelho virava suposição: um OPUS podia ser orçamento vencido, add-on recusado ou faixa não encontrada, e nada distinguia os três no logcat.
 - **Como funciona:** `DIAG_LOG` é `false` por padrão e vira `true` só em `rcIntegrated` quando o build pede `-PwaveDiagLog=true`; `debugLog` passou a emitir também nesse caso, sob a mesma tag `WaveAudio`. Custo zero quando desligado, porque o argumento continua sendo lambda.
 - **O que passou a ser registrado** (`QobuzAddonSource`): duração da busca e número de faixas; quantos candidatos passaram pelo `rankMatches`; por candidato, formato/códec/manifest declarado pelo add-on e o tempo do `/stream`; veredito e duração da sonda de bytes; e o desfecho com o tempo total da resolução.
@@ -70,7 +88,7 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ### `manifest.json` em paralelo com a busca (2026-12-24, `main`)
 
-- **Estado:** mudança local, sem push, tag ou release.
+- **Estado:** mudança publicada em `origin/main` (`97dcfe2`) em 2026-12-24, sem tag ou release.
 - **O defeito:** `QobuzAddonAudioSource.resolveUncached` buscava o manifest **antes** da busca, em série. O manifest decide uma coisa só — a palavra do próprio add-on para a qualidade que pedimos — e mesmo assim era uma ida e volta inteira (220 ms no aparelho, até 750 ms) na frente das requisições com que não tem relação, dentro do mesmo orçamento lossless.
 - **Evidência de que a busca não precisa dele:** contra o add-on comunitário, `/search` devolve **as mesmas 30 faixas, nos mesmos ids e na mesma ordem** para `quality=hi-res-24`, `lossless` e `mp3`. E sem manifest o add-on aceita `quality=LOSSLESS` e ainda entrega FLAC 16/44,1 — o manifest só decide hi-res contra CD, nunca lossless contra comprimido.
 - **Correção:** a busca sai com `lastKnownManifest()` (o último manifest visto, mesmo vencido) e o manifest fresco é aguardado só na hora de montar a requisição de `/stream`, que é onde a qualidade importa. As duas agora correm juntas: `async { fetchManifestBestEffort() }` + `await()` antes do `/stream`, com cancelamento explícito quando a busca ou o ranking não devolvem nada.
@@ -81,7 +99,7 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ### Teto lossless de 2,0 s para 2,8 s (2026-12-24, `main`)
 
-- **Estado:** mudança local de uma constante (`LOSSLESS_BUDGET_MS`), medida no OPPO com autorização vigente. Sem push, tag ou release.
+- **Estado:** mudança de uma constante (`LOSSLESS_BUDGET_MS`), medida no OPPO com autorização vigente e publicada em `origin/main` (`97dcfe2`) em 2026-12-24, sem tag ou release.
 - **Origem:** a sonda de 8 KB (registro abaixo) reduziu o custo da sonda mas não mudou o resultado a frio, o que apontou para o teto e não para o add-on. Medição dedicada: 6 arranques a frio por variante, mesma faixa (*Every Breath You Take* — The Police), mesma busca, veredito lido da barra do mini player.
 - **Resultado do A/B:** com **2 000 ms**, **1 de 5** em FLAC; com **2 800 ms**, **5 de 6** em FLAC.
 - **Por que o teto era o que decidia:** amostrando `/proc/net/tcp{,6}` pelo uid do app, o socket do CDN da Akamai (o instante em que a sonda começa) apareceu em **+1,81 / +1,97 / +2,10 / +2,37 / +2,50 s** — quatro dos cinco FLAC só existiram porque o teto subiu.
@@ -91,7 +109,7 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ### Sonda do stream em 8 KB: o custo da sonda caiu, o orçamento de 2 s continua decidindo (2026-12-24, `main`)
 
-- **Estado:** mudança local (um arquivo), sem push, tag ou release. Diagnóstico feito no OPPO de Felipe com autorização vigente, no APK `com.wave.music.rcintegrated` `1.0.0-beta.16-rc.1` (instalado ao lado do app diário, `com.wave.music` intocado), qualidade **Lossless**, Qobuz e YouTube Music ligados, Muzo desligado.
+- **Estado:** mudança de um arquivo, publicada em `origin/main` (`97dcfe2`) em 2026-12-24, sem tag ou release. Diagnóstico feito no OPPO de Felipe com autorização vigente, no APK `com.wave.music.rcintegrated` `1.0.0-beta.16-rc.1` (instalado ao lado do app diário, `com.wave.music` intocado), qualidade **Lossless**, Qobuz e YouTube Music ligados, Muzo desligado.
 - **Ponto de partida:** o add-on comunitário estava saudável e era alcançado pelo app — sockets estabelecidos para `qbz-api.fly.dev` e para o CDN da Akamai apareciam no `/proc/net/tcp6`, o ping6 dava 45–49 ms sem perda, e a mesma consulta feita do Mac na mesma rede devolvia 30 faixas e um FLAC válido. O que separava o app do FLAC era tempo: `LOSSLESS_BUDGET_MS` (2 000 ms) cobre **a escada inteira**, e a sonda de bytes era o maior item dentro dela.
 - **Medição da sonda (Mac, mesma rede):** 256 KB custavam **305–2 130 ms** (2 130 ms a frio); 8 KB custam **62–108 ms** — redução de 8 a 9 vezes, e a assinatura `fLaC`/MP4/WAVE/Ogg/MP3 vive nos primeiros centos de bytes.
 - **Mudança:** `CatalogStreamProbe.HEAD_BYTES` de `262_144L` para `8_192L`, com o motivo no próprio código. `TAIL_BYTES`, `CACHE_TTL_MS`, os timeouts e o inspetor de cabeçalho não mudaram. Nenhum teste fixava o tamanho do bloco, então a suíte não precisou de ajuste.
