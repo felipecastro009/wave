@@ -1365,7 +1365,7 @@ class MusicModel @JvmOverloads constructor(
             }
         }
         // Catch-up at app open: with "Curtidas offline" on, the likes added while the app was closed
-        // join the queue. It waits for the class to finish initialising, so `saved` is not null.
+        // join the queue. Launched from here so the flows it reads are already built.
         viewModelScope.launch { likesOfflineCatchUp() }
         // Declared after `saved` so the flow is not null while the class initialises.
         if (transport != null) {

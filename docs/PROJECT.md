@@ -8,6 +8,17 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ## Estado atual
 
+### Curtidas offline: portões e prova de instalação da rodada (2026-12-24, `feat/curtidas-offline`)
+
+- **Como ficou o histórico:** os quatro commits combinados (`7c792cd` F1, `b44129f` F2, `1451b93` F4, `6a73c24` catch-up) mais dois de correção da própria rodada — `2b6f5b8` troca o `SharedPreferences.edit()` do aviso novo de lint `UseKtx` pela extensão KTX, e `76ab3b6` conserta dois becos que a revisão do diff pegou no bloco: switch desabilitado com a coleção vazia impedia **desligar** um modo já ligado, e um lote barrado por dados móveis mostrava o erro de rede, cujo "tente de novo" não funciona enquanto a conexão for essa.
+- **Testes:** `./gradlew :app:testDebugUnitTest` → **1 023 testes em 188 suítes, 0 falhas, 0 ignorados**. Eram 1 000 em `cc13f23`; os 23 novos são 9 de política, 4 do lote, 6 do gatilho e 4 do catch-up.
+- **Lint:** `./gradlew :app:lintDebug` → **0 erros**, 404 avisos e 3 dicas. Eram 402 avisos na linha de base; os dois novos são `PluralsCandidate` em `likes_offline_summary` e `likes_offline_sheet_body`, consequência direta da cópia aprovada ("%1$d faixas · cerca de %2$s"), e ficam registrados em vez de silenciados.
+- **Nota de execução:** a primeira suíte completa reprovou `LrclibCancellationTest > theInjectedHostServesTheLyricsPath` (esperava letras sincronizadas, recebeu `Unavailable`, em 17 ms). O teste passou em duas execuções isoladas em seguida e em todas as rodadas completas posteriores; é um servidor local em `127.0.0.1` cuja corrida de aceitação não tem relação com esta feature. Registrado como intermitente, não como consertado.
+- **APK e instalação:** `:app:assembleRcIntegrated` a partir de `76ab3b6`, `app/build/outputs/apk/rcIntegrated/app-rcIntegrated.apk`, sha256 `f9a3688c…0ef53175`. Instalado com `adb install -r` no aparelho autorizado por ADB, alvo `com.wave.music.rcintegrated` — `Success`. A instalação principal `com.wave.music` não foi tocada.
+- **Smoke test:** `am force-stop` + `am start` do `MainActivity` no mesmo binário. `ActivityTaskManager: Displayed … +203ms`, `Fully drawn … +270ms`, processo vivo, **zero** `FATAL EXCEPTION`, zero ANR e buffer de crash vazio no `logcat -d`. O logcat e as evidências ficaram na pasta privada do ciclo, fora do Git.
+- **O que o smoke test não prova:** nada foi navegado. O bloco "Curtidas offline" não foi aberto, o switch não foi tocado e nenhum download de curtidas rodou no aparelho. A validação do fluxo no aparelho continua `NOT_RUN`, como o ciclo exige registrar.
+- **Sem push, sem tag, sem release.** `settings global stay_on_while_plugged_in` conferido depois das sessões: continua `15`.
+
 ### Curtidas offline, catch-up ao abrir o app (2026-12-24, `feat/curtidas-offline`)
 
 - **Estado:** implementado, local, sem push, sem prova física ainda. Fecha o escopo desta rodada (F1, F2, F4 e catch-up).
@@ -36,7 +47,7 @@ Fora do escopo por instrução explícita de Felipe, e nenhum deles está implem
 
 ### Curtidas offline, F2: o bloco na tela de Curtidas e o lote da coleção (2026-12-24, `feat/curtidas-offline`)
 
-- **Estado:** implementado, local, sem push e **sem prova física ainda** — o smoke test do aparelho fecha no fim da rodada.
+- **Estado:** implementado, local, sem push. O binário foi instalado e aberto no aparelho (ver a seção de portões no topo), mas o bloco em si **não** foi tocado no aparelho: a validação do fluxo segue `NOT_RUN`.
 - **Onde entrou:** o bloco "Curtidas offline" logo abaixo do cabeçalho do drill-in de Curtidas (`LikesOfflineBlock.kt`, chamado por `LibraryScreen`). Mostra título, `%1$d faixas · cerca de %2$s` e o switch "Baixar novas curtidas" com "Só no Wi-Fi" de dica, usando o `SettingsToggleRow` que já existia (alvo ≥56 dp, semântica única) em vez de um switch novo.
 - **Ligar o switch não baixa nada sozinho.** Abre uma `ModalBottomSheet` com "Manter curtidas offline", o corpo com a contagem, o tamanho estimado e "Agora não"/"Ativar". O texto diz **enquanto o app estiver aberto** e não promete segundo plano com o app fechado — a limitação desta rodada está escrita na própria cópia.
 - **Durante o lote o bloco vira painel:** `X de N` (vindo de `DownloadProgress`/`downloading` do manager), barra de progresso, percentual no locale, e as ações Pausar/Retomar e Cancelar, mais `offline_all_downloaded` quando termina.
