@@ -115,9 +115,11 @@ internal object LrclibClient {
         return outcome
     }
 
-    private fun request(url: String): Response = try {
+    private suspend fun request(url: String): Response = try {
         val req = Request.Builder().url(url).header("User-Agent", "Wave/1.0").build()
-        http.newCall(req).execute().use { resp ->
+        // `execute()` inside `withContext(IO)` ignores cancellation, which turned the caller's
+        // `withTimeoutOrNull(8s)` into a floor as long as the socket's own readTimeout (10s).
+        http.executeCancellable(req) { resp ->
             when {
                 resp.isSuccessful -> Response.Ok(json.parseToJsonElement(resp.body.string()))
                 resp.code == 404 || resp.code == 400 -> Response.NotFound
@@ -130,7 +132,7 @@ internal object LrclibClient {
         Response.Transient
     }
 
-    private fun fetchGet(title: String, artist: String, seconds: Int): Response {
+    private suspend fun fetchGet(title: String, artist: String, seconds: Int): Response {
         if (title.isBlank() || artist.isBlank()) return Response.NotFound
         val q = buildString {
             append("https://lrclib.net/api/get?track_name=")
@@ -142,7 +144,7 @@ internal object LrclibClient {
         return request(q)
     }
 
-    private fun fetchSearch(title: String, artist: String, seconds: Int): Response {
+    private suspend fun fetchSearch(title: String, artist: String, seconds: Int): Response {
         if (title.isBlank() && artist.isBlank()) return Response.NotFound
         val q = buildString {
             append("https://lrclib.net/api/search?track_name=")
