@@ -215,9 +215,10 @@ internal class HttpCatalogStreamProbe(
             var headBytes = head.bytes
             var probe = AudioHeaderInspector.inspect(headBytes, expectedDurationMs = expectedDurationMs)
             // An MP4/ALAC is decided by its movie box, and only a faststart file keeps that inside
-            // the first 8 KB. Widening the head to the size the probe used to read is far cheaper
-            // than the 512 KB tail this would otherwise fall through to: 8 KB is enough for FLAC,
-            // not for the container.
+            // the first 8 KB. Widening to the size the probe used to read costs 256 KB for a
+            // faststart file and saves it the 512 KB tail; a non-faststart file pays the head and
+            // then the tail on top (8 KB + 256 KB + 512 KB). The trade is deliberate: without the
+            // wide head, every MP4 paid the tail.
             if (probe.verdict == CatalogProbeVerdict.Unreachable && isMp4Container(headBytes) &&
                 head.totalBytes > headBytes.size
             ) {
@@ -228,7 +229,7 @@ internal class HttpCatalogStreamProbe(
                 }
             }
             // A plain MP4 keeps its movie box at the end; one extra ranged read settles it.
-            if (probe.verdict == CatalogProbeVerdict.Unreachable && head.totalBytes > HEAD_BYTES) {
+            if (probe.verdict == CatalogProbeVerdict.Unreachable && head.totalBytes > headBytes.size) {
                 val tailStart = (head.totalBytes - TAIL_BYTES).coerceAtLeast(0L)
                 val tail = fetch(url, tailStart, TAIL_BYTES)
                 if (tail.bytes.isNotEmpty()) {
