@@ -1137,12 +1137,14 @@ internal class AudioSourceResolver(
          * on it. The cost is real but bounded and lands on the other side: when lossless genuinely
          * fails, the fallback starts up to 1.2s later than it used to.
          *
-         * Measured at 4.0s over six cold starts: three won FLAC at 1.8s, 2.3s and 3.5s, and the
-         * 3.5s one would have been cut by the old 2.8s ceiling. Two still fell to Opus, both after
-         * a search that alone took 2.1-3.8s — the add-on's search latency, not this constant, is
-         * what remains in the way.
+         * It went to 4.0s on the strength of a 5.7s compressed fallback, and came back the same
+         * day: that fallback had dropped to ~0.7s while the add-on's search grew to a 2.9s median
+         * with a 1.6s /stream, so the extra 1.2s bought 1 FLAC in 5 and taxed the other four. The
+         * ceiling is not the lever while the provider is the variable: a longer one only pays off
+         * if the compressed answer is already in hand when it expires, which is what the
+         * speculative arm is for.
          */
-        const val LOSSLESS_BUDGET_MS = 4_000L
+        const val LOSSLESS_BUDGET_MS = 2_800L
         /** Pass 2 — the compressed fallback — is a network path too, so it carries its own ceiling. */
         const val FALLBACK_BUDGET_MS = 6_000L
         /** Ordinary (non-lossless) resolution: generous, but never unbounded. */

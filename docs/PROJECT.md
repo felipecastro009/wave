@@ -8,6 +8,14 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ## Estado atual
 
+### O teto de 4 s foi revertido para 2,8 s no mesmo dia (2026-12-24, `main`)
+
+- **Estado:** revertido depois de uso real de Felipe no OPPO, com logcat ao vivo. Local, sem push.
+- **O que o uso real mostrou** (5 faixas, sessão de 16:06–16:07): **1 em FLAC** (3 963 ms) e **4 em Opus** com 4,5 s, 4,7 s, 4,8 s e 6,1 s de espera; **4 estouros do teto**. Busca do add-on de **2 064, 2 934 e 3 910 ms**, e o único `/stream` registrado custou **1 580 ms**.
+- **Por que a premissa caiu:** o teto de 4 s foi justificado com um fallback do YouTube de **5,7 s** medido de manhã. Nesta sessão o mesmo fallback resolveu em **~0,7 s** (`InnerTubeX` respondendo rápido), enquanto o add-on ficou mais lento. Com isso, esperar 4 s deixou de ser barato: passou a ser 1,2 s de imposto sobre quatro rodadas que terminaram em Opus de qualquer jeito, comprando um único FLAC.
+- **A lição registrada:** o teto não é a alavanca enquanto o provedor é a variável. Um teto longo só se paga se a resposta comprimida **já estiver na mão** quando ele vence — que é exatamente o que o braço especulativo existe para fazer, e que neste aparelho nunca roda (`arm skipped: local-ahead`). Sem o braço, teto longo = espera longa.
+- **Portões:** 998 testes, 0 falhas, e lint sem erro novo; o valor de 2,8 s é o mesmo já publicado e testado.
+
 ### Teto lossless de 2,8 s para 4,0 s, medido no aparelho (2026-12-24, `main`)
 
 - **Estado:** mudança de uma constante (`LOSSLESS_BUDGET_MS`), medida no OPPO, local, sem push.
