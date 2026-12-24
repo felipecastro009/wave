@@ -8,6 +8,15 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ## Estado atual
 
+### Curtidas offline, F4: o gatilho da curtida nova (2026-12-24, `feat/curtidas-offline`)
+
+- **Estado:** implementado, local, sem push, sem prova física ainda.
+- **O seam que faltava:** `TrackLikesManager` só tinha `onWarning`. Ganhou `onLikeChanged(track, liked)`, chamado **uma vez por curtida que chegou ao estado pedido** — depois de a favorita local e a conta concordarem. Um toque que a conta rejeita é revertido e por isso **não** entra na fila: o teste `aLikeThatTheAccountRejectedQueuesNothing` prova esse caminho.
+- **A fiação:** `onLikeChanged` chama `enqueueLikesOffline`, o mesmo portão do lote (modo ligado, conexão local, fora da lista de já baixadas, fora das indisponíveis). Descurtir chama `LikesOfflineQueue.remove`: sai da fila e **nada mais** — não existe chamada de remoção de arquivo nesse caminho, porque apagar ao descurtir ficou fora do escopo desta rodada.
+- **Curtir duas vezes não duplica:** a fila é indexada por id. A mesma faixa vinda da favorita local e da página de curtidas é uma entrada e um download; o teste cobre o formato do gatilho e `LikesOfflineQueue` cobre a reentrância.
+- **Sem login não quebra:** sem conta, `rateRemote` nem é chamada, a favorita local é gravada e o gatilho segue o mesmo caminho — com o modo desligado (o padrão) ele não enfileira nada. `withoutAnAccountALikeStillQueuesInsteadOfBreaking` roda esse caso.
+- **Testes:** `LikesOfflineTriggerTest`, 6 casos, sobre o `TrackLikesManager` real (não um dublê): curtida nova com modo ligado, modo desligado não enfileira mas curte, descurtir só tira da fila, falha da conta não enfileira, sem conta não quebra, e curtida já baixada não volta para a fila.
+
 ### Curtidas offline, F2: o bloco na tela de Curtidas e o lote da coleção (2026-12-24, `feat/curtidas-offline`)
 
 - **Estado:** implementado, local, sem push e **sem prova física ainda** — o smoke test do aparelho fecha no fim da rodada.

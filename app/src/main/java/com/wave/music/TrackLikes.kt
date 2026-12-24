@@ -28,7 +28,13 @@ internal class TrackLikesManager(
     private val fetchRemotePage: suspend (CatalogCursor?) -> CatalogResult<Track>,
     private val accountActive: () -> Boolean,
     private val accountGeneration: () -> Long,
-    private val onWarning: (Track) -> Unit = {}
+    private val onWarning: (Track) -> Unit = {},
+    /**
+     * Called once per like that actually reached [liked]: after both the local favorite and the
+     * account agreed on the new state. The offline-likes trigger listens here, so a tap that is
+     * reverted by a failure never queues a download.
+     */
+    private val onLikeChanged: (Track, Boolean) -> Unit = { _, _ -> }
 ) {
     private val _remoteTracks = MutableStateFlow<List<Track>>(emptyList())
     val remoteTracks: StateFlow<List<Track>> = _remoteTracks.asStateFlow()
@@ -203,7 +209,9 @@ internal class TrackLikesManager(
                         setRemoteLiked(track, target)
                         if (_pending.value[key] != target || generation != accountGeneration()) return@withLock
                     }
-                    if (_pending.value[key] == target) _pending.update { it - key }
+                    if (_pending.value[key] != target) return@withLock
+                    _pending.update { it - key }
+                    onLikeChanged(track, target)
                 } finally {
                     // The mutex is released by withLock after this block.
                 }

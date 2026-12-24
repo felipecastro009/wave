@@ -1306,6 +1306,11 @@ class MusicModel @JvmOverloads constructor(
             viewModelScope.launch {
                 android.widget.Toast.makeText(getApplication(), R.string.ai_error_generic, android.widget.Toast.LENGTH_SHORT).show()
             }
+        },
+        // A like that reached both the local favorite and the account: with "Curtidas offline" on,
+        // it joins the download queue. An unlike leaves the file alone and only drops it from the queue.
+        onLikeChanged = { track, liked ->
+            if (liked) enqueueLikesOffline(listOf(track)) else likesOfflineQueue.remove(track.id)
         }
     )
     val accountLikedSongs = likedManager.remoteTracks

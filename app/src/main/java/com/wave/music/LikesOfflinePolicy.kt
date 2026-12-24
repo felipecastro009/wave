@@ -126,6 +126,12 @@ internal class LikesOfflineQueue {
         pending.values.toList().also { pending.clear() }
     }
 
+    /**
+     * Drops one track from the queue — an unlike before its download started. It only touches the
+     * queue: a file already written stays, because deleting on unlike is not part of this feature.
+     */
+    fun remove(trackId: String) = synchronized(pending) { pending.remove(trackId) }
+
     fun clear() = synchronized(pending) { pending.clear() }
 }
 
