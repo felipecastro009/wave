@@ -8,6 +8,17 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ## Estado atual
 
+### Curtidas offline, F1: política e preferência (2026-12-24, `feat/curtidas-offline`)
+
+- **Decisão de Felipe (já tomada, registrada aqui):** "curtidas offline" é **somente YouTube/Opus**. Nada de lossless, nada de add-on Qobuz. O gate de provedor de `OfflineDownloadManager` (`AudioSourceId.YouTubeMusic` + host `googlevideo.com`) fica intocado.
+- **Estado:** F1 implementada, local, sem push. O trabalho foi dividido em quatro commits por ordem de Felipe: F1 política/preferência, F2 controle na tela de Curtidas com o lote da coleção, F4 gatilho de curtida nova, e catch-up ao abrir o app.
+- **O que é regra e onde ela mora:** `LikesOfflinePolicy.kt` é Kotlin puro — decide sem Android, sem rede e sem download, para ser testável direto. Contém a constante `AVERAGE_TRACK_BYTES = 4 800 000` (4,8 MB decimais, a mesma unidade que o rótulo imprime, para conta e texto não divergirem), `estimateBytes`, `sizeLabel(locale)`, `permitsDownload(enabled, network)`, `missingLikes(liked, downloadedIds)`, `newlyLiked(previous, current)`, a fila `LikesOfflineQueue` (id-keyed, curtir duas vezes é uma entrada) e `LikesOfflinePreferences`.
+- **"Só no Wi-Fi" é a política inteira, não um segundo switch.** `LikesOfflineNetwork` tem três classes e `permitsDownload` só aceita `Local`. Ligar o switch em dados móveis é permitido; o lote é que espera. A leitura de rede reusa `isWifiOrEthernet` da reprodução, inclusive o caso de VPN que esconde a rede que a carrega (`MusicModel.currentLikesOfflineNetwork`).
+- **A preferência é global, não por conta** — decisão tomada sozinho, para registro: o switch descreve o armazenamento deste aparelho, e uma troca de conta que o virasse sozinha começaria a baixar um acervo que ninguém autorizou aqui. `SyncPreferences` usa escopo por conta; esta preferência deliberadamente não usa.
+- **O tamanho é estimativa, não promessa:** abaixo de 1 GB o rótulo fica em MB inteiros (998,4 MB → "998 MB"), acima passa a GB com um decimal ("4,8 GB"), sem separador de milhar, que metade dos locales leria como decimal.
+- **Limites conhecidos desta rodada** (registrados porque ficam de fora por decisão, não por esquecimento): fila não persiste entre mortes de processo, sem WorkManager nem serviço em primeiro plano, sem teto de espaço, e descurtir **não** apaga o arquivo baixado.
+- **Testes:** `LikesOfflinePolicyTest`, 9 casos — estimativa e unidade, formatação por locale, matriz ligado/desligado × Local/Metered/Offline, curtidas faltantes pulando baixadas e indisponíveis, gatilho da curtida nova, curtir duas vezes sem duplicar, indisponível nunca entra na fila, e a ordem da fila.
+
 ### Revisão rodada 1 do candidato beta.17: 7 achados, 2 consertos de código (2026-12-24, `main`)
 
 - **Como foi feita:** revisão somente leitura sobre `v1.0.0-beta.16..HEAD`, em agente separado. **É revisão de mesmo provedor** (Claude nos dois lados) e está registrada como tal — não conta como a revisão cruzada que o ciclo pede.

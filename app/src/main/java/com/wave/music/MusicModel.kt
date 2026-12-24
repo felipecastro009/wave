@@ -472,6 +472,44 @@ class MusicModel @JvmOverloads constructor(
         viewModelScope.launch { likedManager.ensureRemoteComplete() }
     }
 
+    private val _likesOfflineEnabled = MutableStateFlow(LikesOfflinePreferences.enabled(homePreferences))
+
+    /** Whether the liked songs are kept downloaded ("Curtidas offline"). Persisted; see [LikesOfflinePolicy]. */
+    val likesOfflineEnabled = _likesOfflineEnabled.asStateFlow()
+
+    /**
+     * Records the switch. Enabling does not start anything by itself — the caller asks for the batch,
+     * because only the screen knows whether the liked list is complete enough to promise a size.
+     */
+    internal fun setLikesOfflineEnabled(enabled: Boolean) {
+        LikesOfflinePreferences.setEnabled(homePreferences, enabled)
+        _likesOfflineEnabled.value = enabled
+    }
+
+    /** The connection class the "only on Wi-Fi" rule reads, with the same reading playback already uses. */
+    internal fun currentLikesOfflineNetwork(): LikesOfflineNetwork = runCatching {
+        val manager = getApplication<Application>().getSystemService(ConnectivityManager::class.java)
+            ?: return LikesOfflineNetwork.Offline
+        val active = manager.activeNetwork ?: return LikesOfflineNetwork.Offline
+        fun transportsOf(network: android.net.Network?): Set<ConnectionTransport> {
+            val capabilities = network?.let(manager::getNetworkCapabilities) ?: return emptySet()
+            return buildSet {
+                if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) add(ConnectionTransport.Wifi)
+                if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) add(ConnectionTransport.Ethernet)
+                if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) add(ConnectionTransport.Cellular)
+                if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) add(ConnectionTransport.Vpn)
+            }
+        }
+        val transports = transportsOf(active)
+        // A VPN hides the network that carries it, so only then is the connected list worth reading.
+        val connected = if (ConnectionTransport.Vpn in transports) {
+            manager.allNetworks.map(::transportsOf)
+        } else {
+            emptyList()
+        }
+        if (isWifiOrEthernet(transports, connected)) LikesOfflineNetwork.Local else LikesOfflineNetwork.Metered
+    }.getOrDefault(LikesOfflineNetwork.Offline)
+
     internal fun currentSyncAutoDecision(): Boolean? {
         val scope = ytmSession?.cacheScope ?: return null
         return SyncPreferences.autoDecision(homePreferences, scope)
