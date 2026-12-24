@@ -1078,7 +1078,7 @@ internal class AudioSourceResolver(
          * the paid catalogue at 25s), so a degraded provider held the playhead for tens of seconds
          * before the same fallback. Local sources are never bounded.
          */
-        const val LOSSLESS_BUDGET_MS = 2_000L
+        const val LOSSLESS_BUDGET_MS = 2_800L
         /** Pass 2 — the compressed fallback — is a network path too, so it carries its own ceiling. */
         const val FALLBACK_BUDGET_MS = 6_000L
         /** Ordinary (non-lossless) resolution: generous, but never unbounded. */

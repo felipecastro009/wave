@@ -8,6 +8,16 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ## Estado atual
 
+### Teto lossless de 2,0 s para 2,8 s (2026-12-24, `main`)
+
+- **Estado:** mudança local de uma constante (`LOSSLESS_BUDGET_MS`), medida no OPPO com autorização vigente. Sem push, tag ou release.
+- **Origem:** a sonda de 8 KB (registro abaixo) reduziu o custo da sonda mas não mudou o resultado a frio, o que apontou para o teto e não para o add-on. Medição dedicada: 6 arranques a frio por variante, mesma faixa (*Every Breath You Take* — The Police), mesma busca, veredito lido da barra do mini player.
+- **Resultado do A/B:** com **2 000 ms**, **1 de 5** em FLAC; com **2 800 ms**, **5 de 6** em FLAC.
+- **Por que o teto era o que decidia:** amostrando `/proc/net/tcp{,6}` pelo uid do app, o socket do CDN da Akamai (o instante em que a sonda começa) apareceu em **+1,81 / +1,97 / +2,10 / +2,37 / +2,50 s** — quatro dos cinco FLAC só existiram porque o teto subiu.
+- **Custo de esperar mais: nenhum medido.** A chamada de API do YouTube Music do braço comprimido apareceu em **+2,20 a +2,98 s** nas mesmas rodadas, ou seja, o áudio sem perdas estava tocando **antes** de o fallback Opus resolver. Na única rodada que caiu em OPUS com 2,8 s, o CDN foi alcançado em +2,53 s e a sonda de 8 KB (~230 ms no aparelho) não fechou dentro do prazo — o teto segue sendo a borda, por isso a paralelização do manifest entra junto.
+- **Portões:** **985 testes em 181 suítes, 0 falhas, 0 erros, 0 ignorados** (eram 983/181) e `lintDebug` com **0 erros** e nenhum aviso nos arquivos alterados, ambos reexecutados com `--rerun-tasks`.
+- **Ressalva registrada:** a medição saiu em **5G** (o aparelho estava com ponto de acesso ativo e sem cliente Wi-Fi). Para o teste, "Lossless apenas no Wi-Fi" foi desligado na RC e **restaurado** ao final. Os números de Wi-Fi medidos antes são próximos (mediana da escada do add-on 1,82 s), mas não são os mesmos bytes.
+
 ### Sonda do stream em 8 KB: o custo da sonda caiu, o orçamento de 2 s continua decidindo (2026-12-24, `main`)
 
 - **Estado:** mudança local (um arquivo), sem push, tag ou release. Diagnóstico feito no OPPO de Felipe com autorização vigente, no APK `com.wave.music.rcintegrated` `1.0.0-beta.16-rc.1` (instalado ao lado do app diário, `com.wave.music` intocado), qualidade **Lossless**, Qobuz e YouTube Music ligados, Muzo desligado.
