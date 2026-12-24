@@ -3,6 +3,7 @@ package com.wave.music
 import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -99,5 +100,28 @@ class LikesOfflinePolicyTest {
         queue.offer(listOf(track("a"), track("b")))
         queue.offer(listOf(track("c")))
         assertEquals(listOf("ytm:a", "ytm:b", "ytm:c"), queue.drain().map(Track::id))
+    }
+
+    /**
+     * The button downloads the collection that exists now; the switch arms future likes. They used
+     * to be one dialog, which made "download everything" an implicit consequence of a switch.
+     */
+    @Test fun theExplicitButtonDoesNotNeedTheAutomaticSwitch() {
+        assertNull(LikesOfflinePolicy.manualBatchBlocker(LikesOfflineNetwork.Local, listComplete = true))
+        assertEquals(
+            LikesOfflineStart.NotOnWifi,
+            LikesOfflinePolicy.manualBatchBlocker(LikesOfflineNetwork.Metered, listComplete = true)
+        )
+        // Still one shared rule: a list that is not complete cannot promise a size, whichever
+        // control asked for it.
+        assertEquals(
+            LikesOfflineStart.IncompleteList,
+            LikesOfflinePolicy.manualBatchBlocker(LikesOfflineNetwork.Local, listComplete = false)
+        )
+        // The automatic path keeps refusing while the switch is off.
+        assertEquals(
+            LikesOfflineStart.Disabled,
+            LikesOfflinePolicy.batchBlocker(false, LikesOfflineNetwork.Local, listComplete = true)
+        )
     }
 }

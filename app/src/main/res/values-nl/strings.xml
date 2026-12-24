@@ -914,12 +914,7 @@
     <string name="likes_offline_title">Offline favorieten</string>
     <string name="likes_offline_summary">%1$d nummers · ongeveer %2$s</string>
     <string name="likes_offline_auto">Nieuwe favorieten downloaden</string>
-    <string name="likes_offline_auto_hint">Alleen op wifi</string>
-    <string name="likes_offline_sheet_title">Favorieten offline houden</string>
-    <string name="likes_offline_sheet_body">Wave downloadt nu je %1$d favorieten en downloadt daarna elk nieuw favoriet zelf, zolang de app open is.</string>
-    <string name="likes_offline_sheet_size">%1$s · alleen op wifi</string>
-    <string name="likes_offline_confirm">Aanzetten</string>
-    <string name="likes_offline_dismiss">Niet nu</string>
+    <string name="likes_offline_auto_hint">Alleen wifi · app open</string>
     <string name="likes_offline_progress">%1$d van %2$d</string>
     <string name="likes_offline_waiting_wifi">Wachten op wifi</string>
 </resources>

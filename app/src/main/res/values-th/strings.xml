@@ -907,12 +907,7 @@
     <string name="likes_offline_title">เพลงที่ชอบแบบออฟไลน์</string>
     <string name="likes_offline_summary">%1$d แทร็ก · ประมาณ %2$s</string>
     <string name="likes_offline_auto">ดาวน์โหลดเพลงที่ชอบใหม่</string>
-    <string name="likes_offline_auto_hint">เฉพาะ Wi-Fi</string>
-    <string name="likes_offline_sheet_title">เก็บเพลงที่ชอบไว้ออฟไลน์</string>
-    <string name="likes_offline_sheet_body">Wave จะดาวน์โหลดเพลงที่ชอบ %1$d แทร็กของคุณตอนนี้ และจะดาวน์โหลดเพลงที่ชอบใหม่แต่ละแทร็กให้เอง ตราบใดที่แอปเปิดอยู่</string>
-    <string name="likes_offline_sheet_size">%1$s · เฉพาะ Wi-Fi</string>
-    <string name="likes_offline_confirm">เปิดใช้</string>
-    <string name="likes_offline_dismiss">ไว้ก่อน</string>
+    <string name="likes_offline_auto_hint">เฉพาะ Wi-Fi · เปิดแอปอยู่</string>
     <string name="likes_offline_progress">%1$d จาก %2$d</string>
     <string name="likes_offline_waiting_wifi">กำลังรอ Wi-Fi</string>
 </resources>

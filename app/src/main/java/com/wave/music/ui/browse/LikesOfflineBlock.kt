@@ -10,13 +10,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,17 +38,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 
 /**
- * "Curtidas offline" under the liked-songs header: the switch that keeps the collection downloaded,
- * the count and the expected size, and — while the batch runs — the progress with pause and cancel.
+ * "Curtidas offline" in the liked drill-in: two separate things that used to be one dialog.
  *
- * The switch stays visible during a download instead of being replaced by the panel: turning the
- * mode off inside the panel would leave the switch with no way to cancel, and cancelling alone would
- * leave the mode on for the next like to start the batch again.
+ * The button downloads the collection that exists now, and the switch arms automatic downloads for
+ * likes that arrive later. Coupling them made the collection an implicit consequence of a switch —
+ * turning on "download new likes" should never be the only way to download the ones already there.
  *
- * [loading] is the account's liked pages still being read. The batch is never offered from an
- * incomplete list, because the size promised here would be wrong and the download would miss likes.
+ * Every state the block can be in has text; none of them is a blank space or a silent tap.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun LikesOfflineBlock(
     model: MusicModel,
@@ -61,10 +56,11 @@ internal fun LikesOfflineBlock(
     val downloaded by model.downloaded.collectAsStateWithLifecycle()
     val downloading by model.downloadingProgress.collectAsStateWithLifecycle()
     val paused by model.downloadsPaused.collectAsStateWithLifecycle()
+    val requested by model.likesOfflineRequested.collectAsStateWithLifecycle()
+    val network by model.likesOfflineNetwork.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
     val locale = LocalConfiguration.current.locales[0]
-    var sheetOpen by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
 
     val ids = remember(likedTracks) { likedTracks.map(Track::id) }
@@ -74,21 +70,22 @@ internal fun LikesOfflineBlock(
     val activeFraction = remember(ids, downloading) { ids.firstNotNullOfOrNull { downloading[it] } }
     val running = activeFraction != null
     val allDone = total > 0 && done == total
-    val network = model.currentLikesOfflineNetwork()
-    val waitingForWifi = enabled && !allDone && network != LikesOfflineNetwork.Local
+    val waitingForWifi = network != LikesOfflineNetwork.Local
+    val pendingWifi = requested && waitingForWifi && !running
+
     val fraction = if (total > 0) {
         ((done.toFloat() + (activeFraction ?: 0f)) / total.toFloat()).coerceIn(0.03f, 0.99f)
     } else 0f
 
-    // A stale failure must not outlive the download it failed to start.
-    LaunchedEffect(running, enabled) { if (running || !enabled) failed = false }
+    // A stale failure must not outlive the attempt it belonged to.
+    LaunchedEffect(running, requested, network) { if (running || requested) failed = false }
 
     val secondary = when {
         loading -> stringResource(R.string.loading)
         total == 0 -> stringResource(R.string.no_liked_tracks)
         // Before the failure: a batch held back by mobile data is waiting, not broken, and "try
         // again" would be advice that cannot work while the connection is what it is.
-        waitingForWifi -> stringResource(R.string.likes_offline_waiting_wifi)
+        pendingWifi -> stringResource(R.string.likes_offline_waiting_wifi)
         failed -> stringResource(R.string.ai_error_generic)
         running -> stringResource(R.string.likes_offline_progress, done, total)
         allDone -> stringResource(R.string.offline_all_downloaded)
@@ -104,10 +101,10 @@ internal fun LikesOfflineBlock(
             Modifier.fillMaxWidth()
                 .clip(RoundedCornerShape(RadiusTokens.compactCard))
                 .background(Neutral.container)
-                .padding(vertical = SpacingTokens.x6)
+                .padding(vertical = SpacingTokens.x8)
         ) {
             Column(
-                Modifier.padding(horizontal = SpacingTokens.x16, vertical = SpacingTokens.x6),
+                Modifier.padding(horizontal = SpacingTokens.x16, vertical = SpacingTokens.x4),
                 verticalArrangement = Arrangement.spacedBy(SpacingTokens.x2)
             ) {
                 Text(
@@ -164,83 +161,57 @@ internal fun LikesOfflineBlock(
                         Text(stringResource(R.string.offline_cancel_downloads), color = NeutralMuted)
                     }
                 }
+            } else if (pendingWifi) {
+                // Waiting is not a dead end: the request starts on its own when Wi-Fi arrives, and
+                // this is how it is undone before that.
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = SpacingTokens.x8),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    TextButton(
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            model.cancelLikesOfflineRequest()
+                        },
+                        modifier = Modifier.heightIn(min = SpacingTokens.x48)
+                    ) {
+                        Text(stringResource(R.string.cancel), color = NeutralMuted)
+                    }
+                }
+            } else if (!loading && total > 0 && !allDone) {
+                FilledTonalButton(
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        scope.launch {
+                            failed = model.requestLikesOfflineBatch() == LikesOfflineStart.IncompleteList
+                        }
+                    },
+                    modifier = Modifier
+                        .padding(horizontal = SpacingTokens.x16, vertical = SpacingTokens.x6)
+                        .fillMaxWidth()
+                        .heightIn(min = SpacingTokens.x48),
+                    shape = RoundedCornerShape(RadiusTokens.pill)
+                ) {
+                    Text(
+                        stringResource(R.string.offline_download_all),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
             }
             SettingsToggleRow(
                 title = stringResource(R.string.likes_offline_auto),
                 subtitle = stringResource(R.string.likes_offline_auto_hint),
                 checked = enabled,
-                // An empty or still-loading collection cannot be opted into, but a mode already on
-                // must always be possible to turn off — otherwise the switch traps the person in it.
+                // The automatic mode only needs a list to arm against; it never blocks the button
+                // above, which is the only thing that may touch the collection.
                 enabled = enabled || (!loading && total > 0),
                 onCheckedChange = { checked ->
                     haptics.performHapticFeedback(HapticFeedbackType.ToggleOn)
-                    if (checked) {
-                        sheetOpen = true
-                    } else {
-                        model.setLikesOfflineEnabled(false)
-                    }
+                    model.setLikesOfflineEnabled(checked)
                 }
             )
-        }
-    }
-
-    if (sheetOpen) {
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        ModalBottomSheet(
-            onDismissRequest = { sheetOpen = false },
-            sheetState = sheetState,
-            shape = RoundedCornerShape(topStart = RadiusTokens.sheet, topEnd = RadiusTokens.sheet),
-            containerColor = Neutral.container,
-            contentColor = Neutral.ink
-        ) {
-            Column(
-                Modifier.fillMaxWidth().padding(horizontal = SpacingTokens.x20)
-                    .padding(bottom = SpacingTokens.x24),
-                verticalArrangement = Arrangement.spacedBy(SpacingTokens.x14)
-            ) {
-                Text(
-                    stringResource(R.string.likes_offline_sheet_title),
-                    color = Neutral.ink,
-                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold)
-                )
-                Text(
-                    stringResource(R.string.likes_offline_sheet_body, total),
-                    color = Neutral.ink,
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                Text(
-                    stringResource(R.string.likes_offline_sheet_size, LikesOfflinePolicy.sizeLabel(total, locale)),
-                    color = NeutralMuted,
-                    style = MaterialTheme.typography.bodySmall
-                )
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    TextButton(
-                        onClick = { sheetOpen = false },
-                        modifier = Modifier.heightIn(min = SpacingTokens.x48)
-                    ) {
-                        Text(stringResource(R.string.likes_offline_dismiss), color = NeutralMuted)
-                    }
-                    TextButton(
-                        onClick = {
-                            sheetOpen = false
-                            model.setLikesOfflineEnabled(true)
-                            scope.launch {
-                                failed = when (model.startLikesOfflineBatch()) {
-                                    LikesOfflineStart.IncompleteList, LikesOfflineStart.NotOnWifi -> true
-                                    else -> false
-                                }
-                            }
-                        },
-                        modifier = Modifier.heightIn(min = SpacingTokens.x48)
-                    ) {
-                        Text(stringResource(R.string.likes_offline_confirm), color = Neutral.accent)
-                    }
-                }
-            }
         }
     }
 }

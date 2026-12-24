@@ -907,12 +907,7 @@
     <string name="likes_offline_title">离线喜欢的歌曲</string>
     <string name="likes_offline_summary">%1$d 首 · 约 %2$s</string>
     <string name="likes_offline_auto">下载新的喜欢</string>
-    <string name="likes_offline_auto_hint">仅限 Wi-Fi</string>
-    <string name="likes_offline_sheet_title">让喜欢的歌曲离线可用</string>
-    <string name="likes_offline_sheet_body">Wave 现在会下载你喜欢的 %1$d 首歌，并在应用打开时自动下载每首新喜欢的歌曲。</string>
-    <string name="likes_offline_sheet_size">%1$s · 仅限 Wi-Fi</string>
-    <string name="likes_offline_confirm">启用</string>
-    <string name="likes_offline_dismiss">暂不</string>
+    <string name="likes_offline_auto_hint">仅限 Wi-Fi · 应用打开时</string>
     <string name="likes_offline_progress">%1$d / %2$d</string>
     <string name="likes_offline_waiting_wifi">正在等待 Wi-Fi</string>
 </resources>

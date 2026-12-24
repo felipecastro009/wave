@@ -914,12 +914,7 @@
     <string name="likes_offline_title">Çevrimdışı beğeniler</string>
     <string name="likes_offline_summary">%1$d parça · yaklaşık %2$s</string>
     <string name="likes_offline_auto">Yeni beğenileri indir</string>
-    <string name="likes_offline_auto_hint">Yalnızca Wi-Fi</string>
-    <string name="likes_offline_sheet_title">Beğenileri çevrimdışı tut</string>
-    <string name="likes_offline_sheet_body">Wave şimdi %1$d beğenini indirir, ardından uygulama açık olduğu sürece her yeni beğeniyi kendi indirir.</string>
-    <string name="likes_offline_sheet_size">%1$s · yalnızca Wi-Fi</string>
-    <string name="likes_offline_confirm">Aç</string>
-    <string name="likes_offline_dismiss">Şimdi değil</string>
+    <string name="likes_offline_auto_hint">Yalnızca Wi-Fi · uygulama açık</string>
     <string name="likes_offline_progress">%1$d / %2$d</string>
     <string name="likes_offline_waiting_wifi">Wi-Fi bekleniyor</string>
 </resources>

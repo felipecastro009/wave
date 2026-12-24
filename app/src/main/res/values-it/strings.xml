@@ -920,12 +920,7 @@
     <string name="likes_offline_title">Brani preferiti offline</string>
     <string name="likes_offline_summary">%1$d brani · circa %2$s</string>
     <string name="likes_offline_auto">Scarica i nuovi brani preferiti</string>
-    <string name="likes_offline_auto_hint">Solo Wi-Fi</string>
-    <string name="likes_offline_sheet_title">Mantieni i brani preferiti offline</string>
-    <string name="likes_offline_sheet_body">Wave scarica ora i tuoi %1$d brani preferiti e poi scarica da solo ogni nuovo brano preferito, finché l’app resta aperta.</string>
-    <string name="likes_offline_sheet_size">%1$s · solo Wi-Fi</string>
-    <string name="likes_offline_confirm">Attiva</string>
-    <string name="likes_offline_dismiss">Non ora</string>
+    <string name="likes_offline_auto_hint">Solo Wi-Fi · app aperta</string>
     <string name="likes_offline_progress">%1$d di %2$d</string>
     <string name="likes_offline_waiting_wifi">In attesa del Wi-Fi</string>
 </resources>

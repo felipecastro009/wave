@@ -1518,3 +1518,15 @@ Base imutável: privada 22 (7a97e67). Mudança confinada à apresentação: mede
 
 ## Candidata privada RC1 24 – experiência em avaliação
 Código 24, mesmo pacote privado, sem publicação. As propostas de Biblioteca e Podcasts têm commits independentes sobre a RC23 e não alteram o checkout ou a instalação principal. O perfil conservador é a RC23 sem nenhuma delas; seleção explícita de cada proposta ao compor uma candidata (não são flags dinâmicas). Relatar escopo real de jornadas, fixtures, comparativos e evidências por SHA.
+
+## Curtidas offline: botão explícito e rede observada (2026-12-24, branch `feat/curtidas-offline`)
+
+Dois defeitos na mesma tela, os dois encontrados no aparelho.
+
+**Rede não observada.** O bloco lia `currentLikesOfflineNetwork()` durante a composição: nada recompunha quando o telefone trocava de rede. Quem ligava o modo em dados móveis ficava em "Aguardando o Wi-Fi" sem prazo, e a chegada do Wi-Fi não iniciava o lote. Pior: `failed` era marcado no caso `NotOnWifi`, então a primeira recomposição depois do Wi-Fi trocava o texto honesto de espera por um erro genérico. Agora `LikesOfflineNetworks.flow` registra `registerDefaultNetworkCallback` e o modelo publica `likesOfflineNetwork` como estado; a chegada de rede local retoma a fila e o pedido pendente. A classificação continua sendo `isWifiOrEthernet`, a mesma da reprodução, inclusive para VPN sobre Wi-Fi. Curtidas que chegam em dados móveis passam a entrar na fila em vez de serem descartadas.
+
+**Baixar tudo era implícito.** Ligar "baixar novas curtidas" abria uma folha que oferecia baixar o acervo — ou seja, o único caminho para o acervo de hoje passava por consentir o automático de amanhã. Agora são dois controles separados: o botão "Baixar tudo offline" baixa a coleção que existe agora (`manualBatchBlocker`, independente do switch) e o switch arma apenas as curtidas futuras. A folha foi removida; as cinco strings dela saíram dos 32 arquivos de locale e `likes_offline_auto_hint` passou a declarar o limite real ("Só no Wi-Fi · app aberto") em todos eles.
+
+Pedido bloqueado por dados móveis vira estado pendente, com "Cancelar" para desfazê-lo, e começa sozinho quando o Wi-Fi chega.
+
+Portões nesta árvore: `testDebugUnitTest` 189 suítes, 1031 testes, 0 falhas, 0 erros, 0 ignorados; `lintDebug` 0 erros, 404 avisos, 3 dicas — nenhum aviso nos arquivos tocados.

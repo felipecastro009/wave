@@ -914,12 +914,7 @@
     <string name="likes_offline_title">ऑफ़लाइन पसंद</string>
     <string name="likes_offline_summary">%1$d ट्रैक · लगभग %2$s</string>
     <string name="likes_offline_auto">नए पसंद डाउनलोड करें</string>
-    <string name="likes_offline_auto_hint">केवल Wi-Fi पर</string>
-    <string name="likes_offline_sheet_title">पसंद ऑफ़लाइन रखें</string>
-    <string name="likes_offline_sheet_body">Wave अभी आपके %1$d पसंद डाउनलोड करेगा और ऐप खुला रहने तक हर नया पसंद अपने आप डाउनलोड करता रहेगा।</string>
-    <string name="likes_offline_sheet_size">%1$s · केवल Wi-Fi पर</string>
-    <string name="likes_offline_confirm">चालू करें</string>
-    <string name="likes_offline_dismiss">अभी नहीं</string>
+    <string name="likes_offline_auto_hint">केवल Wi-Fi · ऐप खुला</string>
     <string name="likes_offline_progress">%2$d में से %1$d</string>
     <string name="likes_offline_waiting_wifi">Wi-Fi की प्रतीक्षा</string>
 </resources>

@@ -914,12 +914,7 @@
     <string name="likes_offline_title">Kedvencek offline</string>
     <string name="likes_offline_summary">%1$d szám · körülbelül %2$s</string>
     <string name="likes_offline_auto">Új kedvencek letöltése</string>
-    <string name="likes_offline_auto_hint">Csak Wi-Fi-n</string>
-    <string name="likes_offline_sheet_title">Kedvencek offline tartása</string>
-    <string name="likes_offline_sheet_body">A Wave most letölti a %1$d kedvencedet, utána pedig minden új kedvencet magától letölt, amíg az alkalmazás nyitva van.</string>
-    <string name="likes_offline_sheet_size">%1$s · csak Wi-Fi-n</string>
-    <string name="likes_offline_confirm">Bekapcsolás</string>
-    <string name="likes_offline_dismiss">Most nem</string>
+    <string name="likes_offline_auto_hint">Csak Wi-Fi · az app nyitva</string>
     <string name="likes_offline_progress">%1$d / %2$d</string>
     <string name="likes_offline_waiting_wifi">Várakozás Wi-Fi-re</string>
 </resources>

@@ -484,31 +484,51 @@ class MusicModel @JvmOverloads constructor(
     internal fun setLikesOfflineEnabled(enabled: Boolean) {
         LikesOfflinePreferences.setEnabled(homePreferences, enabled)
         _likesOfflineEnabled.value = enabled
+        if (enabled) startLikesOfflineNetworkWatch()
     }
 
-    /** The connection class the "only on Wi-Fi" rule reads, with the same reading playback already uses. */
-    internal fun currentLikesOfflineNetwork(): LikesOfflineNetwork = runCatching {
-        val manager = getApplication<Application>().getSystemService(ConnectivityManager::class.java)
-            ?: return LikesOfflineNetwork.Offline
-        val active = manager.activeNetwork ?: return LikesOfflineNetwork.Offline
-        fun transportsOf(network: android.net.Network?): Set<ConnectionTransport> {
-            val capabilities = network?.let(manager::getNetworkCapabilities) ?: return emptySet()
-            return buildSet {
-                if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) add(ConnectionTransport.Wifi)
-                if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) add(ConnectionTransport.Ethernet)
-                if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) add(ConnectionTransport.Cellular)
-                if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) add(ConnectionTransport.Vpn)
+    /**
+     * The connection class the "only on Wi-Fi" rule reads. Observed, not read once: the screen
+     * recomposes and the queue retries when the phone changes networks, which is what a request
+     * made on mobile data needs in order to start by itself when Wi-Fi arrives.
+     */
+    private val _likesOfflineNetwork = MutableStateFlow(LikesOfflineNetwork.Offline)
+    internal val likesOfflineNetwork = _likesOfflineNetwork.asStateFlow()
+
+    /**
+     * A "download everything now" that was asked for and is still waiting for Wi-Fi. Not the switch:
+     * pressing the button is consent for this collection, and the switch is consent for future likes.
+     */
+    private val _likesOfflineRequested = MutableStateFlow(false)
+    internal val likesOfflineRequested = _likesOfflineRequested.asStateFlow()
+
+    private var likesOfflineNetworkJob: Job? = null
+
+    /** Starts the observation once; repeated calls are free. */
+    internal fun startLikesOfflineNetworkWatch() {
+        if (likesOfflineNetworkJob != null) return
+        likesOfflineNetworkJob = viewModelScope.launch {
+            LikesOfflineNetworks.flow(getApplication()).collect { network ->
+                val was = _likesOfflineNetwork.value
+                _likesOfflineNetwork.value = network
+                if (network == LikesOfflineNetwork.Local && was != network) resumeLikesOfflineOnWifi()
             }
         }
-        val transports = transportsOf(active)
-        // A VPN hides the network that carries it, so only then is the connected list worth reading.
-        val connected = if (ConnectionTransport.Vpn in transports) {
-            manager.allNetworks.map(::transportsOf)
-        } else {
-            emptyList()
-        }
-        if (isWifiOrEthernet(transports, connected)) LikesOfflineNetwork.Local else LikesOfflineNetwork.Metered
-    }.getOrDefault(LikesOfflineNetwork.Offline)
+    }
+
+    private fun stopLikesOfflineNetworkWatch() {
+        likesOfflineNetworkJob?.cancel()
+        likesOfflineNetworkJob = null
+    }
+
+    /**
+     * What waited for Wi-Fi starts when it arrives: the queued likes of the automatic mode and, if
+     * it is still pending, the request the button made. Nothing here asks for anything new.
+     */
+    private suspend fun resumeLikesOfflineOnWifi() {
+        if (_likesOfflineEnabled.value && likesOfflineQueue.size() > 0) startLikesOfflineDrain()
+        if (_likesOfflineRequested.value) requestLikesOfflineBatch()
+    }
 
     internal fun currentSyncAutoDecision(): Boolean? {
         val scope = ytmSession?.cacheScope ?: return null
@@ -1072,6 +1092,7 @@ class MusicModel @JvmOverloads constructor(
         } else {
             playbackResolver.dispose()
         }
+        stopLikesOfflineNetworkWatch()
     }
     override val playback get() = engine.playback
     override val progress get() = engine.progress
@@ -2212,14 +2233,41 @@ class MusicModel @JvmOverloads constructor(
     }
 
     /** Asks for the batch of the whole liked collection and says why, when it did not start. */
-    internal suspend fun startLikesOfflineBatch(): LikesOfflineStart {
-        val enabled = _likesOfflineEnabled.value
-        LikesOfflinePolicy.batchBlocker(enabled, currentLikesOfflineNetwork(), listComplete = true)
-            ?.let { return it }
+    internal suspend fun startLikesOfflineBatch(): LikesOfflineStart = runLikesOfflineBatch(automatic = true)
+
+    /**
+     * The explicit "download everything now". The switch decides nothing here: pressing the button
+     * is the consent the switch would stand for, so the collection downloads even with it off. On a
+     * metered connection the request stays pending and starts by itself when Wi-Fi arrives.
+     */
+    internal suspend fun requestLikesOfflineBatch(): LikesOfflineStart {
+        startLikesOfflineNetworkWatch()
+        _likesOfflineRequested.value = true
+        val start = runLikesOfflineBatch(automatic = false)
+        if (start != LikesOfflineStart.NotOnWifi) _likesOfflineRequested.value = false
+        return start
+    }
+
+    /** Drops a request that is still waiting for Wi-Fi, together with what it had queued. */
+    internal fun cancelLikesOfflineRequest() {
+        _likesOfflineRequested.value = false
+        likesOfflineQueue.clear()
+    }
+
+    private suspend fun runLikesOfflineBatch(automatic: Boolean): LikesOfflineStart {
+        // Classified at decision time, not only from the last emission: the screen may ask before
+        // the observation has produced its first value.
+        val network = LikesOfflineNetworks.classify(getApplication()).also { _likesOfflineNetwork.value = it }
+        val blocker = if (automatic) {
+            LikesOfflinePolicy.batchBlocker(_likesOfflineEnabled.value, network, listComplete = true)
+        } else {
+            LikesOfflinePolicy.manualBatchBlocker(network, listComplete = true)
+        }
+        blocker?.let { return it }
         val liked = completeLikedTracks() ?: return LikesOfflineStart.IncompleteList
         val missing = LikesOfflinePolicy.missingLikes(liked, downloaded.value)
         if (missing.isEmpty()) return LikesOfflineStart.NothingToDo
-        enqueueLikesOffline(missing)
+        enqueueLikesOffline(missing, requireMode = false)
         return LikesOfflineStart.Started
     }
 
@@ -2227,11 +2275,14 @@ class MusicModel @JvmOverloads constructor(
      * Queues likes for download while the mode is on and the connection is local. The batch, a new
      * like and the catch-up all come through here, so there is one batch at a time and no duplicates.
      */
-    internal fun enqueueLikesOffline(tracks: List<Track>) {
-        if (tracks.isEmpty() || !_likesOfflineEnabled.value) return
+    internal fun enqueueLikesOffline(tracks: List<Track>, requireMode: Boolean = true) {
+        if (tracks.isEmpty()) return
+        if (requireMode && !_likesOfflineEnabled.value) return
         if (!realPlayback) { downloadTracks(tracks); return }
-        if (!LikesOfflinePolicy.permitsDownload(true, currentLikesOfflineNetwork())) return
-        if (likesOfflineQueue.offer(LikesOfflinePolicy.missingLikes(tracks, downloaded.value))) startLikesOfflineDrain()
+        if (!likesOfflineQueue.offer(LikesOfflinePolicy.missingLikes(tracks, downloaded.value))) return
+        // Queued on mobile data too: it waits for Wi-Fi and starts on its own, instead of being
+        // dropped and only retried by the next like or the next app open.
+        if (LikesOfflinePolicy.permitsDownload(true, _likesOfflineNetwork.value)) startLikesOfflineDrain()
     }
 
     /**
@@ -2262,6 +2313,7 @@ class MusicModel @JvmOverloads constructor(
     internal suspend fun likesOfflineCatchUp() {
         if (likesOfflineCatchUpDone || !realPlayback || !_likesOfflineEnabled.value) return
         likesOfflineCatchUpDone = true
+        startLikesOfflineNetworkWatch()
         // On a cold start the session is restored after the model is built, and without it the
         // account's liked pages cannot be read at all. Wait briefly for it, then carry on: someone
         // who is signed out simply catches up on the local favorites.

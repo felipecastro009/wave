@@ -920,12 +920,7 @@
     <string name="likes_offline_title">Favoritos sin conexión</string>
     <string name="likes_offline_summary">%1$d pistas · unos %2$s</string>
     <string name="likes_offline_auto">Descargar nuevos favoritos</string>
-    <string name="likes_offline_auto_hint">Solo con Wi-Fi</string>
-    <string name="likes_offline_sheet_title">Mantener favoritos sin conexión</string>
-    <string name="likes_offline_sheet_body">Wave descarga ahora tus %1$d favoritos y después descargará solo cada nuevo favorito, mientras la app esté abierta.</string>
-    <string name="likes_offline_sheet_size">%1$s · solo con Wi-Fi</string>
-    <string name="likes_offline_confirm">Activar</string>
-    <string name="likes_offline_dismiss">Ahora no</string>
+    <string name="likes_offline_auto_hint">Solo con Wi-Fi · app abierta</string>
     <string name="likes_offline_progress">%1$d de %2$d</string>
     <string name="likes_offline_waiting_wifi">Esperando Wi-Fi</string>
 </resources>

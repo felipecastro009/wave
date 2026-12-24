@@ -72,6 +72,15 @@ internal object LikesOfflinePolicy {
     }
 
     /**
+     * The explicit "download everything now" only asks about the connection and the list. The
+     * switch decides nothing: pressing the button is the consent the switch would stand for, so a
+     * person who wants the collection offline once should not have to arm automatic downloads for
+     * every future like to get it.
+     */
+    fun manualBatchBlocker(network: LikesOfflineNetwork, listComplete: Boolean): LikesOfflineStart? =
+        batchBlocker(enabled = true, network = network, listComplete = listComplete)
+
+    /**
      * The likes that still need a file, in the order they were liked. Already downloaded ones are
      * skipped, and so are unavailable ones: the download gate would reject them anyway, and a queue
      * full of tracks that can never succeed would keep the batch alive forever.
