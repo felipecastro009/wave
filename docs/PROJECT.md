@@ -8,6 +8,23 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ## Estado atual
 
+### Curtidas offline, catch-up ao abrir o app (2026-12-24, `feat/curtidas-offline`)
+
+- **Estado:** implementado, local, sem push, sem prova física ainda. Fecha o escopo desta rodada (F1, F2, F4 e catch-up).
+- **O gatilho:** `likesOfflineCatchUp()`, uma vez por execução do app, disparada no `init` do `MusicModel` depois de a classe terminar de inicializar. Com o modo desligado ela retorna antes de qualquer requisição: o recurso fica inerte, sem ler página nem tocar a rede.
+- **A espera que o cold start exige:** a sessão é restaurada depois de o modelo nascer, e sem ela as páginas de curtidas da conta não podem ser lidas. A rotina espera até 8 s por `signedIn` e então segue — quem está deslogado simplesmente faz o catch-up das favoritas locais. Depois disso, até três tentativas de `startLikesOfflineBatch` com 4 s entre elas, para o caso em que a lista ainda não fecha na primeira.
+- **O que ela faz, e o que não faz:** enfileira só as curtidas sem arquivo (já baixadas e indisponíveis ficam de fora) e entrega ao mesmo lote de F2, então vale o mesmo "um lote por vez". Ela **não** observa troca de rede: se o app abre em dados móveis, a tentativa termina em `NotOnWifi` e a próxima é no próximo gatilho (nova curtida, lote manual ou próxima abertura). Fica registrado como limite, não como efeito colateral.
+- **Testes:** `LikesOfflineCatchUpTest`, 4 casos, sobre as funções de produção (`missingLikes` + `LikesOfflineQueue`): enfileira só o que falta, a segunda passada não duplica, coleção completa não enfileira nada, e com o modo desligado a decisão para antes de tudo.
+
+### Limites desta rodada, por decisão (2026-12-24, `feat/curtidas-offline`)
+
+Fora do escopo por instrução explícita de Felipe, e nenhum deles está implementado parcialmente:
+
+- **Fila não persiste.** Ela vive na memória do processo. Se o app morrer no meio do lote, o que faltava volta a ser enfileirado no próximo catch-up — desde que o modo siga ligado e a conexão seja local. Não há `.part` órfão tratado por esta feature além do que o manager já limpa.
+- **Sem WorkManager e sem serviço em primeiro plano.** Com o app fechado nada baixa. É por isso que a folha de confirmação diz "enquanto o app estiver aberto" em todos os locales.
+- **Sem teto de espaço.** `AVERAGE_TRACK_BYTES` é estimativa de tamanho, não orçamento: o lote para por falta de conectividade, cancelamento ou fim da lista, nunca por cota.
+- **Descurtir não apaga arquivo.** Só sai da fila. O arquivo continua em `filesDir/audio/` e continua aparecendo nos Downloads.
+
 ### Curtidas offline, F4: o gatilho da curtida nova (2026-12-24, `feat/curtidas-offline`)
 
 - **Estado:** implementado, local, sem push, sem prova física ainda.

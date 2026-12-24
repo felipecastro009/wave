@@ -1364,6 +1364,9 @@ class MusicModel @JvmOverloads constructor(
                 }
             }
         }
+        // Catch-up at app open: with "Curtidas offline" on, the likes added while the app was closed
+        // join the queue. It waits for the class to finish initialising, so `saved` is not null.
+        viewModelScope.launch { likesOfflineCatchUp() }
         // Declared after `saved` so the flow is not null while the class initialises.
         if (transport != null) {
             viewModelScope.launch {
@@ -2244,6 +2247,28 @@ class MusicModel @JvmOverloads constructor(
                 val count = offlineDownloads.downloadAllResolved(batch) { track -> resolveDownloadSource(track) }
                 if (count > 0) audioResolutionChanged()
             }
+        }
+    }
+
+    private var likesOfflineCatchUpDone = false
+
+    /**
+     * The catch-up at app open: with the mode on, every like without a file goes to the queue.
+     *
+     * Once per app run, with two retries: on a cold start the account session may not be restored
+     * yet, and without it the liked pages cannot be read at all. With the mode off it makes no
+     * request and reads no page — the whole feature stays dormant.
+     */
+    internal suspend fun likesOfflineCatchUp() {
+        if (likesOfflineCatchUpDone || !realPlayback || !_likesOfflineEnabled.value) return
+        likesOfflineCatchUpDone = true
+        // On a cold start the session is restored after the model is built, and without it the
+        // account's liked pages cannot be read at all. Wait briefly for it, then carry on: someone
+        // who is signed out simply catches up on the local favorites.
+        withTimeoutOrNull(8_000L) { ytmSession?.signedIn?.first { it } }
+        repeat(3) { attempt ->
+            if (attempt > 0) delay(4_000L)
+            if (startLikesOfflineBatch() != LikesOfflineStart.IncompleteList) return
         }
     }
 
