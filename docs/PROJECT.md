@@ -8,6 +8,19 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ## Estado atual
 
+### Teto lossless de 2,8 s para 4,0 s, medido no aparelho (2026-12-24, `main`)
+
+- **Estado:** mudança de uma constante (`LOSSLESS_BUDGET_MS`), medida no OPPO, local, sem push.
+- **O argumento que a medição mudou:** quando o teto cortava a caça, a reprodução **não** começava na hora — caía para o caminho do YouTube Music, medido em **5,65 s e 5,73 s** nos dois arranques cortados às 2,8 s. Esperar mais pelo lossless passou a ser mais rápido do que desistir dele.
+- **Seis arranques a frio com 4,0 s** (mesma faixa, mesmo aparelho, build instrumentado):
+  - **3 em FLAC**, aos **1,76 s**, **2,27 s** e **3,47 s** — e o de 3,47 s **seria cortado** pelo teto antigo. É o ganho direto do 1,2 s a mais.
+  - **2 em Opus**, ambos com **6,6 s** de espera: o custo previsto, ~0,9 s acima dos 5,7 s do teto antigo.
+  - 1 rodada tocou FLAC mas sem linha de vencedor nem de fallback e com a busca registrada 9,3 s depois do toque: **não é contabilizada** como acerto nem como erro.
+- **O que continua sendo o gargalo:** a latência do `/search` do add-on, medida entre **939 ms e 3 792 ms** nas seis rodadas. As duas que caíram em Opus tiveram busca de 2,1 a 3,8 s; com o teto em 4,0 s a busca sozinha já consome o orçamento. Nenhum valor de teto conserta isso — só o add-on, ou atacar a busca.
+- **Resposta à dúvida "isso deixa a reprodução mais lenta?":** no caso em que o lossless chega atrasado, **fica mais rápida** (3,5 s em vez de cair para Opus aos ~5,7 s). No caso em que ele falha de verdade, **fica até ~1 s mais lenta** — e é o preço explícito desta escolha.
+- **Controle:** os três arranques a 2,8 s do mesmo dia deram 1 em 3 em FLAC. Amostras pequenas dos dois lados; o controle não foi intercalado, e a latência do add-on variou no dia — a comparação está normalizada por isso, não é A/B de bancada.
+- **Portões:** **998 testes em 184 suítes, 0 falhas, 0 ignorados** e `lintDebug` com **0 erros e 402 avisos**. O único aviso novo (401 → 402) é `UseKtx` em `Media3Transport.kt:236`, na linha de log da instrumentação, do mesmo tipo dos que o arquivo já acumulava; mantive `Uri.parse` para não destoar das outras seis chamadas do mesmo arquivo.
+
 ### A escada e o transporte passaram a dizer quanto tempo cada braço levou (2026-12-24, `main`)
 
 - **Estado:** instrumentação de diagnóstico sob `DIAG_LOG`, local, sem push.

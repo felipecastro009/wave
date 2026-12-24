@@ -1136,8 +1136,13 @@ internal class AudioSourceResolver(
          * away from delivering FLAC. Waiting longer for lossless is therefore faster than giving up
          * on it. The cost is real but bounded and lands on the other side: when lossless genuinely
          * fails, the fallback starts up to 1.2s later than it used to.
+         *
+         * Measured at 4.0s over six cold starts: three won FLAC at 1.8s, 2.3s and 3.5s, and the
+         * 3.5s one would have been cut by the old 2.8s ceiling. Two still fell to Opus, both after
+         * a search that alone took 2.1-3.8s — the add-on's search latency, not this constant, is
+         * what remains in the way.
          */
-        const val LOSSLESS_BUDGET_MS = 2_800L
+        const val LOSSLESS_BUDGET_MS = 4_000L
         /** Pass 2 — the compressed fallback — is a network path too, so it carries its own ceiling. */
         const val FALLBACK_BUDGET_MS = 6_000L
         /** Ordinary (non-lossless) resolution: generous, but never unbounded. */
