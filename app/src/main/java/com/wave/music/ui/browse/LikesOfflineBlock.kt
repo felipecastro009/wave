@@ -86,8 +86,10 @@ internal fun LikesOfflineBlock(
     val secondary = when {
         loading -> stringResource(R.string.loading)
         total == 0 -> stringResource(R.string.no_liked_tracks)
-        failed -> stringResource(R.string.ai_error_generic)
+        // Before the failure: a batch held back by mobile data is waiting, not broken, and "try
+        // again" would be advice that cannot work while the connection is what it is.
         waitingForWifi -> stringResource(R.string.likes_offline_waiting_wifi)
+        failed -> stringResource(R.string.ai_error_generic)
         running -> stringResource(R.string.likes_offline_progress, done, total)
         allDone -> stringResource(R.string.offline_all_downloaded)
         else -> stringResource(
@@ -167,7 +169,9 @@ internal fun LikesOfflineBlock(
                 title = stringResource(R.string.likes_offline_auto),
                 subtitle = stringResource(R.string.likes_offline_auto_hint),
                 checked = enabled,
-                enabled = !loading && total > 0,
+                // An empty or still-loading collection cannot be opted into, but a mode already on
+                // must always be possible to turn off — otherwise the switch traps the person in it.
+                enabled = enabled || (!loading && total > 0),
                 onCheckedChange = { checked ->
                     haptics.performHapticFeedback(HapticFeedbackType.ToggleOn)
                     if (checked) {
