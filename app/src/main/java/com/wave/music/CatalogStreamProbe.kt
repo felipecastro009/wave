@@ -183,6 +183,10 @@ internal object AudioHeaderInspector {
  * Probes a direct stream URL with ranged reads only: a head window, plus a tail window when the
  * movie box of an MP4 sits at the end. Never reads a whole file.
  */
+/** An ISO base media file: its `ftyp` box is the one signature that decides how much head it needs. */
+internal fun isMp4Container(bytes: ByteArray): Boolean =
+    bytes.size >= 8 && String(bytes, 4, 4, Charsets.US_ASCII) == "ftyp"
+
 internal class HttpCatalogStreamProbe(
     private val client: OkHttpClient = defaultClient(),
     private val now: () -> Long = { System.currentTimeMillis() }
@@ -208,14 +212,28 @@ internal class HttpCatalogStreamProbe(
         withContext(Dispatchers.IO) {
             val head = fetch(url, 0L, HEAD_BYTES)
             if (head.bytes.isEmpty()) return@withContext CatalogProbe(CatalogProbeVerdict.Unreachable)
-            var probe = AudioHeaderInspector.inspect(head.bytes, expectedDurationMs = expectedDurationMs)
+            var headBytes = head.bytes
+            var probe = AudioHeaderInspector.inspect(headBytes, expectedDurationMs = expectedDurationMs)
+            // An MP4/ALAC is decided by its movie box, and only a faststart file keeps that inside
+            // the first 8 KB. Widening the head to the size the probe used to read is far cheaper
+            // than the 512 KB tail this would otherwise fall through to: 8 KB is enough for FLAC,
+            // not for the container.
+            if (probe.verdict == CatalogProbeVerdict.Unreachable && isMp4Container(headBytes) &&
+                head.totalBytes > headBytes.size
+            ) {
+                val wide = fetch(url, 0L, MP4_HEAD_BYTES)
+                if (wide.bytes.size > headBytes.size) {
+                    headBytes = wide.bytes
+                    probe = AudioHeaderInspector.inspect(headBytes, expectedDurationMs = expectedDurationMs)
+                }
+            }
             // A plain MP4 keeps its movie box at the end; one extra ranged read settles it.
             if (probe.verdict == CatalogProbeVerdict.Unreachable && head.totalBytes > HEAD_BYTES) {
                 val tailStart = (head.totalBytes - TAIL_BYTES).coerceAtLeast(0L)
                 val tail = fetch(url, tailStart, TAIL_BYTES)
                 if (tail.bytes.isNotEmpty()) {
                     probe = AudioHeaderInspector.inspect(
-                        head.bytes,
+                        headBytes,
                         tail = tail.bytes,
                         expectedDurationMs = expectedDurationMs
                     )
@@ -274,6 +292,8 @@ internal class HttpCatalogStreamProbe(
         // probe runs inside the lossless ladder's 2s budget, and reading a quarter of a megabyte
         // from a CDN edge cost more than everything else in the ladder together.
         const val HEAD_BYTES = 8_192L
+        /** What the head has to cover when the file is an MP4: its movie box can sit well past 8 KB. */
+        const val MP4_HEAD_BYTES = 262_144L
         const val TAIL_BYTES = 524_288L
         const val CACHE_TTL_MS = 10L * 60L * 1_000L
 

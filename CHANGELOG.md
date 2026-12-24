@@ -9,8 +9,8 @@ This project adheres to [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ### Playback
 - **Lossless is no longer refused over a few seconds of difference.** The catalog matcher used to reject any recording whose length differed from the source upload by more than 3 seconds. On the measured case that threw away the correct track — same title, same artist, exact match — because the YouTube upload is a shorter edit than the album cut, and the app fell back to Opus with the track sitting in the catalog. Duration is now a ranking signal, which the matcher already had, instead of a second gate on top of it. As a consequence, a track whose length is more than 20 seconds away is still refused: past that point the score drops below the exact-match floor on its own.
-- **A failed lossless hunt no longer pays for the compressed lookup twice.** The compressed source is requested alongside the lossless hunt as soon as it reaches the network, so when the budget expires the fallback is already in hand. On the device that turned 4.5–6.2 s of waiting into 2.8 s.
-- **The stream probe reads 8 KB instead of 256 KB**, the same bytes that carry the FLAC and lossy signatures, and **`manifest.json` is fetched alongside the search** instead of before it.
+- **A failed lossless hunt no longer waits for the compressed lookup after giving up.** The compressed source is now requested alongside the lossless hunt as soon as it reaches the network, so when the budget expires the fallback is already in hand instead of only then starting. On the device that turned 4.5–6.2 s of waiting into 2.8 s.
+- **The stream probe reads 8 KB instead of 256 KB** for FLAC and the lossy signatures, which live in the first few hundred bytes, and **`manifest.json` is fetched alongside the search** instead of before it.
 - **A source that just lost the stream is no longer asked again in the same attempt**, so recovery goes to a different source instead of repeating the one that failed.
 
 ### Lyrics

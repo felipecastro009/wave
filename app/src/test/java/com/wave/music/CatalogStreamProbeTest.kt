@@ -3,6 +3,7 @@ package com.wave.music
 import java.nio.ByteBuffer
 import kotlin.math.abs
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -112,6 +113,19 @@ class CatalogStreamProbeTest {
 
         assertEquals(CatalogProbeVerdict.Unreachable, probe.verdict)
         assertNull(probe.durationMs)
+    }
+
+    /**
+     * An MP4 is decided by its movie box, which only a faststart file keeps inside the 8 KB head the
+     * probe reads for FLAC. This is the signal that makes the probe widen instead of falling through
+     * to the 512 KB tail — the difference between 8 KB and 520 KB inside the lossless budget.
+     */
+    @Test
+    fun onlyAnMp4AsksForTheWiderHead() {
+        assertTrue(isMp4Container(mp4Header("alac", timescale = 44_100, duration = 44_100L * 200)))
+        assertFalse(isMp4Container(flacHeader(sampleRate = 44_100, bitDepth = 16, totalSamples = 44_100L * 200)))
+        assertFalse(isMp4Container(ByteArray(0)))
+        assertFalse(isMp4Container(byteArrayOf(0x66, 0x74, 0x79, 0x70))) // "ftyp" but no box header
     }
 
     @Test

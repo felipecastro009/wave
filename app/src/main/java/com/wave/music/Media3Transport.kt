@@ -252,6 +252,11 @@ internal class Media3Transport private constructor(
         }
 
         override fun onPlaybackStateChanged(state: Int) {
+            // A load that never becomes ready must not leave the timer armed: the next decoder
+            // format would report its "since load" time against a load that failed.
+            if ((state == Player.STATE_ENDED || state == Player.STATE_IDLE) && loadStartedAtMs > 0L) {
+                loadStartedAtMs = 0L
+            }
             if (state == Player.STATE_READY && loadStartedAtMs > 0L) {
                 debugLog {
                     "transport ready afterMs=${android.os.SystemClock.elapsedRealtime() - loadStartedAtMs} " +
