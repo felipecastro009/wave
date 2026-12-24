@@ -19,12 +19,18 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
+
+/** Spotify import fan-out: enough to overlap the round trips, low enough not to trip the catalogue. */
+internal const val SPOTIFY_MATCH_CONCURRENCY = 3
 
 enum class HomeModule(val key: String) {
     QuickGrid("quick_grid"),
@@ -1969,26 +1975,34 @@ class MusicModel @JvmOverloads constructor(
     private suspend fun matchSpotifyTracks(
         payload: SpotifyPlaylistPayload,
         onProgress: (done: Int, total: Int, playlistName: String) -> Unit
-    ): List<Track> {
+    ): List<Track> = coroutineScope {
+        // One search per track, run one after another, made a 50-track playlist take 20-30s and a
+        // 200-track one a minute and a half. The tracks are independent and the result order comes
+        // from the list order, so they resolve in a small bounded fan-out instead. `resolveCached`
+        // already deduplicates identical searches that are in flight.
         val total = payload.tracks.size
-        val matched = mutableListOf<Track>()
         val source = playbackResolver.ytm
-        payload.tracks.forEachIndexed { index, ref ->
-            val found = if (source != null) {
-                val matchQuery = TrackMatchingEngine.MatchQuery(title = ref.title, artist = ref.artist)
-                TrackMatchingEngine.resolveCached(matchQuery) { searchStr ->
-                    (source.searchTracks(searchStr, limit = 6) as? CatalogResult.Success)?.items.orEmpty()
-                }
-            } else {
-                catalog.tracks.firstOrNull {
-                    it.title.contains(ref.title, ignoreCase = true) ||
-                        (ref.artist.isNotBlank() && it.artistLabel.contains(ref.artist, ignoreCase = true))
+        val done = java.util.concurrent.atomic.AtomicInteger()
+        val gate = Semaphore(SPOTIFY_MATCH_CONCURRENCY)
+        payload.tracks.map { ref ->
+            async {
+                gate.withPermit {
+                    val found = if (source != null) {
+                        val matchQuery = TrackMatchingEngine.MatchQuery(title = ref.title, artist = ref.artist)
+                        TrackMatchingEngine.resolveCached(matchQuery) { searchStr ->
+                            (source.searchTracks(searchStr, limit = 6) as? CatalogResult.Success)?.items.orEmpty()
+                        }
+                    } else {
+                        catalog.tracks.firstOrNull {
+                            it.title.contains(ref.title, ignoreCase = true) ||
+                                (ref.artist.isNotBlank() && it.artistLabel.contains(ref.artist, ignoreCase = true))
+                        }
+                    }
+                    onProgress(done.incrementAndGet(), total, payload.name)
+                    found
                 }
             }
-            if (found != null) matched += found
-            onProgress(index + 1, total, payload.name)
-        }
-        return matched
+        }.awaitAll().filterNotNull()
     }
 
     internal fun spotifySync(id: Long) = syncDao.observeSpotify(id)
