@@ -270,7 +270,10 @@ internal class HttpCatalogStreamProbe(
     }
 
     private companion object {
-        const val HEAD_BYTES = 262_144L
+        // FLAC STREAMINFO and the lossy signatures live in the first few hundred bytes; the whole
+        // probe runs inside the lossless ladder's 2s budget, and reading a quarter of a megabyte
+        // from a CDN edge cost more than everything else in the ladder together.
+        const val HEAD_BYTES = 8_192L
         const val TAIL_BYTES = 524_288L
         const val CACHE_TTL_MS = 10L * 60L * 1_000L
 

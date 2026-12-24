@@ -8,6 +8,18 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ## Estado atual
 
+### Sonda do stream em 8 KB: o custo da sonda caiu, o orçamento de 2 s continua decidindo (2026-12-24, `main`)
+
+- **Estado:** mudança local (um arquivo), sem push, tag ou release. Diagnóstico feito no OPPO de Felipe com autorização vigente, no APK `com.wave.music.rcintegrated` `1.0.0-beta.16-rc.1` (instalado ao lado do app diário, `com.wave.music` intocado), qualidade **Lossless**, Qobuz e YouTube Music ligados, Muzo desligado.
+- **Ponto de partida:** o add-on comunitário estava saudável e era alcançado pelo app — sockets estabelecidos para `qbz-api.fly.dev` e para o CDN da Akamai apareciam no `/proc/net/tcp6`, o ping6 dava 45–49 ms sem perda, e a mesma consulta feita do Mac na mesma rede devolvia 30 faixas e um FLAC válido. O que separava o app do FLAC era tempo: `LOSSLESS_BUDGET_MS` (2 000 ms) cobre **a escada inteira**, e a sonda de bytes era o maior item dentro dela.
+- **Medição da sonda (Mac, mesma rede):** 256 KB custavam **305–2 130 ms** (2 130 ms a frio); 8 KB custam **62–108 ms** — redução de 8 a 9 vezes, e a assinatura `fLaC`/MP4/WAVE/Ogg/MP3 vive nos primeiros centos de bytes.
+- **Mudança:** `CatalogStreamProbe.HEAD_BYTES` de `262_144L` para `8_192L`, com o motivo no próprio código. `TAIL_BYTES`, `CACHE_TTL_MS`, os timeouts e o inspetor de cabeçalho não mudaram. Nenhum teste fixava o tamanho do bloco, então a suíte não precisou de ajuste.
+- **Portões:** `WAVE_REAL_PLAYBACK=1 WAVE_YTM_PILOT=1 ./gradlew :app:testDebugUnitTest :app:assembleRcIntegrated` verde — **983 testes em 181 suítes, 0 falhas, 0 erros, 0 ignorados**.
+- **Resultado físico, honesto:** com 8 KB, **3 de 3** toques a frio em *Every Breath You Take* (The Police) caíram em **OPUS**; **1** toque a frio em *Only the Good Die Young* (Billy Joel) saiu em **FLAC**; e o **mesmo** *Every Breath You Take*, tocado de novo no **mesmo processo** (caches de busca e de stream quentes), saiu em **FLAC**. Ou seja: a sonda menor era necessária e não é suficiente.
+- **Por que — medido, não suposto:** o add-on gasta três idas e voltas em série antes de existir qualquer byte para sondar. Do Mac, na mesma rede: `manifest.json` 387–748 ms, `/search` 650–1 086 ms, `/stream/<id>` 530–670 ms — **1,7 a 2,0 s acumulados** antes da sonda, contra um teto de 2,0 s para a escada toda. No aparelho, amostrando `/proc/net/tcp{,6}` filtrado pelo uid do app com carimbo de `/proc/uptime`: o socket do add-on aparece **+0,18 a +0,31 s** depois do toque e o socket do CDN da Akamai só em **+1,89 s** — e apenas na execução que terminou em FLAC; nas três que terminaram em OPUS o CDN **nunca foi contatado**, isto é, o orçamento venceu antes de a sonda começar.
+- **Fecha o defeito 2 registrado em 2026-12-23** ("o probe pode estourar o orçamento"): a causa não era a latência do CDN isolada, era a soma manifest + busca + stream do add-on chegar ao limite sozinha.
+- **Aberto, aguardando decisão de Felipe:** reduzir a sonda não muda a aritmética. As saídas plausíveis são aumentar `LOSSLESS_BUDGET_MS`, dar ao add-on um prazo próprio (ou tirar o `manifest.json` do caminho crítico, já que ele tem cache de 30 min) e/ou pré-aquecer a resolução do add-on em paralelo à reprodução. Nada disso foi implementado nem autorizado.
+
 ### Referências a ferramentas inexistentes corrigidas no AGENTS.md (2026-12-23, `main`)
 
 - **Estado:** correção de documentação, local, sem push e sem nova versão. O `AGENTS.md` citava duas ferramentas que não existem nesta máquina, e o agente seguia a instrução para depois falhar.
