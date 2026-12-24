@@ -57,7 +57,7 @@ internal fun LyricPhraseSearchScreen(
     var input by rememberSaveable { mutableStateOf("") }
     var query by rememberSaveable { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
-    var hits by remember { mutableStateOf<List<LrclibClient.PhraseHit>>(emptyList()) }
+    var hits by remember { mutableStateOf<List<LyricsPhraseHit>>(emptyList()) }
     var resolvingKey by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(input) {

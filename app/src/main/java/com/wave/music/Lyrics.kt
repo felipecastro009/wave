@@ -63,18 +63,27 @@ internal fun parseLrc(raw: String): List<LyricLine> = buildList {
     }
 }.sortedBy(LyricLine::atMs)
 
-internal object LrclibClient {
-    private val http = OkHttpClient.Builder()
-        .waveNetwork("lyrics")
-        .connectTimeout(8, TimeUnit.SECONDS)
-        .readTimeout(10, TimeUnit.SECONDS)
-        .qaAudit()
-        .build()
-    private val json = Json { ignoreUnknownKeys = true; isLenient = true }
-    private val cache = ConcurrentHashMap<String, Lyrics>()
-    private val cleanTitleRegex = Regex("""\s*[\[(](?:official|video|audio|lyric|ao vivo|live|hd|4k|remaster)[^)\]]*[\])]""", RegexOption.IGNORE_CASE)
+internal data class LrclibOutcome(val lyrics: Lyrics, val transient: Boolean = false)
 
-    internal data class Outcome(val lyrics: Lyrics, val transient: Boolean = false)
+internal data class LyricsPhraseHit(
+    val trackName: String,
+    val artistName: String,
+    val albumName: String,
+    val durationSeconds: Int,
+    val snippet: String,
+    val synced: Boolean
+)
+
+/**
+ * The network half of LRCLIB with its client and host injected, so a test can point it at a local
+ * server and observe the request instead of mocking it. [LrclibClient] owns the shared client and
+ * the cache; this class only talks HTTP.
+ */
+internal class LrclibApi(
+    private val http: OkHttpClient,
+    private val baseUrl: String = "https://lrclib.net"
+) {
+    private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
     private sealed interface Response {
         data class Ok(val body: kotlinx.serialization.json.JsonElement) : Response
@@ -82,38 +91,27 @@ internal object LrclibClient {
         data object Transient : Response
     }
 
-    suspend fun fetch(track: Track): Lyrics = fetchOutcome(track).lyrics
-
-    suspend fun fetchOutcome(track: Track): Outcome {
-        cache[track.id]?.let { return Outcome(it) }
-        val cleanTitle = track.title.replace(cleanTitleRegex, "").trim().ifBlank { track.title }
-        val artist = track.artists.firstOrNull(String::isNotBlank) ?: track.artistLabel
-        val outcome = withContext(Dispatchers.IO) {
+    suspend fun lookup(title: String, artist: String, seconds: Int): LrclibOutcome =
+        withContext(Dispatchers.IO) {
             var transient = false
-            val exact = fetchGet(cleanTitle, artist, track.seconds)
+            val exact = fetchGet(title, artist, seconds)
             val exactLyrics = when (exact) {
                 is Response.Ok -> parseEntry(exact.body as? JsonObject)
                 Response.Transient -> { transient = true; null }
                 Response.NotFound -> null
             }
-            if (exactLyrics != null) return@withContext Outcome(exactLyrics)
-            val search = fetchSearch(cleanTitle, artist, track.seconds)
+            if (exactLyrics != null) return@withContext LrclibOutcome(exactLyrics)
+            val search = fetchSearch(title, artist, seconds)
             val searched = when (search) {
-                is Response.Ok -> parseSearch(search.body as? JsonArray, cleanTitle, artist, track.seconds)
+                is Response.Ok -> parseSearch(search.body as? JsonArray, title, artist, seconds)
                 Response.Transient -> {
                     transient = true
                     null
                 }
                 Response.NotFound -> null
             }
-            if (searched != null) Outcome(searched) else Outcome(Lyrics.Unavailable, transient)
+            if (searched != null) LrclibOutcome(searched) else LrclibOutcome(Lyrics.Unavailable, transient)
         }
-        if (outcome.lyrics !is Lyrics.Unavailable) {
-            if (cache.size >= 64) cache.clear()
-            cache[track.id] = outcome.lyrics
-        }
-        return outcome
-    }
 
     private suspend fun request(url: String): Response = try {
         val req = Request.Builder().url(url).header("User-Agent", "Wave/1.0").build()
@@ -135,7 +133,7 @@ internal object LrclibClient {
     private suspend fun fetchGet(title: String, artist: String, seconds: Int): Response {
         if (title.isBlank() || artist.isBlank()) return Response.NotFound
         val q = buildString {
-            append("https://lrclib.net/api/get?track_name=")
+            append("$baseUrl/api/get?track_name=")
             append(URLEncoder.encode(title, "UTF-8"))
             append("&artist_name=")
             append(URLEncoder.encode(artist, "UTF-8"))
@@ -147,7 +145,7 @@ internal object LrclibClient {
     private suspend fun fetchSearch(title: String, artist: String, seconds: Int): Response {
         if (title.isBlank() && artist.isBlank()) return Response.NotFound
         val q = buildString {
-            append("https://lrclib.net/api/search?track_name=")
+            append("$baseUrl/api/search?track_name=")
             append(URLEncoder.encode(title, "UTF-8"))
             if (artist.isNotBlank()) append("&artist_name=").append(URLEncoder.encode(artist, "UTF-8"))
         }
@@ -195,19 +193,10 @@ internal object LrclibClient {
         return null
     }
 
-    internal data class PhraseHit(
-        val trackName: String,
-        val artistName: String,
-        val albumName: String,
-        val durationSeconds: Int,
-        val snippet: String,
-        val synced: Boolean
-    )
-
-    suspend fun searchByPhrase(phrase: String): List<PhraseHit> = withContext(Dispatchers.IO) {
+    suspend fun searchByPhrase(phrase: String): List<LyricsPhraseHit> = withContext(Dispatchers.IO) {
         val clean = phrase.trim()
         if (clean.length < 3) return@withContext emptyList()
-        val url = "https://lrclib.net/api/search?q=" + URLEncoder.encode(clean, "UTF-8")
+        val url = "$baseUrl/api/search?q=" + URLEncoder.encode(clean, "UTF-8")
         val body = (request(url) as? Response.Ok)?.body as? JsonArray ?: return@withContext emptyList()
         val needle = lyricsNormalize(clean)
         body.mapNotNull { it as? JsonObject }.mapNotNull { obj ->
@@ -226,7 +215,7 @@ internal object LrclibClient {
             val matchingLine = candidateLines.firstOrNull { line ->
                 needle.isNotBlank() && lyricsNormalize(line).contains(needle)
             } ?: candidateLines.firstOrNull().orEmpty()
-            PhraseHit(
+            LyricsPhraseHit(
                 trackName = trackName,
                 artistName = artistName,
                 albumName = albumName,
@@ -237,6 +226,35 @@ internal object LrclibClient {
         }.distinctBy { "${lyricsNormalize(it.artistName)}|${lyricsNormalize(it.trackName)}" }
             .take(20)
     }
+}
+
+internal object LrclibClient {
+    private val api = LrclibApi(
+        OkHttpClient.Builder()
+            .waveNetwork("lyrics")
+            .connectTimeout(8, TimeUnit.SECONDS)
+            .readTimeout(10, TimeUnit.SECONDS)
+            .qaAudit()
+            .build()
+    )
+    private val cache = ConcurrentHashMap<String, Lyrics>()
+    private val cleanTitleRegex = Regex("""\s*[\[(](?:official|video|audio|lyric|ao vivo|live|hd|4k|remaster)[^)\]]*[\])]""", RegexOption.IGNORE_CASE)
+
+    suspend fun fetch(track: Track): Lyrics = fetchOutcome(track).lyrics
+
+    suspend fun fetchOutcome(track: Track): LrclibOutcome {
+        cache[track.id]?.let { return LrclibOutcome(it) }
+        val cleanTitle = track.title.replace(cleanTitleRegex, "").trim().ifBlank { track.title }
+        val artist = track.artists.firstOrNull(String::isNotBlank) ?: track.artistLabel
+        val outcome = api.lookup(cleanTitle, artist, track.seconds)
+        if (outcome.lyrics !is Lyrics.Unavailable) {
+            if (cache.size >= 64) cache.clear()
+            cache[track.id] = outcome.lyrics
+        }
+        return outcome
+    }
+
+    suspend fun searchByPhrase(phrase: String): List<LyricsPhraseHit> = api.searchByPhrase(phrase)
 }
 
 internal fun lyricsNormalize(value: String): String {

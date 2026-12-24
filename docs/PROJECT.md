@@ -8,6 +8,16 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ## Estado atual
 
+### O cancelamento do LRCLIB agora tem prova, não só revisão (2026-12-24, `main`)
+
+- **Estado:** refatoração pequena mais dois testes, local, sem push.
+- **O que faltava:** a mudança que trocou `execute()` por `executeCancellable` em `LrclibClient` era o patch com o pior modo de falha de toda a rodada — uma letra podia segurar o provider por 10 s contra um orçamento de 8 s — e não tinha teste. Não dava para provar porque o cliente e o host estavam cravados dentro de um `object`.
+- **O seam:** a metade de rede saiu para `LrclibApi(http: OkHttpClient, baseUrl: String = "https://lrclib.net")`, que só fala HTTP. `LrclibClient` continuou `object` e ficou com o que sempre foi dele: o cliente de produção (rede "lyrics", 8 s de conexão, 10 s de leitura, `qaAudit`) e o cache de 64 entradas. `LrclibOutcome` e `LyricsPhraseHit` passaram a ser top-level; a busca por frase na tela acompanhou o nome novo (uma linha, mesmo pacote).
+- **`LrclibCancellationTest` (2 testes):** com um servidor local que lê a requisição e fica mudo, `withTimeoutOrNull(200)` sobre `lookup` tem de voltar em menos de 1,5 s e o servidor tem de **ter recebido** a conexão; com um servidor que responde, o caminho de letras inteiro (requisição, JSON, `parseLrc`) tem de devolver as duas linhas sincronizadas. O primeiro guarda o cancelamento, o segundo guarda o seam — sem ele, um `assertNull` poderia passar por o teste nunca ter falado com ninguém.
+- **Vermelho comprovado:** devolvendo `request` ao `newCall(req).execute()`, o primeiro teste falha com `cancellation took 16073ms for a 200ms budget: the request ignores cancellation`. Restaurado, os dois passam em 0,36 s.
+- **Portões:** **995 testes em 184 suítes, 0 falhas, 0 erros, 0 ignorados** (eram 993/183) e `lintDebug` com **0 erros e 401 avisos** — nenhum aviso em `Lyrics.kt` nem em `LyricPhraseSearchScreen.kt`.
+- **O que continua sem prova:** o descarte de cache da recuperação do YouTube (`WavePlaybackResolver`) segue apoiado só em revisão. Cobri-lo exige um harness do resolver, não um seam de rede.
+
 ### Provas JVM dos fan-outs do import e do chip de IA (2026-12-24, `main`)
 
 - **Estado:** testes novos, local, sem push.
