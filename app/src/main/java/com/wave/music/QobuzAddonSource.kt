@@ -9,7 +9,6 @@ import java.io.IOException
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
-import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
@@ -567,12 +566,17 @@ internal class QobuzAddonAudioSource(
             )
             val result = TrackMatchingEngine.scoreCandidate(query, candidateTrack)
             // Only an exact metadata match is worth a stream request: this source resolves by name,
-            // so a "high confidence" title-only match is how a different recording gets played. The
-            // declared duration must also agree; the probe re-checks it against the real file.
-            val qDur = query.durationSec
-            val cDur = addon.durationSec
-            val accepted = result.tier == TrackMatchingEngine.MatchTier.Exact &&
-                (qDur == null || cDur == null || abs(qDur - cDur) <= MATCH_DURATION_TOLERANCE_SEC)
+            // so a "high confidence" title-only match is how a different recording gets played.
+            //
+            // Duration is deliberately not re-gated here. `scoreCandidate` already discounts it, and
+            // its Exact floor caps the window on its own: past 20s the term is -0.10, so a perfect
+            // title+artist match lands on 0.80, under the 0.88 an Exact match needs. A second fixed
+            // tolerance duplicated that rule with a smaller number, and it rejected the right
+            // recording whenever the source upload was a shorter edit (measured on device: 229s
+            // against 240-253s in the catalogue, 0 of 4 rounds in FLAC). The window also tightens
+            // by itself as the metadata degrades, which a constant cannot do. The probe still
+            // verifies the real file's length before anything is played.
+            val accepted = result.tier == TrackMatchingEngine.MatchTier.Exact
             reviewed?.add(Reviewed(addon, result.score, result.tier, accepted))
             if (!accepted) return@mapNotNull null
             Scored(addon, result.score, result.tier)
@@ -763,8 +767,6 @@ internal class QobuzAddonAudioSource(
         const val REJECTED_URI_TTL_MS = 10L * 60L * 1_000L
         const val RATE_LIMIT_COOLDOWN_MS = ADDON_DEFAULT_RETRY_AFTER_MS
         const val MAX_CANDIDATES_TO_TRY = 3
-        /** A catalog entry whose declared length differs by more than this is another recording. */
-        const val MATCH_DURATION_TOLERANCE_SEC = 3
         val SELF_DESCRIBING_CONTAINERS = setOf("flac", "wav", "mp3")
         val HIGH_WORDS = listOf("320", "high", "mp3", "aac", "standard")
     }

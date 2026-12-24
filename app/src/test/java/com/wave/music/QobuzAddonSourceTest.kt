@@ -144,6 +144,49 @@ class QobuzAddonSourceTest {
         assertNull(qobuz.resolve(req.copy(track = podcast)))
     }
 
+    /** A single-artist label, because the window the engine allows depends on how well it matches. */
+    private val exactMetadataTrack = track.copy(seconds = 229, artists = listOf("The Weeknd"))
+
+    private fun searchWithDuration(seconds: Int) = healthyQobuzHttp(
+        searchJson = """{"tracks":[
+            {"id":"101","title":"Starboy","artist":"The Weeknd","album":"Starboy","duration":$seconds,"audioQuality":"HI_RES_LOSSLESS","format":"flac"}
+        ]}"""
+    )
+
+    /**
+     * The case measured on the device: the source upload is a shorter edit (229s) and the catalogue
+     * only carries the album cut (247s). Title and artist are exact, so it is the right recording —
+     * a fixed 3s gate rejected it and the app fell back to Opus with the track in the catalog.
+     */
+    @Test fun aShorterSourceUploadStillResolvesTheCatalogRecording() = runBlocking {
+        val qobuz = QobuzAddonAudioSource(http = searchWithDuration(247), streamProbe = FakeProbe())
+        val resolved = qobuz.resolve(losslessRequest().copy(track = exactMetadataTrack))
+        assertNotNull("an 18s shorter source upload must still resolve", resolved)
+        assertEquals("https://cdn.qobuz.test/tracks/101.flac", resolved?.uri)
+    }
+
+    /**
+     * The other side of the same rule: past 20s the score's duration penalty drops a perfect match
+     * under the Exact floor, so the engine itself refuses — there is no second gate doing it.
+     */
+    @Test fun aRecordingWellOutsideTheWindowIsStillRefused() = runBlocking {
+        val qobuz = QobuzAddonAudioSource(http = searchWithDuration(260), streamProbe = FakeProbe())
+        val resolved = qobuz.resolve(losslessRequest().copy(track = exactMetadataTrack))
+        assertNull("31s of divergence is another cut, not the same recording", resolved)
+    }
+
+    /**
+     * The window is not a constant: a featured-artist label ("The Weeknd, Daft Punk") against a
+     * catalogue entry that names only one of them scores 0.88 of artist similarity, and the same
+     * 18s divergence that passes above now falls to High. This is the self-tightening that a fixed
+     * tolerance could not express — and the reason not to reintroduce one.
+     */
+    @Test fun theWindowTightensWhenTheArtistLabelCarriesAFeaturedArtist() = runBlocking {
+        val qobuz = QobuzAddonAudioSource(http = searchWithDuration(247), streamProbe = FakeProbe())
+        val resolved = qobuz.resolve(losslessRequest().copy(track = track.copy(seconds = 229)))
+        assertNull("imperfect artist metadata must not buy the same 18s of slack", resolved)
+    }
+
     /**
      * An add-on whose manifest answers only after the search has gone out. A resolution that asks
      * for the manifest first can never finish against this fake, so the test fails by timeout

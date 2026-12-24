@@ -8,6 +8,18 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ## Estado atual
 
+### O portão de duração saiu: quem decide é o score (2026-12-24, `main`)
+
+- **Estado:** implementado e testado localmente; sem push.
+- **O que mudou:** `QobuzAddonAudioSource.rankMatches` deixou de aplicar um segundo portão de duração (`MATCH_DURATION_TOLERANCE_SEC = 3`, removido junto com o `import kotlin.math.abs` que ficou órfão). A aceitação passou a ser só `tier == MatchTier.Exact`. O `TrackMatchingEngine` já penaliza duração e o piso do `Exact` fecha a janela sozinho.
+- **Por que a janela vira 20 s e não mais:** com título e artista perfeitos o score máximo é 0,90; de 21 a 45 s o termo de duração desconta 0,10, levando a 0,80, abaixo do piso de 0,88 do `Exact`. Logo **nenhum candidato `Exact` pode estar mais de 20 s longe** — remover o portão equivale exatamente a elevar a tolerância para 20 s, nem mais nem menos.
+- **Medição que sustentou a decisão** (14 faixas reais × 30 candidatos do add-on, score real do app, só o portão variando; evidência em `wave-engineering-loop/evidence/2026-12-24-matcher-duration-sweep.txt`): com 8 s de divergência a cobertura de lossless ia de **5/14 para 12/14**; com 16 s, de **4/14**; com 20 s, de **0/14**. As colunas de 20 s, 45 s e "sem portão" saíram idênticas nas nove linhas medidas.
+- **A descoberta que mudou o desenho:** o portão de 3 s **não** protegia contra gravação errada — ele já escolhia a banda cover "Celtic Pink Floyd" e um sax karaokê "Billie Jean (In The Style Of Michael Jackson)" quando as durações coincidiam. Ele filtrava comprimento, não performance.
+- **Prova JVM (3 testes em `QobuzAddonSourceTest`):** `aShorterSourceUploadStillResolvesTheCatalogRecording` (origem de 229 s contra catálogo de 247 s resolve), `aRecordingWellOutsideTheWindowIsStillRefused` (31 s continua recusado) e `theWindowTightensWhenTheArtistLabelCarriesAFeaturedArtist` — este último mede o auto-ajuste: com o rótulo "The Weeknd, Daft Punk" contra "The Weeknd", a similaridade de artista cai para 0,88, o mesmo desvio de 18 s vira `High` e é recusado. **Vermelho comprovado:** reintroduzindo o portão de 3 s, `aShorterSourceUpload…` falha com `an 18s shorter source upload must still resolve`; os outros dois continuam verdes.
+- **Limite conhecido e registrado:** a janela de 20 s vale para metadado impecável. Faixa com artista de participação no rótulo tem janela de ~10 s, e o caso real do aparelho (Δ=18, `by="The Police"`) resolvia; um Δ=24 do mesmo tipo não resolveria sem mexer no termo de duração do `TrackMatchingEngine`, que serve todas as fontes e por isso ficou fora.
+- **Furo que continua aberto:** performance errada quando o comprimento coincide (cover, karaokê, canal de upload). É o mesmo defeito de raiz do "SoundSense" e pede uma mudança própria na comparação de artista.
+- **Portões:** **998 testes em 184 suítes, 0 falhas, 0 erros, 0 ignorados** (eram 995/184) e `lintDebug` com **0 erros e 401 avisos**, nenhum nos arquivos alterados. Numa execução intermediária o processo do Gradle foi interrompido depois dos testes e durante o `lintAnalyzeDebug`; os portões foram reexecutados e os números acima vêm das execuções completas.
+
 ### O matcher recusa a faixa certa pela duração (2026-12-24, `main`, `97dcfe2`)
 
 - **Estado:** diagnóstico medido no OPPO com autorização de Felipe. Sem alteração de código; a correção depende de decisão dele.
