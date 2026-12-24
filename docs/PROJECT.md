@@ -8,6 +8,17 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ## Estado atual
 
+### O matcher recusa a faixa quando o artista vem com nome de canal (2026-12-24, `main`)
+
+- **Estado:** instrumentação do `rankMatches` no build de diagnóstico, local, sem push.
+- **O que a instrumentação mostra** (uma linha por consulta, mais os cinco melhores candidatos com score, tier, diferença de duração e se passaram):
+  - mesma faixa, mesma busca, **duas consultas diferentes**: `by="The Police" dur=254` → `accepted=6`, score **1.000**, tier `Exact`; e `by="SoundSense" dur=248` → **`accepted=0`**, melhor score **0.700**, tier `Medium`.
+  - Ou seja: quando o rótulo de artista que chega do YouTube Music é o **nome de um canal de upload** ("SoundSense"), o requisito de correspondência exata derruba todas as 30 faixas — inclusive a gravação certa, que está na lista com o mesmo título e duração a 3–5 s. O app cai para Opus com o catálogo tendo a faixa.
+  - É a mesma família do defeito 1 registrado em 2026-12-23: o rigor do matcher está certo em rejeitar cover, e vira ausência total de lossless quando o metadado de entrada está errado.
+- **O que também apareceu:** o add-on comunitário ficou **muito** mais lento ao longo do dia — `/search` de **484 ms** no início para **2 421–2 499 ms** agora, `manifest` de 0,21 s para 1,23 s. Nessa condição a busca sozinha já estoura o teto de 2,8 s e a rodada inteira caiu em Opus (0 de 8). Não é o código: é a variável do add-on.
+- **O que a instrumentação ainda mostra de errado:** `hires=false lossless=false` em todos os candidatos — a resposta de `/search` do add-on não traz `audioQuality` nem `format`, então o desempate "Hi-Res > Lossless" do `rankMatches` nunca tem o que comparar.
+- **Portões:** **985 testes, 0 falhas** e `lintDebug` **404 avisos, 0 erros**, sem nenhum aviso em `QobuzAddonSource.kt`.
+
 ### Diagnóstico sob demanda no build RC (2026-12-24, `main`)
 
 - **Estado:** capacidade nova de diagnóstico, local, sem push, tag ou release.

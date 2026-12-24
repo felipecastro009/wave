@@ -538,6 +538,17 @@ internal class QobuzAddonAudioSource(
         tracks: List<QobuzAddonTrack>
     ): List<QobuzAddonTrack> {
         data class Scored(val addon: QobuzAddonTrack, val score: Float, val tier: TrackMatchingEngine.MatchTier)
+        data class Reviewed(
+            val addon: QobuzAddonTrack,
+            val score: Float,
+            val tier: TrackMatchingEngine.MatchTier,
+            val accepted: Boolean
+        )
+
+        // Kept only for the diagnostic build: a resolution that answers "30 tracks, 0 matched" is
+        // indistinguishable from "no answer at all" without the scores and the duration deltas.
+        val diag = BuildConfig.DEBUG || BuildConfig.DIAG_LOG
+        val reviewed = if (diag) ArrayList<Reviewed>(tracks.size) else null
 
         val scored = tracks.mapNotNull { addon ->
             if (addon.id.isBlank() || addon.title.isBlank() || addon.isDolbyAtmos) return@mapNotNull null
@@ -562,8 +573,27 @@ internal class QobuzAddonAudioSource(
             val cDur = addon.durationSec
             val accepted = result.tier == TrackMatchingEngine.MatchTier.Exact &&
                 (qDur == null || cDur == null || abs(qDur - cDur) <= MATCH_DURATION_TOLERANCE_SEC)
+            reviewed?.add(Reviewed(addon, result.score, result.tier, accepted))
             if (!accepted) return@mapNotNull null
             Scored(addon, result.score, result.tier)
+        }
+        if (reviewed != null) {
+            debugLog {
+                "qobuz rank query=\"${query.title}\" by=\"${query.artist}\" dur=${query.durationSec} " +
+                    "total=${tracks.size} accepted=${scored.size}"
+            }
+            reviewed.sortedByDescending { it.score }.take(5).forEach { candidate ->
+                debugLog {
+                    val qDur = query.durationSec
+                    val cDur = candidate.addon.durationSec
+                    val delta = if (qDur != null && cDur != null) cDur - qDur else null
+                    "qobuz rank \"${candidate.addon.title}\" / \"${candidate.addon.artist}\" " +
+                        "dur=${candidate.addon.durationSec} dDur=$delta " +
+                        "score=${String.format(Locale.ROOT, "%.3f", candidate.score)} tier=${candidate.tier} " +
+                        "accepted=${candidate.accepted} hires=${candidate.addon.isHiRes} " +
+                        "lossless=${candidate.addon.isLosslessClaim}"
+                }
+            }
         }
         if (scored.isEmpty()) return emptyList()
         val topScore = scored.maxOf { it.score }
@@ -575,6 +605,7 @@ internal class QobuzAddonAudioSource(
             )
             .map { it.addon }
     }
+
 
     private suspend fun fetchManifestBestEffort(): QobuzAddonManifest? {
         val nowMs = now()
