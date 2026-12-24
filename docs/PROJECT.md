@@ -25,7 +25,7 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ### Preparação da v1.0.0-beta.17 (2026-12-24, `main`)
 
-- **Estado:** versão preparada e autorizada por Felipe ("Pode cortar a release"). `versionCode = 34`, `versionName = "1.0.0-beta.17"`, seção `## [v1.0.0-beta.17]` no `CHANGELOG.md`. **Publicação (tag e release no GitHub) não foi feita** — depende de ordem específica.
+- **Estado:** versão publicada por ordem explícita de Felipe ("Publicar agora"). `versionCode = 34`, `versionName = "1.0.0-beta.17"`, seção `## [v1.0.0-beta.17]` no `CHANGELOG.md`, tag anotada `v1.0.0-beta.17` em `cd77a5f`, empurrada em 24/12 às 20:03 UTC. O CI (`Wave release draft`, run `51658068062`) constrói o APK assinado e abre o **rascunho** de release; tornar o rascunho público é passo separado, ainda não feito.
 - **Conteúdo da versão**, sobre a beta.16: matcher sem o portão duplicado de duração (`60c4d3a`); braço comprimido passando a rodar de fato (`98e2632`); fonte que perdeu o stream não sendo reperguntada (`b93e9ad`); sonda de 8 KB (`8abda2b`); manifest em paralelo com a busca (`126e824`); letras canceláveis de verdade (`6ca8de3`); fan-out no import do Spotify (`13812ae`) e no chip de IA (`ac4d0eb`); teto de 2,8 s mantido depois de a tentativa de 4,0 s ser medida e revertida (`8e5f925` → `2be74a3`).
 - **Idioma do `CHANGELOG`:** mantido em inglês, seguindo as 16 versões anteriores do arquivo. As entradas internas deste documento continuam em pt-BR.
 - **O que fica fora da versão:** a promoção no meio da música (ideia de Felipe, não implementada), a revisão do comparador de artista que ainda aceita cover quando o comprimento coincide, e o item 10 da auditoria.
