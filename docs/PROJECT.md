@@ -8,6 +8,15 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ## Estado atual
 
+### Revertido o descarte paralelo na recuperação do YouTube (2026-12-24, `main`)
+
+- **Estado:** `git revert` de `abc60d0`, local, sem push.
+- **Por que reverte:** era o único patch da série sem nenhum teste, entregava 350 ms num caminho raro (`recover`) e mexia na janela em que o player re-tenta — a revisão independente já tinha achado ali um defeito real (o job filho mantinha `resolving.isActive` verdadeiro por ~350 ms, e `Playback.kt` tratava recuperação ativa como uma que não precisa ser iniciada). Ganho pequeno, superfície de risco desproporcional.
+- **O que o arquivo voltou a fazer:** `delay(350L)` e `WaveAudioCache.discard` em série, dentro do `withContext(IO)`, antes da re-resolução — exatamente o comportamento de antes. Nenhum chamador mudou.
+- **Correção que veio junto da revisão:** o `join()` nos dois caminhos de saída (sucesso e falha) e o `runCatching` no corpo do job desaparecem com o revert, e isso é intencional — eles existiam para tornar o job paralelo seguro, não por si.
+- **Portões:** **995 testes em 184 suítes, 0 falhas, 0 erros, 0 ignorados** e `lintDebug` com **0 erros**.
+- **O que continua valendo:** os outros três achados da mesma auditoria (letras, chip de IA, import Spotify) e a prova JVM do cancelamento do LRCLIB seguem como estavam.
+
 ### O cancelamento do LRCLIB agora tem prova, não só revisão (2026-12-24, `main`)
 
 - **Estado:** refatoração pequena mais dois testes, local, sem push.
@@ -35,7 +44,7 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 - **Letras (`Lyrics.kt`):** `LrclibClient.request` usava `execute()` bloqueante dentro de `withContext(IO)`, que ignora cancelamento — o `withTimeoutOrNull(8s)` do chamador virava **piso**, não teto (o cliente tem `readTimeout` de 10 s). Passou a usar `executeCancellable`, o mesmo helper que já protegia Qobuz, Muzo e as duas sondas.
 - **Chip de busca por IA (`SearchScreen.kt`):** cinco buscas independentes rodavam uma depois da outra, depois da chamada Gemini. Passaram pelo `resolveAiDiscoveryQueries` (fan-out 2) que já existia no projeto e não era usado ali.
 - **Import de playlist Spotify (`MusicModel.kt`):** uma busca por faixa em série — 50 faixas ≈ 20–30 s, 200 ≈ 1,5–2 min. Agora em fan-out 3 (`Semaphore`), com `awaitAll()` preservando a ordem da lista e um `AtomicInteger` para o progresso.
-- **Recuperação YouTube (`WavePlaybackResolver.kt`):** `delay(350L)` + `WaveAudioCache.discard` rodavam em série antes de re-resolver. Agora o descarte corre junto com a resolução e é aguardado (`join()`) imediatamente antes de devolver a URL nova — nunca depois, porque o `delay` existe para o player não abrir bytes envenenados.
+- **Recuperação YouTube (`WavePlaybackResolver.kt`):** `delay(350L)` + `WaveAudioCache.discard` rodavam em série antes de re-resolver. Chegou a ser movido para um job paralelo aguardado com `join()`; **revertido no mesmo dia** — ver a entrada de reversão no topo do estado atual.
 - **Não entraram, com motivo:** item 1 (paralelizar os candidatos do add-on) — a medição do mesmo dia mostrou o add-on com `/search` de 2,4 s e já devolvendo 429; item 3-b (cancelar o downloader do NewPipe) — o `Downloader.execute` da biblioteca é bloqueante e não há caminho de cancelamento sem tocar o singleton não re-entrante; item 4-a (disparar `/api/get` e `/api/search` do LRCLIB juntos) — custaria uma requisição extra a cada letra no caminho feliz; item 5 (home), 2 (busca antes do play em `DetailScreens`) e 6 (aquecimento de conexão) ficam para uma rodada com teste próprio; item 10 (cache entre mortes de processo) continua fora por risco de servir URL expirada.
 - **Portões:** **985 testes em 181 suítes, 0 falhas, 0 ignorados** e `lintDebug` com **404 avisos, 0 erros** — o mesmo total de antes destas mudanças.
 

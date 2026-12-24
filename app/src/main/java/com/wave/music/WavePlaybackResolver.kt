@@ -409,24 +409,16 @@ internal class WavePlaybackResolver(
         val stage = failure?.second ?: PlaybackFailureStage.Unknown
         val failedSource = resolvedAudioFor(track.id, failedUri)
             ?: lastLoadedAudioSource?.takeIf { it.trackId == track.id && it.uri == failedUri }
-        // Match Barr-Music's recovery: give the released source a moment, then drop the failed
-        // rendition's bytes so a partial/poisoned entry cannot be served to the next prepare.
-        // Neither step blocks the re-resolution that follows — only the player opening the new URL
-        // does — so it runs alongside it and is awaited right before the new URI is handed back.
-        val discardJob = if (failedSource?.provider == AudioSourceId.YouTubeMusic ||
+        if (failedSource?.provider == AudioSourceId.YouTubeMusic ||
             (failedSource == null && track.id.startsWith(YTM_PREFIX))
         ) {
-            kotlinx.coroutines.CoroutineScope(kotlin.coroutines.coroutineContext).launch {
-                // Never throws: an exception here would fail the recovery that launched it.
-                runCatching {
-                    kotlinx.coroutines.delay(350L)
-                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                        WaveAudioCache.discard(WaveAudioCache.keyForTrack(track.id))
-                    }
-                }
+            // Match Barr-Music's recovery: give the released source a moment, then
+            // drop the failed rendition's bytes before re-resolving so a partial/poisoned
+            // entry cannot be served to the next prepare.
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                kotlinx.coroutines.delay(350L)
+                WaveAudioCache.discard(WaveAudioCache.keyForTrack(track.id))
             }
-        } else {
-            null
         }
         debugLog {
             "recover request id=${track.id.hashCode()} attempt=$attempt " +
@@ -474,8 +466,6 @@ internal class WavePlaybackResolver(
             excludeUri = failedUri
         )
         if (recovered != null) {
-            // The discard must have finished before the player opens the new URL, never later.
-            discardJob?.join()
             debugLog {
                 "recover resolution id=${track.id.hashCode()} attempt=$attempt " +
                     "provider=${recovered.provider.key} origin=${recovered.streamOrigin} " +
@@ -485,9 +475,6 @@ internal class WavePlaybackResolver(
             WaveStreamUriRegistry.remember(track.id, recovered.uri)
             return recovered.uri
         } else {
-            // Joined here too: a child that outlives this call keeps the caller's job looking
-            // active, and the caller treats an active recovery as one it does not need to start.
-            discardJob?.join()
             debugLog {
                 "recover resolution id=${track.id.hashCode()} attempt=$attempt result=none"
             }
