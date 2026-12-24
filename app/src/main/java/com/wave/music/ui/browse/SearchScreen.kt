@@ -423,9 +423,13 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                                         aiSearchLoading = true
                                         aiSearchScope.launch {
                                             val queries = GeminiClient.interpretSearch(apiKey, query.trim(), aiLangTag)
-                                            aiSearchTracks = queries.take(5).mapNotNull { q ->
-                                                (yt.searchTracks(q, limit = 1) as? CatalogResult.Success)?.items?.firstOrNull()
-                                            }.distinctBy(Track::id)
+                                            // Five independent searches used to run one after another, on
+                                            // top of the Gemini call that produced them. Same order, same
+                                            // results, bounded fan-out so the catalogue does not rate-limit.
+                                            aiSearchTracks = resolveAiDiscoveryQueries(queries.take(5), concurrency = 2) { candidate ->
+                                                (yt.searchTracks(candidate.raw, limit = 1) as? CatalogResult.Success)
+                                                    ?.items?.firstOrNull()
+                                            }
                                             aiSearchLoading = false
                                         }
                                     },
