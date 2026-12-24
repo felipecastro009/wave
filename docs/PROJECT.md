@@ -1530,3 +1530,11 @@ Dois defeitos na mesma tela, os dois encontrados no aparelho.
 Pedido bloqueado por dados móveis vira estado pendente, com "Cancelar" para desfazê-lo, e começa sozinho quando o Wi-Fi chega.
 
 Portões nesta árvore: `testDebugUnitTest` 189 suítes, 1031 testes, 0 falhas, 0 erros, 0 ignorados; `lintDebug` 0 erros, 404 avisos, 3 dicas — nenhum aviso nos arquivos tocados.
+
+## Rolador rápido na lista de curtidas (2026-12-24, mesma branch)
+
+Com 1627 faixas, chegar ao fim da lista de Curtidas era minutos de rolagem. O drill-in ganhou um rolador na borda direita: arrastar move por fração da lista e um balão mostra a letra do item sob o dedo quando a ordenação é alfabética, ou a posição quando não é. O toque no trilho salta direto para o ponto.
+
+Aparece a partir de 80 itens — abaixo disso é mobília. A aritmética (`scrubberIndex`, `scrubberLabel`) é pura e testada em JVM; o gesto só a alimenta. Para TalkBack o controle é exposto como valor ajustável (`progressBarRangeInfo` + `setProgress`), então o arraste não é o único caminho: deslizar para cima e para baixo anda pela lista.
+
+Limite: o rolador é sobreposto à lista e ocupa 28 dp da borda direita; a marca de "baixada" continua visível porque o trilho e o polegar ficam à direita dela.

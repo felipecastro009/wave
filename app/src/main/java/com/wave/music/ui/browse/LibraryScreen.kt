@@ -64,6 +64,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.async
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -448,6 +449,17 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
         val selection = rememberTrackSelectionState()
         androidx.activity.compose.BackHandler(enabled = selection.isActive) { selection.clear() }
         Box(Modifier.fillMaxSize()) {
+        // A 1627-row collection needs a way to reach the end that is not minutes of flicking.
+        ListScrubber(
+            listState = subList,
+            count = filteredTracks.size,
+            alphabetical = alphabetical,
+            labelAt = { filteredTracks[it].title },
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .padding(bottom = 96.dp)
+                .zIndex(1f)
+        )
         LazyColumn(
             Modifier.fillMaxSize().scrollAwareContinuity(subList),
             state = subList,
