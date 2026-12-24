@@ -413,7 +413,9 @@ internal class QobuzAddonAudioSource(
         // lossless and mp3 — so it leaves with the last quality we saw and the fresh manifest only
         // has to be back in time to shape the /stream request.
         val manifestJob = async { fetchManifestBestEffort() }
+        val startedMs = now()
         val tracks = searchTracks(title, artist, buildQueryParams(lastKnownManifest(), tier))
+        debugLog { "qobuz search ms=${now() - startedMs} tracks=${tracks.size} tier=$tier" }
         if (tracks.isEmpty()) {
             manifestJob.cancel()
             return@coroutineScope null
@@ -427,18 +429,31 @@ internal class QobuzAddonAudioSource(
         val ranked = rankMatches(query, tracks)
         if (ranked.isEmpty()) {
             manifestJob.cancel()
+            debugLog { "qobuz ranked=0 of ${tracks.size} tracks" }
             return@coroutineScope null
         }
 
         // The search took longer than the manifest already; this await normally returns at once.
         val params = buildQueryParams(manifestJob.await(), tier)
+        debugLog { "qobuz ranked=${ranked.size} quality=${params[QUALITY_KEY]} totalSetupMs=${now() - startedMs}" }
         val nowMs = now()
         val expectedDurationMs = (request.track.seconds * 1_000L).takeIf { it > 0L }
         for (candidate in ranked.take(MAX_CANDIDATES_TO_TRY)) {
-            val stream = fetchStream(candidate, params) ?: continue
+            val streamStartedMs = now()
+            val stream = fetchStream(candidate, params)
+            if (stream == null) {
+                debugLog { "qobuz candidate id=${candidate.id} no stream ms=${now() - streamStartedMs}" }
+                continue
+            }
             val url = stream.url.trim()
-            if (url.isBlank() || url == request.excludeUri || isUriRejected(url, nowMs)) continue
-            if (isMalformedAddonStreamUrl(url) || stream.isEncrypted || stream.isDolbyAtmos) continue
+            if (url.isBlank() || url == request.excludeUri || isUriRejected(url, nowMs)) {
+                debugLog { "qobuz candidate id=${candidate.id} url refused by us" }
+                continue
+            }
+            if (isMalformedAddonStreamUrl(url) || stream.isEncrypted || stream.isDolbyAtmos) {
+                debugLog { "qobuz candidate id=${candidate.id} malformed/encrypted/atmos" }
+                continue
+            }
 
             val (format, codec) = classifyFormat(stream, url)
             val manifestMime = stream.manifestMimeType
@@ -446,13 +461,24 @@ internal class QobuzAddonAudioSource(
             // compressed catalog answer has no upside over YouTube — which resolves by id and never
             // plays the wrong recording — so it is not accepted here at all.
             val declaredLossless = format.lossless || AudioHeaderInspector.isLosslessCodec(codec)
+            debugLog {
+                "qobuz candidate id=${candidate.id} dur=${candidate.durationSec} format=$format codec=$codec " +
+                    "manifest=$manifestMime declaredLossless=$declaredLossless streamMs=${now() - streamStartedMs}"
+            }
             if (!declaredLossless) continue
             // A manifest (DASH/HLS) cannot be inspected by bytes, so it is taken at its word. A direct
             // file is measured: the addon's own claim is not evidence about what the bytes are.
+            val probeStartedMs = now()
             val measured = if (manifestMime == null) {
                 streamProbe.probe(url, expectedDurationMs)
             } else {
                 null
+            }
+            if (measured != null) {
+                debugLog {
+                    "qobuz probe id=${candidate.id} verdict=${measured.verdict} codec=${measured.codec} " +
+                        "fileMs=${measured.durationMs} expectedMs=$expectedDurationMs probeMs=${now() - probeStartedMs}"
+                }
             }
             if (measured != null && !measured.lossless) {
                 debugBlockedMatch(candidate, measured)
@@ -463,6 +489,7 @@ internal class QobuzAddonAudioSource(
             }
             val resolvedFormat = measured?.codec?.let(::formatForMeasuredCodec)
                 ?: format.takeIf { it != AudioFileFormat.UNKNOWN }
+            debugLog { "qobuz resolved id=${candidate.id} format=$resolvedFormat totalMs=${now() - startedMs}" }
             return@coroutineScope ResolvedAudioSource(
                 trackId = request.track.id,
                 uri = url,
@@ -481,6 +508,7 @@ internal class QobuzAddonAudioSource(
                 streamOrigin = AudioStreamOrigin.Provider
             )
         }
+        debugLog { "qobuz gave up after ${ranked.take(MAX_CANDIDATES_TO_TRY).size} candidates totalMs=${now() - startedMs}" }
         null
     }
 

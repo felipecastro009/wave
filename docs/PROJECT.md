@@ -8,6 +8,15 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ## Estado atual
 
+### Diagnóstico sob demanda no build RC (2026-12-24, `main`)
+
+- **Estado:** capacidade nova de diagnóstico, local, sem push, tag ou release.
+- **O problema que ela resolve:** o build `rcIntegrated` tem forma de release, e `debugLog` era compilado fora (`BuildConfig.DEBUG`). Diagnosticar no aparelho virava suposição: um OPUS podia ser orçamento vencido, add-on recusado ou faixa não encontrada, e nada distinguia os três no logcat.
+- **Como funciona:** `DIAG_LOG` é `false` por padrão e vira `true` só em `rcIntegrated` quando o build pede `-PwaveDiagLog=true`; `debugLog` passou a emitir também nesse caso, sob a mesma tag `WaveAudio`. Custo zero quando desligado, porque o argumento continua sendo lambda.
+- **O que passou a ser registrado** (`QobuzAddonSource`): duração da busca e número de faixas; quantos candidatos passaram pelo `rankMatches`; por candidato, formato/códec/manifest declarado pelo add-on e o tempo do `/stream`; veredito e duração da sonda de bytes; e o desfecho com o tempo total da resolução.
+- **O que a primeira rodada já mostrou:** das 8 tentativas, 5 resolveram em FLAC com `totalMs` de **1 764 a 2 407 ms** — a de 2 407 ms está acima do teto antigo de 2 000 ms, ou seja, o teto novo é o que a salvou. E as três que caíram em OPUS **não eram prazo vencido**: duas registraram `qobuz ranked=0 of 30 tracks` (o add-on devolveu 30 faixas e nenhuma passou pelo `rankMatches`) e uma não chamou o add-on. A sonda de 8 KB custou 364–694 ms no aparelho, bem acima dos 230 ms medidos antes.
+- **Portões:** **985 testes em 181 suítes, 0 falhas** e `lintDebug` com **404 avisos e 0 erros**, o mesmo total de antes destas mudanças (sem delta).
+
 ### `manifest.json` em paralelo com a busca (2026-12-24, `main`)
 
 - **Estado:** mudança local, sem push, tag ou release.

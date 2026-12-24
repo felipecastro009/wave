@@ -43,9 +43,11 @@ internal fun ipFamily(ip: String?): String = when {
 /** Family of the `ip=` query parameter of a stream URL ("none" when absent). */
 internal fun streamUrlIpFamily(url: String): String = ipFamily(url.toHttpUrlOrNull()?.queryParameter("ip"))
 
-/** Debug-only diagnostic line under the WaveAudio tag. Callers must never include URLs, ips, tokens, cookies or visitor data. */
+/** Diagnostic line under the WaveAudio tag. Callers must never include URLs, ips, tokens, cookies or visitor data. */
 internal fun debugLog(message: () -> String) {
-    if (BuildConfig.DEBUG) runCatching { android.util.Log.i("WaveAudio", message()) } // never throws (plain JVM unit tests)
+    // `debug` builds always log; a release-shaped build can opt in with -PwaveDiagLog=true, which is
+    // how the side-by-side RC explains a timing that only happens on the device.
+    if (BuildConfig.DEBUG || BuildConfig.DIAG_LOG) runCatching { android.util.Log.i("WaveAudio", message()) } // never throws (plain JVM unit tests)
 }
 
 /** No-op placeholder kept for call-site compatibility after removing temporary region/googlevideo debug logging. */

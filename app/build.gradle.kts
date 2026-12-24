@@ -30,6 +30,9 @@ android {
         buildConfigField("boolean", "QA_BLOCK_MUZO", "false")
         buildConfigField("boolean", "QA_BLOCK_GEMINI", "false")
         buildConfigField("boolean", "QA_AUDIT", "false")
+        // Diagnostic lines under the WaveAudio tag for a build that is not `debug`. Off unless the
+        // build asks for it, so a side-by-side release-shaped build can still explain its timing.
+        buildConfigField("boolean", "DIAG_LOG", "false")
         buildConfigField("boolean", "RC_PRIVATE", "false")
         buildConfigField("boolean", "QA_FAULTS", "false")
         buildConfigField("boolean", "IN_APP_UPDATER_ENABLED", "false")
@@ -108,6 +111,8 @@ android {
             signingConfig = signingConfigs.getByName("debug")
             matchingFallbacks += listOf("release")
             buildConfigField("boolean", "RC_PRIVATE", "true")
+            val diagLog = providers.gradleProperty("waveDiagLog").orNull == "true"
+            buildConfigField("boolean", "DIAG_LOG", diagLog.toString())
             // Personal side-by-side build for validating real Gemini and Muzo behaviour with the
             // owner's own keys. It is not part of any automated run, so nothing spends on its own.
             buildConfigField("boolean", "QA_BLOCK_MUZO", "false")
