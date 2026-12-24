@@ -252,6 +252,14 @@ internal class Media3Transport private constructor(
         }
 
         override fun onPlaybackStateChanged(state: Int) {
+            if (state == Player.STATE_READY && loadStartedAtMs > 0L) {
+                debugLog {
+                    "transport ready afterMs=${android.os.SystemClock.elapsedRealtime() - loadStartedAtMs} " +
+                        "wasPlaying=$loadWasPlaying atMs=$loadStartPositionMs " +
+                        "playingNow=${player.isPlaying}"
+                }
+                loadStartedAtMs = 0L
+            }
             if (state == Player.STATE_READY) {
                 pendingSeekMs?.let { target ->
                     if (seekTargetReached(player.currentPosition, target)) {
@@ -305,6 +313,10 @@ internal class Media3Transport private constructor(
     }
 
     /** The analytics event carries the window of the actual decoder input, not the latest UI selection. */
+    private var loadStartedAtMs = 0L
+    private var loadWasPlaying = false
+    private var loadStartPositionMs = 0L
+
     private val inputListener = object : androidx.media3.exoplayer.analytics.AnalyticsListener {
         private fun operationFor(eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime): Long? {
             if (eventTime.windowIndex !in 0 until eventTime.timeline.windowCount) return null
@@ -334,6 +346,12 @@ internal class Media3Transport private constructor(
             format: androidx.media3.common.Format,
             decoderReuseEvaluation: androidx.media3.exoplayer.DecoderReuseEvaluation?
         ) {
+            // A sample-rate change is what makes a source swap audible on Bluetooth: the sink has
+            // to renegotiate, not just re-buffer. No URLs here, only the decoder's own view.
+            debugLog {
+                "audio input codec=${format.sampleMimeType} sr=${format.sampleRate} ch=${format.channelCount} " +
+                    "sinceLoadMs=${if (loadStartedAtMs > 0L) android.os.SystemClock.elapsedRealtime() - loadStartedAtMs else -1L}"
+            }
             val operation = operationFor(eventTime) ?: return
             publishAudioFormat(operation, format)
         }
@@ -491,6 +509,16 @@ internal class Media3Transport private constructor(
         val cacheKey = cacheKeyFor(uri, track)
         nativeSeekMediaKey = cacheKey?.takeIf { !NewPipeUrlRegistry.contains(uri) }
         val item = audioMediaItem(uri, track, operationId, cacheKey)
+        // Open for the swap measurement: replacing the playing item is the same mechanism a
+        // mid-song upgrade would use, so the time to READY and the decoder format it lands on are
+        // what that upgrade would cost. Off unless DIAG_LOG is compiled in.
+        loadStartedAtMs = android.os.SystemClock.elapsedRealtime()
+        loadWasPlaying = player.isPlaying
+        loadStartPositionMs = player.currentPosition
+        debugLog {
+            "transport load scheme=${Uri.parse(uri).scheme} wasPlaying=$loadWasPlaying " +
+                "atMs=$loadStartPositionMs"
+        }
         val pair = stagedLocalPair?.takeIf { it.first.operation == operationId && it.first.uri == uri }
         stagedLocalPair = null
         activeLocalPair = pair

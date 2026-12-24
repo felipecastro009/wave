@@ -468,6 +468,9 @@ internal class AudioSourceResolver(
         excludeUri: String?,
         prefetched: ResolvedAudioSource?
     ): AudioResolution {
+        // One origin for the whole resolution: the arms run concurrently, so each one's completion
+        // only says something when measured against the same zero.
+        val ladderOriginMs = monotonicMs()
         val settings = context.settings
         var order = settings.order.filter { it in settings.enabled && registry.source(it) != null }
         if (order.isEmpty()) {
@@ -572,6 +575,7 @@ internal class AudioSourceResolver(
         val speculativeArm = if (settings.allowFallback) {
             speculativeCompressedSource(order, context, prefetched, validatedSeed)?.let { id ->
                 launchSpeculativeArm(
+                    ladderOriginMs,
                     registry.source(id)!!,
                     request(
                         track, context, PlaybackQualityPreference.Lossless, excludeUri,
@@ -649,11 +653,20 @@ internal class AudioSourceResolver(
                 if (bounded.timedOut) {
                     // Release the caller now: pass 2 falls back to a compressed source. A rate-limit
                     // deferral is not a spend of this budget, so it is not marked here.
+                    debugLog {
+                        "ladder source=${id.key} timedOut=true doneAtMs=${monotonicMs() - ladderOriginMs}"
+                    }
                     losslessBudgetExpired = true
                     continue
                 }
-                val result = bounded.value ?: continue
+                val result = bounded.value
+                debugLog {
+                    "ladder source=${id.key} doneAtMs=${monotonicMs() - ladderOriginMs} " +
+                        "timedOut=${bounded.timedOut} lossless=${result?.let(::isLossless)}"
+                }
+                if (result == null) continue
                 if (isLossless(result)) {
+                    debugLog { "ladder won provider=${id.key} lossless=true totalMs=${monotonicMs() - ladderOriginMs}" }
                     return AudioResolution(
                         result.copy(qualityPreference = PlaybackQualityPreference.Lossless, fallbackReason = null),
                         null
@@ -726,7 +739,14 @@ internal class AudioSourceResolver(
                         )
                     }.value
                 }
-                if (result == null) continue
+                if (result == null) {
+                    debugLog { "fallback source=${id.key} none totalMs=${monotonicMs() - ladderOriginMs}" }
+                    continue
+                }
+                debugLog {
+                    "fallback source=${id.key} lossless=${isLossless(result)} " +
+                        "totalMs=${monotonicMs() - ladderOriginMs}"
+                }
                 if (isLossless(result)) {
                     return AudioResolution(
                         result.copy(qualityPreference = PlaybackQualityPreference.Lossless, fallbackReason = null),
@@ -771,7 +791,10 @@ internal class AudioSourceResolver(
         seed: ResolvedAudioSource?
     ): AudioSourceId? {
         // Background prefetch is not holding the playhead and must not add speculative traffic.
-        if (context.allowSlowLossless) return null
+        if (context.allowSlowLossless) {
+            debugLog { "arm skipped reason=prefetch" }
+            return null
+        }
         val index = order.indexOfFirst { id ->
             val source = registry.source(id) ?: return@indexOfFirst false
             source.requiresNetwork &&
@@ -782,23 +805,53 @@ internal class AudioSourceResolver(
                 seed?.provider != id &&
                 health.isAvailable(id, now())
         }
-        if (index < 0) return null
+        if (index < 0) {
+            debugLog { "arm skipped reason=no-eligible-source" }
+            return null
+        }
         // A local file or a download earlier in the order answers in milliseconds and wins: asking
         // the network in parallel would spend a request (and mobile data) on an answer nobody wants.
         val localAhead = order.take(index).any { id ->
             registry.source(id)?.requiresNetwork == false && id in context.settings.enabled
         }
-        return if (localAhead) null else order[index]
+        return if (localAhead) {
+            debugLog { "arm skipped reason=local-ahead" }
+            null
+        } else {
+            debugLog { "arm candidate source=${order[index].key}" }
+            order[index]
+        }
     }
 
-    private fun launchSpeculativeArm(source: AudioSource, request: AudioSourceRequest): SpeculativeArm {
+    private fun launchSpeculativeArm(
+        originMs: Long,
+        source: AudioSource,
+        request: AudioSourceRequest
+    ): SpeculativeArm {
         val deadlineMs = monotonicMs() + fallbackBudgetMs
+        debugLog { "arm launch source=${source.id.key} atMs=${monotonicMs() - originMs}" }
         val deferred = attemptScope.async {
+            val armStartedMs = monotonicMs()
             try {
-                ArmOutcome(source.resolve(request), null)
+                val value = source.resolve(request)
+                debugLog {
+                    "arm source=${source.id.key} doneAtMs=${monotonicMs() - originMs} " +
+                        "tookMs=${monotonicMs() - armStartedMs} ok=${value != null}"
+                }
+                ArmOutcome(value, null)
             } catch (e: CancellationException) {
+                // An abandoned arm is the normal outcome when lossless wins; without this line it
+                // looks identical to an arm that never ran.
+                debugLog {
+                    "arm cancelled source=${source.id.key} atMs=${monotonicMs() - originMs} " +
+                        "tookMs=${monotonicMs() - armStartedMs}"
+                }
                 throw e
             } catch (e: Exception) {
+                debugLog {
+                    "arm failed source=${source.id.key} atMs=${monotonicMs() - originMs} " +
+                        "err=${e.javaClass.simpleName}"
+                }
                 // No health or stats here: an abandoned arm is not evidence about the source, and
                 // abandoning it must never count as a failure or as a deferral.
                 ArmOutcome(null, e)
@@ -1077,6 +1130,12 @@ internal class AudioSourceResolver(
          * plain HTTP timeouts (manifest + search + up to three stream candidates at 10s each, then
          * the paid catalogue at 25s), so a degraded provider held the playhead for tens of seconds
          * before the same fallback. Local sources are never bounded.
+         *
+         * The ceiling buys nothing once the lossless hunt is cut: on the device the compressed
+         * fallback measured 5.65s and 5.73s from the same start, while a cut ladder was 100-500ms
+         * away from delivering FLAC. Waiting longer for lossless is therefore faster than giving up
+         * on it. The cost is real but bounded and lands on the other side: when lossless genuinely
+         * fails, the fallback starts up to 1.2s later than it used to.
          */
         const val LOSSLESS_BUDGET_MS = 2_800L
         /** Pass 2 — the compressed fallback — is a network path too, so it carries its own ceiling. */

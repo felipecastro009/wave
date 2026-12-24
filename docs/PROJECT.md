@@ -8,6 +8,14 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ## Estado atual
 
+### A escada e o transporte passaram a dizer quanto tempo cada braço levou (2026-12-24, `main`)
+
+- **Estado:** instrumentação de diagnóstico sob `DIAG_LOG`, local, sem push.
+- **Por que:** a pergunta "quem resolve primeiro, o lossless ou o comprimido?" não tinha resposta nos logs. O braço especulativo roda em paralelo dentro de um `finally` que pode cancelá-lo, então braço cancelado e braço que nunca existiu ficavam idênticos — e a passagem 2, que é onde o YouTube Music resolve, não registrava nada.
+- **O que passou a ser registrado:** `ladderOriginMs` como zero comum; por braço, lançamento, motivo de não ser lançado (`prefetch`, `local-ahead`, `no-eligible-source`), conclusão, cancelamento e falha; o estouro do orçamento na passagem 1; e qual fonte respondeu na passagem 2, com tempo. No transporte, `load` (se havia áudio corrente e em que posição), `ready afterMs` e o formato que o decodificador aceitou com taxa de amostra. Nenhuma URL entra no log.
+- **O que a primeira rodada já provou sobre a instrumentação anterior:** ela mentia por omissão. Com as linhas antigas não havia como saber que o braço especulativo **nunca roda** com a ordem padrão do app — três motivos distintos apareceram: `local-ahead`, `prefetch` e `no-eligible-source`.
+- **Custo:** zero quando `DIAG_LOG` está desligado, porque o argumento continua sendo lambda.
+
 ### O portão de duração saiu: quem decide é o score (2026-12-24, `main`)
 
 - **Estado:** implementado e testado localmente; sem push.
