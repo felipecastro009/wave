@@ -568,22 +568,32 @@ internal class AudioSourceResolver(
             null,
             losslessBudgetExpired = losslessBudgetExpired
         )
-        // The compressed answer starts at the same moment as the lossless hunt instead of after it
-        // fails: a slow addon used to make the user pay both waits in series (the 2s ladder and then
-        // ~3.5s of YouTube Music, the measured 5.5s band). If lossless wins inside the budget, the
-        // arm is abandoned; if the budget expires, the arm's answer is already on its way.
-        val speculativeArm = if (settings.allowFallback) {
-            speculativeCompressedSource(order, context, prefetched, validatedSeed)?.let { id ->
-                launchSpeculativeArm(
-                    ladderOriginMs,
-                    registry.source(id)!!,
-                    request(
-                        track, context, PlaybackQualityPreference.Lossless, excludeUri,
-                        allowFallback = true, requiresPaidLosslessPromotion = false
-                    )
+        // The compressed answer runs alongside the lossless hunt instead of after it fails: a slow
+        // addon used to make the user pay both waits in series. If lossless wins inside the budget,
+        // the arm is abandoned; if the budget expires, the arm's answer is already in hand.
+        //
+        // It is launched lazily, when the ladder first reaches a source that needs the network, and
+        // not before the loop. Launching it up front meant every order with a local source ahead
+        // skipped it entirely, and then every expired budget paid the whole YouTube round trip on
+        // top of the ceiling (measured: 0.7-3s on the device). By the time a network source is
+        // reached, the local ones have already answered in milliseconds, so the request can no
+        // longer be wasted on an answer nobody wants.
+        var speculativeArm: SpeculativeArm? = null
+        fun maybeArm() {
+            if (speculativeArm != null || !settings.allowFallback) return
+            // A compressed answer already in hand makes the arm pure waste: pass 2 would return
+            // that one without even looking at this source.
+            if (compressed.isNotEmpty()) return
+            val id = speculativeCompressedSource(order, context, prefetched, validatedSeed) ?: return
+            speculativeArm = launchSpeculativeArm(
+                ladderOriginMs,
+                registry.source(id)!!,
+                request(
+                    track, context, PlaybackQualityPreference.Lossless, excludeUri,
+                    allowFallback = true, requiresPaidLosslessPromotion = false
                 )
-            }
-        } else null
+            )
+        }
         var armConsumed = false
         try {
             for ((index, id) in order.withIndex()) {
@@ -628,6 +638,7 @@ internal class AudioSourceResolver(
                 }
                 if (!health.isAvailable(id, now())) continue
                 attempted += id
+                if (source.requiresNetwork) maybeArm()
                 // Local files are never budgeted: their answer is local and cannot be made faster by
                 // giving up on it.
                 val remainingMs = if (source.requiresNetwork) {
@@ -809,18 +820,8 @@ internal class AudioSourceResolver(
             debugLog { "arm skipped reason=no-eligible-source" }
             return null
         }
-        // A local file or a download earlier in the order answers in milliseconds and wins: asking
-        // the network in parallel would spend a request (and mobile data) on an answer nobody wants.
-        val localAhead = order.take(index).any { id ->
-            registry.source(id)?.requiresNetwork == false && id in context.settings.enabled
-        }
-        return if (localAhead) {
-            debugLog { "arm skipped reason=local-ahead" }
-            null
-        } else {
-            debugLog { "arm candidate source=${order[index].key}" }
-            order[index]
-        }
+        debugLog { "arm candidate source=${order[index].key}" }
+        return order[index]
     }
 
     private fun launchSpeculativeArm(

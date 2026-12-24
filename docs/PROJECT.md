@@ -8,6 +8,17 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ## Estado atual
 
+### O braço comprimido passou a rodar de verdade (2026-12-24, `main`)
+
+- **Estado:** correção de um beco morto na escada, local, sem push. Ainda **não medida no aparelho**.
+- **O defeito:** o braço especulativo era lançado **antes** do laço da escada, e `speculativeCompressedSource` devolvia `null` sempre que havia uma fonte local à frente na ordem (`local-ahead`). Com a ordem padrão do app (Downloads, Arquivos locais, YouTube Music, Qobuz) isso é **sempre** — o log provou: `arm skipped reason=local-ahead` em toda resolução de playhead. Sem o braço, cada estouro do teto paga o round-trip comprimido inteiro **depois** do teto: medido em **0,7 s a 3 s** no aparelho.
+- **A correção:** o braço deixou de ser lançado no topo e passou a ser lançado quando a escada chega à primeira fonte que precisa de rede. Nesse ponto as fontes locais já responderam em milissegundos, então o guarda perdeu a razão de existir e saiu do `speculativeCompressedSource`. Nasceu o `maybeArm()`, idempotente, respeitando `allowFallback`.
+- **O que NÃO muda:** a armadilha do braço segue igual — se o lossless vence, o `finally` cancela o braço e um braço abandonado não conta falha de provedor nem gasta crédito. O braço continua sendo consumido na passagem 2 como a mesma resolução, uma vez só.
+- **Efeito colateral que um teste de regressão pegou:** com o guarda removido, o braço passou a ser lançado mesmo quando já havia resposta comprimida na mão (o AAC dos Downloads), só para ser abandonado quando o Muzo entregasse FLAC — `downloadAacIsReservedForSecondPassAndMuzoFlacWins` acusou `expected:<0> but was:<1>` em `youtube.calls`. O `maybeArm()` passou a exigir também `compressed.isEmpty()`: com resposta comprimida em mãos, o braço é desperdício puro, porque a passagem 2 devolveria aquela sem olhar esta fonte.
+- **Prova JVM:** `theArmStillRunsWhenALocalSourceSitsAheadInTheOrder` (ordem Local → Qobuz → YouTube, biblioteca local vazia, Qobuz 5 s, YouTube 800 ms, orçamento 300 ms). **Vermelho comprovado:** com o guarda antigo o teste falha com `waited 1112ms`, isto é, o YouTube somado ao teto; com a correção resolve em menos de 1 s e pede o YouTube uma vez só.
+- **Medido no aparelho depois da correção** (sessão de uso real, 307 linhas de log, 16:17–16:20): `arm launch source=youtube_music` em **6 resoluções** e `arm skipped reason=local-ahead` em **nenhuma** (só `prefetch`, que é por desenho). Os quatro estouros do teto fecharam em **2 801, 2 801, 2 802 e 2 816 ms**, contra **4 522–6 206 ms** na sessão anterior: o fallback passou a custar o teto, não o teto mais o round-trip. Codecs no player: **5 FLAC, 4 Opus e 1 AAC**. Buffer de crash vazio.
+- **Uma exceção registrada:** um FLAC resolveu em **10 576 ms** (busca 6 891 ms + `/stream` 2 243 ms + sonda 1 434 ms). Não cabe em teto nenhum, então é o caminho de prefetch, que não tem prazo por desenho; no playhead teria virado Opus.
+
 ### O teto de 4 s foi revertido para 2,8 s no mesmo dia (2026-12-24, `main`)
 
 - **Estado:** revertido depois de uso real de Felipe no OPPO, com logcat ao vivo. Local, sem push.

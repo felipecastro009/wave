@@ -159,6 +159,51 @@ class ParallelLosslessArmTest {
         assertEquals(AudioSourceId.YouTubeMusic, resolution.source?.provider)
     }
 
+    /**
+     * A local source ahead in the order used to suppress the arm entirely ("asking the network in
+     * parallel would spend a request on an answer nobody wants"), and then every expired budget paid
+     * the whole compressed round trip on top of the ceiling. Measured on the device: the arm never
+     * ran, and each timeout cost an extra 0.7-3s.
+     */
+    @Test
+    fun theArmStillRunsWhenALocalSourceSitsAheadInTheOrder() = runBlocking {
+        val emptyLocal = object : AudioSource {
+            override val id = AudioSourceId.LocalFiles
+            override val requiresNetwork = false
+            override val costsCredits = false
+            override val capabilities = caps(true)
+            @Volatile var calls = 0
+            override suspend fun resolve(request: AudioSourceRequest): ResolvedAudioSource? {
+                calls++
+                return null // the library is empty: no local answer to wait for
+            }
+        }
+        val qobuz = StubSource(AudioSourceId.Qobuz, true, caps(true), delayMs = 5_000L, format = AudioFileFormat.FLAC)
+        val youtube = StubSource(AudioSourceId.YouTubeMusic, true, caps(false), delayMs = 800L)
+        val resolver = AudioSourceResolver(
+            AudioSourceRegistry(listOf(emptyLocal, qobuz, youtube)),
+            now = { 1_000L },
+            losslessBudgetMs = 300L,
+            fallbackBudgetMs = 5_000L
+        )
+
+        val started = System.nanoTime()
+        val resolution = resolver.resolveDetailed(
+            track,
+            context(order = listOf(AudioSourceId.LocalFiles, AudioSourceId.Qobuz, AudioSourceId.YouTubeMusic))
+        )
+        val elapsedMs = (System.nanoTime() - started) / 1_000_000L
+
+        assertEquals(1, emptyLocal.calls)
+        assertEquals(AudioSourceId.YouTubeMusic, resolution.source?.provider)
+        assertEquals("the arm is this exact resolve: it must be asked once, not twice", 1, youtube.calls)
+        assertTrue(
+            "waited ${elapsedMs}ms: with the arm running from the start the compressed answer should " +
+                "already exist when the 300ms budget expires (serial would be ~1100ms)",
+            elapsedMs < 1_000L
+        )
+    }
+
     @Test
     fun highQualityNeverStartsASpeculativeArm() = runBlocking {
         // Compressed quality has nothing to hunt for, so the single-pass path stays exactly as it was.
