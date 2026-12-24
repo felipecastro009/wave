@@ -904,4 +904,15 @@
         <item quantity="one">%1$d 件のフォルダ</item>
         <item quantity="other">%1$d 件のフォルダ</item>
     </plurals>
+    <string name="likes_offline_title">お気に入りをオフライン保存</string>
+    <string name="likes_offline_summary">%1$d曲 · 約%2$s</string>
+    <string name="likes_offline_auto">新しいお気に入りをダウンロード</string>
+    <string name="likes_offline_auto_hint">Wi-Fiのみ</string>
+    <string name="likes_offline_sheet_title">お気に入りをオフラインに保つ</string>
+    <string name="likes_offline_sheet_body">Waveは%1$d曲のお気に入りを今ダウンロードし、アプリが開いている間は新しいお気に入りも自動でダウンロードします。</string>
+    <string name="likes_offline_sheet_size">%1$s · Wi-Fiのみ</string>
+    <string name="likes_offline_confirm">オンにする</string>
+    <string name="likes_offline_dismiss">今はしない</string>
+    <string name="likes_offline_progress">%1$d / %2$d</string>
+    <string name="likes_offline_waiting_wifi">Wi-Fiを待機中</string>
 </resources>

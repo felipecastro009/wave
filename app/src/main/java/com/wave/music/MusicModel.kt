@@ -1309,6 +1309,8 @@ class MusicModel @JvmOverloads constructor(
         }
     )
     val accountLikedSongs = likedManager.remoteTracks
+    /** False while the account's liked pages are still being read; the offline batch waits for true. */
+    val likesComplete = likedManager.complete
     val saved = combine(
         localFavoriteIds,
         likedManager.localOverrides,
@@ -2185,6 +2187,59 @@ class MusicModel @JvmOverloads constructor(
 
     fun setDownloadsPaused(paused: Boolean) {
         if (realPlayback) offlineDownloads.setPaused(paused)
+    }
+
+    // ---- Curtidas offline: the collection batch, the new-like trigger and the catch-up ----
+
+    private val likesOfflineQueue = LikesOfflineQueue()
+    private var likesOfflineJob: Job? = null
+
+    /**
+     * The whole liked collection — the local favorites plus the account's liked pages — or null
+     * while those pages are still loading or failed. Only a complete list may promise a size.
+     */
+    internal suspend fun completeLikedTracks(): List<Track>? {
+        if (realPlayback && ytmSession?.signedIn?.value == true && !likedManager.ensureRemoteComplete()) return null
+        return (savedTracks.value + likedManager.remoteTracks.value).distinctBy(Track::id)
+    }
+
+    /** Asks for the batch of the whole liked collection and says why, when it did not start. */
+    internal suspend fun startLikesOfflineBatch(): LikesOfflineStart {
+        val enabled = _likesOfflineEnabled.value
+        LikesOfflinePolicy.batchBlocker(enabled, currentLikesOfflineNetwork(), listComplete = true)
+            ?.let { return it }
+        val liked = completeLikedTracks() ?: return LikesOfflineStart.IncompleteList
+        val missing = LikesOfflinePolicy.missingLikes(liked, downloaded.value)
+        if (missing.isEmpty()) return LikesOfflineStart.NothingToDo
+        enqueueLikesOffline(missing)
+        return LikesOfflineStart.Started
+    }
+
+    /**
+     * Queues likes for download while the mode is on and the connection is local. The batch, a new
+     * like and the catch-up all come through here, so there is one batch at a time and no duplicates.
+     */
+    internal fun enqueueLikesOffline(tracks: List<Track>) {
+        if (tracks.isEmpty() || !_likesOfflineEnabled.value) return
+        if (!realPlayback) { downloadTracks(tracks); return }
+        if (!LikesOfflinePolicy.permitsDownload(true, currentLikesOfflineNetwork())) return
+        if (likesOfflineQueue.offer(LikesOfflinePolicy.missingLikes(tracks, downloaded.value))) startLikesOfflineDrain()
+    }
+
+    /**
+     * Drains the queue in sequence. A like added while a batch runs lands in the queue and is picked
+     * up by the loop after it, instead of starting a second batch on top of the running one.
+     */
+    private fun startLikesOfflineDrain() {
+        if (likesOfflineJob?.isActive == true) return
+        likesOfflineJob = viewModelScope.launch {
+            while (true) {
+                val batch = likesOfflineQueue.drain()
+                if (batch.isEmpty()) break
+                val count = offlineDownloads.downloadAllResolved(batch) { track -> resolveDownloadSource(track) }
+                if (count > 0) audioResolutionChanged()
+            }
+        }
     }
 
     fun clearOfflineDownloads() {

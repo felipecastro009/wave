@@ -911,4 +911,15 @@
         <item quantity="one">%1$dটি ফোল্ডার</item>
         <item quantity="other">%1$dটি ফোল্ডার</item>
     </plurals>
+    <string name="likes_offline_title">অফলাইনে পছন্দ</string>
+    <string name="likes_offline_summary">%1$dটি ট্র্যাক · প্রায় %2$s</string>
+    <string name="likes_offline_auto">নতুন পছন্দ ডাউনলোড করুন</string>
+    <string name="likes_offline_auto_hint">শুধু Wi-Fi-তে</string>
+    <string name="likes_offline_sheet_title">পছন্দ অফলাইনে রাখুন</string>
+    <string name="likes_offline_sheet_body">Wave এখন আপনার %1$dটি পছন্দ ডাউনলোড করবে এবং অ্যাপ খোলা থাকলে প্রতিটি নতুন পছন্দ নিজে থেকেই ডাউনলোড করবে।</string>
+    <string name="likes_offline_sheet_size">%1$s · শুধু Wi-Fi-তে</string>
+    <string name="likes_offline_confirm">চালু করুন</string>
+    <string name="likes_offline_dismiss">এখন নয়</string>
+    <string name="likes_offline_progress">%2$dটির মধ্যে %1$dটি</string>
+    <string name="likes_offline_waiting_wifi">Wi-Fi-এর অপেক্ষায়</string>
 </resources>

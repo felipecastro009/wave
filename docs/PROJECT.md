@@ -8,6 +8,20 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ## Estado atual
 
+### Curtidas offline, F2: o bloco na tela de Curtidas e o lote da coleção (2026-12-24, `feat/curtidas-offline`)
+
+- **Estado:** implementado, local, sem push e **sem prova física ainda** — o smoke test do aparelho fecha no fim da rodada.
+- **Onde entrou:** o bloco "Curtidas offline" logo abaixo do cabeçalho do drill-in de Curtidas (`LikesOfflineBlock.kt`, chamado por `LibraryScreen`). Mostra título, `%1$d faixas · cerca de %2$s` e o switch "Baixar novas curtidas" com "Só no Wi-Fi" de dica, usando o `SettingsToggleRow` que já existia (alvo ≥56 dp, semântica única) em vez de um switch novo.
+- **Ligar o switch não baixa nada sozinho.** Abre uma `ModalBottomSheet` com "Manter curtidas offline", o corpo com a contagem, o tamanho estimado e "Agora não"/"Ativar". O texto diz **enquanto o app estiver aberto** e não promete segundo plano com o app fechado — a limitação desta rodada está escrita na própria cópia.
+- **Durante o lote o bloco vira painel:** `X de N` (vindo de `DownloadProgress`/`downloading` do manager), barra de progresso, percentual no locale, e as ações Pausar/Retomar e Cancelar, mais `offline_all_downloaded` quando termina.
+- **Decisão tomada sozinho, para registro:** o switch **não** desaparece durante o download. O desenho dizia "o mesmo bloco vira painel"; substituí-lo deixaria a pessoa sem como desligar o modo, e cancelar sozinho deixaria o modo ligado para a próxima curtida recomeçar o lote. O painel entra entre o resumo e o switch.
+- **Lista incompleta não inicia o lote.** `TrackLikesManager` passou a expor `complete` (o antigo `remoteComplete` virou propriedade sobre a `StateFlow`, com os usos internos intactos), e `MusicModel.startLikesOfflineBatch()` devolve `LikesOfflineStart` — `Disabled`, `NotOnWifi`, `IncompleteList`, `NothingToDo` ou `Started`. A regra de "só começa com a lista completa" mora em `LikesOfflinePolicy.batchBlocker`, com teste, em vez de num comentário.
+- **Um lote por vez:** `LikesOfflineQueue` + um único `Job`. Curtida nova durante o lote entra na fila e o laço a pega depois, em vez de abrir um segundo lote em cima do primeiro. O download continua `downloadAllResolved`, sequencial, com o gate de provedor intocado.
+- **Estados de borda com texto, nunca vazio:** 0 curtidas (`no_liked_tracks` e switch desabilitado), lista paginando (`loading`), nada baixado (`X de N`), tudo baixado (`offline_all_downloaded`), pausado (botão vira `offline_resume_downloads`), falha (`ai_error_generic`) e esperando Wi-Fi (`likes_offline_waiting_wifi`, chave nova além da lista combinada — a única a mais, para o estado de dados móveis não ficar mudo).
+- **Strings:** as 10 chaves combinadas mais `likes_offline_waiting_wifi`, em inglês e nos **31 locales** de `values-*` que têm `strings.xml`, com tradução real, placeholders preservados e apóstrofo tipográfico. `TranslationCoverageTest`: 6 testes, 0 falhas.
+- **Wording conhecido:** `likes_offline_summary` está como combinado e por isso diz "1 faixas" com uma única curtida. Corrigir exige um plural e muda o texto aprovado; fica para decisão de Felipe.
+- **Testes:** `LikesOfflineBatchTest` cobre a decisão do lote (modo, rede, lista incompleta), o pulo das já baixadas e das indisponíveis, e a coleção vazia ou completa.
+
 ### Curtidas offline, F1: política e preferência (2026-12-24, `feat/curtidas-offline`)
 
 - **Decisão de Felipe (já tomada, registrada aqui):** "curtidas offline" é **somente YouTube/Opus**. Nada de lossless, nada de add-on Qobuz. O gate de provedor de `OfflineDownloadManager` (`AudioSourceId.YouTubeMusic` + host `googlevideo.com`) fica intocado.

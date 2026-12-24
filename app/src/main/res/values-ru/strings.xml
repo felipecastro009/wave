@@ -937,4 +937,15 @@
         <item quantity="many">%1$d папок</item>
         <item quantity="other">%1$d папок</item>
     </plurals>
+    <string name="likes_offline_title">Избранное офлайн</string>
+    <string name="likes_offline_summary">%1$d треков · около %2$s</string>
+    <string name="likes_offline_auto">Скачивать новое избранное</string>
+    <string name="likes_offline_auto_hint">Только по Wi-Fi</string>
+    <string name="likes_offline_sheet_title">Хранить избранное офлайн</string>
+    <string name="likes_offline_sheet_body">Wave скачает ваши %1$d треков из избранного сейчас, а затем будет сам скачивать каждый новый трек, пока приложение открыто.</string>
+    <string name="likes_offline_sheet_size">%1$s · только по Wi-Fi</string>
+    <string name="likes_offline_confirm">Включить</string>
+    <string name="likes_offline_dismiss">Не сейчас</string>
+    <string name="likes_offline_progress">%1$d из %2$d</string>
+    <string name="likes_offline_waiting_wifi">Ожидание Wi-Fi</string>
 </resources>

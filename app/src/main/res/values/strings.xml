@@ -922,4 +922,15 @@
         <item quantity="one">%1$d folder</item>
         <item quantity="other">%1$d folders</item>
     </plurals>
+    <string name="likes_offline_title">Offline likes</string>
+    <string name="likes_offline_summary">%1$d tracks · about %2$s</string>
+    <string name="likes_offline_auto">Download new likes</string>
+    <string name="likes_offline_auto_hint">Wi-Fi only</string>
+    <string name="likes_offline_sheet_title">Keep likes offline</string>
+    <string name="likes_offline_sheet_body">Wave downloads your %1$d likes now and then downloads each new like on its own, while the app is open.</string>
+    <string name="likes_offline_sheet_size">%1$s · Wi-Fi only</string>
+    <string name="likes_offline_confirm">Turn on</string>
+    <string name="likes_offline_dismiss">Not now</string>
+    <string name="likes_offline_progress">%1$d of %2$d</string>
+    <string name="likes_offline_waiting_wifi">Waiting for Wi-Fi</string>
 </resources>

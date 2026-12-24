@@ -911,4 +911,15 @@
         <item quantity="one">%1$d Ordner</item>
         <item quantity="other">%1$d Ordner</item>
     </plurals>
+    <string name="likes_offline_title">Offline-Favoriten</string>
+    <string name="likes_offline_summary">%1$d Titel · etwa %2$s</string>
+    <string name="likes_offline_auto">Neue Favoriten herunterladen</string>
+    <string name="likes_offline_auto_hint">Nur im WLAN</string>
+    <string name="likes_offline_sheet_title">Favoriten offline behalten</string>
+    <string name="likes_offline_sheet_body">Wave lädt jetzt deine %1$d Favoriten herunter und lädt danach jeden neuen Favoriten selbst herunter, solange die App geöffnet ist.</string>
+    <string name="likes_offline_sheet_size">%1$s · nur im WLAN</string>
+    <string name="likes_offline_confirm">Aktivieren</string>
+    <string name="likes_offline_dismiss">Jetzt nicht</string>
+    <string name="likes_offline_progress">%1$d von %2$d</string>
+    <string name="likes_offline_waiting_wifi">Warte auf WLAN</string>
 </resources>

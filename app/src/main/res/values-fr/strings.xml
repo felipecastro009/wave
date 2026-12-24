@@ -917,4 +917,15 @@
         <item quantity="one">%1$d dossier</item>
         <item quantity="other">%1$d dossiers</item>
     </plurals>
+    <string name="likes_offline_title">Titres aimés hors ligne</string>
+    <string name="likes_offline_summary">%1$d titres · environ %2$s</string>
+    <string name="likes_offline_auto">Télécharger les nouveaux titres aimés</string>
+    <string name="likes_offline_auto_hint">Wi-Fi uniquement</string>
+    <string name="likes_offline_sheet_title">Garder les titres aimés hors ligne</string>
+    <string name="likes_offline_sheet_body">Wave télécharge vos %1$d titres aimés maintenant, puis télécharge chaque nouveau titre aimé tout seul, tant que l’app est ouverte.</string>
+    <string name="likes_offline_sheet_size">%1$s · Wi-Fi uniquement</string>
+    <string name="likes_offline_confirm">Activer</string>
+    <string name="likes_offline_dismiss">Pas maintenant</string>
+    <string name="likes_offline_progress">%1$d sur %2$d</string>
+    <string name="likes_offline_waiting_wifi">En attente du Wi-Fi</string>
 </resources>

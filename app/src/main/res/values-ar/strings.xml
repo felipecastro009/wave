@@ -965,4 +965,15 @@
         <item quantity="many">%1$d مجلداً</item>
         <item quantity="other">%1$d مجلد</item>
     </plurals>
+    <string name="likes_offline_title">إعجابات بلا اتصال</string>
+    <string name="likes_offline_summary">%1$d مقطع · نحو %2$s</string>
+    <string name="likes_offline_auto">تنزيل الإعجابات الجديدة</string>
+    <string name="likes_offline_auto_hint">عبر Wi-Fi فقط</string>
+    <string name="likes_offline_sheet_title">الاحتفاظ بالإعجابات بلا اتصال</string>
+    <string name="likes_offline_sheet_body">سينزّل Wave إعجاباتك البالغة %1$d مقطعاً الآن، ثم ينزّل كل إعجاب جديد تلقائياً ما دام التطبيق مفتوحاً.</string>
+    <string name="likes_offline_sheet_size">%1$s · عبر Wi-Fi فقط</string>
+    <string name="likes_offline_confirm">تشغيل</string>
+    <string name="likes_offline_dismiss">ليس الآن</string>
+    <string name="likes_offline_progress">%1$d من %2$d</string>
+    <string name="likes_offline_waiting_wifi">في انتظار Wi-Fi</string>
 </resources>

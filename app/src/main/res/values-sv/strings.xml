@@ -911,4 +911,15 @@
         <item quantity="one">%1$d mapp</item>
         <item quantity="other">%1$d mappar</item>
     </plurals>
+    <string name="likes_offline_title">Offline-favoriter</string>
+    <string name="likes_offline_summary">%1$d spår · ungefär %2$s</string>
+    <string name="likes_offline_auto">Ladda ner nya favoriter</string>
+    <string name="likes_offline_auto_hint">Endast Wi-Fi</string>
+    <string name="likes_offline_sheet_title">Behåll favoriter offline</string>
+    <string name="likes_offline_sheet_body">Wave laddar ner dina %1$d favoriter nu och laddar sedan ner varje ny favorit själv, så länge appen är öppen.</string>
+    <string name="likes_offline_sheet_size">%1$s · endast Wi-Fi</string>
+    <string name="likes_offline_confirm">Aktivera</string>
+    <string name="likes_offline_dismiss">Inte nu</string>
+    <string name="likes_offline_progress">%1$d av %2$d</string>
+    <string name="likes_offline_waiting_wifi">Väntar på Wi-Fi</string>
 </resources>

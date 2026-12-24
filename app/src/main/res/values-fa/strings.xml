@@ -911,4 +911,15 @@
         <item quantity="one">%1$d پوشه</item>
         <item quantity="other">%1$d پوشه</item>
     </plurals>
+    <string name="likes_offline_title">پسندیده‌های آفلاین</string>
+    <string name="likes_offline_summary">%1$d قطعه · حدود %2$s</string>
+    <string name="likes_offline_auto">دانلود پسندیده‌های تازه</string>
+    <string name="likes_offline_auto_hint">فقط با Wi-Fi</string>
+    <string name="likes_offline_sheet_title">نگه‌داشتن پسندیده‌ها به‌صورت آفلاین</string>
+    <string name="likes_offline_sheet_body">Wave اکنون %1$d پسندیدهٔ شما را دانلود می‌کند و سپس هر پسندیدهٔ تازه را خودکار دانلود می‌کند، تا زمانی که برنامه باز باشد.</string>
+    <string name="likes_offline_sheet_size">%1$s · فقط با Wi-Fi</string>
+    <string name="likes_offline_confirm">فعال‌سازی</string>
+    <string name="likes_offline_dismiss">اکنون نه</string>
+    <string name="likes_offline_progress">%1$d از %2$d</string>
+    <string name="likes_offline_waiting_wifi">در انتظار Wi-Fi</string>
 </resources>

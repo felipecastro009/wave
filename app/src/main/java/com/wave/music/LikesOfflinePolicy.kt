@@ -7,6 +7,9 @@ import java.util.Locale
 /** Network classes the offline-likes rule has to tell apart. "Só no Wi-Fi" is the whole policy. */
 internal enum class LikesOfflineNetwork { Local, Metered, Offline }
 
+/** Why a batch of the liked collection did or did not start, so the screen never shows a blank state. */
+internal enum class LikesOfflineStart { Started, NothingToDo, IncompleteList, NotOnWifi, Disabled }
+
 /**
  * The rules of "curtidas offline": whether a like may start a download, which likes still need a
  * file, and the space the collection is expected to take.
@@ -50,6 +53,22 @@ internal object LikesOfflinePolicy {
      */
     fun permitsDownload(enabled: Boolean, network: LikesOfflineNetwork): Boolean =
         enabled && network == LikesOfflineNetwork.Local
+
+    /**
+     * Why the batch of the whole collection cannot be considered yet, or null when it can. Kept
+     * separate from the download so "it only starts from a complete list" is a decision with a test,
+     * not a comment: a list still paginating would promise a size it cannot honour and skip likes.
+     */
+    fun batchBlocker(
+        enabled: Boolean,
+        network: LikesOfflineNetwork,
+        listComplete: Boolean
+    ): LikesOfflineStart? = when {
+        !enabled -> LikesOfflineStart.Disabled
+        !permitsDownload(enabled, network) -> LikesOfflineStart.NotOnWifi
+        !listComplete -> LikesOfflineStart.IncompleteList
+        else -> null
+    }
 
     /**
      * The likes that still need a file, in the order they were liked. Already downloaded ones are

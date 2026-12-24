@@ -937,4 +937,15 @@
         <item quantity="many">%1$d папок</item>
         <item quantity="other">%1$d папок</item>
     </plurals>
+    <string name="likes_offline_title">Вподобане офлайн</string>
+    <string name="likes_offline_summary">%1$d треків · близько %2$s</string>
+    <string name="likes_offline_auto">Завантажувати нове вподобане</string>
+    <string name="likes_offline_auto_hint">Лише через Wi-Fi</string>
+    <string name="likes_offline_sheet_title">Тримати вподобане офлайн</string>
+    <string name="likes_offline_sheet_body">Wave завантажить ваші %1$d вподобаних зараз, а далі сам завантажуватиме кожну нову вподобану пісню, поки застосунок відкритий.</string>
+    <string name="likes_offline_sheet_size">%1$s · лише через Wi-Fi</string>
+    <string name="likes_offline_confirm">Увімкнути</string>
+    <string name="likes_offline_dismiss">Не зараз</string>
+    <string name="likes_offline_progress">%1$d з %2$d</string>
+    <string name="likes_offline_waiting_wifi">Очікування Wi-Fi</string>
 </resources>

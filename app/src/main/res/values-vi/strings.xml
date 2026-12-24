@@ -904,4 +904,15 @@
         <item quantity="one">%1$d thư mục</item>
         <item quantity="other">%1$d thư mục</item>
     </plurals>
+    <string name="likes_offline_title">Bài hát đã thích ngoại tuyến</string>
+    <string name="likes_offline_summary">%1$d bài · khoảng %2$s</string>
+    <string name="likes_offline_auto">Tải bài hát thích mới</string>
+    <string name="likes_offline_auto_hint">Chỉ Wi-Fi</string>
+    <string name="likes_offline_sheet_title">Giữ bài hát đã thích ngoại tuyến</string>
+    <string name="likes_offline_sheet_body">Wave sẽ tải %1$d bài hát bạn đã thích ngay bây giờ và sau đó tự tải từng bài mới thích, trong khi ứng dụng còn mở.</string>
+    <string name="likes_offline_sheet_size">%1$s · chỉ Wi-Fi</string>
+    <string name="likes_offline_confirm">Bật</string>
+    <string name="likes_offline_dismiss">Để sau</string>
+    <string name="likes_offline_progress">%1$d trên %2$d</string>
+    <string name="likes_offline_waiting_wifi">Đang chờ Wi-Fi</string>
 </resources>

@@ -144,6 +144,7 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
     val loadingLibrary by model.accountLibraryLoading.collectAsStateWithLifecycle()
     val savedTracks by model.savedTracks.collectAsStateWithLifecycle()
     val accountLikedSongs by model.accountLikedSongs.collectAsStateWithLifecycle()
+    val likesComplete by model.likesComplete.collectAsStateWithLifecycle()
     val offlineTracks by model.offlineTracks.collectAsStateWithLifecycle()
     val offlineOnly by model.offlineOnlyMode.collectAsStateWithLifecycle()
     val offlineBytes by model.offlineBytes.collectAsStateWithLifecycle()
@@ -493,6 +494,11 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                             Text(stringResource(R.string.shuffle))
                         }
                     }
+                }
+            }
+            if (!isDownloads) {
+                item("likes-offline") {
+                    LikesOfflineBlock(model = model, likedTracks = tracks, loading = !likesComplete)
                 }
             }
             if (isDownloads && model.realPlayback) {

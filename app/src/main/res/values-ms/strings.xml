@@ -904,4 +904,15 @@
         <item quantity="one">%1$d folder</item>
         <item quantity="other">%1$d folder</item>
     </plurals>
+    <string name="likes_offline_title">Suka di luar talian</string>
+    <string name="likes_offline_summary">%1$d trek · kira-kira %2$s</string>
+    <string name="likes_offline_auto">Muat turun suka baharu</string>
+    <string name="likes_offline_auto_hint">Wi-Fi sahaja</string>
+    <string name="likes_offline_sheet_title">Kekalkan suka di luar talian</string>
+    <string name="likes_offline_sheet_body">Wave memuat turun %1$d suka anda sekarang dan seterusnya memuat turun setiap suka baharu secara automatik, selagi aplikasi dibuka.</string>
+    <string name="likes_offline_sheet_size">%1$s · Wi-Fi sahaja</string>
+    <string name="likes_offline_confirm">Hidupkan</string>
+    <string name="likes_offline_dismiss">Bukan sekarang</string>
+    <string name="likes_offline_progress">%1$d daripada %2$d</string>
+    <string name="likes_offline_waiting_wifi">Menunggu Wi-Fi</string>
 </resources>

@@ -925,4 +925,15 @@
         <item quantity="few">%1$d dosare</item>
         <item quantity="other">%1$d de dosare</item>
     </plurals>
+    <string name="likes_offline_title">Favorite offline</string>
+    <string name="likes_offline_summary">%1$d piese · aproximativ %2$s</string>
+    <string name="likes_offline_auto">Descarcă favoritele noi</string>
+    <string name="likes_offline_auto_hint">Doar pe Wi-Fi</string>
+    <string name="likes_offline_sheet_title">Păstrează favoritele offline</string>
+    <string name="likes_offline_sheet_body">Wave descarcă acum cele %1$d favorite ale tale și apoi descarcă singur fiecare favorit nou, cât timp aplicația este deschisă.</string>
+    <string name="likes_offline_sheet_size">%1$s · doar pe Wi-Fi</string>
+    <string name="likes_offline_confirm">Activează</string>
+    <string name="likes_offline_dismiss">Nu acum</string>
+    <string name="likes_offline_progress">%1$d din %2$d</string>
+    <string name="likes_offline_waiting_wifi">Se așteaptă Wi-Fi</string>
 </resources>

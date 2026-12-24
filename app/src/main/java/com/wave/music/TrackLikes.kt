@@ -41,7 +41,18 @@ internal class TrackLikesManager(
     private val stateLock = Any()
     private val remote = LinkedHashMap<String, Track>()
     private var remoteLoadedOnce = false
-    private var remoteComplete = false
+    private val remoteCompleteState = MutableStateFlow(!accountActive())
+
+    /**
+     * Whether the account's liked pages have been read to the end. A caller that needs the whole
+     * collection — the offline-likes batch promises a size — waits for this before starting.
+     */
+    val complete: StateFlow<Boolean> = remoteCompleteState.asStateFlow()
+
+    private var remoteComplete: Boolean
+        get() = remoteCompleteState.value
+        set(value) { remoteCompleteState.value = value }
+
     private var remoteCursor: CatalogCursor? = null
     private var remoteGeneration = -1L
     private var refreshIds: MutableSet<String>? = null

@@ -937,4 +937,15 @@
         <item quantity="many">%1$d složky</item>
         <item quantity="other">%1$d složek</item>
     </plurals>
+    <string name="likes_offline_title">Oblíbené offline</string>
+    <string name="likes_offline_summary">%1$d skladeb · asi %2$s</string>
+    <string name="likes_offline_auto">Stahovat nové oblíbené</string>
+    <string name="likes_offline_auto_hint">Jen na Wi-Fi</string>
+    <string name="likes_offline_sheet_title">Nechat oblíbené offline</string>
+    <string name="likes_offline_sheet_body">Wave teď stáhne vašich %1$d oblíbených a každou další si stáhne sám, dokud je aplikace otevřená.</string>
+    <string name="likes_offline_sheet_size">%1$s · jen na Wi-Fi</string>
+    <string name="likes_offline_confirm">Zapnout</string>
+    <string name="likes_offline_dismiss">Teď ne</string>
+    <string name="likes_offline_progress">%1$d z %2$d</string>
+    <string name="likes_offline_waiting_wifi">Čeká na Wi-Fi</string>
 </resources>

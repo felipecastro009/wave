@@ -911,4 +911,15 @@
         <item quantity="one">%1$d φάκελος</item>
         <item quantity="other">%1$d φάκελοι</item>
     </plurals>
+    <string name="likes_offline_title">Αγαπημένα εκτός σύνδεσης</string>
+    <string name="likes_offline_summary">%1$d κομμάτια · περίπου %2$s</string>
+    <string name="likes_offline_auto">Λήψη νέων αγαπημένων</string>
+    <string name="likes_offline_auto_hint">Μόνο σε Wi-Fi</string>
+    <string name="likes_offline_sheet_title">Διατήρηση αγαπημένων εκτός σύνδεσης</string>
+    <string name="likes_offline_sheet_body">Το Wave κατεβάζει τώρα τα %1$d αγαπημένα σου και στη συνέχεια κατεβάζει μόνο του κάθε νέο αγαπημένο, όσο η εφαρμογή είναι ανοιχτή.</string>
+    <string name="likes_offline_sheet_size">%1$s · μόνο σε Wi-Fi</string>
+    <string name="likes_offline_confirm">Ενεργοποίηση</string>
+    <string name="likes_offline_dismiss">Όχι τώρα</string>
+    <string name="likes_offline_progress">%1$d από %2$d</string>
+    <string name="likes_offline_waiting_wifi">Αναμονή για Wi-Fi</string>
 </resources>
