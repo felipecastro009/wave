@@ -1,6 +1,7 @@
 package com.wave.music
 
 import android.content.SharedPreferences
+import androidx.core.content.edit
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -146,6 +147,6 @@ internal object LikesOfflinePreferences {
     fun enabled(prefs: SharedPreferences): Boolean = prefs.getBoolean(KEY, false)
 
     fun setEnabled(prefs: SharedPreferences, enabled: Boolean) {
-        prefs.edit().putBoolean(KEY, enabled).apply()
+        prefs.edit { putBoolean(KEY, enabled) }
     }
 }
