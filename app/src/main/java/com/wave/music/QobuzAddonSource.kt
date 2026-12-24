@@ -12,6 +12,8 @@ import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
@@ -402,11 +404,20 @@ internal class QobuzAddonAudioSource(
         title: String,
         artist: String,
         tier: String
-    ): ResolvedAudioSource? {
-        val manifest = fetchManifestBestEffort()
-        val params = buildQueryParams(manifest, tier)
-        val tracks = searchTracks(title, artist, params)
-        if (tracks.isEmpty()) return null
+    ): ResolvedAudioSource? = coroutineScope {
+        // The manifest decides exactly one thing: the add-on's own word for the quality we want.
+        // It used to run *before* the search, so every cold resolution paid a full round trip
+        // (220 ms on the device, up to 750 ms) ahead of the requests it has nothing to do with,
+        // inside the same lossless budget. The search does not depend on it — measured against the
+        // community add-on, /search answers the same tracks in the same order for hi-res-24,
+        // lossless and mp3 — so it leaves with the last quality we saw and the fresh manifest only
+        // has to be back in time to shape the /stream request.
+        val manifestJob = async { fetchManifestBestEffort() }
+        val tracks = searchTracks(title, artist, buildQueryParams(lastKnownManifest(), tier))
+        if (tracks.isEmpty()) {
+            manifestJob.cancel()
+            return@coroutineScope null
+        }
 
         val query = TrackMatchingEngine.MatchQuery(
             title = title,
@@ -414,8 +425,13 @@ internal class QobuzAddonAudioSource(
             durationSec = request.track.seconds.takeIf { it > 0 }
         )
         val ranked = rankMatches(query, tracks)
-        if (ranked.isEmpty()) return null
+        if (ranked.isEmpty()) {
+            manifestJob.cancel()
+            return@coroutineScope null
+        }
 
+        // The search took longer than the manifest already; this await normally returns at once.
+        val params = buildQueryParams(manifestJob.await(), tier)
         val nowMs = now()
         val expectedDurationMs = (request.track.seconds * 1_000L).takeIf { it > 0L }
         for (candidate in ranked.take(MAX_CANDIDATES_TO_TRY)) {
@@ -447,7 +463,7 @@ internal class QobuzAddonAudioSource(
             }
             val resolvedFormat = measured?.codec?.let(::formatForMeasuredCodec)
                 ?: format.takeIf { it != AudioFileFormat.UNKNOWN }
-            return ResolvedAudioSource(
+            return@coroutineScope ResolvedAudioSource(
                 trackId = request.track.id,
                 uri = url,
                 provider = AudioSourceId.Qobuz,
@@ -465,8 +481,15 @@ internal class QobuzAddonAudioSource(
                 streamOrigin = AudioStreamOrigin.Provider
             )
         }
-        return null
+        null
     }
+
+    /**
+     * The last manifest the add-on gave us, even after it expires. Search is indifferent to the
+     * quality value, so an expired copy is a better guess at the add-on's quality vocabulary than
+     * the raw tier name — and it keeps the search cache key stable across the fetch.
+     */
+    private fun lastKnownManifest(): QobuzAddonManifest? = cachedManifest?.value
 
     private fun formatForMeasuredCodec(codec: String): AudioFileFormat? = when (codec) {
         "FLAC" -> AudioFileFormat.FLAC
@@ -568,7 +591,13 @@ internal class QobuzAddonAudioSource(
         params: Map<String, String>
     ): List<QobuzAddonTrack> {
         val cleanQuery = listOf(title, artist).filter(String::isNotBlank).joinToString(" ")
-        val cacheKey = "${cleanQuery.lowercase(Locale.ROOT)}|${params[QUALITY_KEY]}"
+        // The tier is not part of the key. The add-on answers the same tracks in the same order for
+        // every quality it is asked for (measured: hi-res-24, lossless and mp3 return identical
+        // ids), and the value can legitimately differ between the search and the stream inside one
+        // resolution — the search leaves before the manifest that defines it has answered. The
+        // quality that matters is carried by the /stream request, and a settings change that
+        // alters it calls clearCache().
+        val cacheKey = cleanQuery.lowercase(Locale.ROOT)
         val nowMs = now()
         synchronized(searchCache) {
             searchCache[cacheKey]?.takeIf { it.expiresAtMs > nowMs }?.let { return it.value }

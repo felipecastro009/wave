@@ -8,6 +8,17 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ## Estado atual
 
+### `manifest.json` em paralelo com a busca (2026-12-24, `main`)
+
+- **Estado:** mudança local, sem push, tag ou release.
+- **O defeito:** `QobuzAddonAudioSource.resolveUncached` buscava o manifest **antes** da busca, em série. O manifest decide uma coisa só — a palavra do próprio add-on para a qualidade que pedimos — e mesmo assim era uma ida e volta inteira (220 ms no aparelho, até 750 ms) na frente das requisições com que não tem relação, dentro do mesmo orçamento lossless.
+- **Evidência de que a busca não precisa dele:** contra o add-on comunitário, `/search` devolve **as mesmas 30 faixas, nos mesmos ids e na mesma ordem** para `quality=hi-res-24`, `lossless` e `mp3`. E sem manifest o add-on aceita `quality=LOSSLESS` e ainda entrega FLAC 16/44,1 — o manifest só decide hi-res contra CD, nunca lossless contra comprimido.
+- **Correção:** a busca sai com `lastKnownManifest()` (o último manifest visto, mesmo vencido) e o manifest fresco é aguardado só na hora de montar a requisição de `/stream`, que é onde a qualidade importa. As duas agora correm juntas: `async { fetchManifestBestEffort() }` + `await()` antes do `/stream`, com cancelamento explícito quando a busca ou o ranking não devolvem nada.
+- **Efeito colateral necessário:** a chave do cache de busca perdeu o tier. Sem isso, a primeira resolução do processo guardaria a busca com `LOSSLESS` e a segunda com `hires`, e o cache nunca acertaria — foi exatamente o que `cachesAreKeyedByTrackSoAChangedAddressNeedsClearCache` pegou. O tier que importa continua viajando na requisição de `/stream`, e mudança de qualidade nos ajustes já chama `clearCache()`.
+- **Prova JVM:** `theSearchLeavesWithoutWaitingForTheManifest` e `theStreamStillAsksForTheQualityTheManifestTaughtIt`, ambos com um add-on falso cujo manifest só responde **depois** que a busca chega. **Vermelho comprovado:** com a versão serial, os dois falham com `kotlinx.coroutines.TimeoutCancellationException: Timed out waiting for 2000 ms`.
+- **Ganho medido:** 220 ms no aparelho — `min(manifest, /search)` por decomposição de fases, confirmado por execução concorrente real (800 ms contra 730 ms previstos).
+- **Portões:** **985 testes em 181 suítes, 0 falhas, 0 erros, 0 ignorados** e `lintDebug` com **0 erros** e nenhum aviso nos arquivos alterados, ambos reexecutados com `--rerun-tasks`.
+
 ### Teto lossless de 2,0 s para 2,8 s (2026-12-24, `main`)
 
 - **Estado:** mudança local de uma constante (`LOSSLESS_BUDGET_MS`), medida no OPPO com autorização vigente. Sem push, tag ou release.

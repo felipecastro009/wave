@@ -2,7 +2,9 @@ package com.wave.music
 
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -140,6 +142,90 @@ class QobuzAddonSourceTest {
         // Podcasts never query Qobuz.
         val podcast = track.copy(isPodcast = true)
         assertNull(qobuz.resolve(req.copy(track = podcast)))
+    }
+
+    /**
+     * An add-on whose manifest answers only after the search has gone out. A resolution that asks
+     * for the manifest first can never finish against this fake, so the test fails by timeout
+     * instead of by a timing assertion.
+     */
+    private class ManifestGatedHttp(
+        private val manifest: String,
+        private val searchJson: String,
+        private val streamJson: String
+    ) : QobuzAddonHttp {
+        val events = mutableListOf<String>()
+        val calls = mutableListOf<String>()
+        private val searchArrived = CompletableDeferred<Unit>()
+
+        override suspend fun get(url: String): QobuzHttpResponse {
+            calls += url
+            return when {
+                url.endsWith("/manifest.json") -> {
+                    events += "manifest asked"
+                    searchArrived.await()
+                    events += "manifest answered"
+                    QobuzHttpResponse(200, manifest)
+                }
+                "/search?" in url -> {
+                    events += "search asked"
+                    searchArrived.complete(Unit)
+                    QobuzHttpResponse(200, searchJson)
+                }
+                "/stream/101" in url -> QobuzHttpResponse(200, streamJson)
+                else -> QobuzHttpResponse(404, "")
+            }
+        }
+    }
+
+    private val gatedManifest =
+        """{"id":"qbz","name":"Qobuz","resources":["search","stream"],"settings":[{"key":"quality","default":"hires","options":[{"value":"hires","label":"Hi-Res"},{"value":"lossless","label":"FLAC"},{"value":"high","label":"320kbps"}]}]}"""
+    private val gatedSearch =
+        """{"tracks":[{"id":"101","title":"Starboy","artist":"The Weeknd","album":"Starboy","duration":230,"audioQuality":"HI_RES_LOSSLESS","format":"flac"}]}"""
+    private val gatedStream =
+        """{"url":"https://cdn.qobuz.test/tracks/101.flac","codec":"flac","sampleRate":96000,"bitDepth":24}"""
+
+    private fun losslessRequest() = AudioSourceRequest(
+        track = track,
+        qualityPreference = PlaybackQualityPreference.Lossless,
+        youtubeQuality = AudioQuality.High,
+        allowNetwork = true,
+        onWifi = true,
+        allowFallback = true,
+        losslessOnlyOnWifi = true
+    )
+
+    @Test fun theSearchLeavesWithoutWaitingForTheManifest() = runBlocking {
+        // The manifest is a round trip that decides nothing the search needs, so it must not sit in
+        // front of it: on the device it was 220-750 ms of the lossless budget spent before the
+        // request that actually finds the track had even left.
+        val http = ManifestGatedHttp(gatedManifest, gatedSearch, gatedStream)
+        val qobuz = QobuzAddonAudioSource(http = http, streamProbe = FakeProbe())
+
+        val resolved = withTimeout(2_000) { qobuz.resolve(losslessRequest()) }
+
+        assertNotNull("the resolution deadlocked waiting for the manifest", resolved)
+        assertEquals(AudioSourceId.Qobuz, resolved?.provider)
+        val searchAsked = http.events.indexOf("search asked")
+        val manifestAnswered = http.events.indexOf("manifest answered")
+        assertTrue(
+            "the search must leave before the manifest answers: ${http.events}",
+            searchAsked >= 0 && manifestAnswered >= 0 && searchAsked < manifestAnswered
+        )
+    }
+
+    @Test fun theStreamStillAsksForTheQualityTheManifestTaughtIt() = runBlocking {
+        // The search may leave without the manifest, but the /stream request must not: the quality
+        // the add-on understands comes from its own options list, never from our tier name.
+        val http = ManifestGatedHttp(gatedManifest, gatedSearch, gatedStream)
+        val qobuz = QobuzAddonAudioSource(http = http, streamProbe = FakeProbe())
+
+        assertNotNull(withTimeout(2_000) { qobuz.resolve(losslessRequest()) })
+
+        val searchUrl = http.calls.first { "/search?" in it }
+        val streamUrl = http.calls.first { "/stream/101" in it }
+        assertTrue("the search left with the tier, not the manifest: $searchUrl", searchUrl.contains("quality=LOSSLESS"))
+        assertTrue("the stream ignored the manifest options: $streamUrl", streamUrl.contains("quality=hires"))
     }
 
     @Test fun userPrioritySelectsQobuzFirstOrMuzoFirstWithoutWastingTheOther() = runBlocking {
