@@ -217,8 +217,8 @@ internal class HttpCatalogStreamProbe(
             // An MP4/ALAC is decided by its movie box, and only a faststart file keeps that inside
             // the first 8 KB. Widening to the size the probe used to read costs 256 KB for a
             // faststart file and saves it the 512 KB tail; a non-faststart file pays the head and
-            // then the tail on top (8 KB + 256 KB + 512 KB). The trade is deliberate: without the
-            // wide head, every MP4 paid the tail.
+            // then the tail on top (up to 8 KB + 256 KB + 512 KB). The trade is deliberate: without
+            // the wide head, every MP4 whose movie box was outside the first 8 KB paid the tail.
             if (probe.verdict == CatalogProbeVerdict.Unreachable && isMp4Container(headBytes) &&
                 head.totalBytes > headBytes.size
             ) {
