@@ -8,6 +8,13 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ## Estado atual
 
+### Referências a ferramentas inexistentes corrigidas no AGENTS.md (2026-12-23, `main`)
+
+- **Estado:** correção de documentação, local, sem push e sem nova versão. O `AGENTS.md` citava duas ferramentas que não existem nesta máquina, e o agente seguia a instrução para depois falhar.
+- **`pstack`:** a linha mandava usá-lo em bug difícil de reproduzir, mudança que atravessa módulos e decisão de arquitetura. `pstack` não está no PATH, em `/Applications`, no HALO nem em `~/.local/bin`; só existia o bench em avaliação. Substituída pelo que a ferramenta deveria garantir — reprodução mínima e evidência datada antes de editar código — mais a regra explícita de não citar ferramenta como disponível sem estar instalada. A telemetria do gateway registrava `unknown server: "pstack"`, o que fecha a causa: a instrução virava chamada a servidor inexistente.
+- **`wave-qa`:** a linha mandava usar "o runner local wave-qa" para preparar e registrar as categorias de QA. O `qa/` tem três scripts Python e nenhum runner. Substituída pelas categorias que o `ENGINEERING-LOOP.md` §7 já descreve, com os comandos que existem: L1 (`lintDebug` + `testDebugUnitTest`), L2 (`qa/onboarding-gate.py` com serial de emulador explícito), L3 (laboratório isolado com `-PwaveSyncTest=true`) e L4 (aparelho autorizado).
+- **Alcance:** apenas `AGENTS.md` e este registro; nenhum código, teste ou variante mudou.
+
 ### Recuperação de reprodução: a fonte que morreu no meio da faixa não é mais reconsultada (2026-12-23, `main`)
 
 - **Origem:** relato público na thread do Reddit `r/YouTubeMusicClients` (`u/Ange_hellz`, 2026-12-23 17:03Z): "sometimes playback gets interrupted and stops playing" depois da atualização, resolvido ao desligar o add-on comunitário do Qobuz. Felipe confirmou o padrão ("quem desliga o add-on volta a funcionar") e pediu investigação.

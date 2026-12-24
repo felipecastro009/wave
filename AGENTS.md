@@ -34,14 +34,15 @@ Wave é um player nativo (Kotlin, Jetpack Compose, Media3) para YouTube Music e 
 ## Tool selection
 
 - Before starting, check which tool fits the task. Do not run tools just because they are installed.
-- Use pstack for hard-to-reproduce bugs, changes that span several modules, or architecture decisions that need investigation.
+- For a hard-to-reproduce bug, a change that spans several modules, or an architecture decision that needs investigation, start from a minimal reproduction and dated evidence before editing code.
+- Do not cite a tool as available unless it is installed on this machine. A rule that points at a missing binary is a broken rule: it costs the agent a failed attempt and hides the real next step.
 - Use mcpgw to configure, verify, or troubleshoot MCP connections.
 - If a relevant tool is unavailable, say so. Continue with a safe alternative when possible, and report what you actually verified.
 
 ## Workspace e QA
 
 - Descubra o checkout ativo pelo Git e pelo inventário em WAVE_HOME, e a memória privada em WAVE_LOOP_DIR. Não inclua caminhos pessoais absolutos, snapshots ou credenciais nos arquivos versionados.
-- Use o runner local wave-qa para preparar, executar e registrar as categorias de QA. Valide sempre a identidade da variante e o serial explícito do emulador; emulador não é OPPO e não demonstra áudio físico nem performance do ColorOS.
+- As categorias de QA rodam por roteiro e skill, não por um runner único. L1: `./gradlew :app:lintDebug testDebugUnitTest`. L2: AVD, `python3 qa/onboarding-gate.py --serial emulator-NNNN --rounds 2 --out <diretório privado>`. L3: laboratório HTTPS isolado com `-PwaveSyncTest=true`. L4: aparelho físico autorizado. Valide sempre a identidade da variante e o serial explícito do emulador; emulador não é OPPO e não demonstra áudio físico nem performance do ColorOS.
 - Em QA, pedidos a Muzo e Gemini não podem sair do transporte. No laboratório, utilize fixtures e provedores falsos. Adicione dependências apenas quando as ferramentas existentes não atendam.
 - A única edição dos registros compartilhados cabe ao Guardian. Outros papéis entregam as evidências privadas para consolidação.
 
