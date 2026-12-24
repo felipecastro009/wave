@@ -8,6 +8,17 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ## Estado atual
 
+### Provas JVM dos fan-outs do import e do chip de IA (2026-12-24, `main`)
+
+- **Estado:** testes novos, local, sem push.
+- **Por que existem:** as duas mudanças de fan-out da rodada anterior entraram sem cobertura — `matchSpotifyTracks` nunca teve teste, e o chip de IA só era exercitado abrindo a tela. Concorrência sem prova é confiança, não engenharia.
+- **Refatoração mínima para testar:** a orquestração do import saiu de `MusicModel.matchSpotifyTracks` para `matchSpotifyTracksInFanOut` (top-level, em `SpotifyPlaylistImporter.kt`), recebendo a função de resolução por parâmetro. O `MusicModel` ficou só com o que depende do grafo Android: escolher `playbackResolver.ytm`, montar a `MatchQuery` e cair no catálogo local quando não há sessão.
+- **`SpotifyImportFanOutTest`** (4 testes): ordem da playlist preservada mesmo quando as faixas terminam ao contrário; progresso exatamente uma vez por faixa, com contagem monotônica; teto de concorrência respeitado (pico entre 2 e 3); faixa sem correspondência é descartada sem derrubar o import.
+- **`AiDiscoveryFanOutTest`** (4 testes): ordem das consultas preservada; duplicata de texto resolve uma vez só; consulta em branco não vira busca; duas consultas que resolvem a mesma faixa aparecem uma vez; teto de 2 respeitado.
+- **Vermelho comprovado:** serializando os dois helpers, `neverRunsMoreSearchesAtOnceThanTheCeiling` falha nos dois arquivos (8 testes, 2 falhas) — os testes medem sobreposição real, não a forma do código.
+- **Portões:** **993 testes em 183 suítes, 0 falhas, 0 ignorados** (eram 985/181) e `lintDebug` com **404 avisos, 0 erros**.
+- **Ressalva:** numa execução da suíte completa, `SleepTimerTest.cancellingStopsTheCountdownAndItsPersistence` falhou; passou isolado e na reexecução completa seguinte. É a mesma instabilidade já registrada para essa classe, não relação com estas mudanças.
+
 ### Quatro caminhos serializados na auditoria de latência (2026-12-24, `main`)
 
 - **Origem:** auditoria somente leitura sobre a mesma classe do manifest (trabalho independente em série no caminho crítico). Dos 10 achados, quatro foram aplicados agora; os outros ficam registrados abaixo com o motivo de não entrarem nesta rodada.

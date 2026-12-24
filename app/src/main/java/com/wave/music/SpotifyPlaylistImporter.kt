@@ -1,5 +1,11 @@
 package com.wave.music
 
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -64,6 +70,34 @@ internal data class SpotifyPlaylistPayload(
     val name: String,
     val tracks: List<SpotifyTrackRef>
 )
+
+/**
+ * Resolves the playlist's tracks in a small bounded fan-out.
+ *
+ * The tracks are independent, and running one search per track in sequence made a 50-track
+ * playlist take 20-30s. [resolve] owns its own error handling; the result keeps the playlist
+ * order, and [onProgress] fires exactly [refs].size times with a monotonic count.
+ */
+internal suspend fun matchSpotifyTracksInFanOut(
+    refs: List<SpotifyTrackRef>,
+    playlistName: String,
+    concurrency: Int = SPOTIFY_MATCH_CONCURRENCY,
+    onProgress: (done: Int, total: Int, playlistName: String) -> Unit,
+    resolve: suspend (SpotifyTrackRef) -> Track?
+): List<Track> = coroutineScope {
+    val total = refs.size
+    val done = java.util.concurrent.atomic.AtomicInteger()
+    val gate = Semaphore(concurrency.coerceAtLeast(1))
+    refs.map { ref ->
+        async {
+            gate.withPermit {
+                val found = resolve(ref)
+                onProgress(done.incrementAndGet(), total, playlistName)
+                found
+            }
+        }
+    }.awaitAll().filterNotNull()
+}
 
 internal data class SpotifyImportResult(
     val playlistName: String = "",
