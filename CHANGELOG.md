@@ -5,6 +5,21 @@ This project adheres to [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+## [v1.0.0-beta.17] - 2026-12-24
+
+### Playback
+- **Lossless is no longer refused over a few seconds of difference.** The catalog matcher used to reject any recording whose length differed from the source upload by more than 3 seconds. On the measured case that threw away the correct track — same title, same artist, exact match — because the YouTube upload is a shorter edit than the album cut, and the app fell back to Opus with the track sitting in the catalog. Duration is now a ranking signal, which the matcher already had, instead of a second gate on top of it. As a consequence, a track whose length is more than 20 seconds away is still refused: past that point the score drops below the exact-match floor on its own.
+- **A failed lossless hunt no longer pays for the compressed lookup twice.** The compressed source is requested alongside the lossless hunt as soon as it reaches the network, so when the budget expires the fallback is already in hand. On the device that turned 4.5–6.2 s of waiting into 2.8 s.
+- **The stream probe reads 8 KB instead of 256 KB**, the same bytes that carry the FLAC and lossy signatures, and **`manifest.json` is fetched alongside the search** instead of before it.
+- **A source that just lost the stream is no longer asked again in the same attempt**, so recovery goes to a different source instead of repeating the one that failed.
+
+### Lyrics
+- **The lyrics timeout now cancels the request.** A blocking socket read used to ignore the timeout, which turned the 8 s budget into a floor as long as the connection's own 10 s read timeout — 16 s in the worst measured case, with two requests in series.
+
+### Playlists and discovery
+- **Spotify imports match tracks in parallel**, bounded to three at a time, with the playlist order preserved and progress counted once per track. A 50-track import used to be 20–30 s of strictly sequential lookups.
+- **AI search suggestions run their lookups in parallel**, bounded to two, instead of one after the other.
+
 ## [v1.0.0-beta.16] - 2026-12-23
 
 ### Library
