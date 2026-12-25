@@ -78,14 +78,25 @@ trabalho, não como resolvidos.
 valia para qualquer chamada sem `force`, e `localPlaylistChanged` também é uma delas: bastava a pessoa
 adicionar uma faixa depois de escolher "usar a versão da conta" com a linha ainda em `RETRY` para o pull
 seguinte apagar essa faixa — o anti-wipe não pegava porque a diferença era pequena. A guarda passou a valer
-só para a passada automática (`automatic = true`, hoje apenas a reconciliação); uma edição local substitui
-a decisão anterior e o merge levanta o conflito de novo. Também nesta rodada: o picker protegia só o caminho
+só para a passada automática (`automatic = true`: a reconciliação e o `ensureLocalPlaylistLinked`). Também nesta rodada: o picker protegia só o caminho
 excepcional `ManagedLocally`, e o caminho habitual — tocar na linha **local** de uma playlist espelhada —
 continuava inserindo sob hold; a linha local passou a esperar a resposta e a recusar com a explicação. O
 `UNAVAILABLE` do retry deixou de reusar "Nada foi alterado, confira a sincronização" e a ação de retry em
 lote, que não libera hold: agora mostra o texto do próprio banner, sem prometer o que não faz. E o pop da
 navegação compara a **entrada** (`screen.id`), não a rota: reabrir a mesma playlist em seguida produz outra
 entrada que casaria com rota e id.
+
+**Quarta rodada — NO-GO, e o caminho era mais estreito do que parecia.** Ainda a mesma classe de defeito,
+por outra porta: a invalidação da escolha morava no enfileiramento, e o enfileiramento sai cedo quando a
+sincronização automática está desligada, quando não há autorização ou quando a playlist está desabilitada.
+Desligar o sync, adicionar uma faixa e religar deixava a escolha antiga de pé, e ela apagava a faixa. Agora
+`localPlaylistChanged` roda sob o mutex e **apaga a escolha antes de qualquer validação**
+(`cancelChosenPlaylistSync`), porque a edição é mais nova que a decisão independentemente de a fila poder
+rodar. Na mesma rodada: a consulta de hold do picker passou a ler a linha do outbox além da marca no vínculo
+(uma retenção de versão antiga não tinha marca e passava), a inserção da faixa deixou de compartilhar o
+`try` com o enfileiramento (uma falha depois do insert devolvia falha e convidava a duplicar), a linha remota
+do picker limpa o aviso de hold da anterior, e o nome da playlist no diálogo de conflito ficou limitado a
+duas linhas para não empurrar as três respostas para fora da tela.
 
 **O que a revisão acertou e não muda:** `addVideo` confirma pelo resultado que nomeia o vídeo, a
 escrita remota, o worker e o WorkManager compartilham o `processMutex` sem vazamento ou recursão, o
@@ -1955,7 +1966,7 @@ Resultado: a playlist ficava travada para sempre, sem aviso e sem saída, até l
 **Correção, em três partes:**
 
 - **`PlaylistRemovalPolicy`** (novo, puro): decide uma vez se a remoção pode acontecer; toda recusa vira um resultado (`OTHER_ACCOUNT`, `SYNC_UNAVAILABLE`), em vez de um `return` vazio. O controller executa exatamente o que o plano diz.
-- **O hold tem saída, e a saída é a decisão de quem usa.** Excluir, desvincular, tentar de novo na playlist e escolher uma versão no conflito liberam o hold daquela playlist. O raciocínio: o hold existe para não escrever por cima de um estado incerto de forma automática; a decisão explícita é a resolução dessa incerteza. **Uma exceção, que a revisão cruzada obrigou a separar:** quando a escrita interrompida era uma **criação** e nenhum id remoto voltou, o retry individual não libera nada — repetir criaria uma segunda playlist na conta — e a tela diz por quê, apontando excluir ou desvincular.
+- **O hold tem saída, e a saída é a decisão de quem usa.** Excluir, desvincular, tentar de novo na playlist e escolher uma versão no conflito liberam o hold daquela playlist — o retry individual, porém, só depois de checar sessão, conta, preferência de sincronização e o estado da playlist; quando alguma dessas condições impede, ele não libera e diz o que impede. O raciocínio: o hold existe para não escrever por cima de um estado incerto de forma automática; a decisão explícita é a resolução dessa incerteza. **Uma exceção, que a revisão cruzada obrigou a separar:** quando a escrita interrompida era uma **criação** e nenhum id remoto voltou, o retry individual não libera nada — repetir criaria uma segunda playlist na conta — e a tela diz por quê, apontando excluir ou desvincular.
 - **Nada falha em silêncio.** `holdClaim` também marca o link, então a tela da playlist mostra que a sincronização parou e oferece **Tentar de novo**; a exclusão só sai da tela quando realmente removeu, e uma recusa aparece em snackbar com o motivo e, quando é o caso, a ação de sincronizar a conta.
 
 **O retry em lote continua não liberando hold, de propósito.** Um retry da conta inteira não é uma decisão sobre nenhuma playlist, e reenviar uma escrita não auditada é exatamente o que o hold impede. Quem destrava é o retry daquela playlist — exceto na criação incerta descrita acima. Isso mantém de pé o invariante que `uncertainMutationHoldSurvivesBulkRetryAndAutomaticCoalescing` já pinava.
