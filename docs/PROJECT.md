@@ -148,6 +148,43 @@ caminhos de exceção desta rodada (o hold com banner e retry, a escolha em conf
 uma criação incerta) não foram provocados de propósito desta vez; para eles, o registro segue sendo a
 rodada de 14:41 (`3e83a79`, quatro caminhos, PASS) mais os testes de política.
 
+### Ciclo do motor de sync: os três P0 de perda de dados (2026-12-25, `main`)
+
+A sexta rodada de revisão — Codex de novo, com o pedido de olhar o que as cinco anteriores não
+pegaram — devolveu NO-GO com três P0 de perda de dados. Dois deles não têm relação com o picker nem
+com o hold: eram dívida antiga do motor, que ninguém havia lido porque as rodadas anteriores olhavam
+para as emendas. Corrigidos:
+
+- **Leitura remota incompleta era tratada como playlist inteira.** `SyncRemote.read` fazia
+  `parseSong(row) ?: return@mapNotNull null`: uma entrada que o parser não entendia era descartada, a
+  resposta virava uma playlist menor, e o motor concluía que a faixa tinha sido removida da conta —
+  apagando a cópia local. Não precisava de concorrência: bastava uma resposta malformada. Agora a
+  leitura falha, o que preserva a cópia local e pede nova tentativa. Na mesma função, a leitura
+  percorria todos os `musicResponsiveListItemRenderer`, inclusive a shelf de sugestões: uma sugestão
+  sem id de ocorrência virava `IOException` e reportava falha para uma faixa que estava lá. Passou a
+  ler só a shelf da playlist, como o parser do catálogo já fazia.
+- **O push apagava o que a conta ganhou depois da decisão.** A decisão de enviar era tomada sobre uma
+  leitura e as remoções eram calculadas sobre outra. Se outro aparelho adicionasse uma faixa entre as
+  duas, ela não tinha par local e entrava em `removals`: o envio apagava o trabalho de outra pessoa e
+  a confirmação ainda passava. `pushPlaylist` agora recebe a leitura em que a decisão se baseou e
+  `accountGainedEntries` (pura, com testes) devolve a vez ao merge quando a conta ganhou algo.
+- **A edição local do picker corria por fora do lock do motor.** A inserção acontecia no modelo, sem
+  o `processMutex`: o worker podia ler a faixa nova, aplicar a escolha "usar a versão da conta" e
+  apagá-la, e a folha ainda confirmava. A escrita passou a ser uma operação do motor
+  (`addEntryToLinkedPlaylist`), sob o mesmo lock do merge, com resultado tipado
+  (`PlaylistEntryAddition`): invalida a escolha, insere e enfileira na mesma seção crítica. De quebra,
+  a cópia `SAVED`/`READ_ONLY` deixou de ser oferecida como destino — a tela de detalhes já a trata
+  como somente leitura, e escrever nela pelo picker criava uma faixa que ninguém conseguia remover.
+
+Gates: 197 suítes, **1 095 testes, 0 falhas**; lint **0 erros**, 402 avisos.
+
+**Fila declarada da mesma rodada, não corrigida aqui:** a escolha que termina em `FAILED` é apagada
+pela reconciliação (`pendingFor` não lê esse estado); "Manter ambas" apaga o vínculo da playlist
+original e a reconciliação seguinte a republica (o caminho de desvincular já mantém um vínculo
+desabilitado e esse não usa); o picker guarda só aberto/fechado, então uma troca de faixa durante a
+digitação adiciona a faixa nova; e o latch do teclado não é limpo se o player sair da composição com
+a folha aberta.
+
 ### T3 Code: actions do ciclo e threads em worktree (2026-12-25, `main`)
 
 - **O que entrou:** `t3.json` na raiz com `defaultThreadEnvMode: "worktree"` e seis actions, `qa/android-env.sh` (o resolvedor de SDK que duas delas usam), uma linha no `.gitignore` para os temporários do `local.properties` e esta entrada. O arquivo é o que o T3 Code lê para dar a todo agente e toda máquina o mesmo setup, e perde para configuração de projeto e de ambiente, então nada aqui sobrescreve escolha local.
