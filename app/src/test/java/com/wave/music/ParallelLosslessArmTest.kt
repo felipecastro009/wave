@@ -28,7 +28,8 @@ class ParallelLosslessArmTest {
         private val costs: Boolean = false,
         private val delayMs: Long = 0L,
         private val failure: Exception? = null,
-        private val format: AudioFileFormat = AudioFileFormat.OPUS
+        private val format: AudioFileFormat = AudioFileFormat.OPUS,
+        private val local: Boolean = false
     ) : AudioSource {
         @Volatile var calls = 0
         override val costsCredits: Boolean get() = costs
@@ -39,8 +40,11 @@ class ParallelLosslessArmTest {
             failure?.let { throw it }
             return ResolvedAudioSource(
                 trackId = request.track.id,
-                uri = "https://cdn.test/${id.key}/${request.track.id}",
+                // A local source hands back a file, which is what the real DownloadsAudioSource
+                // does: an https URI with isLocal = false is a shape the ladder rightly distrusts.
+                uri = if (local) "file:///data/test/${id.key}" else "https://cdn.test/${id.key}/${request.track.id}",
                 provider = id,
+                isLocal = local,
                 format = format,
                 codec = if (format == AudioFileFormat.FLAC) "FLAC" else "OPUS"
             )
@@ -71,6 +75,50 @@ class ParallelLosslessArmTest {
             allowPaidSources = true,
             allowPaidCredits = true
         )
+
+    /**
+     * A file on the device is the answer. Before this, local sources only went first in Automatic
+     * quality with fast start on, so a person listening in Lossless mode waited for a network hunt
+     * to fail before the file they already had started playing.
+     */
+    @Test
+    fun aDownloadedTrackIsAnsweredByTheFileBeforeTheNetworkIsAsked() = runBlocking {
+        val local = StubSource(AudioSourceId.Downloads, false, caps(true), format = AudioFileFormat.FLAC, local = true)
+        val qobuz = StubSource(AudioSourceId.Qobuz, true, caps(true), format = AudioFileFormat.FLAC)
+        val resolver = AudioSourceResolver(
+            AudioSourceRegistry(listOf(qobuz, local)),
+            now = { 1_000L },
+            losslessBudgetMs = 2_800L,
+            fallbackBudgetMs = 5_000L
+        )
+        val ordered = context(order = listOf(AudioSourceId.Qobuz, AudioSourceId.Downloads))
+
+        val started = System.nanoTime()
+        val resolution = resolver.resolveDetailed(track, ordered.copy(isDownloaded = true))
+        val elapsedMs = (System.nanoTime() - started) / 1_000_000L
+
+        assertEquals(AudioSourceId.Downloads, resolution.source?.provider)
+        assertEquals("no network source may be asked for a track that is already here", 0, qobuz.calls)
+        assertTrue("a local answer must be immediate, waited ${elapsedMs}ms", elapsedMs < 300L)
+    }
+
+    @Test
+    fun aTrackWithoutAFileStillFollowsTheConfiguredOrder() = runBlocking {
+        val local = StubSource(AudioSourceId.Downloads, false, caps(true), format = AudioFileFormat.FLAC)
+        val qobuz = StubSource(AudioSourceId.Qobuz, true, caps(true), format = AudioFileFormat.FLAC)
+        val resolver = AudioSourceResolver(
+            AudioSourceRegistry(listOf(qobuz, local)),
+            now = { 1_000L },
+            losslessBudgetMs = 2_800L,
+            fallbackBudgetMs = 5_000L
+        )
+        val ordered = context(order = listOf(AudioSourceId.Qobuz, AudioSourceId.Downloads))
+
+        // Nothing on disk: the configured order still decides, so lossless is not skipped.
+        val resolution = resolver.resolveDetailed(track, ordered.copy(isDownloaded = false))
+        assertEquals(AudioSourceId.Qobuz, resolution.source?.provider)
+    }
+
 
     @Test
     fun theCompressedArmRunsAlongsideTheLosslessHunt() = runBlocking {
@@ -202,6 +250,108 @@ class ParallelLosslessArmTest {
                 "already exist when the 300ms budget expires (serial would be ~1100ms)",
             elapsedMs < 1_000L
         )
+    }
+
+    /**
+     * Airplane mode, offline mode off: the ladder used to ask every network source anyway and pay
+     * their failures one by one (measured on the OPPO: 1.4-3.0 s before giving up). With no
+     * connection, a network source is not worth asking at all.
+     */
+    @Test
+    fun withNoConnectionNoNetworkSourceIsAsked() = runBlocking {
+        val qobuz = StubSource(AudioSourceId.Qobuz, true, caps(true), format = AudioFileFormat.FLAC)
+        val youtube = StubSource(AudioSourceId.YouTubeMusic, true, caps(false))
+        val resolver = AudioSourceResolver(
+            AudioSourceRegistry(listOf(qobuz, youtube)),
+            now = { 1_000L },
+            losslessBudgetMs = 2_800L,
+            fallbackBudgetMs = 5_000L
+        )
+
+        val started = System.nanoTime()
+        val resolution = resolver.resolveDetailed(
+            track,
+            context(order = listOf(AudioSourceId.Qobuz, AudioSourceId.YouTubeMusic))
+                .copy(networkAvailable = false, offlineOnly = false)
+        )
+        val elapsedMs = (System.nanoTime() - started) / 1_000_000L
+
+        assertEquals(null, resolution.source)
+        assertEquals("no source may be asked when there is nothing to ask", 0, qobuz.calls)
+        assertEquals(0, youtube.calls)
+        assertEquals(AudioResolutionReason.NoConnection, resolution.issue)
+        assertTrue("giving up must be immediate, waited ${elapsedMs}ms", elapsedMs < 300L)
+    }
+
+    /** No connection and offline mode off must not be reported as offline mode being on. */
+    @Test
+    fun offlineModeStillHasItsOwnReason() = runBlocking {
+        val qobuz = StubSource(AudioSourceId.Qobuz, true, caps(true), format = AudioFileFormat.FLAC)
+        val resolver = AudioSourceResolver(AudioSourceRegistry(listOf(qobuz)), now = { 1_000L })
+
+        // Offline mode on a connected phone: the mode is the reason, not the missing connection.
+        val resolution = resolver.resolveDetailed(track, context(order = listOf(AudioSourceId.Qobuz)).copy(offlineOnly = true))
+
+        assertEquals(AudioResolutionReason.Offline, resolution.issue)
+        assertEquals(0, qobuz.calls)
+    }
+
+    /** The file on the device answers whatever the connection says. */
+    @Test
+    fun withNoConnectionAFileOnTheDeviceStillAnswers() = runBlocking {
+        val local = StubSource(AudioSourceId.Downloads, false, caps(true), format = AudioFileFormat.FLAC, local = true)
+        val qobuz = StubSource(AudioSourceId.Qobuz, true, caps(true), format = AudioFileFormat.FLAC)
+        val resolver = AudioSourceResolver(AudioSourceRegistry(listOf(qobuz, local)), now = { 1_000L })
+
+        val resolution = resolver.resolveDetailed(
+            track,
+            context(order = listOf(AudioSourceId.Qobuz, AudioSourceId.Downloads))
+                .copy(networkAvailable = false, isDownloaded = true)
+        )
+
+        assertEquals(AudioSourceId.Downloads, resolution.source?.provider)
+        assertEquals(0, qobuz.calls)
+    }
+
+    /**
+     * The switch off is the default and the promise: a track that is already here plays from its
+     * file, even in Lossless quality, even with a network to ask. A library downloaded in OPUS used
+     * to spend the ladder's hunt before playing the file it already had.
+     */
+    @Test
+    fun withDiscoveryOffADownloadedTrackNeverAsksTheNetwork() = runBlocking {
+        val local = StubSource(AudioSourceId.Downloads, false, caps(true), local = true)
+        val qobuz = StubSource(AudioSourceId.Qobuz, true, caps(true), format = AudioFileFormat.FLAC)
+        val resolver = AudioSourceResolver(AudioSourceRegistry(listOf(local, qobuz)), now = { 1_000L })
+
+        val resolution = resolver.resolveDetailed(
+            track,
+            context(order = listOf(AudioSourceId.Downloads, AudioSourceId.Qobuz))
+                .copy(isDownloaded = true, networkAvailable = true)
+        )
+
+        assertEquals(AudioSourceId.Downloads, resolution.source?.provider)
+        assertEquals("discovery off: the file is the answer, not a first draft", 0, qobuz.calls)
+    }
+
+    /** The switch on: the same file no longer ends the question, and lossless is hunted as usual. */
+    @Test
+    fun withDiscoveryOnADownloadedTrackStillGoesAfterLossless() = runBlocking {
+        val local = StubSource(AudioSourceId.Downloads, false, caps(true), local = true)
+        val qobuz = StubSource(AudioSourceId.Qobuz, true, caps(true), format = AudioFileFormat.FLAC)
+        val resolver = AudioSourceResolver(AudioSourceRegistry(listOf(local, qobuz)), now = { 1_000L })
+
+        val resolution = resolver.resolveDetailed(
+            track,
+            context(order = listOf(AudioSourceId.Downloads, AudioSourceId.Qobuz)).copy(
+                settings = context().settings.copy(discoverLosslessOnDownloads = true),
+                isDownloaded = true,
+                networkAvailable = true
+            )
+        )
+
+        assertEquals(AudioSourceId.Qobuz, resolution.source?.provider)
+        assertTrue("discovery on must ask the network", qobuz.calls > 0)
     }
 
     @Test

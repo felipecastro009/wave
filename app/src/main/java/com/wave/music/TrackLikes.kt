@@ -28,7 +28,13 @@ internal class TrackLikesManager(
     private val fetchRemotePage: suspend (CatalogCursor?) -> CatalogResult<Track>,
     private val accountActive: () -> Boolean,
     private val accountGeneration: () -> Long,
-    private val onWarning: (Track) -> Unit = {}
+    private val onWarning: (Track) -> Unit = {},
+    /**
+     * Called once per like that actually reached [liked]: after both the local favorite and the
+     * account agreed on the new state. The offline-likes trigger listens here, so a tap that is
+     * reverted by a failure never queues a download.
+     */
+    private val onLikeChanged: (Track, Boolean) -> Unit = { _, _ -> }
 ) {
     private val _remoteTracks = MutableStateFlow<List<Track>>(emptyList())
     val remoteTracks: StateFlow<List<Track>> = _remoteTracks.asStateFlow()
@@ -41,7 +47,18 @@ internal class TrackLikesManager(
     private val stateLock = Any()
     private val remote = LinkedHashMap<String, Track>()
     private var remoteLoadedOnce = false
-    private var remoteComplete = false
+    private val remoteCompleteState = MutableStateFlow(!accountActive())
+
+    /**
+     * Whether the account's liked pages have been read to the end. A caller that needs the whole
+     * collection — the offline-likes batch promises a size — waits for this before starting.
+     */
+    val complete: StateFlow<Boolean> = remoteCompleteState.asStateFlow()
+
+    private var remoteComplete: Boolean
+        get() = remoteCompleteState.value
+        set(value) { remoteCompleteState.value = value }
+
     private var remoteCursor: CatalogCursor? = null
     private var remoteGeneration = -1L
     private var refreshIds: MutableSet<String>? = null
@@ -82,6 +99,30 @@ internal class TrackLikesManager(
     }
 
     suspend fun ensureRemoteComplete(): Boolean = remoteMutex.withLock { ensureRemoteCompleteLocked() }
+
+    /**
+     * Puts the account's liked pages on screen from disk, before any request.
+     *
+     * Never overwrites what a request already returned: a cache that arrives after the network is
+     * older news. [complete] comes from the cache's freshness, and it decides whether the seeded
+     * list may stand for the whole collection — a stale one still shows, it just cannot claim to be
+     * complete, so the next caller that needs everything reads the pages instead of trusting it.
+     */
+    fun seedFromCache(tracks: List<Track>, complete: Boolean): Boolean = synchronized(stateLock) {
+        if (tracks.isEmpty() || remoteLoadedOnce || !accountActive()) return false
+        remoteGeneration = accountGeneration()
+        tracks.forEach { item ->
+            val override = overrides[item.id]
+            if (override?.liked != false) remote[item.id] = override?.track ?: item
+        }
+        _remoteTracks.value = remote.values.toList()
+        // A stale seed leaves remoteLoadedOnce false on purpose: the next load must read the pages.
+        remoteLoadedOnce = complete
+        remoteComplete = complete
+        remoteCursor = null
+        refreshIds = null
+        true
+    }
 
     suspend fun awaitIdle() {
         while (true) {
@@ -192,7 +233,9 @@ internal class TrackLikesManager(
                         setRemoteLiked(track, target)
                         if (_pending.value[key] != target || generation != accountGeneration()) return@withLock
                     }
-                    if (_pending.value[key] == target) _pending.update { it - key }
+                    if (_pending.value[key] != target) return@withLock
+                    _pending.update { it - key }
+                    onLikeChanged(track, target)
                 } finally {
                     // The mutex is released by withLock after this block.
                 }

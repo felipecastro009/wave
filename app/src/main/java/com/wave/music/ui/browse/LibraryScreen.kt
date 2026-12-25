@@ -64,6 +64,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.async
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -144,6 +145,7 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
     val loadingLibrary by model.accountLibraryLoading.collectAsStateWithLifecycle()
     val savedTracks by model.savedTracks.collectAsStateWithLifecycle()
     val accountLikedSongs by model.accountLikedSongs.collectAsStateWithLifecycle()
+    val likesComplete by model.likesComplete.collectAsStateWithLifecycle()
     val offlineTracks by model.offlineTracks.collectAsStateWithLifecycle()
     val offlineOnly by model.offlineOnlyMode.collectAsStateWithLifecycle()
     val offlineBytes by model.offlineBytes.collectAsStateWithLifecycle()
@@ -158,6 +160,10 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
         model.ensureAccountLibraryLoaded()
     }
     LaunchedEffect(collectionView, signedIn) {
+        // Kept as a gate on the block, not on the list. With the on-disk cache this call returns
+        // immediately after a fresh seed, so the fast path costs nothing; and while the pages are
+        // still arriving the block cannot promise a size for a collection it has not finished
+        // reading — it showed "25 faixas · 120 MB" for a 1627-track button when it tried.
         if (collectionView == "liked") model.ensureLikedSongsComplete()
     }
 
@@ -447,11 +453,28 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
         val selection = rememberTrackSelectionState()
         androidx.activity.compose.BackHandler(enabled = selection.isActive) { selection.clear() }
         Box(Modifier.fillMaxSize()) {
+        // A 1627-row collection needs a way to reach the end that is not minutes of flicking.
+        ListScrubber(
+            listState = subList,
+            count = filteredTracks.size,
+            alphabetical = alphabetical,
+            labelAt = { filteredTracks[it].title },
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                // Below the status bar: the thumb at the top of the track was landing on the
+                // battery icon and reading as a system artifact.
+                .statusBarsPadding()
+                .padding(top = 8.dp, bottom = 96.dp)
+                .zIndex(1f)
+        )
         LazyColumn(
             Modifier.fillMaxSize().scrollAwareContinuity(subList),
             state = subList,
             contentPadding = edge.padding(bottom = edge.bottom + SpacingTokens.x24),
-            verticalArrangement = Arrangement.spacedBy(SpacingTokens.x4)
+            // 8dp, not the 4dp of every other list: this drill-in carries a card above its tracks,
+            // and at 4dp the block and the first row read as one crowded stack. Felipe asked for
+            // the air on the OPPO (2026-12-25); the frame "Opção 1" in the Sheet canvas recorded it.
+            verticalArrangement = Arrangement.spacedBy(SpacingTokens.x8)
         ) {
             item {
                 Row(
@@ -493,6 +516,11 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                             Text(stringResource(R.string.shuffle))
                         }
                     }
+                }
+            }
+            if (!isDownloads) {
+                item("likes-offline") {
+                    LikesOfflineBlock(model = model, likedTracks = tracks, loading = !likesComplete)
                 }
             }
             if (isDownloads && model.realPlayback) {

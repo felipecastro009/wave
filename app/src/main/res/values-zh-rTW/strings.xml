@@ -587,6 +587,8 @@
     <string name="audio_sources_qobuz_addon_saved">外掛已儲存。</string>
     <string name="audio_sources_qobuz_addon_saved_community">已回到社群外掛。</string>
     <string name="audio_sources_lossless_wifi">僅在 Wi-Fi 下無損</string>
+    <string name="audio_sources_lossless_downloads">在已下載的曲目中尋找無損音質</string>
+    <string name="audio_sources_lossless_downloads_note">在 Lossless 音質下，即使檔案已儲存也會向網路要求更好的來源。關閉時，已下載的曲目會立即播放。</string>
     <string name="audio_sources_allow_fallback">允許替代來源</string>
     <string name="audio_sources_fast_start">優先考慮快速啟動</string>
     <string name="audio_sources_show_quality">顯示音訊品質</string>
@@ -904,4 +906,9 @@
         <item quantity="one">%1$d 個資料夾</item>
         <item quantity="other">%1$d 個資料夾</item>
     </plurals>
+    <string name="likes_offline_all_done">已全部下載</string>
+    <string name="likes_offline_auto">下載新的喜歡</string>
+    <string name="likes_offline_auto_hint">僅限 Wi-Fi · 應用程式開啟時</string>
+    <string name="likes_offline_progress">%1$d / %2$d</string>
+    <string name="likes_offline_waiting_wifi">正在等待 Wi-Fi</string>
 </resources>

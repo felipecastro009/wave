@@ -617,6 +617,8 @@
     <string name="audio_sources_qobuz_addon_saved">تم حفظ الإضافة.</string>
     <string name="audio_sources_qobuz_addon_saved_community">العودة إلى إضافة المجتمع.</string>
     <string name="audio_sources_lossless_wifi">ضياع فقط على شبكة Wi-Fi</string>
+    <string name="audio_sources_lossless_downloads">البحث عن lossless في المقاطع المُنزَّلة</string>
+    <string name="audio_sources_lossless_downloads_note">في جودة Lossless، يسأل الشبكة عن مصدر أفضل حتى لو كان الملف محفوظًا. عند الإيقاف، يُشغَّل المقطع المُنزَّل فورًا.</string>
     <string name="audio_sources_allow_fallback">السماح بمصدر بديل</string>
     <string name="audio_sources_fast_start">إعطاء الأولوية للبدء السريع</string>
     <string name="audio_sources_show_quality">إظهار جودة الصوت</string>
@@ -965,4 +967,9 @@
         <item quantity="many">%1$d مجلداً</item>
         <item quantity="other">%1$d مجلد</item>
     </plurals>
+    <string name="likes_offline_all_done">تم تنزيل الكل</string>
+    <string name="likes_offline_auto">تنزيل الإعجابات الجديدة</string>
+    <string name="likes_offline_auto_hint">Wi-Fi فقط · التطبيق مفتوح</string>
+    <string name="likes_offline_progress">%1$d من %2$d</string>
+    <string name="likes_offline_waiting_wifi">في انتظار Wi-Fi</string>
 </resources>

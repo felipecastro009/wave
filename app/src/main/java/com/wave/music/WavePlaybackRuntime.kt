@@ -156,6 +156,7 @@ internal class WavePlaybackRuntime private constructor(
                 ui?.onCurrentAudioOperation(track, uri, operation, resolved)
             }
             e.onUriRejected = { track, uri -> resolver.onUriRejected(track, uri) }
+            e.onExplicitRetry = { resolver.retryFailedResolution() }
         }
         transport.onNormalizationChanged = { operation, requested, gain ->
             lastNormalization = NormalizationSnapshot(operation, requested, gain)

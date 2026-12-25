@@ -182,6 +182,17 @@ class TransportPlaybackEngineTest {
         assertEquals(2, transport.loads.size)
     }
 
+    @Test fun anExplicitRetryOnAFailedTrackAsksForFreshVerdicts() {
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        var retries = 0
+        val silent = TransportPlaybackEngine(scope, SimulatedPlaybackEngine(scope, Catalog, { 0L }, { false }), transport) { null }
+        silent.onExplicitRetry = { retries++ }
+        silent.playEntries(listOf(TrackEntry("only", tracks[0])))
+        assertEquals(PlaybackPhase.Failed, silent.playback.value.phase)
+        silent.toggle()
+        assertEquals(1, retries)
+    }
+
     @Test fun missingAudioFailsWithoutPlaying() {
         val scope = CoroutineScope(Dispatchers.Unconfined)
         val silent = TransportPlaybackEngine(scope, SimulatedPlaybackEngine(scope, Catalog, { 0L }, { false }), transport) { null }

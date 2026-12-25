@@ -593,6 +593,8 @@
     <string name="audio_sources_qobuz_addon_saved">ऐड-ऑन सहेजा गया।</string>
     <string name="audio_sources_qobuz_addon_saved_community">समुदाय के ऐड-ऑन पर वापस।</string>
     <string name="audio_sources_lossless_wifi">केवल वाई-फाई पर दोषरहित</string>
+    <string name="audio_sources_lossless_downloads">डाउनलोड किए गानों में भी lossless खोजें</string>
+    <string name="audio_sources_lossless_downloads_note">Lossless क्वालिटी में, फ़ाइल सेव होने पर भी नेटवर्क से बेहतर स्रोत पूछता है। बंद होने पर डाउनलोड किया गाना तुरंत चलता है।</string>
     <string name="audio_sources_allow_fallback">वैकल्पिक स्रोत की अनुमति दें</string>
     <string name="audio_sources_fast_start">तेज शुरुआत को प्राथमिकता दें</string>
     <string name="audio_sources_show_quality">ऑडियो गुणवत्ता दिखाएँ</string>
@@ -911,4 +913,9 @@
         <item quantity="one">%1$d फ़ोल्डर</item>
         <item quantity="other">%1$d फ़ोल्डर</item>
     </plurals>
+    <string name="likes_offline_all_done">सभी डाउनलोड हो गए</string>
+    <string name="likes_offline_auto">नए पसंद डाउनलोड करें</string>
+    <string name="likes_offline_auto_hint">केवल Wi-Fi · ऐप खुला</string>
+    <string name="likes_offline_progress">%2$d में से %1$d</string>
+    <string name="likes_offline_waiting_wifi">Wi-Fi की प्रतीक्षा</string>
 </resources>

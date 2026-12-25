@@ -593,6 +593,8 @@
     <string name="audio_sources_qobuz_addon_saved">Kiegészítő mentve.</string>
     <string name="audio_sources_qobuz_addon_saved_community">Vissza a közösségi kiegészítőhöz.</string>
     <string name="audio_sources_lossless_wifi">Veszteségmentes csak Wi-Fi-n</string>
+    <string name="audio_sources_lossless_downloads">Lossless keresése letöltött számoknál is</string>
+    <string name="audio_sources_lossless_downloads_note">Lossless minőségben a hálózattól kér jobb forrást akkor is, ha a fájl már mentve van. Kikapcsolva a letöltött szám azonnal szól.</string>
     <string name="audio_sources_allow_fallback">Alternatív forrás engedélyezése</string>
     <string name="audio_sources_fast_start">A gyors indítás előnyben részesítése</string>
     <string name="audio_sources_show_quality">Hangminőség megjelenítése</string>
@@ -911,4 +913,9 @@
         <item quantity="one">%1$d mappa</item>
         <item quantity="other">%1$d mappa</item>
     </plurals>
+    <string name="likes_offline_all_done">Minden letöltve</string>
+    <string name="likes_offline_auto">Új kedvencek letöltése</string>
+    <string name="likes_offline_auto_hint">Csak Wi-Fi · az app nyitva</string>
+    <string name="likes_offline_progress">%1$d / %2$d</string>
+    <string name="likes_offline_waiting_wifi">Várakozás Wi-Fi-re</string>
 </resources>

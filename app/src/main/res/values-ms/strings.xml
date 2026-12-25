@@ -587,6 +587,8 @@
     <string name="audio_sources_qobuz_addon_saved">Tambahan disimpan.</string>
     <string name="audio_sources_qobuz_addon_saved_community">Kembali ke tambahan komuniti.</string>
     <string name="audio_sources_lossless_wifi">Lossless hanya pada Wi-Fi</string>
+    <string name="audio_sources_lossless_downloads">Cari lossless pada trek yang dimuat turun</string>
+    <string name="audio_sources_lossless_downloads_note">Dalam kualiti Lossless, bertanya kepada rangkaian untuk sumber lebih baik walaupun fail sudah disimpan. Dimatikan, trek yang dimuat turun dimainkan serta-merta.</string>
     <string name="audio_sources_allow_fallback">Benarkan sumber alternatif</string>
     <string name="audio_sources_fast_start">Utamakan permulaan yang cepat</string>
     <string name="audio_sources_show_quality">Tunjukkan kualiti audio</string>
@@ -904,4 +906,9 @@
         <item quantity="one">%1$d folder</item>
         <item quantity="other">%1$d folder</item>
     </plurals>
+    <string name="likes_offline_all_done">Semua dimuat turun</string>
+    <string name="likes_offline_auto">Muat turun suka baharu</string>
+    <string name="likes_offline_auto_hint">Wi-Fi sahaja · app terbuka</string>
+    <string name="likes_offline_progress">%1$d daripada %2$d</string>
+    <string name="likes_offline_waiting_wifi">Menunggu Wi-Fi</string>
 </resources>

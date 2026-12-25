@@ -593,6 +593,8 @@
     <string name="audio_sources_qobuz_addon_saved">افزونه ذخیره شد.</string>
     <string name="audio_sources_qobuz_addon_saved_community">بازگشت به افزونهٔ جامعه.</string>
     <string name="audio_sources_lossless_wifi">بدون ضرر فقط در وای فای</string>
+    <string name="audio_sources_lossless_downloads">جست‌وجوی lossless در آهنگ‌های دانلودشده</string>
+    <string name="audio_sources_lossless_downloads_note">در کیفیت Lossless، حتی وقتی فایل ذخیره شده از شبکه منبع بهتری می‌پرسد. خاموش: آهنگ دانلودشده بی‌درنگ پخش می‌شود.</string>
     <string name="audio_sources_allow_fallback">منبع جایگزین را مجاز کنید</string>
     <string name="audio_sources_fast_start">شروع سریع را در اولویت قرار دهید</string>
     <string name="audio_sources_show_quality">نمایش کیفیت صدا</string>
@@ -911,4 +913,9 @@
         <item quantity="one">%1$d پوشه</item>
         <item quantity="other">%1$d پوشه</item>
     </plurals>
+    <string name="likes_offline_all_done">همه دانلود شده</string>
+    <string name="likes_offline_auto">دانلود پسندیده‌های تازه</string>
+    <string name="likes_offline_auto_hint">فقط Wi-Fi · برنامه باز است</string>
+    <string name="likes_offline_progress">%1$d از %2$d</string>
+    <string name="likes_offline_waiting_wifi">در انتظار Wi-Fi</string>
 </resources>

@@ -16,7 +16,17 @@ class DownloadProgressTest {
     @Test fun percentLabelFollowsTheLocale() {
         assertEquals("50%", percentLabel(.5f, Locale.US))
         assertTrue(percentLabel(.5f, Locale.GERMANY).startsWith("50"))
+        assertEquals("100%", percentLabel(1f, Locale.US))
         assertEquals("100%", percentLabel(3f, Locale.US))
+    }
+
+    @Test fun percentNeverRoundsUpToAHundred() {
+        // 1628 of 1629 on the OPPO read "100%" with a track still missing.
+        assertEquals("99%", percentLabel(1628f / 1629f, Locale.US))
+        assertEquals("99%", percentLabel(.995f, Locale.US))
+        assertEquals("99%", percentLabel(.9999f, Locale.US))
+        assertEquals("0%", percentLabel(.004f, Locale.US))
+        assertEquals("100%", percentLabel(1f, Locale.US))
     }
 
     @Test fun cancelIsConsumedOnceAndClearable() {

@@ -79,6 +79,13 @@ internal data class AudioSourceSettings(
     ),
     val quality: PlaybackQualityPreference = PlaybackQualityPreference.Automatic,
     val losslessOnlyOnWifi: Boolean = true,
+    /**
+     * Hunt a lossless stream even for a track that already has a file here. Off by default: a
+     * downloaded track is answered by its file, which is the wait Felipe asked to remove. It is a
+     * preference, not a rule, because the opposite case is just as legitimate — a library downloaded
+     * in OPUS can still be upgraded to FLAC while there is a network to ask. Decided by the person.
+     */
+    val discoverLosslessOnDownloads: Boolean = false,
     val allowFallback: Boolean = true,
     val prioritizeFastStart: Boolean = true,
     val showQualityInfo: Boolean = true,
@@ -97,6 +104,9 @@ internal data class AudioSourceSettings(
         append(order.joinToString(",") { it.key }).append('|')
         append(enabled.map { it.key }.sorted().joinToString(",")).append('|')
         append(losslessOnlyOnWifi).append('|').append(allowFallback).append('|').append(prioritizeFastStart)
+        // A downloaded track answers differently depending on this, so a cached file answer must not
+        // outlive the switch that produced it.
+        append('|').append(discoverLosslessOnDownloads)
         // The addon address changes which catalog answered, so it must invalidate the cache. Only a
         // digest is included: a self-hosted addon can carry its secret in the path (confih `/s/<id>`).
         append('|').append(effectiveQobuzAddonUrl.hashCode())
@@ -129,6 +139,8 @@ internal class AudioSourceSettingsStore(private val prefs: SharedPreferences) {
 
     fun setQuality(quality: PlaybackQualityPreference) = update { it.copy(quality = quality) }
     fun setLosslessOnlyOnWifi(enabled: Boolean) = update { it.copy(losslessOnlyOnWifi = enabled) }
+    fun setDiscoverLosslessOnDownloads(enabled: Boolean) =
+        update { it.copy(discoverLosslessOnDownloads = enabled) }
     fun setAllowFallback(enabled: Boolean) = update { it.copy(allowFallback = enabled) }
     fun setPrioritizeFastStart(enabled: Boolean) = update { it.copy(prioritizeFastStart = enabled) }
     fun setShowQualityInfo(enabled: Boolean) = update { it.copy(showQualityInfo = enabled) }
@@ -191,6 +203,10 @@ internal class AudioSourceSettingsStore(private val prefs: SharedPreferences) {
             enabled = safeEnabled.ifEmpty { setOf(AudioSourceId.YouTubeMusic) },
             quality = PlaybackQualityPreference.fromKey(prefs.getString("quality", null)),
             losslessOnlyOnWifi = prefs.getBoolean("lossless_wifi", defaults.losslessOnlyOnWifi),
+            discoverLosslessOnDownloads = prefs.getBoolean(
+                "lossless_downloads",
+                defaults.discoverLosslessOnDownloads
+            ),
             allowFallback = prefs.getBoolean("allow_fallback", defaults.allowFallback),
             prioritizeFastStart = prefs.getBoolean("fast_start", defaults.prioritizeFastStart),
             showQualityInfo = prefs.getBoolean("show_quality", defaults.showQualityInfo),
@@ -208,6 +224,7 @@ internal class AudioSourceSettingsStore(private val prefs: SharedPreferences) {
             .putBoolean("qobuz_seeded_v1", true)
             .putString("quality", settings.quality.key)
             .putBoolean("lossless_wifi", settings.losslessOnlyOnWifi)
+            .putBoolean("lossless_downloads", settings.discoverLosslessOnDownloads)
             .putBoolean("allow_fallback", settings.allowFallback)
             .putBoolean("fast_start", settings.prioritizeFastStart)
             .putBoolean("show_quality", settings.showQualityInfo)

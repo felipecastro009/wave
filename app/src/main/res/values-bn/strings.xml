@@ -593,6 +593,8 @@
     <string name="audio_sources_qobuz_addon_saved">অ্যাডন সংরক্ষিত হয়েছে।</string>
     <string name="audio_sources_qobuz_addon_saved_community">কমিউনিটির অ্যাডনে ফিরে গেছে।</string>
     <string name="audio_sources_lossless_wifi">শুধুমাত্র Wi-Fi-এ লসলেস</string>
+    <string name="audio_sources_lossless_downloads">ডাউনলোড করা ট্র্যাকে lossless খুঁজুন</string>
+    <string name="audio_sources_lossless_downloads_note">Lossless কোয়ালিটিতে, ফাইল সেভ থাকলেও নেটওয়ার্কে ভালো সোর্স খোঁজে। বন্ধ থাকলে ডাউনলোড করা ট্র্যাক সঙ্গে সঙ্গে বাজে।</string>
     <string name="audio_sources_allow_fallback">বিকল্প উৎসের অনুমতি দিন</string>
     <string name="audio_sources_fast_start">দ্রুত শুরুকে অগ্রাধিকার দিন</string>
     <string name="audio_sources_show_quality">অডিও গুণমান দেখান</string>
@@ -911,4 +913,9 @@
         <item quantity="one">%1$dটি ফোল্ডার</item>
         <item quantity="other">%1$dটি ফোল্ডার</item>
     </plurals>
+    <string name="likes_offline_all_done">সব ডাউনলোড হয়েছে</string>
+    <string name="likes_offline_auto">নতুন পছন্দ ডাউনলোড করুন</string>
+    <string name="likes_offline_auto_hint">শুধু Wi-Fi · অ্যাপ খোলা</string>
+    <string name="likes_offline_progress">%2$dটির মধ্যে %1$dটি</string>
+    <string name="likes_offline_waiting_wifi">Wi-Fi-এর অপেক্ষায়</string>
 </resources>

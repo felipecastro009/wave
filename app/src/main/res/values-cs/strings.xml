@@ -605,6 +605,8 @@
     <string name="audio_sources_qobuz_addon_saved">Doplněk uložen.</string>
     <string name="audio_sources_qobuz_addon_saved_community">Zpět na doplněk komunity.</string>
     <string name="audio_sources_lossless_wifi">Bezeztrátové pouze na Wi-Fi</string>
+    <string name="audio_sources_lossless_downloads">Hledat lossless i u stažených skladeb</string>
+    <string name="audio_sources_lossless_downloads_note">V kvalitě Lossless se ptá sítě na lepší zdroj, i když je soubor už uložený. Vypnuto: stažená skladba hraje hned.</string>
     <string name="audio_sources_allow_fallback">Povolit alternativní zdroj</string>
     <string name="audio_sources_fast_start">Upřednostněte rychlý start</string>
     <string name="audio_sources_show_quality">Zobrazit kvalitu zvuku</string>
@@ -937,4 +939,9 @@
         <item quantity="many">%1$d složky</item>
         <item quantity="other">%1$d složek</item>
     </plurals>
+    <string name="likes_offline_all_done">Vše staženo</string>
+    <string name="likes_offline_auto">Stahovat nové oblíbené</string>
+    <string name="likes_offline_auto_hint">Jen Wi-Fi · aplikace otevřená</string>
+    <string name="likes_offline_progress">%1$d z %2$d</string>
+    <string name="likes_offline_waiting_wifi">Čeká na Wi-Fi</string>
 </resources>

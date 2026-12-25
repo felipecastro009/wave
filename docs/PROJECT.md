@@ -19,6 +19,68 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 - **O que ficou fora, por decisão:** o painel Devices (exige `ffmpeg` com libx264 e Platform-Tools no PATH do host; nenhum dos dois está lá hoje), workflows (recurso de Labs; codificar o ciclo antes de acertar as actions seria codificar o atrito junto) e notificação push no celular (`notificationMode` desligado e "Publish agent activity" ausente). Sem tag, sem release.
 - **Efeito colateral registrado:** com `worktree` como padrão, a thread nova nasce de `HEAD` e não vê as mudanças não commitadas; para trabalhar numa árvore suja, a thread precisa ser aberta em modo `local`. A linha do `t3.json` é reversível sozinha.
 
+### Curtidas offline: portões e prova de instalação da rodada (2026-12-24, `feat/curtidas-offline`)
+
+- **Como ficou o histórico:** os quatro commits combinados (`7c792cd` F1, `b44129f` F2, `1451b93` F4, `6a73c24` catch-up) mais dois de correção da própria rodada — `2b6f5b8` troca o `SharedPreferences.edit()` do aviso novo de lint `UseKtx` pela extensão KTX, e `76ab3b6` conserta dois becos que a revisão do diff pegou no bloco: switch desabilitado com a coleção vazia impedia **desligar** um modo já ligado, e um lote barrado por dados móveis mostrava o erro de rede, cujo "tente de novo" não funciona enquanto a conexão for essa.
+- **Testes:** `./gradlew :app:testDebugUnitTest` → **1 023 testes em 188 suítes, 0 falhas, 0 ignorados**. Eram 1 000 em `cc13f23`; os 23 novos são 9 de política, 4 do lote, 6 do gatilho e 4 do catch-up.
+- **Lint:** `./gradlew :app:lintDebug` → **0 erros**, 404 avisos e 3 dicas. Eram 402 avisos na linha de base; os dois novos são `PluralsCandidate` em `likes_offline_summary` e `likes_offline_sheet_body`, consequência direta da cópia aprovada ("%1$d faixas · cerca de %2$s"), e ficam registrados em vez de silenciados.
+- **Nota de execução:** a primeira suíte completa reprovou `LrclibCancellationTest > theInjectedHostServesTheLyricsPath` (esperava letras sincronizadas, recebeu `Unavailable`, em 17 ms). O teste passou em duas execuções isoladas em seguida e em todas as rodadas completas posteriores; é um servidor local em `127.0.0.1` cuja corrida de aceitação não tem relação com esta feature. Registrado como intermitente, não como consertado.
+- **APK e instalação:** `:app:assembleRcIntegrated` a partir de `76ab3b6`, `app/build/outputs/apk/rcIntegrated/app-rcIntegrated.apk`, sha256 `f9a3688c…0ef53175`. Instalado com `adb install -r` no aparelho autorizado por ADB, alvo `com.wave.music.rcintegrated` — `Success`. A instalação principal `com.wave.music` não foi tocada.
+- **Smoke test:** `am force-stop` + `am start` do `MainActivity` no mesmo binário. `ActivityTaskManager: Displayed … +203ms`, `Fully drawn … +270ms`, processo vivo, **zero** `FATAL EXCEPTION`, zero ANR e buffer de crash vazio no `logcat -d`. O logcat e as evidências ficaram na pasta privada do ciclo, fora do Git.
+- **O que o smoke test não prova:** nada foi navegado. O bloco "Curtidas offline" não foi aberto, o switch não foi tocado e nenhum download de curtidas rodou no aparelho. A validação do fluxo no aparelho continua `NOT_RUN`, como o ciclo exige registrar.
+- **Sem push, sem tag, sem release.** `settings global stay_on_while_plugged_in` conferido depois das sessões: continua `15`.
+
+### Curtidas offline, catch-up ao abrir o app (2026-12-24, `feat/curtidas-offline`)
+
+- **Estado:** implementado, local, sem push, sem prova física ainda. Fecha o escopo desta rodada (F1, F2, F4 e catch-up).
+- **O gatilho:** `likesOfflineCatchUp()`, uma vez por execução do app, disparada no `init` do `MusicModel` depois de a classe terminar de inicializar. Com o modo desligado ela retorna antes de qualquer requisição: o recurso fica inerte, sem ler página nem tocar a rede.
+- **A espera que o cold start exige:** a sessão é restaurada depois de o modelo nascer, e sem ela as páginas de curtidas da conta não podem ser lidas. A rotina espera até 8 s por `signedIn` e então segue — quem está deslogado simplesmente faz o catch-up das favoritas locais. Depois disso, até três tentativas de `startLikesOfflineBatch` com 4 s entre elas, para o caso em que a lista ainda não fecha na primeira.
+- **O que ela faz, e o que não faz:** enfileira só as curtidas sem arquivo (já baixadas e indisponíveis ficam de fora) e entrega ao mesmo lote de F2, então vale o mesmo "um lote por vez". Ela **não** observa troca de rede: se o app abre em dados móveis, a tentativa termina em `NotOnWifi` e a próxima é no próximo gatilho (nova curtida, lote manual ou próxima abertura). Fica registrado como limite, não como efeito colateral.
+- **Testes:** `LikesOfflineCatchUpTest`, 4 casos, sobre as funções de produção (`missingLikes` + `LikesOfflineQueue`): enfileira só o que falta, a segunda passada não duplica, coleção completa não enfileira nada, e com o modo desligado a decisão para antes de tudo.
+
+### Limites desta rodada, por decisão (2026-12-24, `feat/curtidas-offline`)
+
+Fora do escopo por instrução explícita de Felipe, e nenhum deles está implementado parcialmente:
+
+- **Fila não persiste.** Ela vive na memória do processo. Se o app morrer no meio do lote, o que faltava volta a ser enfileirado no próximo catch-up — desde que o modo siga ligado e a conexão seja local. Não há `.part` órfão tratado por esta feature além do que o manager já limpa.
+- **Sem WorkManager e sem serviço em primeiro plano.** Com o app fechado nada baixa. É por isso que a folha de confirmação diz "enquanto o app estiver aberto" em todos os locales.
+- **Sem teto de espaço.** `AVERAGE_TRACK_BYTES` é estimativa de tamanho, não orçamento: o lote para por falta de conectividade, cancelamento ou fim da lista, nunca por cota.
+- **Descurtir não apaga arquivo.** Só sai da fila. O arquivo continua em `filesDir/audio/` e continua aparecendo nos Downloads.
+
+### Curtidas offline, F4: o gatilho da curtida nova (2026-12-24, `feat/curtidas-offline`)
+
+- **Estado:** implementado, local, sem push, sem prova física ainda.
+- **O seam que faltava:** `TrackLikesManager` só tinha `onWarning`. Ganhou `onLikeChanged(track, liked)`, chamado **uma vez por curtida que chegou ao estado pedido** — depois de a favorita local e a conta concordarem. Um toque que a conta rejeita é revertido e por isso **não** entra na fila: o teste `aLikeThatTheAccountRejectedQueuesNothing` prova esse caminho.
+- **A fiação:** `onLikeChanged` chama `enqueueLikesOffline`, o mesmo portão do lote (modo ligado, conexão local, fora da lista de já baixadas, fora das indisponíveis). Descurtir chama `LikesOfflineQueue.remove`: sai da fila e **nada mais** — não existe chamada de remoção de arquivo nesse caminho, porque apagar ao descurtir ficou fora do escopo desta rodada.
+- **Curtir duas vezes não duplica:** a fila é indexada por id. A mesma faixa vinda da favorita local e da página de curtidas é uma entrada e um download; o teste cobre o formato do gatilho e `LikesOfflineQueue` cobre a reentrância.
+- **Sem login não quebra:** sem conta, `rateRemote` nem é chamada, a favorita local é gravada e o gatilho segue o mesmo caminho — com o modo desligado (o padrão) ele não enfileira nada. `withoutAnAccountALikeStillQueuesInsteadOfBreaking` roda esse caso.
+- **Testes:** `LikesOfflineTriggerTest`, 6 casos, sobre o `TrackLikesManager` real (não um dublê): curtida nova com modo ligado, modo desligado não enfileira mas curte, descurtir só tira da fila, falha da conta não enfileira, sem conta não quebra, e curtida já baixada não volta para a fila.
+
+### Curtidas offline, F2: o bloco na tela de Curtidas e o lote da coleção (2026-12-24, `feat/curtidas-offline`)
+
+- **Estado:** implementado, local, sem push. O binário foi instalado e aberto no aparelho (ver a seção de portões no topo), mas o bloco em si **não** foi tocado no aparelho: a validação do fluxo segue `NOT_RUN`.
+- **Onde entrou:** o bloco "Curtidas offline" logo abaixo do cabeçalho do drill-in de Curtidas (`LikesOfflineBlock.kt`, chamado por `LibraryScreen`). Mostra título, `%1$d faixas · cerca de %2$s` e o switch "Baixar novas curtidas" com "Só no Wi-Fi" de dica, usando o `SettingsToggleRow` que já existia (alvo ≥56 dp, semântica única) em vez de um switch novo.
+- **Ligar o switch não baixa nada sozinho.** Abre uma `ModalBottomSheet` com "Manter curtidas offline", o corpo com a contagem, o tamanho estimado e "Agora não"/"Ativar". O texto diz **enquanto o app estiver aberto** e não promete segundo plano com o app fechado — a limitação desta rodada está escrita na própria cópia.
+- **Durante o lote o bloco vira painel:** `X de N` (vindo de `DownloadProgress`/`downloading` do manager), barra de progresso, percentual no locale, e as ações Pausar/Retomar e Cancelar, mais `offline_all_downloaded` quando termina.
+- **Decisão tomada sozinho, para registro:** o switch **não** desaparece durante o download. O desenho dizia "o mesmo bloco vira painel"; substituí-lo deixaria a pessoa sem como desligar o modo, e cancelar sozinho deixaria o modo ligado para a próxima curtida recomeçar o lote. O painel entra entre o resumo e o switch.
+- **Lista incompleta não inicia o lote.** `TrackLikesManager` passou a expor `complete` (o antigo `remoteComplete` virou propriedade sobre a `StateFlow`, com os usos internos intactos), e `MusicModel.startLikesOfflineBatch()` devolve `LikesOfflineStart` — `Disabled`, `NotOnWifi`, `IncompleteList`, `NothingToDo` ou `Started`. A regra de "só começa com a lista completa" mora em `LikesOfflinePolicy.batchBlocker`, com teste, em vez de num comentário.
+- **Um lote por vez:** `LikesOfflineQueue` + um único `Job`. Curtida nova durante o lote entra na fila e o laço a pega depois, em vez de abrir um segundo lote em cima do primeiro. O download continua `downloadAllResolved`, sequencial, com o gate de provedor intocado.
+- **Estados de borda com texto, nunca vazio:** 0 curtidas (`no_liked_tracks` e switch desabilitado), lista paginando (`loading`), nada baixado (`X de N`), tudo baixado (`offline_all_downloaded`), pausado (botão vira `offline_resume_downloads`), falha (`ai_error_generic`) e esperando Wi-Fi (`likes_offline_waiting_wifi`, chave nova além da lista combinada — a única a mais, para o estado de dados móveis não ficar mudo).
+- **Strings:** as 10 chaves combinadas mais `likes_offline_waiting_wifi`, em inglês e nos **31 locales** de `values-*` que têm `strings.xml`, com tradução real, placeholders preservados e apóstrofo tipográfico. `TranslationCoverageTest`: 6 testes, 0 falhas.
+- **Wording conhecido:** `likes_offline_summary` está como combinado e por isso diz "1 faixas" com uma única curtida. Corrigir exige um plural e muda o texto aprovado; fica para decisão de Felipe.
+- **Testes:** `LikesOfflineBatchTest` cobre a decisão do lote (modo, rede, lista incompleta), o pulo das já baixadas e das indisponíveis, e a coleção vazia ou completa.
+
+### Curtidas offline, F1: política e preferência (2026-12-24, `feat/curtidas-offline`)
+
+- **Decisão de Felipe (já tomada, registrada aqui):** "curtidas offline" é **somente YouTube/Opus**. Nada de lossless, nada de add-on Qobuz. O gate de provedor de `OfflineDownloadManager` (`AudioSourceId.YouTubeMusic` + host `googlevideo.com`) fica intocado.
+- **Estado:** F1 implementada, local, sem push. O trabalho foi dividido em quatro commits por ordem de Felipe: F1 política/preferência, F2 controle na tela de Curtidas com o lote da coleção, F4 gatilho de curtida nova, e catch-up ao abrir o app.
+- **O que é regra e onde ela mora:** `LikesOfflinePolicy.kt` é Kotlin puro — decide sem Android, sem rede e sem download, para ser testável direto. Contém a constante `AVERAGE_TRACK_BYTES = 4 800 000` (4,8 MB decimais, a mesma unidade que o rótulo imprime, para conta e texto não divergirem), `estimateBytes`, `sizeLabel(locale)`, `permitsDownload(enabled, network)`, `missingLikes(liked, downloadedIds)`, `newlyLiked(previous, current)`, a fila `LikesOfflineQueue` (id-keyed, curtir duas vezes é uma entrada) e `LikesOfflinePreferences`.
+- **"Só no Wi-Fi" é a política inteira, não um segundo switch.** `LikesOfflineNetwork` tem três classes e `permitsDownload` só aceita `Local`. Ligar o switch em dados móveis é permitido; o lote é que espera. A leitura de rede reusa `isWifiOrEthernet` da reprodução, inclusive o caso de VPN que esconde a rede que a carrega (`MusicModel.currentLikesOfflineNetwork`).
+- **A preferência é global, não por conta** — decisão tomada sozinho, para registro: o switch descreve o armazenamento deste aparelho, e uma troca de conta que o virasse sozinha começaria a baixar um acervo que ninguém autorizou aqui. `SyncPreferences` usa escopo por conta; esta preferência deliberadamente não usa.
+- **O tamanho é estimativa, não promessa:** abaixo de 1 GB o rótulo fica em MB inteiros (998,4 MB → "998 MB"), acima passa a GB com um decimal ("4,8 GB"), sem separador de milhar, que metade dos locales leria como decimal.
+- **Limites conhecidos desta rodada** (registrados porque ficam de fora por decisão, não por esquecimento): fila não persiste entre mortes de processo, sem WorkManager nem serviço em primeiro plano, sem teto de espaço, e descurtir **não** apaga o arquivo baixado.
+- **Testes:** `LikesOfflinePolicyTest`, 9 casos — estimativa e unidade, formatação por locale, matriz ligado/desligado × Local/Metered/Offline, curtidas faltantes pulando baixadas e indisponíveis, gatilho da curtida nova, curtir duas vezes sem duplicar, indisponível nunca entra na fila, e a ordem da fila.
+
 ### Revisão rodada 1 do candidato beta.17: 7 achados, 2 consertos de código (2026-12-24, `main`)
 
 - **Como foi feita:** revisão somente leitura sobre `v1.0.0-beta.16..HEAD`, em agente separado. **É revisão de mesmo provedor** (Claude nos dois lados) e está registrada como tal — não conta como a revisão cruzada que o ciclo pede.
@@ -1467,3 +1529,247 @@ Base imutável: privada 22 (7a97e67). Mudança confinada à apresentação: mede
 
 ## Candidata privada RC1 24 – experiência em avaliação
 Código 24, mesmo pacote privado, sem publicação. As propostas de Biblioteca e Podcasts têm commits independentes sobre a RC23 e não alteram o checkout ou a instalação principal. O perfil conservador é a RC23 sem nenhuma delas; seleção explícita de cada proposta ao compor uma candidata (não são flags dinâmicas). Relatar escopo real de jornadas, fixtures, comparativos e evidências por SHA.
+
+## Curtidas offline: botão explícito e rede observada (2026-12-24, branch `feat/curtidas-offline`)
+
+Dois defeitos na mesma tela, os dois encontrados no aparelho.
+
+**Rede não observada.** O bloco lia `currentLikesOfflineNetwork()` durante a composição: nada recompunha quando o telefone trocava de rede. Quem ligava o modo em dados móveis ficava em "Aguardando o Wi-Fi" sem prazo, e a chegada do Wi-Fi não iniciava o lote. Pior: `failed` era marcado no caso `NotOnWifi`, então a primeira recomposição depois do Wi-Fi trocava o texto honesto de espera por um erro genérico. Agora `LikesOfflineNetworks.flow` registra `registerDefaultNetworkCallback` e o modelo publica `likesOfflineNetwork` como estado; a chegada de rede local retoma a fila e o pedido pendente. A classificação continua sendo `isWifiOrEthernet`, a mesma da reprodução, inclusive para VPN sobre Wi-Fi. Curtidas que chegam em dados móveis passam a entrar na fila em vez de serem descartadas.
+
+**Baixar tudo era implícito.** Ligar "baixar novas curtidas" abria uma folha que oferecia baixar o acervo — ou seja, o único caminho para o acervo de hoje passava por consentir o automático de amanhã. Agora são dois controles separados: o botão "Baixar tudo offline" baixa a coleção que existe agora (`manualBatchBlocker`, independente do switch) e o switch arma apenas as curtidas futuras. A folha foi removida; as cinco strings dela saíram dos 32 arquivos de locale e `likes_offline_auto_hint` passou a declarar o limite real ("Só no Wi-Fi · app aberto") em todos eles.
+
+Pedido bloqueado por dados móveis vira estado pendente, com "Cancelar" para desfazê-lo, e começa sozinho quando o Wi-Fi chega.
+
+Portões nesta árvore: `testDebugUnitTest` 189 suítes, 1031 testes, 0 falhas, 0 erros, 0 ignorados; `lintDebug` 0 erros, 404 avisos, 3 dicas — nenhum aviso nos arquivos tocados.
+
+## Rolador rápido na lista de curtidas (2026-12-24, mesma branch)
+
+Com 1627 faixas, chegar ao fim da lista de Curtidas era minutos de rolagem. O drill-in ganhou um rolador na borda direita: arrastar move por fração da lista e um balão mostra a letra do item sob o dedo quando a ordenação é alfabética, ou a posição quando não é. O toque no trilho salta direto para o ponto.
+
+Aparece a partir de 80 itens — abaixo disso é mobília. A aritmética (`scrubberIndex`, `scrubberLabel`) é pura e testada em JVM; o gesto só a alimenta. Para TalkBack o controle é exposto como valor ajustável (`progressBarRangeInfo` + `setProgress`), então o arraste não é o único caminho: deslizar para cima e para baixo anda pela lista.
+
+Limite: o rolador é sobreposto à lista e ocupa 28 dp da borda direita; a marca de "baixada" continua visível porque o trilho e o polegar ficam à direita dela.
+
+Na primeira instalação o trilho nascia na borda superior da tela e o polegar, na posição inicial, cobria o ícone de bateria — parecia artefato do sistema. Medido em captura do OPPO e corrigido com `statusBarsPadding()` mais 8 dp de topo; verificado em nova captura.
+
+## Curtidas offline: o acervo em disco (2026-12-24, mesma branch)
+
+Toda abertura do app pagava a coleção inteira de curtidas. A causa não era rede: `likedManager.remoteTracks` vivia só em memória, o `AccountLibraryCache` guardava playlists, álbuns e artistas mas **não** as curtidas, e cada início frio refazia a primeira página. Pior, abrir a coleção chamava `ensureLikedSongsComplete()`, que percorre **todas** as páginas em série — medido no OPPO: a primeira página traz 25 faixas, então 1628 curtidas são cerca de 65 requisições antes de a lista ficar completa, e `likesComplete` segurava o bloco em "Carregando…" até a última.
+
+`LikedTracksCache` grava os snapshots por conta em `liked_tracks_cache.json`, com TTL de 24 h — diferente dos 30 min do cache da biblioteca, porque uma curtida é evento raro e o custo de errar é uma linha velha, não uma ação errada. Na abertura, `seedLikedTracksFromCache()` preenche as páginas antes de qualquer requisição.
+
+**A parte delicada é a reconciliação.** `finishRefreshLocked()` mantém apenas o que veio na varredura que se declarou completa; semear do disco e depois varrer só a primeira página apagaria as outras 64. Por isso o seed usa a validade como contrato: entrada fresca deixa `remoteLoadedOnce = true` e `complete = true` e **não** custa requisição; entrada vencida mostra as linhas mas deixa `remoteLoadedOnce = false`, então o próximo leitor vai à rede de verdade. Quatro testes JVM cobrem exatamente esses caminhos, além de cinco do cache (ordem, isolamento por conta, arquivo corrompido, validade, escrita vazia).
+
+O cache é reescrito sempre que uma varredura termina (`ensureLikedSongsComplete`, `completeLikedTracks`).
+
+**C² foi tentado e revertido no aparelho.** Tirar a espera pela lista completa deixou a tela desenhar 25 faixas e o bloco anunciar "25 faixas · cerca de 120 MB" para um botão que baixaria 1628 — um número honesto sobre a coisa errada. O portão voltou: ele é grátis quando o cache está fresco, e é o único jeito de não prometer tamanho de uma coleção que ainda não foi lida.
+
+## Botão circular no bloco de curtidas (2026-12-24, mesma branch)
+
+O botão de largura inteira fazia o bloco gritar mais alto que a coleção a que pertence. Passou a ser um círculo de 48 dp ao lado do título, com o glifo de download do `StrokeIcons`, fundo `accentSoft` e glifo `accent`: mesma gramática dos cartões de ícone que a Biblioteca já usa, e não a pílula escura da referência enviada, que pertence ao player.
+
+Estados do círculo, todos medidos na tela: glifo de download quando há o que baixar, anel de progresso durante o download, glifo de concluído quando tudo está no aparelho, glifo esmaecido em "Aguardando o Wi-Fi". A barra linear, o percentual, Pausar e Cancelar continuam abaixo do resumo.
+
+Ajustes de leitura do bloco (2026-12-24, mesma branch): a barra começava em 3% porque herdava o `coerceIn(0.03f, 0.99f)` do lote de playlists; agora usa a fração real, de 0 a 1. O círculo de download desaparece enquanto o lote roda — a linha de progresso já diz o que está acontecendo, e um segundo controle que muda de significado é um a mais.
+
+## Faixa baixada toca do arquivo (2026-12-24, mesma branch)
+
+Pedido de Felipe: "se ela foi baixada eu não preciso procurar uma fonte melhor". Não era o que acontecia. O avanço de fontes locais só valia em qualidade **Automática** com início rápido ligado (`AudioSourceArchitecture.kt:479`), então quem escolhia Lossless — justamente quem perseguiu FLAC — esperava a caçada de rede falhar antes de tocar o arquivo que já tinha, inclusive **offline**.
+
+Agora `AudioSourceResolveContext.isDownloaded` reordena a escada para as fontes locais primeiro, qualquer que seja a preferência de qualidade. O teste monta a fonte local como o `DownloadsAudioSource` real (`file://`, `isLocal = true`) e prova que a fonte de rede **não é chamada nenhuma vez**; um segundo teste garante que, sem arquivo em disco, a ordem configurada continua valendo e o lossless não é pulado.
+
+Limite: um arquivo Opus baixado não é promovido a FLAC depois. É o que foi pedido, mas é uma troca — e virou uma preferência explícita na seção "Descobrir lossless em faixa baixada é uma escolha" (2026-12-24).
+
+## Crash na abertura com o switch ligado (2026-12-24, mesma branch)
+
+Com "Baixar novas curtidas" ligado, o app **não abria**. Reproduzido duas vezes e confirmado que não era build incremental: `clean` + reconstrução limpa crashou igual.
+
+O mapa do R8 resolveu a pilha: `com.wave.music.j` é `MusicModel`, `dr2` é o coletor do `distinctUntilChanged` e `j.u` é `resumeLikesOfflineOnWifi`. O `init` do modelo lança o catch-up, que inicia a observação de rede; como `viewModelScope` despacha em `Main.immediate`, a primeira emissão do fluxo de rede rodava **dentro do construtor**, onde `likesOfflineQueue` — declarada cerca de 1.700 linhas abaixo — ainda é nula. Fora do construtor o caminho funcionava, o que explica o defeito só aparecer depois de reiniciar com o switch ligado.
+
+Correção: `yield()` antes de coletar e antes do catch-up, para que ambos comecem no turno seguinte do laço principal. É o mesmo motivo já documentado logo abaixo, onde o coletor de reprodução é declarado depois do fluxo que lê.
+
+Lição de ordem de inicialização: nada lançado de um `init` com `Main.immediate` pode tocar campo declarado depois dele.
+
+Pausar e cancelar deixaram de aparecer juntos (2026-12-24): rodando, só existe "Pausar"; "Cancelar" aparece depois de pausar, porque as duas ações liam como a mesma coisa lado a lado — e cancelar preserva todo arquivo concluído, então a diferença entre elas é pequena e cara de mal explicada.
+
+## Sem conexão, a escada não pergunta à rede (2026-12-24, mesma branch)
+
+Pedido de Felipe: "faixa não baixada, com o telefone sem conexão e o 'Modo offline' desligado, continua tentando fontes de rede antes de desistir". O caminho de resolução só sabia responder uma pergunta — "a pessoa ligou o **Modo offline**?" (`context.offlineOnly`). Não havia em lugar nenhum "existe conexão?"; `isOnWifi()` responde outra coisa (se a conexão é local) e só alimenta a regra de lossless no Wi-Fi.
+
+Medido no OPPO, modo avião ligado **e Wi-Fi desligado** (`Active default network: none`, `airplane_mode_on=1`), com o Modo offline desligado: uma troca de faixa gastava **1,4-3,0 s** antes do áudio, e uma faixa sem arquivo ficava segundos batendo em fontes de rede que não podiam responder.
+
+Mudanças:
+
+- `hasActiveNetwork(context)` (em `LikesOfflineNetworks.kt`) responde a pergunta que faltava: a rede ativa tem `INTERNET` **e** `VALIDATED`. Transporte sozinho não serve — um Wi-Fi com portal cativo, ou um roteador que responde com o uplink caído, tem transporte e não tem internet; nesse caso o sistema já sabe disso e o app agora concorda com ele. Passivo: nunca muda a conectividade.
+- `AudioSourceResolveContext.networkAvailable` carrega a resposta, e `context.networkAllowed` (`!offlineOnly && networkAvailable`) passou a ser o único portão: `networkEligible`, `AudioSourceRequest.allowNetwork`, o rótulo de motivo e a chave de cache usam todos ele. Uma fonte de rede deixa de ser **chamada**, não apenas de falhar mais rápido.
+- `WavePlaybackResolver.audioResolveContext` mede a conexão a cada resolução, nas quatro chamadas (reprodução, prefetch, recuperação de stall e refresh de URL).
+- Motivo novo `AudioResolutionReason.NoConnection`, separado de `Offline`: sem conexão não é o mesmo que Modo offline ligado, e o diálogo de informações de áudio diria a coisa errada. A nota reaproveita a frase já traduzida em 32 idiomas (`state_offline_body`), sem chave nova.
+
+Testes em `ParallelLosslessArmTest`: sem conexão nenhuma fonte de rede é chamada e a desistência é imediata (<300 ms) com motivo `NoConnection`; Modo offline continua com motivo próprio; um arquivo em disco responde do mesmo jeito sem conexão.
+
+Medição no aparelho, A/B com a build anterior e a corrigida instaladas em sequência: com modo avião, Wi-Fi **e** dados móveis desligados, tocar numa faixa sem arquivo para a reprodução em ~70 ms nas duas builds — sem rede nenhuma o próprio sistema recusa as consultas na hora, então **nesse** estado não havia o que economizar, e a medição diz isso em vez de inventar um ganho. O que muda, e é o que o pedido descreve, é a escada: com a correção nenhuma fonte de rede é sequer elegível (`NoConnection`); antes todas eram elegíveis e chamadas uma a uma, e é essa diferença que vira segundos quando a conexão existe e não entrega — Wi-Fi com portal cativo ou sem uplink, que é o caso que motivou o pedido.
+
+O que **não** mudou: a busca de capa da notificação ainda sai pela rede e falha sem conexão (`yt3.googleusercontent.com`). Não segura a reprodução — o áudio começa mesmo assim — e ficou registrado aqui em vez de silenciado.
+
+## Ponto azul no fim da barra de progresso (2026-12-24, mesma branch)
+
+Felipe viu "no final dela está azul como se estivesse completo" num lote que ia em 4%. Não era a fração — ela já estava em 0..1. Era o indicador de parada que o Material3 Expressive desenha no fim da trilha, na cor do indicador: um pingo que lê como "chegou ao fim".
+
+`drawStopIndicator = {}` remove o pingo; a barra sozinha passa a dizer a verdade. Nada mais do componente mudou.
+
+## Descobrir lossless em faixa baixada é uma escolha (2026-12-24, mesma branch)
+
+Pedido de Felipe: "para ficar 10 só precisa de um toggle em configurações -> qualidade e fontes para permitir a descoberta de lossless em músicas baixadas, no Wi-Fi ou não; o toggle controla esse comportamento, não a gente, quem decide é o usuário".
+
+A regra anterior — faixa baixada toca do arquivo e a escada para ali — era uma decisão nossa, tomada porque ele pediu para não esperar rede por algo que já estava no aparelho. O problema é que ela respondia pelos dois casos: quem baixou em Opus pode querer o FLAC quando houver rede para perguntar. A regra não muda de valor; muda de dono.
+
+`AudioSourceSettings.discoverLosslessOnDownloads` (desligado por padrão) é a nova preferência, exposta em **Configurações → Qualidade e fontes → Preferências**, logo abaixo de "Lossless apenas no Wi-Fi", com subtítulo que diz o que o switch faz e o que ele não faz:
+
+- **Desligado (padrão):** faixa baixada é resposta final. `AudioSourceArchitecture` marca `fileAnswers`, que ordena as fontes locais primeiro **e** desliga o modo Lossless daquela resolução — o arquivo toca em milissegundos, com ou sem rede.
+- **Ligado:** a faixa baixada entra na escada como qualquer outra. A qualidade escolhida, a ordem das fontes e "Lossless apenas no Wi-Fi" continuam decidindo; o arquivo local segue como candidato na ordem do usuário. É a descoberta que ele ligou, não uma caçada que ignora as outras preferências.
+
+O subtítulo diz "Na qualidade Lossless" porque é lá que a descoberta existe: em Automática e Alta não há caçada lossless — para promovê-la em Automática o caminho seria outro, e não foi inventado.
+
+O switch entra em `cacheIdentity()`, então alternar invalida a resolução cacheada: sem isso, um arquivo respondido com o switch desligado continuaria respondendo depois de ligado.
+
+Testes em `ParallelLosslessArmTest`: com a descoberta desligada, uma faixa baixada em Opus na qualidade Lossless não chama a fonte de rede nenhuma vez; com ela ligada, o mesmo cenário vai ao Qobuz e recebe FLAC. As duas strings novas foram traduzidas nos 32 idiomas, como o resto da tela.
+
+## O card de curtidas offline depois que tudo está baixado (2026-12-25, mesma branch)
+
+Duas queixas de Felipe olhando a tela no OPPO: "o espaçamento entre as músicas e o card de download em geral" e "depois que você faz o download de tudo, porque se tem tudo baixado aparece o botão? Ele só não deveria aparecer se faltasse alguma?".
+
+Direção aprovada antes de implementar, no canvas "Wave" do Sheet, com quatro frames — "Hoje", "Opção 1", "Opção 2", "Opção 3". Ele escolheu 8dp entre as faixas, linha única no estado completo e **sem o título** dentro do card.
+
+- **Espaçamento:** a lista do drill-in passa de 4dp para 8dp entre itens (`LibraryScreen`), valor que nenhuma outra lista do app usa. É o único drill-in com card no topo, e a 4dp o card e a primeira faixa liam como um bloco só. O bloco ganhou 12dp acima e 16dp abaixo; antes eram 4dp em cima e embaixo, ou seja, o card ficava a 8dp da primeira faixa — mais apertado que duas faixas vizinhas.
+- **Título fora:** "Curtidas offline" repetia o nome da tela na linha mais nobre do card. A linha de estado (`798 de 1628`, `1628 faixas · 4,2 GB`, `Aguardando Wi-Fi`) assume o lugar, em `titleMedium` semi-bold. A string `likes_offline_title` deixou de existir nos 32 idiomas em vez de ficar como recurso morto.
+- **Estado completo:** `complete = !loading && allDone && !running && !requested` troca o card por **uma linha** — círculo com check, "Tudo baixado", o nome do switch e o switch. Sem botão, sem barra, sem cartão de fundo. O botão existia para baixar o que faltava; sem nada faltando ele só podia responder "já foi", e um controle de download sem download para fazer é ruído. O switch fica porque armar as curtidas que chegam depois é a única decisão que ainda tem futuro; a linha inteira é tocável (`Role.Switch`), como em Configurações, porque só o switch seria alvo pequeno demais.
+- A string nova `likes_offline_all_done` ("Tudo baixado") foi traduzida nos 32 idiomas.
+
+Verificação: `:app:testDebugUnitTest` e `:app:lintDebug` passam, `:app:assembleRcIntegrated` monta. **A conferência visual no aparelho não rodou** — o OPPO caiu do USB durante a instalação e não voltou — então o estado completo e o novo espaçamento seguem como pendência de prova física, não como aprovados.
+
+## A porcentagem não arredonda mais para cima (2026-12-25, mesma branch)
+
+Medido no OPPO com a build de `d8abba3`: o card dizia **"1621 de 1629" com "100%"**, e mais tarde **"1628 de 1629" com "100%"** e a barra cheia de ponta a ponta. A fração estava certa (0,995 e 0,999); quem mentia era o rótulo, porque `percentLabel` usava o arredondamento padrão do `NumberFormat`, que sobe. É a mesma falsa conclusão que Felipe já tinha reportado duas vezes — a barra nunca disse 100% antes da hora, o número dizia.
+
+`percentLabel` passa a formatar com `RoundingMode.DOWN`: "100%" volta a pertencer só ao estado terminado. A função é compartilhada com a linha de faixa e com o lote de playlist, e nas três o número é lido enquanto ainda há trabalho — nenhuma delas se beneficiava de arredondar para cima.
+
+Prova física no aparelho: com 1628 de 1629 — o mesmo estado que lia 100% — o card passou a ler **99%**. Teste novo em `DownloadProgressTest` cobre 1628/1629, 0,995, 0,9999 e 1,0.
+
+## O card de curtidas offline conferido no aparelho (2026-12-25, mesma branch)
+
+O OPPO voltou ao USB e a conferência que faltava rodou, na build com as duas mudanças acima instalada:
+
+- **Estado incompleto:** card sem o título, linha de estado em `titleMedium`, botão redondo de 48dp ao lado, 12dp acima e 16dp abaixo do bloco. Espaçamento de 8dp entre as faixas confirmado a olho na mesma tela.
+- **Estado rodando:** "1628 de 1629", barra sem o pingo do fim, "Pausar downloads" e o rótulo de porcentagem.
+- **Estado completo:** com as 1629 baixadas o card vira a linha única — check, "Tudo baixado", "Baixar novas curtidas" e o switch —, e continua assim depois de `force-stop` e de reinstalar o APK por cima.
+
+Duas coisas apareceram nessa conferência e **não** são do card:
+
+1. **Faixa que não volta depois de "Remover download".** Duas faixas curtidas tiveram o download removido para exercitar o estado incompleto (`Atrás dos Filhos Perdidos`, `I'm so sorry, Lord`) e não voltaram: o botão do lote e o "Baixar" do menu da faixa falharam nas duas, antes e depois de reiniciar o app. O lote seguinte terminou sem baixá-las e **sem dizer nada** — o card volta ao resumo de sempre. Se uma faixa curtida não puder ser baixada, "Tudo baixado" fica inalcançável para sempre e a tela não explica por quê. Decisão de produto pendente com Felipe.
+2. **Reprodução de faixa não baixada falhando.** Tocar qualquer faixa sem arquivo local termina em "Indisponível · Reprodução interrompida", inclusive uma faixa da aba Início que nada tem a ver com curtidas. O diálogo "Qualidade do áudio" mostra `Motivo: Nenhuma versão sem perdas foi encontrada nas fontes consultadas`, com conta do YouTube Music conectada, quatro fontes habilitadas, "Modo offline" desligado, Wi-Fi, qualidade Lossless — e a própria tela de qualidade diz que, sem lossless, uma versão comprimida pode tocar. Ou seja: a escada comprimida não devolveu áudio e o motivo exibido fala só de lossless. Fica registrado como bloqueador a investigar fora desta branch; **não** foi remediado aqui.
+
+## Faixa não baixada: a falha era recuperável e ninguém conseguia recuperar (2026-12-25, mesma branch)
+
+O item 2 da seção anterior — "tocar faixa sem arquivo local termina em Indisponível" — não reproduziu na volta do OPPO ao USB. Com a build de `bd16431` e `-PwaveDiagLog=true` instalada, a mesma faixa que falhava (`Quero Meu Vaso`, aba Início) tocou, e uma faixa de busca **nunca baixada** (`So Far Away (Remastered 1996)`) resolveu em 516 ms:
+
+```
+ladder source=downloads   doneAtMs=0 lossless=null
+ladder source=local_files doneAtMs=0 lossless=null
+arm candidate source=youtube_music
+stream resolved via InnerTubeX profile=VISIONOS_0_1__nopo kbps=135
+arm source=youtube_music doneAtMs=516 ok=true
+ladder source=qobuz timedOut=true doneAtMs=2801
+fallback source=youtube_music lossless=false totalMs=2801
+transport ready afterMs=358 playingNow=true
+```
+
+Reprodução em JVM (mesmo código, rede de casa, perfil anônimo): a escada visionOS devolve 5 formatos, o `probe` de 1 MiB aprova o escolhido e `YouTubeStreamResolver.resolve` responde em **823 ms**. Ou seja: a cadeia de rede não está quebrada em perfil limpo, e o estado de falha do aparelho não sobrevive a um processo novo.
+
+O que a leitura do código mostrou — e o que foi corrigido:
+
+- **Fonte em descanso virava "nenhuma versão sem perdas".** Uma fonte dentro do cooldown de `AudioSourceHealth` (30 s subindo até 5 min, contado por `recordFailure`, inclusive por `recordPlaybackFailure` quando um stream morre no meio) é pulada sem registrar nada. Com o YouTube Music descansando e o Qobuz sem responder, a escada chegava ao fim com os contadores todos zerados e `resolutionIssue` caía em `NoLosslessSource` — "Nenhuma versão sem perdas foi encontrada nas fontes consultadas" — mesmo com conta conectada, quatro fontes e `allowFallback` ligado. Agora `ResolutionStats.reportRestingSource` marca `providerError`, e o diálogo diz o que houve: "Uma fonte falhou ou retornou um erro de acesso."
+- **"Tentar novamente" era respondido pelos vereditos da tentativa que falhou.** O app guarda a falha em quatro lugares: o miss negativo do cache (60 s, `NEGATIVE_TTL_MS`), o motivo em `failureEntries`, o cooldown da fonte (30 s a 5 min) e as recusas de rede do `YouTubeStreamResolver` (`refusedUrls` e `unplayable`, 10 min). O botão chamava `toggle()`, que re-resolvia — e recebia de volta o mesmo veredito. `forgetFailures()` (misses + cooldowns + motivos, sem tocar nas respostas positivas) e `forgetVerdicts()` (recusas de rede) são chamados por `retryFailedResolution()` a partir do novo `onExplicitRetry` do `TransportPlaybackEngine`. O caminho vale só para o retry explícito: trocar de faixa não zera cooldown de ninguém.
+
+Prova física, na build com o log ligado, com um estado de falha induzido e controlado — modo avião, faixa não baixada falha; rede volta; retry **29 s depois** da falha, ou seja, dentro dos 60 s em que o miss negativo responderia:
+
+```
+11:28:12.075 qobuz search ms=1626 tracks=1 tier=LOSSLESS
+11:28:13.144 stream resolved via InnerTubeX profile=VISIONOS_0_1__nopo kbps=135
+11:28:13.145 arm source=youtube_music doneAtMs=2697 ok=true
+11:28:13.249 fallback source=youtube_music lossless=false totalMs=2801
+11:28:13.441 transport ready afterMs=191 playingNow=true
+```
+
+A escada inteira rodou de novo — antes disso, o retry devolvia o miss em memória e não produzia nenhuma linha. Gates: `:app:testDebugUnitTest` com **1051 testes, 0 falhas** (1048 antes dos três novos: dois em `AudioSourceRetryTest` e um em `TransportPlaybackEngineTest`), `:app:lintDebug` sem erro e `:app:assembleRcIntegrated` montando.
+
+O que **não** está provado: por que a primeira tentativa falhou naquela sessão. O lote de 1629 downloads é o suspeito natural (recusas do YouTube por volume, contadas como falha de fonte), mas isso não foi medido, e a correção não depende de saber: ela remove o estado que transformava qualquer falha passageira em "Indisponível" permanente e mudo.
+
+Conferência seguinte, com a conta do YouTube Music reconectada por Felipe: aba Início com "Bom dia, Felipe" e avatar, faixa **não baixada** (`So Far Away (Remastered 1996)`) tocando em `fallback source=youtube_music lossless=false totalMs=2932`, OPUS 48 kHz, depois de um trial IPv4 e três candidatos recusados pelo probe — a escada se recuperou sozinha dentro do orçamento. O diálogo "Qualidade do áudio" mostra ALTA · Fonte YouTube Music · OPUS 48 kHz · Catálogo · preferida Lossless · "Nenhuma versão sem perdas foi encontrada": aqui o motivo está certo, porque a faixa tocou comprimida em vez de falhar. Faixa baixada (`À Espreira de Ti (Ao Vivo)`) continua tocando do arquivo, `scheme=file`, 119 ms, sem escada.
+
+## O lote de curtidas que terminava em silêncio (2026-12-25, mesma branch)
+
+Item 1 da conferência do card: duas faixas curtidas não voltaram ao serem baixadas, o lote terminou sem baixá-las **e sem dizer nada**. A causa da falha de download não foi medida; o que foi corrigido é a tela não conseguir relatar o resultado do lote.
+
+O card descrevia só o acervo — `1629 faixas · 8,1 GB` —, uma frase que lê igual com duas faixas faltando e com nenhuma. A única linha do card que podia contar uma falta era o "798 de 1628" do estado rodando: terminado o lote, o texto voltava ao resumo, então uma execução incompleta e uma completa eram a mesma tela. "Tudo baixado" (`complete = !loading && allDone && !running && !requested`) ficava inalcançável justamente quando algo desse errado, e nada explicava.
+
+Direção aprovada por Felipe antes de implementar, entre três opções: **só a contagem honesta**. Sem aviso novo, sem lista de falhas, sem segunda frase.
+
+- `likesOfflineLineRes` (novo, em `LikesOfflineBlock.kt`) decide a frase por `loading`, `total == 0`, `pendingWifi`, `failed` e `allDone`; a última branch deixou de ser o resumo do acervo e passou a ser `likes_offline_progress` — "N de M" —, rodando ou depois de terminar. O estado passa a ser o que o app sabe de fato: quantas curtidas têm arquivo e quantas existem. A extração existe para o estado que antes era mudo poder ser testado, como os rótulos dos controles do player.
+- `likes_offline_summary` e a estimativa que a alimentava saíram: `likes_offline_summary` dos 32 idiomas, e `LikesOfflinePolicy.estimateBytes`/`sizeLabel` com `AVERAGE_TRACK_BYTES` e os `NumberFormat` do arquivo. Uma estimativa de tamanho que nada mostra é peso morto; a captura do acervo em disco continua no card "Downloads" da Biblioteca.
+
+Prova física no OPPO, com a build desta árvore, sem apagar nada da biblioteca: switch "Baixar novas curtidas" desligado, `Odd Look` curtida pelo coração do player (sem download automático) e `Nightcall` com o download removido pelo menu da faixa — o card passou a ler **"1629 de 1630"** com o botão de baixar. Antes da mudança o mesmo estado lia `1630 faixas · 8,2 GB`. Depois: as duas faixas descurtidas e o switch religado, e o card voltou à linha única "Tudo baixado" com 1629 faixas.
+
+Gates: `:app:testDebugUnitTest` com **1052 testes, 0 falhas** (quatro em `LikesOfflineCardTest`, os três de estimativa removidos de `LikesOfflinePolicyTest`), `:app:lintDebug` sem erro, `:app:assembleRcIntegrated` montando.
+
+Continua em aberto, sem correção: por que aquelas faixas não baixaram. A suspeita registrada antes (recusas do YouTube durante o lote grande, contadas como falha de fonte) não foi medida, e o `retryFailedResolution()` desta mesma branch pode ter tornado o caso recuperável — também não medido.
+
+## Por que aquelas faixas não baixavam (2026-12-25, mesma branch)
+
+Pergunta de Felipe depois do card honesto: **o motivo de as faixas não baixarem**. As duas do
+relato original, `Atrás dos Filhos Perdidos` (Família Betel Music) e `I'm so sorry, Lord` (May the
+Lord Studio), tinham o download removido e não voltavam, nem pelo botão do lote, nem pelo "Baixar"
+do menu da faixa, nem depois de reiniciar o app.
+
+**O que foi medido no OPPO, nesta árvore:** as duas baixaram. `download source id=... ok=true
+format=OPUS kbps=150` e `kbps=144`, resolvidas pelo perfil `VISIONOS_0_1__nopo`; 16,4 MB em 4,4 s e
+4,9 MB em 2,2 s; `download batch total=3 ok=3 refused=0 skipped=0`. Ou seja: **a falha não é
+propriedade daquelas faixas e não reproduziu**.
+
+**Por que o motivo não existia em lugar nenhum:** a build que roda no aparelho é release-shaped e
+os três avisos do caminho do download eram `BuildConfig.DEBUG`, que ela nunca liga. Um download
+recusado, um HTTP fora de 200/206, um arquivo incompleto, um rename que falhou ou uma exceção: tudo
+isso terminava em `false` sem uma linha de log. A sessão original falhou sem rastro, e por isso a
+causa daquela vez não pode ser lida de log — ela não foi registrada. Agora é: cada saída do caminho
+tem `debugLog` em build de diagnóstico (`download source`, `rejected` com motivo, `http=`,
+`redirected_out`, `incomplete` com bytes esperados, `rename_failed`, `failed` com a classe da
+exceção, `ok` com bytes e duração, `skipped reason=unavailable` e o resumo `batch total= ok=
+refused= skipped=`).
+
+**O que o código garante, e não foi medido:** a assimetria entre tocar e baixar continua de pé. A
+reprodução usa a escada inteira (Downloads, arquivos locais, YouTube Music, Qobuz, Muzo, Palv) e
+tem retry explícito que esquece veredictos e cooldowns; o download usa uma fonte só —
+`downloadAudioSource = YouTubeMusicAudioSource(ytm)`, que só aceita id `ytm:` —, uma tentativa, sem
+escada e sem esquecer veredicto nenhum. Se o YouTube recusar aquela resolução naquele momento, a
+faixa não baixa e nada tenta de novo. É a explicação mais provável para o lote grande (1629 faixas
+em sequência pelo mesmo caminho), mas **não foi provada**: hoje as mesmas faixas resolveram.
+
+**O defeito que apareceu no caminho, esse sim medido e corrigido:** com o aparelho em modo avião, o
+botão do lote deixava o pedido em "Aguardando o Wi-Fi" e ele **nunca retomava** quando o Wi-Fi
+voltava — dois ciclos, 1 min 30 de Wi-Fi validado e o app em primeiro plano, zero download, e o
+botão desabilitado com um "Cancelar" ao lado. A causa era o `distinctUntilChanged` do fluxo de
+rede: ele guarda o último valor que *o fluxo* emitiu, enquanto o modelo muda de estado pela
+classificação feita na hora de decidir o lote. No instante da queda, o callback classificou como
+`Local` antes de o Wi-Fi sair de `allNetworks`; o modelo, ao atender o toque, classificou `Metered`;
+na volta, o `Local` emitido pelo fluxo foi descartado como repetição do valor velho e
+`resumeLikesOfflineOnWifi()` nunca rodou. Correção em `4bcb9c3`: a deduplicação sai do fluxo (quem
+compara é o coletor, contra o estado que ele mesmo mantém), a guarda de reinício passa a perguntar
+se o job está vivo em vez de se ele existe, e uma exceção na retomada é registrada em vez de matar
+a observação. Prova no aparelho depois da correção: modo avião, "Baixar", Wi-Fi de volta, faixa
+baixada sozinha (6,2 MB, `batch total=1 ok=1`) e card de volta a "Tudo baixado".
+
+**O que continua sem prova:** a causa da falha original (não reproduziu, não havia log) e a
+recuperação real das duas faixas num cenário de recusa do YouTube — o cenário nunca ocorreu nesta
+sessão. O que existe agora é o rastro para ler quando ocorrer.
+
+Gates na árvore compartilhada deste checkout: `:app:testDebugUnitTest` com **1061 testes, 0 falhas**,
+`:app:lintDebug` sem erro e `:app:assembleRcIntegrated` montando.

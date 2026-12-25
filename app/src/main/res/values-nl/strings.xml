@@ -593,6 +593,8 @@
     <string name="audio_sources_qobuz_addon_saved">Add-on opgeslagen.</string>
     <string name="audio_sources_qobuz_addon_saved_community">Terug naar de community-add-on.</string>
     <string name="audio_sources_lossless_wifi">Alleen verliesvrij via wifi</string>
+    <string name="audio_sources_lossless_downloads">Lossless zoeken bij gedownloade nummers</string>
+    <string name="audio_sources_lossless_downloads_note">Bij Lossless-kwaliteit vraagt het netwerk om een betere bron, ook als het bestand al is opgeslagen. Uit: een gedownload nummer speelt meteen.</string>
     <string name="audio_sources_allow_fallback">Alternatieve bron toestaan</string>
     <string name="audio_sources_fast_start">Geef prioriteit aan een snelle start</string>
     <string name="audio_sources_show_quality">Toon audiokwaliteit</string>
@@ -911,4 +913,9 @@
         <item quantity="one">%1$d map</item>
         <item quantity="other">%1$d mappen</item>
     </plurals>
+    <string name="likes_offline_all_done">Alles gedownload</string>
+    <string name="likes_offline_auto">Nieuwe favorieten downloaden</string>
+    <string name="likes_offline_auto_hint">Alleen wifi · app open</string>
+    <string name="likes_offline_progress">%1$d van %2$d</string>
+    <string name="likes_offline_waiting_wifi">Wachten op wifi</string>
 </resources>

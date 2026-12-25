@@ -242,10 +242,17 @@ internal class WavePlaybackResolver(
         allowPaidNetworkCalls: Boolean = allowPaidSources,
         allowNewPipeFallback: Boolean = false,
         forceNewPipeFallback: Boolean = false,
-        allowSlowLossless: Boolean = false
+        allowSlowLossless: Boolean = false,
+        trackId: String? = null
     ): AudioSourceResolveContext = AudioSourceResolveContext(
         settings = audioSourceSettings.settings.value,
         offlineOnly = _offlineOnlyMode.value,
+        // A file on the device outranks every source: see AudioSourceResolveContext.isDownloaded.
+        isDownloaded = trackId != null && offlineDownloads.isDownloaded(trackId),
+        // No connection means no network source is worth asking. Measured in airplane mode on the
+        // OPPO: without this, a track switch spent 1.4-3.0 s failing at sources that could not
+        // answer before using the bytes already on the device.
+        networkAvailable = hasActiveNetwork(app),
         onWifi = isOnWifi(),
         youtubeQuality = _audioQuality.value,
         cacheScope = "${currentRemoteScope()}|${if (ytmSession?.signedIn?.value == true) "signed" else "anon"}|${muzoData.cacheTag()}",
@@ -273,7 +280,8 @@ internal class WavePlaybackResolver(
                 allowPaidSources,
                 allowNewPipeFallback,
                 // Background warming is not holding the playhead, so it may wait out a slow provider.
-                allowSlowLossless = forPrefetch
+                allowSlowLossless = forPrefetch,
+                trackId = track.id
             ),
             prefetched = seed
         )
@@ -363,6 +371,17 @@ internal class WavePlaybackResolver(
         return resolved
     }
 
+    /**
+     * An explicit retry is the person asking again, now — and it must actually ask. Everything that
+     * answered for the failed attempt is dropped: the cached miss, the reason remembered for it, the
+     * per-source cooldowns and the network's refusal verdicts. Positive answers are kept; they are
+     * not what failed.
+     */
+    fun retryFailedResolution() {
+        audioSourceResolver.forgetFailures()
+        YouTubeStreamResolver.forgetVerdicts()
+    }
+
     fun audioResolutionChanged() {
         audioSourceResolver.invalidate()
         qobuzSource.clearCache()
@@ -386,8 +405,12 @@ internal class WavePlaybackResolver(
         return changed
     }
 
-    suspend fun resolveDownloadSource(track: Track): ResolvedAudioSource? =
-        if (!track.id.startsWith(YTM_PREFIX)) null else downloadAudioSource.resolve(
+    suspend fun resolveDownloadSource(track: Track): ResolvedAudioSource? {
+        if (!track.id.startsWith(YTM_PREFIX)) {
+            debugLog { "download source rejected id=${track.id.hashCode()} reason=not_ytm" }
+            return null
+        }
+        val source = downloadAudioSource.resolve(
             AudioSourceRequest(
                 track = track,
                 qualityPreference = PlaybackQualityPreference.High,
@@ -398,6 +421,14 @@ internal class WavePlaybackResolver(
                 losslessOnlyOnWifi = false
             )
         )
+        // Only the YouTube stream is downloadable (Opus/AAC), so a miss here ends the download
+        // before it starts — the one place the batch's refusal can be explained.
+        debugLog {
+            "download source id=${track.id.hashCode()} ok=${source != null} " +
+                "format=${source?.format?.name ?: "none"} kbps=${source?.bitrateKbps ?: 0}"
+        }
+        return source
+    }
 
     /**
      * Recovery resolver used by the runtime engine after the player's own retries and in-place
@@ -456,6 +487,7 @@ internal class WavePlaybackResolver(
                 // across the whole recovery ladder is not. Speculative prefetch stays free.
                 allowPaidNetworkCalls = attempt == 1,
                 allowNewPipeFallback = attempt >= 2,
+                trackId = track.id,
                 forceNewPipeFallback = forceNewPipeOnFinalAttempt(
                     attempt,
                     status,
@@ -492,7 +524,8 @@ internal class WavePlaybackResolver(
         val excluded = stuckUri?.takeIf { it.startsWith("https://", ignoreCase = true) || it.startsWith("file://", ignoreCase = true) }
         val recovered = audioSourceResolver.resolve(
             track,
-            audioResolveContext(allowPaidSources = true, allowPaidNetworkCalls = false).copy(skipLossless = true),
+            audioResolveContext(allowPaidSources = true, allowPaidNetworkCalls = false, trackId = track.id)
+                .copy(skipLossless = true),
             excludeUri = excluded
         )
         if (recovered == null) return null
@@ -537,7 +570,8 @@ internal class WavePlaybackResolver(
                 // The user already paid for this stream and it only needs a fresh URL. The paid
                 // manager serves this from its cached variants, so it is usually not a new charge.
                 allowPaidNetworkCalls = true,
-                allowNewPipeFallback = true
+                allowNewPipeFallback = true,
+                trackId = track.id
             ),
             excludeUri = failedUri
         ) ?: return null

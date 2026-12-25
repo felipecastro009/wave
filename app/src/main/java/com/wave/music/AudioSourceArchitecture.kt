@@ -121,6 +121,21 @@ internal data class AudioSourceResolveContext(
     val onWifi: Boolean,
     val youtubeQuality: AudioQuality,
     val cacheScope: String,
+    /**
+     * The track already has a file on this device. Whether that file is the answer is decided by
+     * [AudioSourceSettings.discoverLosslessOnDownloads]: off, a downloaded track is played from its
+     * file whatever the quality preference says — hunting a lossless stream for something already
+     * stored is how a downloaded song ended up waiting on the network to play. Requested by Felipe
+     * (2026-12-24), and turned into his switch on the same day.
+     */
+    val isDownloaded: Boolean = false,
+    /**
+     * There is a network to ask. Measured on the OPPO in airplane mode: without this, every track
+     * switch paid 1.4-3.0 s of network attempts before the answer that was already on the device —
+     * the resolver only asked "is the person in offline mode?", never "is there a connection?".
+     */
+    val networkAvailable: Boolean = true,
+
     /** Paid sources may only be considered when the caller is resolving real playback. */
     val allowPaidSources: Boolean = false,
     /** Even on real playback, recovery/rotation must not create a new paid network resolution. */
@@ -141,13 +156,19 @@ internal data class AudioSourceResolveContext(
      * hunt for lossless again: it goes straight to the compressed answer.
      */
     val skipLossless: Boolean = false
-)
+) {
+
+    /** A network source may only be asked when there is a connection, and offline mode is off. */
+    val networkAllowed: Boolean get() = !offlineOnly && networkAvailable
+}
 
 internal enum class AudioResolutionReason {
     NoLosslessSource,
     NoCompatibleSource,
     NetworkRestriction,
     Offline,
+    /** No connection at all, with offline mode off: the person did not ask for this one. */
+    NoConnection,
     CreditsNotAuthorized,
     ProviderError
 }
@@ -204,6 +225,15 @@ internal class AudioSourceCache(private val maxEntries: Int = 64) {
     @Synchronized
     fun clear() {
         entries.clear()
+    }
+
+    /**
+     * Drops the cached misses and keeps the answers. A miss is a verdict about one attempt; an
+     * explicit retry is a new attempt and must not be answered by the old one.
+     */
+    @Synchronized
+    fun removeMisses() {
+        entries.entries.removeAll { it.value.value == null }
     }
 
     @Synchronized
@@ -436,6 +466,22 @@ internal class AudioSourceResolver(
     }
 
     /**
+     * Forgets what a failed start left behind: the cached misses, the reason remembered for them and
+     * every source cooldown. The positive answers stay — they are not what failed.
+     *
+     * A person pressing "Tentar novamente" is asking for a new attempt, and until this existed the
+     * old verdicts answered for it: a cached miss covers the next 60 s, and a source resting from a
+     * failure is skipped for 30 s rising to 5 min. The button looked broken because it was: measured
+     * on the OPPO (2026-12-25), every track without a file failed with "Indisponível" while
+     * YouTube Music was connected, and no retry could reach it.
+     */
+    fun forgetFailures() {
+        cache.removeMisses()
+        health.clear()
+        synchronized(failureEntries) { failureEntries.clear() }
+    }
+
+    /**
      * Records that a source handed out a stream that the player then lost mid-track.
      *
      * Until this existed the health map only ever heard about resolution attempts, so a source
@@ -476,7 +522,15 @@ internal class AudioSourceResolver(
         if (order.isEmpty()) {
             order = registry.all().filter { it.id in settings.enabled }.map { it.id }
         }
-        if (settings.quality == PlaybackQualityPreference.Automatic && settings.prioritizeFastStart) {
+        // A downloaded track is answered by its file unless the person asked for lossless discovery
+        // on downloads. Off, the resolution stops being a hunt: local sources first, and a
+        // compressed ladder (see losslessMode below). Before this, local sources only went first in
+        // Automatic with fast start, so someone in Lossless waited for a network hunt before
+        // playing the file they already had.
+        val fileAnswers = context.isDownloaded && !settings.discoverLosslessOnDownloads
+        if (fileAnswers) {
+            order = order.sortedBy { id -> if (registry.source(id)?.requiresNetwork == true) 1 else 0 }
+        } else if (settings.quality == PlaybackQualityPreference.Automatic && settings.prioritizeFastStart) {
             // Fast start only moves non-network sources ahead; the configured order among
             // network sources (including paid Muzo and free YouTube Music) is preserved.
             order = order.sortedBy { id -> if (registry.source(id)?.requiresNetwork == true) 1 else 0 }
@@ -486,7 +540,11 @@ internal class AudioSourceResolver(
         val validatedSeed = prefetched?.takeIf {
             validSeed(it, track, context, settings, order, excludeUri, allowLosslessStream, now())
         }
-        val losslessMode = settings.quality == PlaybackQualityPreference.Lossless && !context.skipLossless
+        // A file that answers ends the question: the quality preference asked for lossless, but the
+        // person also said a download is enough, and the two are only in conflict until the file is
+        // chosen. With discovery on, Lossless runs its ladder as it does for any other track.
+        val losslessMode = settings.quality == PlaybackQualityPreference.Lossless &&
+            !context.skipLossless && !fileAnswers
         // A start that already stalled is re-resolved without hunting lossless. That bypass is
         // itself the reason the answer may be compressed — the source that was asked first failed
         // to produce audio — so the returned source must carry it (ProviderError: "a source failed
@@ -513,7 +571,7 @@ internal class AudioSourceResolver(
             for (id in order) {
                 val source = registry.source(id) ?: continue
                 if (!networkEligible(source, context)) {
-                    if (source.requiresNetwork && context.offlineOnly) stats.offlineBlocked = true
+                    if (source.requiresNetwork && !context.networkAllowed) stats.offlineBlocked = true
                     continue
                 }
                 if (!paidAllowed(source, context)) {
@@ -528,7 +586,10 @@ internal class AudioSourceResolver(
                         null
                     )
                 }
-                if (!health.isAvailable(id, now())) continue
+                if (!health.isAvailable(id, now())) {
+                    stats.reportRestingSource(source)
+                    continue
+                }
                 val budgetMs = if (source.requiresNetwork && !context.allowSlowLossless) compressedBudgetMs else null
                 val result = attemptWithinBudget(budgetMs) {
                     attempt(
@@ -599,7 +660,7 @@ internal class AudioSourceResolver(
             for ((index, id) in order.withIndex()) {
                 val source = registry.source(id) ?: continue
                 if (!networkEligible(source, context)) {
-                    if (source.requiresNetwork && context.offlineOnly) stats.offlineBlocked = true
+                    if (source.requiresNetwork && !context.networkAllowed) stats.offlineBlocked = true
                     continue
                 }
                 if (!paidAllowed(source, context)) {
@@ -636,7 +697,10 @@ internal class AudioSourceResolver(
                     compressed[id] = seed
                     continue
                 }
-                if (!health.isAvailable(id, now())) continue
+                if (!health.isAvailable(id, now())) {
+                    stats.reportRestingSource(source)
+                    continue
+                }
                 attempted += id
                 if (source.requiresNetwork) maybeArm()
                 // Local files are never budgeted: their answer is local and cannot be made faster by
@@ -700,7 +764,7 @@ internal class AudioSourceResolver(
             for ((index, id) in order.withIndex()) {
                 val source = registry.source(id) ?: continue
                 if (!networkEligible(source, context)) {
-                    if (source.requiresNetwork && context.offlineOnly) stats.offlineBlocked = true
+                    if (source.requiresNetwork && !context.networkAllowed) stats.offlineBlocked = true
                     continue
                 }
                 if (source.costsCredits && (!context.allowPaidSources || !context.allowPaidCredits)) {
@@ -728,7 +792,10 @@ internal class AudioSourceResolver(
                 // The ladder ran out of time and a compressed answer is already in hand: return it
                 // rather than spending the user's wait on one more resolution.
                 if (candidatesOnly) continue
-                if (!health.isAvailable(id, now())) continue
+                if (!health.isAvailable(id, now())) {
+                    stats.reportRestingSource(source)
+                    continue
+                }
                 attempted += id
                 val budgetMs = if (source.requiresNetwork && !context.allowSlowLossless) fallbackBudgetMs else null
                 // The speculative arm is this exact resolve, already running: consume it instead of
@@ -779,7 +846,18 @@ internal class AudioSourceResolver(
         var networkRestricted: Boolean = false,
         var offlineBlocked: Boolean = false,
         var deferred: Boolean = false
-    )
+    ) {
+        /**
+         * A source skipped because it is resting from a failure is evidence about the failures, not
+         * silence. Without this the ladder reached "nothing answered" with every county empty and
+         * reported `NoLosslessSource` — measured on the OPPO (2026-12-25): YouTube Music connected,
+         * the whole YouTube source resting, and the dialog telling Felipe that no lossless version
+         * existed.
+         */
+        fun reportRestingSource(source: AudioSource) {
+            if (source.requiresNetwork) providerError = true
+        }
+    }
 
     /** A compressed resolve started alongside the lossless hunt. */
     private class SpeculativeArm(
@@ -923,7 +1001,7 @@ internal class AudioSourceResolver(
     }
 
     private fun networkEligible(source: AudioSource, context: AudioSourceResolveContext): Boolean =
-        !(source.requiresNetwork && context.offlineOnly)
+        !(source.requiresNetwork && !context.networkAllowed)
 
     private fun paidAllowed(source: AudioSource, context: AudioSourceResolveContext): Boolean =
         !source.costsCredits || (context.allowPaidSources && context.allowPaidCredits)
@@ -955,7 +1033,7 @@ internal class AudioSourceResolver(
         track = track,
         qualityPreference = quality,
         youtubeQuality = context.youtubeQuality,
-        allowNetwork = !context.offlineOnly,
+        allowNetwork = context.networkAllowed,
         onWifi = context.onWifi,
         allowFallback = allowFallback,
         losslessOnlyOnWifi = context.settings.losslessOnlyOnWifi,
@@ -1089,6 +1167,7 @@ internal class AudioSourceResolver(
         losslessMode: Boolean
     ): AudioResolutionReason = when {
         context.offlineOnly && stats.offlineBlocked -> AudioResolutionReason.Offline
+        !context.networkAvailable && stats.offlineBlocked -> AudioResolutionReason.NoConnection
         stats.networkRestricted -> AudioResolutionReason.NetworkRestriction
         stats.creditsBlocked -> AudioResolutionReason.CreditsNotAuthorized
         stats.providerError -> AudioResolutionReason.ProviderError
@@ -1104,7 +1183,7 @@ internal class AudioSourceResolver(
 
     private fun cacheKey(track: Track, context: AudioSourceResolveContext): String =
         "${context.cacheScope}|${track.id}|${track.seconds}|${context.settings.cacheIdentity()}|" +
-            "${context.offlineOnly}|${context.onWifi}|${context.allowPaidSources}|${context.allowPaidNetworkCalls}|" +
+            "${context.offlineOnly}|${context.networkAvailable}|${context.onWifi}|${context.allowPaidSources}|${context.allowPaidNetworkCalls}|" +
             "${context.allowPaidCredits}|${context.allowPaidLosslessPromotion}|${context.allowNewPipeFallback}|" +
             "skipLossless=${context.skipLossless}"
 

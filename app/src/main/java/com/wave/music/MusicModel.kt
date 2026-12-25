@@ -6,6 +6,7 @@ import android.net.NetworkCapabilities
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -17,10 +18,12 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.yield
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
@@ -422,6 +425,29 @@ class MusicModel @JvmOverloads constructor(
     private var accountLibraryJob: Job? = null
     private val accountLibraryStatus = AccountLibraryStatus()
     private val accountLibraryCache = AccountLibraryCache(File(application.filesDir, "account_library_cache.json"))
+
+    /**
+     * The liked collection on disk. Without it every cold start paid a page request and the liked
+     * screen paid the whole pagination — about thirty-three requests for 1627 rows.
+     */
+    private val likedTracksCache = LikedTracksCache(File(application.filesDir, "liked_tracks_cache.json"))
+
+    /** Seeds the liked pages from disk before any request; true when the entry was fresh enough. */
+    private fun seedLikedTracksFromCache(): Boolean {
+        val scope = currentRemoteScope()
+        val cached = likedTracksCache.read(scope) ?: return false
+        val fresh = likedTracksCache.isFresh(scope)
+        if (!likedManager.seedFromCache(cached, complete = fresh)) return false
+        if (fresh) accountLibraryStatus.complete(AccountLibrarySection.LikedSongs)
+        QaAudit.cache("liked_tracks", "disk", fresh)
+        return fresh
+    }
+
+    private fun persistLikedTracksCache() {
+        val tracks = likedManager.remoteTracks.value
+        if (tracks.isEmpty()) return
+        likedTracksCache.write(currentRemoteScope(), tracks)
+    }
     private var lastAccountLibraryNetworkAtMs = 0L
     private var lastPlaylistReconcileAtMs = 0L
 
@@ -442,6 +468,9 @@ class MusicModel @JvmOverloads constructor(
 
     private suspend fun restoreAccountLibraryCache(generation: Long): Boolean {
         if (!realPlayback || ytmSession?.signedIn?.value != true) return false
+        // Before the sections: the liked list is the longest collection in the app and the one
+        // whose screen must never open empty.
+        seedLikedTracksFromCache()
         val entry = accountLibraryCache.read(currentRemoteScope())
         if (entry == null) {
             QaAudit.cache("account_library", "disk", false)
@@ -469,7 +498,95 @@ class MusicModel @JvmOverloads constructor(
 
     internal fun ensureLikedSongsComplete() {
         if (!realPlayback || ytmSession?.signedIn?.value != true) return
-        viewModelScope.launch { likedManager.ensureRemoteComplete() }
+        viewModelScope.launch {
+            if (likedManager.ensureRemoteComplete()) persistLikedTracksCache()
+        }
+    }
+
+    private val _likesOfflineEnabled = MutableStateFlow(LikesOfflinePreferences.enabled(homePreferences))
+
+    /** Whether the liked songs are kept downloaded ("Curtidas offline"). Persisted; see [LikesOfflinePolicy]. */
+    val likesOfflineEnabled = _likesOfflineEnabled.asStateFlow()
+
+    /**
+     * Records the switch. Enabling does not start anything by itself — the caller asks for the batch,
+     * because only the screen knows whether the liked list is complete enough to promise a size.
+     */
+    internal fun setLikesOfflineEnabled(enabled: Boolean) {
+        LikesOfflinePreferences.setEnabled(homePreferences, enabled)
+        _likesOfflineEnabled.value = enabled
+        if (enabled) startLikesOfflineNetworkWatch()
+    }
+
+    /**
+     * The connection class the "only on Wi-Fi" rule reads. Observed, not read once: the screen
+     * recomposes and the queue retries when the phone changes networks, which is what a request
+     * made on mobile data needs in order to start by itself when Wi-Fi arrives.
+     */
+    private val _likesOfflineNetwork = MutableStateFlow(LikesOfflineNetwork.Offline)
+    internal val likesOfflineNetwork = _likesOfflineNetwork.asStateFlow()
+
+    /**
+     * A "download everything now" that was asked for and is still waiting for Wi-Fi. Not the switch:
+     * pressing the button is consent for this collection, and the switch is consent for future likes.
+     */
+    private val _likesOfflineRequested = MutableStateFlow(false)
+    internal val likesOfflineRequested = _likesOfflineRequested.asStateFlow()
+
+    private var likesOfflineNetworkJob: Job? = null
+
+    /** Starts the observation once; repeated calls are free while the observation is still alive. */
+    internal fun startLikesOfflineNetworkWatch() {
+        // "Not null" was the wrong question: a job that has finished is not a job that watches.
+        // The collector below does network work, so the first exception ended the observation for
+        // the rest of the process and every later call returned here without starting anything.
+        if (likesOfflineNetworkJob?.isActive == true) return
+        likesOfflineNetworkJob = viewModelScope.launch {
+            // The catch-up that starts this runs from an init block, and viewModelScope dispatches
+            // on Main.immediate, so a collect starting here would run its first emission inside
+            // the constructor — where `likesOfflineQueue`, declared far below, is still null. It
+            // crashed the app on every launch with the switch on. Yielding hands the work to the
+            // next main-loop turn, after the class has finished initialising; the same reason the
+            // playback collector below is declared after the flow it reads.
+            yield()
+            LikesOfflineNetworks.flow(getApplication())
+                .onCompletion { cause -> debugLog { "likes network watch ended ${cause?.javaClass?.simpleName}" } }
+                .collect { network ->
+                val was = _likesOfflineNetwork.value
+                _likesOfflineNetwork.value = network
+                if (was != network) debugLog { "likes network=$network was=$was" }
+                if (network == LikesOfflineNetwork.Local && was != network) {
+                    // The resume reaches the account and the catalogue. An exception here used to
+                    // end the collection, and with it the only observer that could ever bring a
+                    // request that waits for Wi-Fi back to life.
+                    try {
+                        resumeLikesOfflineOnWifi()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        debugLog { "likes network resume failed ${e.javaClass.simpleName}" }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun stopLikesOfflineNetworkWatch() {
+        likesOfflineNetworkJob?.cancel()
+        likesOfflineNetworkJob = null
+    }
+
+    /**
+     * What waited for Wi-Fi starts when it arrives: the queued likes of the automatic mode and, if
+     * it is still pending, the request the button made. Nothing here asks for anything new.
+     */
+    private suspend fun resumeLikesOfflineOnWifi() {
+        debugLog {
+            "likes network resume requested=${_likesOfflineRequested.value} " +
+                "queued=${likesOfflineQueue.size()} enabled=${_likesOfflineEnabled.value}"
+        }
+        if (_likesOfflineEnabled.value && likesOfflineQueue.size() > 0) startLikesOfflineDrain()
+        if (_likesOfflineRequested.value) requestLikesOfflineBatch()
     }
 
     internal fun currentSyncAutoDecision(): Boolean? {
@@ -712,6 +829,11 @@ class MusicModel @JvmOverloads constructor(
 
     internal fun setLosslessOnlyOnWifi(enabled: Boolean) {
         audioSourceSettings.setLosslessOnlyOnWifi(enabled)
+        audioResolutionChanged()
+    }
+
+    internal fun setDiscoverLosslessOnDownloads(enabled: Boolean) {
+        audioSourceSettings.setDiscoverLosslessOnDownloads(enabled)
         audioResolutionChanged()
     }
 
@@ -1034,6 +1156,7 @@ class MusicModel @JvmOverloads constructor(
         } else {
             playbackResolver.dispose()
         }
+        stopLikesOfflineNetworkWatch()
     }
     override val playback get() = engine.playback
     override val progress get() = engine.progress
@@ -1268,9 +1391,16 @@ class MusicModel @JvmOverloads constructor(
             viewModelScope.launch {
                 android.widget.Toast.makeText(getApplication(), R.string.ai_error_generic, android.widget.Toast.LENGTH_SHORT).show()
             }
+        },
+        // A like that reached both the local favorite and the account: with "Curtidas offline" on,
+        // it joins the download queue. An unlike leaves the file alone and only drops it from the queue.
+        onLikeChanged = { track, liked ->
+            if (liked) enqueueLikesOffline(listOf(track)) else likesOfflineQueue.remove(track.id)
         }
     )
     val accountLikedSongs = likedManager.remoteTracks
+    /** False while the account's liked pages are still being read; the offline batch waits for true. */
+    val likesComplete = likedManager.complete
     val saved = combine(
         localFavoriteIds,
         likedManager.localOverrides,
@@ -1318,6 +1448,14 @@ class MusicModel @JvmOverloads constructor(
                     SyncDrainWorker.cancel(application)
                 }
             }
+        }
+        // Catch-up at app open: with "Curtidas offline" on, the likes added while the app was closed
+        // join the queue. Launched from here so the flows it reads are already built — with the
+        // yield because Main.immediate would otherwise start it inside this init block, where the
+        // queue and the request flag declared further down are still null.
+        viewModelScope.launch {
+            yield()
+            likesOfflineCatchUp()
         }
         // Declared after `saved` so the flow is not null while the class initialises.
         if (transport != null) {
@@ -2147,6 +2285,113 @@ class MusicModel @JvmOverloads constructor(
 
     fun setDownloadsPaused(paused: Boolean) {
         if (realPlayback) offlineDownloads.setPaused(paused)
+    }
+
+    // ---- Curtidas offline: the collection batch, the new-like trigger and the catch-up ----
+
+    private val likesOfflineQueue = LikesOfflineQueue()
+    private var likesOfflineJob: Job? = null
+
+    /**
+     * The whole liked collection — the local favorites plus the account's liked pages — or null
+     * while those pages are still loading or failed. Only a complete list may promise a size.
+     */
+    internal suspend fun completeLikedTracks(): List<Track>? {
+        if (realPlayback && ytmSession?.signedIn?.value == true && !likedManager.ensureRemoteComplete()) return null
+        persistLikedTracksCache()
+        return (savedTracks.value + likedManager.remoteTracks.value).distinctBy(Track::id)
+    }
+
+    /** Asks for the batch of the whole liked collection and says why, when it did not start. */
+    internal suspend fun startLikesOfflineBatch(): LikesOfflineStart = runLikesOfflineBatch(automatic = true)
+
+    /**
+     * The explicit "download everything now". The switch decides nothing here: pressing the button
+     * is the consent the switch would stand for, so the collection downloads even with it off. On a
+     * metered connection the request stays pending and starts by itself when Wi-Fi arrives.
+     */
+    internal suspend fun requestLikesOfflineBatch(): LikesOfflineStart {
+        startLikesOfflineNetworkWatch()
+        _likesOfflineRequested.value = true
+        val start = runLikesOfflineBatch(automatic = false)
+        if (start != LikesOfflineStart.NotOnWifi) _likesOfflineRequested.value = false
+        return start
+    }
+
+    /** Drops a request that is still waiting for Wi-Fi, together with what it had queued. */
+    internal fun cancelLikesOfflineRequest() {
+        _likesOfflineRequested.value = false
+        likesOfflineQueue.clear()
+    }
+
+    private suspend fun runLikesOfflineBatch(automatic: Boolean): LikesOfflineStart {
+        // Classified at decision time, not only from the last emission: the screen may ask before
+        // the observation has produced its first value.
+        val network = LikesOfflineNetworks.classify(getApplication()).also { _likesOfflineNetwork.value = it }
+        val blocker = if (automatic) {
+            LikesOfflinePolicy.batchBlocker(_likesOfflineEnabled.value, network, listComplete = true)
+        } else {
+            LikesOfflinePolicy.manualBatchBlocker(network, listComplete = true)
+        }
+        blocker?.let { return it }
+        val liked = completeLikedTracks() ?: return LikesOfflineStart.IncompleteList
+        val missing = LikesOfflinePolicy.missingLikes(liked, downloaded.value)
+        if (missing.isEmpty()) return LikesOfflineStart.NothingToDo
+        enqueueLikesOffline(missing, requireMode = false)
+        return LikesOfflineStart.Started
+    }
+
+    /**
+     * Queues likes for download while the mode is on and the connection is local. The batch, a new
+     * like and the catch-up all come through here, so there is one batch at a time and no duplicates.
+     */
+    internal fun enqueueLikesOffline(tracks: List<Track>, requireMode: Boolean = true) {
+        if (tracks.isEmpty()) return
+        if (requireMode && !_likesOfflineEnabled.value) return
+        if (!realPlayback) { downloadTracks(tracks); return }
+        if (!likesOfflineQueue.offer(LikesOfflinePolicy.missingLikes(tracks, downloaded.value))) return
+        // Queued on mobile data too: it waits for Wi-Fi and starts on its own, instead of being
+        // dropped and only retried by the next like or the next app open.
+        if (LikesOfflinePolicy.permitsDownload(true, _likesOfflineNetwork.value)) startLikesOfflineDrain()
+    }
+
+    /**
+     * Drains the queue in sequence. A like added while a batch runs lands in the queue and is picked
+     * up by the loop after it, instead of starting a second batch on top of the running one.
+     */
+    private fun startLikesOfflineDrain() {
+        if (likesOfflineJob?.isActive == true) return
+        likesOfflineJob = viewModelScope.launch {
+            while (true) {
+                val batch = likesOfflineQueue.drain()
+                if (batch.isEmpty()) break
+                val count = offlineDownloads.downloadAllResolved(batch) { track -> resolveDownloadSource(track) }
+                if (count > 0) audioResolutionChanged()
+            }
+        }
+    }
+
+    private var likesOfflineCatchUpDone = false
+
+    /**
+     * The catch-up at app open: with the mode on, every like without a file goes to the queue.
+     *
+     * Once per app run, with two retries: on a cold start the account session may not be restored
+     * yet, and without it the liked pages cannot be read at all. With the mode off it makes no
+     * request and reads no page — the whole feature stays dormant.
+     */
+    internal suspend fun likesOfflineCatchUp() {
+        if (likesOfflineCatchUpDone || !realPlayback || !_likesOfflineEnabled.value) return
+        likesOfflineCatchUpDone = true
+        startLikesOfflineNetworkWatch()
+        // On a cold start the session is restored after the model is built, and without it the
+        // account's liked pages cannot be read at all. Wait briefly for it, then carry on: someone
+        // who is signed out simply catches up on the local favorites.
+        withTimeoutOrNull(8_000L) { ytmSession?.signedIn?.first { it } }
+        repeat(3) { attempt ->
+            if (attempt > 0) delay(4_000L)
+            if (startLikesOfflineBatch() != LikesOfflineStart.IncompleteList) return
+        }
     }
 
     fun clearOfflineDownloads() {

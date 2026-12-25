@@ -605,6 +605,8 @@
     <string name="audio_sources_qobuz_addon_saved">Додаток збережено.</string>
     <string name="audio_sources_qobuz_addon_saved_community">Повернення до додатка спільноти.</string>
     <string name="audio_sources_lossless_wifi">Без втрат лише через Wi-Fi</string>
+    <string name="audio_sources_lossless_downloads">Шукати lossless і для завантажених треків</string>
+    <string name="audio_sources_lossless_downloads_note">У якості Lossless запитує в мережі краще джерело, навіть якщо файл уже збережено. Вимкнено — завантажений трек грає одразу.</string>
     <string name="audio_sources_allow_fallback">Дозволити альтернативне джерело</string>
     <string name="audio_sources_fast_start">Надайте пріоритет швидкому запуску</string>
     <string name="audio_sources_show_quality">Показати якість звуку</string>
@@ -937,4 +939,9 @@
         <item quantity="many">%1$d папок</item>
         <item quantity="other">%1$d папок</item>
     </plurals>
+    <string name="likes_offline_all_done">Усе завантажено</string>
+    <string name="likes_offline_auto">Завантажувати нове вподобане</string>
+    <string name="likes_offline_auto_hint">Лише Wi-Fi · застосунок відкрито</string>
+    <string name="likes_offline_progress">%1$d з %2$d</string>
+    <string name="likes_offline_waiting_wifi">Очікування Wi-Fi</string>
 </resources>

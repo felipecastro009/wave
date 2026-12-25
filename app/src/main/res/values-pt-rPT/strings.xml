@@ -604,6 +604,8 @@
     <string name="audio_sources_qobuz_addon_saved">Add-on guardado.</string>
     <string name="audio_sources_qobuz_addon_saved_community">De volta ao add-on da comunidade.</string>
     <string name="audio_sources_lossless_wifi">Sem perdas apenas em Wi-Fi</string>
+    <string name="audio_sources_lossless_downloads">Procurar lossless em faixas descarregadas</string>
+    <string name="audio_sources_lossless_downloads_note">Na qualidade Lossless, pede à rede uma fonte melhor mesmo com o ficheiro já guardado. Desligado, a faixa descarregada toca de imediato.</string>
     <string name="audio_sources_allow_fallback">Permitir fonte alternativa</string>
     <string name="audio_sources_fast_start">Dê prioridade ao início rápido</string>
     <string name="audio_sources_show_quality">Mostrar qualidade de áudio</string>
@@ -918,4 +920,9 @@
         <item quantity="one">%1$d pasta</item>
         <item quantity="other">%1$d pastas</item>
     </plurals>
+    <string name="likes_offline_all_done">Tudo transferido</string>
+    <string name="likes_offline_auto">Transferir novos gostos</string>
+    <string name="likes_offline_auto_hint">Apenas Wi-Fi · app aberta</string>
+    <string name="likes_offline_progress">%1$d de %2$d</string>
+    <string name="likes_offline_waiting_wifi">A aguardar Wi-Fi</string>
 </resources>
