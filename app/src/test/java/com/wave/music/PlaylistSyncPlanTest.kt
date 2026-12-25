@@ -1,6 +1,8 @@
 package com.wave.music
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -75,6 +77,23 @@ class PlaylistSyncPlanTest {
             PlaylistSyncAction.PUSH,
             playlistSyncAction(PLAYLIST_FORCE_LOCAL, localChanged = true, remoteChanged = true)
         )
+    }
+
+    @Test
+    fun theAutomaticPassLeavesAQueuedChoiceAlone() {
+        assertTrue(keepsQueuedChoice(automatic = true, force = null, queuedValue = "remote"))
+    }
+
+    @Test
+    fun aLocalEditReplacesTheChoiceMadeBeforeIt() {
+        // The regression: an old "use the account's version" must not delete the track added after it.
+        assertFalse(keepsQueuedChoice(automatic = false, force = null, queuedValue = "remote"))
+    }
+
+    @Test
+    fun anExplicitlyForcedSyncIsNeverBlockedByTheQueue() {
+        assertFalse(keepsQueuedChoice(automatic = true, force = "local", queuedValue = "remote"))
+        assertFalse(keepsQueuedChoice(automatic = true, force = null, queuedValue = null))
     }
 
     @Test

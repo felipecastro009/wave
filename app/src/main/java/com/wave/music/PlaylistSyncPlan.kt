@@ -64,3 +64,14 @@ internal enum class PlaylistRetryResult {
     /** This account, session or preference cannot sync the playlist right now. */
     UNAVAILABLE
 }
+
+/**
+ * Whether an enqueue must leave the row already in the queue alone.
+ *
+ * A queued choice — "use the account's version", "use mine" — outranks the automatic pass the worker
+ * runs before draining, which is what stops a fresh unforced sync from asking the question again or
+ * pushing after the answer was to import. It does not outrank the person: a local edit made after the
+ * choice is newer than it, and preserving the choice there would delete exactly what was just added.
+ */
+internal fun keepsQueuedChoice(automatic: Boolean, force: String?, queuedValue: String?): Boolean =
+    automatic && force == null && queuedValue != null

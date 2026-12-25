@@ -239,7 +239,7 @@ internal class SyncController(
             ))
         }
         val bound = dao.link(localPlaylistId) ?: return false
-        return enqueuePlaylistSync(auth, bound)
+        return enqueuePlaylistSync(auth, bound, automatic = true)
     }
 
     suspend fun reconcileLocalPlaylists() {
@@ -249,7 +249,7 @@ internal class SyncController(
             if (!valid(auth)) return
             val link = dao.link(playlist.id)
             if (link == null) ensureLocalPlaylistLinked(playlist.id, auth)
-            else if (owns(auth, link)) enqueuePlaylistSync(auth, link)
+            else if (owns(auth, link)) enqueuePlaylistSync(auth, link, automatic = true)
         }
     }
 
@@ -277,26 +277,30 @@ internal class SyncController(
     private suspend fun enqueuePlaylistSync(
         auth: SyncSessionGrant,
         link: PlaylistSyncRow,
-        force: String? = null
-    ): Boolean = processMutex.withLock { enqueuePlaylistSyncLocked(auth, link, force) }
+        force: String? = null,
+        automatic: Boolean = false
+    ): Boolean = processMutex.withLock { enqueuePlaylistSyncLocked(auth, link, force, automatic) }
 
     private suspend fun enqueuePlaylistSyncLocked(
         auth: SyncSessionGrant,
         link: PlaylistSyncRow,
-        force: String?
+        force: String?,
+        automatic: Boolean = false
     ): Boolean {
         if (!recoverAbandonedClaimsLocked(auth) || !owns(auth, link) || !autoSyncEnabled(auth.accountScope) || !link.syncEnabled ||
             link.ownership !in setOf(PlaylistOwnership.LOCAL, PlaylistOwnership.OWNED)) return false
         if (dao.hasSafetyHold(auth.accountScope, link.localPlaylistId, "")) return false
-        // "Use the account's version" and "use mine" are decisions a person made. An automatic pass
-        // — the reconciliation the worker runs before draining — must not replace the queued choice
-        // with an unforced sync, which would ask the conflict question again or, worse, push when
-        // the answer was to import.
-        if (force == null) {
+        // "Use the account's version" and "use mine" are decisions a person made. The reconciliation
+        // the worker runs before draining must not replace the queued choice with an unforced sync,
+        // which would ask the conflict question again or, worse, push when the answer was to import.
+        // A local edit is not that pass: it is newer than the decision, so it has to replace it —
+        // otherwise an old "use the account's version" would delete the tracks added after it, and
+        // the conflict that should be raised again would never be.
+        if (automatic && force == null) {
             val queued = dao.pendingFor(
                 auth.accountScope, SyncKind.PLAYLIST_SYNC, link.localPlaylistId.toString()
             )
-            if (queued?.value != null) return true
+            if (keepsQueuedChoice(automatic, force, queued?.value)) return true
         }
         dao.cancelPlaylistSync(auth.accountScope, link.localPlaylistId)
         if (!owns(auth, link)) return false
