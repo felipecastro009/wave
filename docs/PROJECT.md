@@ -1635,3 +1635,24 @@ Direção aprovada antes de implementar, no canvas "Wave" do Sheet, com quatro f
 - A string nova `likes_offline_all_done` ("Tudo baixado") foi traduzida nos 32 idiomas.
 
 Verificação: `:app:testDebugUnitTest` e `:app:lintDebug` passam, `:app:assembleRcIntegrated` monta. **A conferência visual no aparelho não rodou** — o OPPO caiu do USB durante a instalação e não voltou — então o estado completo e o novo espaçamento seguem como pendência de prova física, não como aprovados.
+
+## A porcentagem não arredonda mais para cima (2026-12-25, mesma branch)
+
+Medido no OPPO com a build de `d8abba3`: o card dizia **"1621 de 1629" com "100%"**, e mais tarde **"1628 de 1629" com "100%"** e a barra cheia de ponta a ponta. A fração estava certa (0,995 e 0,999); quem mentia era o rótulo, porque `percentLabel` usava o arredondamento padrão do `NumberFormat`, que sobe. É a mesma falsa conclusão que Felipe já tinha reportado duas vezes — a barra nunca disse 100% antes da hora, o número dizia.
+
+`percentLabel` passa a formatar com `RoundingMode.DOWN`: "100%" volta a pertencer só ao estado terminado. A função é compartilhada com a linha de faixa e com o lote de playlist, e nas três o número é lido enquanto ainda há trabalho — nenhuma delas se beneficiava de arredondar para cima.
+
+Prova física no aparelho: com 1628 de 1629 — o mesmo estado que lia 100% — o card passou a ler **99%**. Teste novo em `DownloadProgressTest` cobre 1628/1629, 0,995, 0,9999 e 1,0.
+
+## O card de curtidas offline conferido no aparelho (2026-12-25, mesma branch)
+
+O OPPO voltou ao USB e a conferência que faltava rodou, na build com as duas mudanças acima instalada:
+
+- **Estado incompleto:** card sem o título, linha de estado em `titleMedium`, botão redondo de 48dp ao lado, 12dp acima e 16dp abaixo do bloco. Espaçamento de 8dp entre as faixas confirmado a olho na mesma tela.
+- **Estado rodando:** "1628 de 1629", barra sem o pingo do fim, "Pausar downloads" e o rótulo de porcentagem.
+- **Estado completo:** com as 1629 baixadas o card vira a linha única — check, "Tudo baixado", "Baixar novas curtidas" e o switch —, e continua assim depois de `force-stop` e de reinstalar o APK por cima.
+
+Duas coisas apareceram nessa conferência e **não** são do card:
+
+1. **Faixa que não volta depois de "Remover download".** Duas faixas curtidas tiveram o download removido para exercitar o estado incompleto (`Atrás dos Filhos Perdidos`, `I'm so sorry, Lord`) e não voltaram: o botão do lote e o "Baixar" do menu da faixa falharam nas duas, antes e depois de reiniciar o app. O lote seguinte terminou sem baixá-las e **sem dizer nada** — o card volta ao resumo de sempre. Se uma faixa curtida não puder ser baixada, "Tudo baixado" fica inalcançável para sempre e a tela não explica por quê. Decisão de produto pendente com Felipe.
+2. **Reprodução de faixa não baixada falhando.** Tocar qualquer faixa sem arquivo local termina em "Indisponível · Reprodução interrompida", inclusive uma faixa da aba Início que nada tem a ver com curtidas. O diálogo "Qualidade do áudio" mostra `Motivo: Nenhuma versão sem perdas foi encontrada nas fontes consultadas`, com conta do YouTube Music conectada, quatro fontes habilitadas, "Modo offline" desligado, Wi-Fi, qualidade Lossless — e a própria tela de qualidade diz que, sem lossless, uma versão comprimida pode tocar. Ou seja: a escada comprimida não devolveu áudio e o motivo exibido fala só de lossless. Fica registrado como bloqueador a investigar fora desta branch; **não** foi remediado aqui.

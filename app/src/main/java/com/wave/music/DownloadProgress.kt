@@ -1,5 +1,6 @@
 package com.wave.music
 
+import java.math.RoundingMode
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -10,9 +11,18 @@ internal data class DownloadProgress(val bytes: Long, val totalBytes: Long) {
     val percent: Int get() = ((fraction ?: 0f) * 100f).toInt()
 }
 
-/** Percent text in the digits and format of [locale], for accessibility labels. */
+/**
+ * Percent text in the digits and format of [locale], for accessibility labels.
+ *
+ * Rounded down, never up: the number is read while work is still happening, and "100%" belongs to
+ * the finished state alone. Measured on the OPPO, a collection batch at 1621 of 1629 (99.5%) and
+ * again at 1628 of 1629 showed "100%" with a bar filled edge to edge — the same false completion
+ * Felipe had already reported once.
+ */
 internal fun percentLabel(fraction: Float, locale: Locale): String =
-    NumberFormat.getPercentInstance(locale).format(fraction.coerceIn(0f, 1f).toDouble())
+    NumberFormat.getPercentInstance(locale).apply {
+        roundingMode = RoundingMode.DOWN
+    }.format(fraction.coerceIn(0f, 1f).toDouble())
 
 /**
  * Cancel and pause requests shared by the download loops. A cancel names track ids so queued tracks of a batch are
