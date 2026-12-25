@@ -74,6 +74,19 @@ sem linha — o merge seguinte relê a conta e não reenvia às cegas, mas o est
 playlists, sem medição; (c) a exclusão órfã continua sem tela própria. Os três estão registrados como
 trabalho, não como resolvidos.
 
+**Terceira rodada — NO-GO de novo, e o P0 era meu outra vez.** A guarda que preservei da escolha explícita
+valia para qualquer chamada sem `force`, e `localPlaylistChanged` também é uma delas: bastava a pessoa
+adicionar uma faixa depois de escolher "usar a versão da conta" com a linha ainda em `RETRY` para o pull
+seguinte apagar essa faixa — o anti-wipe não pegava porque a diferença era pequena. A guarda passou a valer
+só para a passada automática (`automatic = true`, hoje apenas a reconciliação); uma edição local substitui
+a decisão anterior e o merge levanta o conflito de novo. Também nesta rodada: o picker protegia só o caminho
+excepcional `ManagedLocally`, e o caminho habitual — tocar na linha **local** de uma playlist espelhada —
+continuava inserindo sob hold; a linha local passou a esperar a resposta e a recusar com a explicação. O
+`UNAVAILABLE` do retry deixou de reusar "Nada foi alterado, confira a sincronização" e a ação de retry em
+lote, que não libera hold: agora mostra o texto do próprio banner, sem prometer o que não faz. E o pop da
+navegação compara a **entrada** (`screen.id`), não a rota: reabrir a mesma playlist em seguida produz outra
+entrada que casaria com rota e id.
+
 **O que a revisão acertou e não muda:** `addVideo` confirma pelo resultado que nomeia o vídeo, a
 escrita remota, o worker e o WorkManager compartilham o `processMutex` sem vazamento ou recursão, o
 cancelamento propaga, o retry em lote continua preservando holds, e as sete chaves novas estavam
@@ -92,8 +105,8 @@ offline inteiras, o rolador da lista e os consertos de reprodução e de downloa
 seções `Offline likes`, `Playback` e `Downloads` foram escritas agora, a partir dos commits, para o
 release notes não sair falando de um terço do que mudou.
 
-Gates nesta árvore depois das correções das duas rodadas: `:app:lintDebug testDebugUnitTest
-:app:compileDebugAndroidTestKotlin` com **197 suítes, 1 090 testes, 0 falhas, 0 ignorados** e lint
+Gates nesta árvore depois das correções das três rodadas: `:app:lintDebug testDebugUnitTest
+:app:compileDebugAndroidTestKotlin` com **197 suítes, 1 093 testes, 0 falhas, 0 ignorados** e lint
 **0 erros**, 402 avisos e 3 dicas — a mesma linha de base da `main`. Os testes instrumentados novos de
 `SyncStoreTest` (marca e liberação por conta, retenção de criação) **compilam e não rodaram**:
 `NOT_RUN`, porque não há AVD nesta rodada. Também `NOT_RUN` está a prova física das correções: o
@@ -1942,10 +1955,10 @@ Resultado: a playlist ficava travada para sempre, sem aviso e sem saída, até l
 **Correção, em três partes:**
 
 - **`PlaylistRemovalPolicy`** (novo, puro): decide uma vez se a remoção pode acontecer; toda recusa vira um resultado (`OTHER_ACCOUNT`, `SYNC_UNAVAILABLE`), em vez de um `return` vazio. O controller executa exatamente o que o plano diz.
-- **O hold tem saída, e a saída é a decisão de quem usa.** Excluir, desvincular, tentar de novo na playlist e escolher uma versão no conflito liberam o hold daquela playlist. O raciocínio: o hold existe para não escrever por cima de um estado incerto de forma automática; a decisão explícita é a resolução dessa incerteza. Depois de liberar, o merge relê a conta e levanta um conflito de verdade se a escrita interrompida mudou algo lá.
+- **O hold tem saída, e a saída é a decisão de quem usa.** Excluir, desvincular, tentar de novo na playlist e escolher uma versão no conflito liberam o hold daquela playlist. O raciocínio: o hold existe para não escrever por cima de um estado incerto de forma automática; a decisão explícita é a resolução dessa incerteza. **Uma exceção, que a revisão cruzada obrigou a separar:** quando a escrita interrompida era uma **criação** e nenhum id remoto voltou, o retry individual não libera nada — repetir criaria uma segunda playlist na conta — e a tela diz por quê, apontando excluir ou desvincular.
 - **Nada falha em silêncio.** `holdClaim` também marca o link, então a tela da playlist mostra que a sincronização parou e oferece **Tentar de novo**; a exclusão só sai da tela quando realmente removeu, e uma recusa aparece em snackbar com o motivo e, quando é o caso, a ação de sincronizar a conta.
 
-**O retry em lote continua não liberando hold, de propósito.** Um retry da conta inteira não é uma decisão sobre nenhuma playlist, e reenviar uma escrita não auditada é exatamente o que o hold impede. Quem destrava é o retry daquela playlist. Isso mantém de pé o invariante que `uncertainMutationHoldSurvivesBulkRetryAndAutomaticCoalescing` já pinava.
+**O retry em lote continua não liberando hold, de propósito.** Um retry da conta inteira não é uma decisão sobre nenhuma playlist, e reenviar uma escrita não auditada é exatamente o que o hold impede. Quem destrava é o retry daquela playlist — exceto na criação incerta descrita acima. Isso mantém de pé o invariante que `uncertainMutationHoldSurvivesBulkRetryAndAutomaticCoalescing` já pinava.
 
 **Verificado no aparelho em 2026-12-25, 14:41–14:48, no OPPO por ADB:** os quatro caminhos funcionaram, no binário `rcIntegrated` montado a partir de `3e83a79`.
 
