@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.yield
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
@@ -536,6 +537,13 @@ class MusicModel @JvmOverloads constructor(
     internal fun startLikesOfflineNetworkWatch() {
         if (likesOfflineNetworkJob != null) return
         likesOfflineNetworkJob = viewModelScope.launch {
+            // The catch-up that starts this runs from an init block, and viewModelScope dispatches
+            // on Main.immediate, so a collect starting here would run its first emission inside
+            // the constructor — where `likesOfflineQueue`, declared far below, is still null. It
+            // crashed the app on every launch with the switch on. Yielding hands the work to the
+            // next main-loop turn, after the class has finished initialising; the same reason the
+            // playback collector below is declared after the flow it reads.
+            yield()
             LikesOfflineNetworks.flow(getApplication()).collect { network ->
                 val was = _likesOfflineNetwork.value
                 _likesOfflineNetwork.value = network
@@ -1414,8 +1422,13 @@ class MusicModel @JvmOverloads constructor(
             }
         }
         // Catch-up at app open: with "Curtidas offline" on, the likes added while the app was closed
-        // join the queue. Launched from here so the flows it reads are already built.
-        viewModelScope.launch { likesOfflineCatchUp() }
+        // join the queue. Launched from here so the flows it reads are already built — with the
+        // yield because Main.immediate would otherwise start it inside this init block, where the
+        // queue and the request flag declared further down are still null.
+        viewModelScope.launch {
+            yield()
+            likesOfflineCatchUp()
+        }
         // Declared after `saved` so the flow is not null while the class initialises.
         if (transport != null) {
             viewModelScope.launch {

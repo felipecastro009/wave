@@ -1568,3 +1568,13 @@ Pedido de Felipe: "se ela foi baixada eu não preciso procurar uma fonte melhor"
 Agora `AudioSourceResolveContext.isDownloaded` reordena a escada para as fontes locais primeiro, qualquer que seja a preferência de qualidade. O teste monta a fonte local como o `DownloadsAudioSource` real (`file://`, `isLocal = true`) e prova que a fonte de rede **não é chamada nenhuma vez**; um segundo teste garante que, sem arquivo em disco, a ordem configurada continua valendo e o lossless não é pulado.
 
 Limite: um arquivo Opus baixado não é promovido a FLAC depois. É o que foi pedido, mas é uma troca — quem quiser a promoção precisa reativar a caçada pela qualidade.
+
+## Crash na abertura com o switch ligado (2026-12-24, mesma branch)
+
+Com "Baixar novas curtidas" ligado, o app **não abria**. Reproduzido duas vezes e confirmado que não era build incremental: `clean` + reconstrução limpa crashou igual.
+
+O mapa do R8 resolveu a pilha: `com.wave.music.j` é `MusicModel`, `dr2` é o coletor do `distinctUntilChanged` e `j.u` é `resumeLikesOfflineOnWifi`. O `init` do modelo lança o catch-up, que inicia a observação de rede; como `viewModelScope` despacha em `Main.immediate`, a primeira emissão do fluxo de rede rodava **dentro do construtor**, onde `likesOfflineQueue` — declarada cerca de 1.700 linhas abaixo — ainda é nula. Fora do construtor o caminho funcionava, o que explica o defeito só aparecer depois de reiniciar com o switch ligado.
+
+Correção: `yield()` antes de coletar e antes do catch-up, para que ambos comecem no turno seguinte do laço principal. É o mesmo motivo já documentado logo abaixo, onde o coletor de reprodução é declarado depois do fluxo que lê.
+
+Lição de ordem de inicialização: nada lançado de um `init` com `Main.immediate` pode tocar campo declarado depois dele.
