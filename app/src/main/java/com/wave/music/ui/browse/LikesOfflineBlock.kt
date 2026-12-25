@@ -207,14 +207,19 @@ internal fun LikesOfflineBlock(
                             color = Neutral.ink
                         )
                     }
-                    TextButton(
-                        onClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                            model.cancelDownloads(ids)
-                        },
-                        modifier = Modifier.heightIn(min = SpacingTokens.x48)
-                    ) {
-                        Text(stringResource(R.string.offline_cancel_downloads), color = NeutralMuted)
+                    // Cancel only shows once the batch is paused. Running, "pause" is the only
+                    // decision worth making, and two buttons that look like they do the same thing
+                    // is how the pair read to Felipe: cancelling keeps every finished file anyway.
+                    if (paused) {
+                        TextButton(
+                            onClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                model.cancelDownloads(ids)
+                            },
+                            modifier = Modifier.heightIn(min = SpacingTokens.x48)
+                        ) {
+                            Text(stringResource(R.string.cancel), color = NeutralMuted)
+                        }
                     }
                 }
             } else if (pendingWifi) {

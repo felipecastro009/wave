@@ -1578,3 +1578,5 @@ O mapa do R8 resolveu a pilha: `com.wave.music.j` é `MusicModel`, `dr2` é o co
 Correção: `yield()` antes de coletar e antes do catch-up, para que ambos comecem no turno seguinte do laço principal. É o mesmo motivo já documentado logo abaixo, onde o coletor de reprodução é declarado depois do fluxo que lê.
 
 Lição de ordem de inicialização: nada lançado de um `init` com `Main.immediate` pode tocar campo declarado depois dele.
+
+Pausar e cancelar deixaram de aparecer juntos (2026-12-24): rodando, só existe "Pausar"; "Cancelar" aparece depois de pausar, porque as duas ações liam como a mesma coisa lado a lado — e cancelar preserva todo arquivo concluído, então a diferença entre elas é pequena e cara de mal explicada.
