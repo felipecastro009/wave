@@ -587,6 +587,8 @@
     <string name="audio_sources_qobuz_addon_saved">애드온을 저장했습니다.</string>
     <string name="audio_sources_qobuz_addon_saved_community">커뮤니티 애드온으로 돌아왔습니다.</string>
     <string name="audio_sources_lossless_wifi">Wi-Fi에서만 무손실</string>
+    <string name="audio_sources_lossless_downloads">다운로드한 곡에서도 무손실 찾기</string>
+    <string name="audio_sources_lossless_downloads_note">Lossless 품질에서는 파일이 이미 저장돼 있어도 네트워크에 더 나은 소스를 묻습니다. 끄면 다운로드한 곡이 바로 재생됩니다.</string>
     <string name="audio_sources_allow_fallback">대체 소스 허용</string>
     <string name="audio_sources_fast_start">빠른 시작 우선순위</string>
     <string name="audio_sources_show_quality">오디오 품질 표시</string>

@@ -592,6 +592,8 @@
     <string name="audio_sources_update_index">Update local index</string>
     <string name="audio_sources_preferences">Preferences</string>
     <string name="audio_sources_lossless_wifi">Lossless only on Wi-Fi</string>
+    <string name="audio_sources_lossless_downloads">Look for lossless on downloaded tracks</string>
+    <string name="audio_sources_lossless_downloads_note">In Lossless quality, asks the network for a better source even when the file is already saved. Off, a downloaded track plays right away.</string>
     <string name="audio_sources_allow_fallback">Allow alternative source</string>
     <string name="audio_sources_fast_start">Prioritize fast start</string>
     <string name="audio_sources_show_quality">Show audio quality</string>

@@ -617,6 +617,8 @@
     <string name="audio_sources_qobuz_addon_saved">تم حفظ الإضافة.</string>
     <string name="audio_sources_qobuz_addon_saved_community">العودة إلى إضافة المجتمع.</string>
     <string name="audio_sources_lossless_wifi">ضياع فقط على شبكة Wi-Fi</string>
+    <string name="audio_sources_lossless_downloads">البحث عن lossless في المقاطع المُنزَّلة</string>
+    <string name="audio_sources_lossless_downloads_note">في جودة Lossless، يسأل الشبكة عن مصدر أفضل حتى لو كان الملف محفوظًا. عند الإيقاف، يُشغَّل المقطع المُنزَّل فورًا.</string>
     <string name="audio_sources_allow_fallback">السماح بمصدر بديل</string>
     <string name="audio_sources_fast_start">إعطاء الأولوية للبدء السريع</string>
     <string name="audio_sources_show_quality">إظهار جودة الصوت</string>

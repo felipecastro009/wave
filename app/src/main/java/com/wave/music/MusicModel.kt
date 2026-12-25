@@ -809,6 +809,11 @@ class MusicModel @JvmOverloads constructor(
         audioResolutionChanged()
     }
 
+    internal fun setDiscoverLosslessOnDownloads(enabled: Boolean) {
+        audioSourceSettings.setDiscoverLosslessOnDownloads(enabled)
+        audioResolutionChanged()
+    }
+
     internal fun setAllowAudioFallback(enabled: Boolean) {
         audioSourceSettings.setAllowFallback(enabled)
         audioResolutionChanged()

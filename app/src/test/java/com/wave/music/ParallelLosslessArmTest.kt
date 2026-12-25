@@ -313,6 +313,47 @@ class ParallelLosslessArmTest {
         assertEquals(0, qobuz.calls)
     }
 
+    /**
+     * The switch off is the default and the promise: a track that is already here plays from its
+     * file, even in Lossless quality, even with a network to ask. A library downloaded in OPUS used
+     * to spend the ladder's hunt before playing the file it already had.
+     */
+    @Test
+    fun withDiscoveryOffADownloadedTrackNeverAsksTheNetwork() = runBlocking {
+        val local = StubSource(AudioSourceId.Downloads, false, caps(true), local = true)
+        val qobuz = StubSource(AudioSourceId.Qobuz, true, caps(true), format = AudioFileFormat.FLAC)
+        val resolver = AudioSourceResolver(AudioSourceRegistry(listOf(local, qobuz)), now = { 1_000L })
+
+        val resolution = resolver.resolveDetailed(
+            track,
+            context(order = listOf(AudioSourceId.Downloads, AudioSourceId.Qobuz))
+                .copy(isDownloaded = true, networkAvailable = true)
+        )
+
+        assertEquals(AudioSourceId.Downloads, resolution.source?.provider)
+        assertEquals("discovery off: the file is the answer, not a first draft", 0, qobuz.calls)
+    }
+
+    /** The switch on: the same file no longer ends the question, and lossless is hunted as usual. */
+    @Test
+    fun withDiscoveryOnADownloadedTrackStillGoesAfterLossless() = runBlocking {
+        val local = StubSource(AudioSourceId.Downloads, false, caps(true), local = true)
+        val qobuz = StubSource(AudioSourceId.Qobuz, true, caps(true), format = AudioFileFormat.FLAC)
+        val resolver = AudioSourceResolver(AudioSourceRegistry(listOf(local, qobuz)), now = { 1_000L })
+
+        val resolution = resolver.resolveDetailed(
+            track,
+            context(order = listOf(AudioSourceId.Downloads, AudioSourceId.Qobuz)).copy(
+                settings = context().settings.copy(discoverLosslessOnDownloads = true),
+                isDownloaded = true,
+                networkAvailable = true
+            )
+        )
+
+        assertEquals(AudioSourceId.Qobuz, resolution.source?.provider)
+        assertTrue("discovery on must ask the network", qobuz.calls > 0)
+    }
+
     @Test
     fun highQualityNeverStartsASpeculativeArm() = runBlocking {
         // Compressed quality has nothing to hunt for, so the single-pass path stays exactly as it was.

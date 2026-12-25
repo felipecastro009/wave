@@ -593,6 +593,8 @@
     <string name="audio_sources_qobuz_addon_saved">Το πρόσθετο αποθηκεύτηκε.</string>
     <string name="audio_sources_qobuz_addon_saved_community">Επιστροφή στο πρόσθετο της κοινότητας.</string>
     <string name="audio_sources_lossless_wifi">Χωρίς απώλειες μόνο σε Wi-Fi</string>
+    <string name="audio_sources_lossless_downloads">Αναζήτηση lossless και σε ληφθέντα κομμάτια</string>
+    <string name="audio_sources_lossless_downloads_note">Στην ποιότητα Lossless, ρωτά το δίκτυο για καλύτερη πηγή ακόμη και όταν το αρχείο είναι ήδη αποθηκευμένο. Αν είναι κλειστό, το ληφθέν κομμάτι παίζει αμέσως.</string>
     <string name="audio_sources_allow_fallback">Επιτρέψτε εναλλακτική πηγή</string>
     <string name="audio_sources_fast_start">Δώστε προτεραιότητα στη γρήγορη εκκίνηση</string>
     <string name="audio_sources_show_quality">Εμφάνιση ποιότητας ήχου</string>

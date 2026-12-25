@@ -1567,7 +1567,7 @@ Pedido de Felipe: "se ela foi baixada eu não preciso procurar uma fonte melhor"
 
 Agora `AudioSourceResolveContext.isDownloaded` reordena a escada para as fontes locais primeiro, qualquer que seja a preferência de qualidade. O teste monta a fonte local como o `DownloadsAudioSource` real (`file://`, `isLocal = true`) e prova que a fonte de rede **não é chamada nenhuma vez**; um segundo teste garante que, sem arquivo em disco, a ordem configurada continua valendo e o lossless não é pulado.
 
-Limite: um arquivo Opus baixado não é promovido a FLAC depois. É o que foi pedido, mas é uma troca — quem quiser a promoção precisa reativar a caçada pela qualidade.
+Limite: um arquivo Opus baixado não é promovido a FLAC depois. É o que foi pedido, mas é uma troca — e virou uma preferência explícita na seção "Descobrir lossless em faixa baixada é uma escolha" (2026-12-24).
 
 ## Crash na abertura com o switch ligado (2026-12-24, mesma branch)
 
@@ -1605,3 +1605,20 @@ O que **não** mudou: a busca de capa da notificação ainda sai pela rede e fal
 Felipe viu "no final dela está azul como se estivesse completo" num lote que ia em 4%. Não era a fração — ela já estava em 0..1. Era o indicador de parada que o Material3 Expressive desenha no fim da trilha, na cor do indicador: um pingo que lê como "chegou ao fim".
 
 `drawStopIndicator = {}` remove o pingo; a barra sozinha passa a dizer a verdade. Nada mais do componente mudou.
+
+## Descobrir lossless em faixa baixada é uma escolha (2026-12-24, mesma branch)
+
+Pedido de Felipe: "para ficar 10 só precisa de um toggle em configurações -> qualidade e fontes para permitir a descoberta de lossless em músicas baixadas, no Wi-Fi ou não; o toggle controla esse comportamento, não a gente, quem decide é o usuário".
+
+A regra anterior — faixa baixada toca do arquivo e a escada para ali — era uma decisão nossa, tomada porque ele pediu para não esperar rede por algo que já estava no aparelho. O problema é que ela respondia pelos dois casos: quem baixou em Opus pode querer o FLAC quando houver rede para perguntar. A regra não muda de valor; muda de dono.
+
+`AudioSourceSettings.discoverLosslessOnDownloads` (desligado por padrão) é a nova preferência, exposta em **Configurações → Qualidade e fontes → Preferências**, logo abaixo de "Lossless apenas no Wi-Fi", com subtítulo que diz o que o switch faz e o que ele não faz:
+
+- **Desligado (padrão):** faixa baixada é resposta final. `AudioSourceArchitecture` marca `fileAnswers`, que ordena as fontes locais primeiro **e** desliga o modo Lossless daquela resolução — o arquivo toca em milissegundos, com ou sem rede.
+- **Ligado:** a faixa baixada entra na escada como qualquer outra. A qualidade escolhida, a ordem das fontes e "Lossless apenas no Wi-Fi" continuam decidindo; o arquivo local segue como candidato na ordem do usuário. É a descoberta que ele ligou, não uma caçada que ignora as outras preferências.
+
+O subtítulo diz "Na qualidade Lossless" porque é lá que a descoberta existe: em Automática e Alta não há caçada lossless — para promovê-la em Automática o caminho seria outro, e não foi inventado.
+
+O switch entra em `cacheIdentity()`, então alternar invalida a resolução cacheada: sem isso, um arquivo respondido com o switch desligado continuaria respondendo depois de ligado.
+
+Testes em `ParallelLosslessArmTest`: com a descoberta desligada, uma faixa baixada em Opus na qualidade Lossless não chama a fonte de rede nenhuma vez; com ela ligada, o mesmo cenário vai ao Qobuz e recebe FLAC. As duas strings novas foram traduzidas nos 32 idiomas, como o resto da tela.

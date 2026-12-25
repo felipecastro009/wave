@@ -599,6 +599,8 @@
     <string name="audio_sources_qobuz_addon_saved">Extension enregistrée.</string>
     <string name="audio_sources_qobuz_addon_saved_community">Retour à l’extension communautaire.</string>
     <string name="audio_sources_lossless_wifi">Sans perte uniquement sur Wi-Fi</string>
+    <string name="audio_sources_lossless_downloads">Chercher le lossless aussi sur les titres téléchargés</string>
+    <string name="audio_sources_lossless_downloads_note">En qualité Lossless, interroge le réseau pour une meilleure source même si le fichier est déjà enregistré. Désactivé, le titre téléchargé démarre aussitôt.</string>
     <string name="audio_sources_allow_fallback">Autoriser une source alternative</string>
     <string name="audio_sources_fast_start">Privilégiez un démarrage rapide</string>
     <string name="audio_sources_show_quality">Afficher la qualité audio</string>

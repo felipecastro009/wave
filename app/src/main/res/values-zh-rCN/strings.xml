@@ -587,6 +587,8 @@
     <string name="audio_sources_qobuz_addon_saved">插件已保存。</string>
     <string name="audio_sources_qobuz_addon_saved_community">已回到社区插件。</string>
     <string name="audio_sources_lossless_wifi">仅在 Wi-Fi 下无损</string>
+    <string name="audio_sources_lossless_downloads">在已下载的曲目中寻找无损音质</string>
+    <string name="audio_sources_lossless_downloads_note">在 Lossless 音质下，即使文件已保存也会向网络请求更好的来源。关闭时，已下载的曲目会立即播放。</string>
     <string name="audio_sources_allow_fallback">允许替代来源</string>
     <string name="audio_sources_fast_start">优先考虑快速启动</string>
     <string name="audio_sources_show_quality">显示音频质量</string>

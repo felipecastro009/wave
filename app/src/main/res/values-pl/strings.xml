@@ -605,6 +605,8 @@
     <string name="audio_sources_qobuz_addon_saved">Dodatek zapisany.</string>
     <string name="audio_sources_qobuz_addon_saved_community">Powrót do dodatku społeczności.</string>
     <string name="audio_sources_lossless_wifi">Bezstratny tylko w Wi-Fi</string>
+    <string name="audio_sources_lossless_downloads">Szukaj lossless także w pobranych utworach</string>
+    <string name="audio_sources_lossless_downloads_note">W jakości Lossless pyta sieć o lepsze źródło, nawet gdy plik jest już zapisany. Wyłączone: pobrany utwór gra od razu.</string>
     <string name="audio_sources_allow_fallback">Zezwól na alternatywne źródło</string>
     <string name="audio_sources_fast_start">Priorytetem jest szybki start</string>
     <string name="audio_sources_show_quality">Pokaż jakość dźwięku</string>

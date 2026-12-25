@@ -599,6 +599,8 @@
     <string name="audio_sources_qobuz_addon_saved">התוסף נשמר.</string>
     <string name="audio_sources_qobuz_addon_saved_community">חזרה לתוסף הקהילה.</string>
     <string name="audio_sources_lossless_wifi">ללא אובדן רק ב-Wi-Fi</string>
+    <string name="audio_sources_lossless_downloads">חיפוש lossless גם בשירים שהורדו</string>
+    <string name="audio_sources_lossless_downloads_note">באיכות Lossless, פונה לרשת למקור טוב יותר גם כשהקובץ כבר שמור. כבוי: השיר שהורד מתנגן מיד.</string>
     <string name="audio_sources_allow_fallback">אפשר מקור חלופי</string>
     <string name="audio_sources_fast_start">תעדוף התחלה מהירה</string>
     <string name="audio_sources_show_quality">הצג איכות שמע</string>

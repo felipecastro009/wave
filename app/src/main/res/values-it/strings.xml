@@ -599,6 +599,8 @@
     <string name="audio_sources_qobuz_addon_saved">Componente aggiuntivo salvato.</string>
     <string name="audio_sources_qobuz_addon_saved_community">Torna al componente aggiuntivo della community.</string>
     <string name="audio_sources_lossless_wifi">Senza perdite solo su Wi-Fi</string>
+    <string name="audio_sources_lossless_downloads">Cerca lossless anche nei brani scaricati</string>
+    <string name="audio_sources_lossless_downloads_note">In qualità Lossless, chiede alla rete una fonte migliore anche se il file è già salvato. Disattivato, il brano scaricato parte subito.</string>
     <string name="audio_sources_allow_fallback">Consenti fonte alternativa</string>
     <string name="audio_sources_fast_start">Dai priorità all\'avvio rapido</string>
     <string name="audio_sources_show_quality">Mostra la qualità audio</string>

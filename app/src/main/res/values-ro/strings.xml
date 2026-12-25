@@ -599,6 +599,8 @@
     <string name="audio_sources_qobuz_addon_saved">Supliment salvat.</string>
     <string name="audio_sources_qobuz_addon_saved_community">Înapoi la suplimentul comunității.</string>
     <string name="audio_sources_lossless_wifi">Fără pierderi numai pe Wi-Fi</string>
+    <string name="audio_sources_lossless_downloads">Caută lossless și la piesele descărcate</string>
+    <string name="audio_sources_lossless_downloads_note">La calitatea Lossless, întreabă rețeaua pentru o sursă mai bună chiar dacă fișierul e deja salvat. Oprit, piesa descărcată pornește imediat.</string>
     <string name="audio_sources_allow_fallback">Permite sursa alternativă</string>
     <string name="audio_sources_fast_start">Prioritizează pornirea rapidă</string>
     <string name="audio_sources_show_quality">Afișați calitatea audio</string>

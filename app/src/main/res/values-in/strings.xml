@@ -587,6 +587,8 @@
     <string name="audio_sources_qobuz_addon_saved">Addon disimpan.</string>
     <string name="audio_sources_qobuz_addon_saved_community">Kembali ke addon komunitas.</string>
     <string name="audio_sources_lossless_wifi">Lossless hanya di Wi-Fi</string>
+    <string name="audio_sources_lossless_downloads">Cari lossless pada trek yang diunduh</string>
+    <string name="audio_sources_lossless_downloads_note">Di kualitas Lossless, menanyakan jaringan untuk sumber yang lebih baik meski berkas sudah tersimpan. Dimatikan, trek yang diunduh langsung diputar.</string>
     <string name="audio_sources_allow_fallback">Izinkan sumber alternatif</string>
     <string name="audio_sources_fast_start">Prioritaskan mulai cepat</string>
     <string name="audio_sources_show_quality">Tampilkan kualitas audio</string>

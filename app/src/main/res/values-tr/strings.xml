@@ -593,6 +593,8 @@
     <string name="audio_sources_qobuz_addon_saved">Eklenti kaydedildi.</string>
     <string name="audio_sources_qobuz_addon_saved_community">Topluluk eklentisine dönüldü.</string>
     <string name="audio_sources_lossless_wifi">Yalnızca Wi-Fi\'de kayıpsız</string>
+    <string name="audio_sources_lossless_downloads">İndirilen parçalarda da lossless ara</string>
+    <string name="audio_sources_lossless_downloads_note">Lossless kalitede, dosya zaten kayıtlı olsa bile ağdan daha iyi bir kaynak ister. Kapalıyken indirilen parça hemen çalar.</string>
     <string name="audio_sources_allow_fallback">Alternatif kaynağa izin ver</string>
     <string name="audio_sources_fast_start">Hızlı başlatmaya öncelik verin</string>
     <string name="audio_sources_show_quality">Ses kalitesini göster</string>

@@ -593,6 +593,8 @@
     <string name="audio_sources_qobuz_addon_saved">Addon gespeichert.</string>
     <string name="audio_sources_qobuz_addon_saved_community">Zurück zum Community-Addon.</string>
     <string name="audio_sources_lossless_wifi">Verlustfrei nur über WLAN</string>
+    <string name="audio_sources_lossless_downloads">Lossless auch für heruntergeladene Titel suchen</string>
+    <string name="audio_sources_lossless_downloads_note">In Lossless-Qualität fragt das Netz nach einer besseren Quelle, auch wenn die Datei schon gespeichert ist. Aus: ein heruntergeladener Titel spielt sofort.</string>
     <string name="audio_sources_allow_fallback">Alternative Quelle zulassen</string>
     <string name="audio_sources_fast_start">Priorisieren Sie den Schnellstart</string>
     <string name="audio_sources_show_quality">Audioqualität anzeigen</string>

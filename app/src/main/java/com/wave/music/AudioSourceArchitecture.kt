@@ -122,10 +122,11 @@ internal data class AudioSourceResolveContext(
     val youtubeQuality: AudioQuality,
     val cacheScope: String,
     /**
-     * The track already has a file on this device. A downloaded track is answered by the file
-     * before any source is asked, whatever the quality preference says — hunting a lossless stream
-     * for something already stored is how a downloaded song ended up waiting on the network to
-     * play. Requested by Felipe (2026-12-24).
+     * The track already has a file on this device. Whether that file is the answer is decided by
+     * [AudioSourceSettings.discoverLosslessOnDownloads]: off, a downloaded track is played from its
+     * file whatever the quality preference says — hunting a lossless stream for something already
+     * stored is how a downloaded song ended up waiting on the network to play. Requested by Felipe
+     * (2026-12-24), and turned into his switch on the same day.
      */
     val isDownloaded: Boolean = false,
     /**
@@ -496,10 +497,13 @@ internal class AudioSourceResolver(
         if (order.isEmpty()) {
             order = registry.all().filter { it.id in settings.enabled }.map { it.id }
         }
-        if (context.isDownloaded) {
-            // A file already on the device is the answer. Before this, that only happened in
-            // Automatic quality with fast start on, so someone listening in Lossless mode waited
-            // for a network hunt to fail before playing the file they already had.
+        // A downloaded track is answered by its file unless the person asked for lossless discovery
+        // on downloads. Off, the resolution stops being a hunt: local sources first, and a
+        // compressed ladder (see losslessMode below). Before this, local sources only went first in
+        // Automatic with fast start, so someone in Lossless waited for a network hunt before
+        // playing the file they already had.
+        val fileAnswers = context.isDownloaded && !settings.discoverLosslessOnDownloads
+        if (fileAnswers) {
             order = order.sortedBy { id -> if (registry.source(id)?.requiresNetwork == true) 1 else 0 }
         } else if (settings.quality == PlaybackQualityPreference.Automatic && settings.prioritizeFastStart) {
             // Fast start only moves non-network sources ahead; the configured order among
@@ -511,7 +515,11 @@ internal class AudioSourceResolver(
         val validatedSeed = prefetched?.takeIf {
             validSeed(it, track, context, settings, order, excludeUri, allowLosslessStream, now())
         }
-        val losslessMode = settings.quality == PlaybackQualityPreference.Lossless && !context.skipLossless
+        // A file that answers ends the question: the quality preference asked for lossless, but the
+        // person also said a download is enough, and the two are only in conflict until the file is
+        // chosen. With discovery on, Lossless runs its ladder as it does for any other track.
+        val losslessMode = settings.quality == PlaybackQualityPreference.Lossless &&
+            !context.skipLossless && !fileAnswers
         // A start that already stalled is re-resolved without hunting lossless. That bypass is
         // itself the reason the answer may be compressed — the source that was asked first failed
         // to produce audio — so the returned source must carry it (ProviderError: "a source failed

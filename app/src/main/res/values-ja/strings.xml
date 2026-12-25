@@ -587,6 +587,8 @@
     <string name="audio_sources_qobuz_addon_saved">アドオンを保存しました。</string>
     <string name="audio_sources_qobuz_addon_saved_community">コミュニティのアドオンに戻りました。</string>
     <string name="audio_sources_lossless_wifi">Wi-Fiのみロスレス</string>
+    <string name="audio_sources_lossless_downloads">ダウンロード済みの曲でもロスレスを探す</string>
+    <string name="audio_sources_lossless_downloads_note">Lossless 品質では、ファイルが保存済みでもネットワークに高音質の配信元を問い合わせます。オフの場合、ダウンロード済みの曲はすぐに再生されます。</string>
     <string name="audio_sources_allow_fallback">代替ソースを許可する</string>
     <string name="audio_sources_fast_start">高速起動を優先する</string>
     <string name="audio_sources_show_quality">オーディオ品質を表示する</string>

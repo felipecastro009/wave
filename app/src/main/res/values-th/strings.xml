@@ -587,6 +587,8 @@
     <string name="audio_sources_qobuz_addon_saved">บันทึกส่วนเสริมแล้ว</string>
     <string name="audio_sources_qobuz_addon_saved_community">กลับไปใช้ส่วนเสริมของชุมชนแล้ว</string>
     <string name="audio_sources_lossless_wifi">ไม่สูญเสียข้อมูลเฉพาะบน Wi-Fi</string>
+    <string name="audio_sources_lossless_downloads">ค้นหา lossless ในเพลงที่ดาวน์โหลดแล้ว</string>
+    <string name="audio_sources_lossless_downloads_note">ในคุณภาพ Lossless จะถามเครือข่ายเพื่อหาแหล่งที่ดีกว่าแม้ไฟล์ถูกบันทึกไว้แล้ว ปิดอยู่: เพลงที่ดาวน์โหลดจะเล่นทันที</string>
     <string name="audio_sources_allow_fallback">อนุญาตแหล่งอื่น</string>
     <string name="audio_sources_fast_start">จัดลำดับความสำคัญการเริ่มต้นอย่างรวดเร็ว</string>
     <string name="audio_sources_show_quality">แสดงคุณภาพเสียง</string>

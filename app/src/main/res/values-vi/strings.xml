@@ -587,6 +587,8 @@
     <string name="audio_sources_qobuz_addon_saved">Đã lưu tiện ích.</string>
     <string name="audio_sources_qobuz_addon_saved_community">Đã quay lại tiện ích của cộng đồng.</string>
     <string name="audio_sources_lossless_wifi">Lossless chỉ trên Wi-Fi</string>
+    <string name="audio_sources_lossless_downloads">Tìm lossless cả ở bài đã tải xuống</string>
+    <string name="audio_sources_lossless_downloads_note">Ở chất lượng Lossless, hỏi mạng để tìm nguồn tốt hơn ngay cả khi tệp đã lưu. Tắt: bài đã tải phát ngay.</string>
     <string name="audio_sources_allow_fallback">Cho phép nguồn thay thế</string>
     <string name="audio_sources_fast_start">Ưu tiên khởi động nhanh</string>
     <string name="audio_sources_show_quality">Hiển thị chất lượng âm thanh</string>

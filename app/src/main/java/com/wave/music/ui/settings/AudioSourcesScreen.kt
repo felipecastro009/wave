@@ -507,6 +507,13 @@ internal fun AudioSourcesScreen(
                         )
                         SettingsDivider()
                         AudioPreferenceRow(
+                            title = stringResource(R.string.audio_sources_lossless_downloads),
+                            subtitle = stringResource(R.string.audio_sources_lossless_downloads_note),
+                            checked = settings.discoverLosslessOnDownloads,
+                            onCheckedChange = model::setDiscoverLosslessOnDownloads
+                        )
+                        SettingsDivider()
+                        AudioPreferenceRow(
                             title = stringResource(R.string.audio_sources_allow_fallback),
                             checked = settings.allowFallback,
                             onCheckedChange = model::setAllowAudioFallback
@@ -716,18 +723,31 @@ private fun titleForSource(id: AudioSourceId): String = when (id) {
 }
 
 @Composable
-private fun AudioPreferenceRow(title: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+private fun AudioPreferenceRow(
+    title: String,
+    checked: Boolean,
+    subtitle: String? = null,
+    onCheckedChange: (Boolean) -> Unit
+) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(
-            title,
-            modifier = Modifier.weight(1f),
-            color = Neutral.ink,
-            style = MaterialTheme.typography.bodyMedium
-        )
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                title,
+                color = Neutral.ink,
+                style = MaterialTheme.typography.bodyMedium
+            )
+            if (subtitle != null) {
+                Text(
+                    subtitle,
+                    color = NeutralMuted,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        }
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
