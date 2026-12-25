@@ -116,7 +116,22 @@ offline inteiras, o rolador da lista e os consertos de reprodução e de downloa
 seções `Offline likes`, `Playback` e `Downloads` foram escritas agora, a partir dos commits, para o
 release notes não sair falando de um terço do que mudou.
 
-Gates nesta árvore depois das correções das três rodadas: `:app:lintDebug testDebugUnitTest
+**Quinta rodada — NO-GO, com dois P0 que a rodada anterior tinha criado.** O primeiro era um
+**deadlock**: `localPlaylistChanged` tomava o `processMutex` e chamava `ensureLocalPlaylistLinked`,
+cujo caminho chama `enqueuePlaylistSync` — que toma o mesmo mutex, e o `Mutex` do kotlinx não é
+reentrante. Editar uma playlist ainda sem vínculo suspendia a operação e todo o motor atrás dela. O
+mutex agora é tomado só para apagar a escolha enfileirada, e o resto delega sem aninhar. O segundo:
+`holdClaim` preserva o `value` da linha, então uma retenção podia carregar `"local"` ou `"remote"`, e a
+query que invalida a escolha levava essa linha embora — liberando um reenvio sem decisão; ela passou a
+excluir as duas marcas de retenção, e o teste instrumentado ganhou esse caso (antes usava uma linha sem
+`value` e não pegava o defeito). O terceiro P0: uma exceção no enfileiramento que roda **depois** do
+insert escapava da coroutine da folha — agora existe um helper que a contém, porque a faixa já está
+gravada e a resposta não pode virar um convite a duplicar. Ainda na rodada: a invalidação deixou de
+exigir autorização (a sessão pode estar restaurando quando a edição chega; o vínculo tem um dono só) e
+uma falha de leitura do hold deixou de se disfarçar de hold (`Boolean?`, com `null` tratado como falha
+comum).
+
+Gates nesta árvore depois das correções das cinco rodadas: `:app:lintDebug testDebugUnitTest
 :app:compileDebugAndroidTestKotlin` com **197 suítes, 1 093 testes, 0 falhas, 0 ignorados** e lint
 **0 erros**, 402 avisos e 3 dicas — a mesma linha de base da `main`. Os testes instrumentados novos de
 `SyncStoreTest` (marca e liberação por conta, retenção de criação) **compilam e não rodaram**:
