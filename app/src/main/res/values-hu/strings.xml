@@ -198,6 +198,8 @@
     <string name="add_to_playlist">Hozzáadás lejátszási listához</string>
     <string name="new_playlist_name">Új lejátszási lista neve</string>
     <string name="create_playlist">Lejátszási lista létrehozása</string>
+    <string name="playlist_filter_hint">Lejátszási lista keresése vagy létrehozása</string>
+    <string name="add_to_playlist_no_match">Nincs ilyen nevű lejátszási lista.</string>
     <string name="add_to_playlist_failed">A YouTube Music nem erősítette meg a módosítást. Próbáld újra.</string>
     <string name="add_to_playlist_empty">Még nincs lejátszási lista. Írj be egy nevet lentebb az elsőhöz.</string>
     <string name="remove_from_playlist">Eltávolítás a lejátszási listáról</string>

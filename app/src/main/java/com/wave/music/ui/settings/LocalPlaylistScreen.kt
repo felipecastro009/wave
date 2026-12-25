@@ -9,8 +9,10 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DragIndicator
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -56,114 +58,141 @@ internal fun AddToPlaylistDialog(track: Track, model: MusicModel, close: () -> U
     }
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
+    // One field, two jobs: it filters the list and names the playlist to create. Keeping them apart
+    // gave the sheet two empty text boxes that both looked optional.
     var name by remember { mutableStateOf("") }
+    val searching = name.isNotBlank()
+    val localMatches = remember(playlists, name) { playlists.filter { playlistMatchesQuery(it.name, name) } }
+    val remoteMatches = remember(remote, name) { remote.filter { playlistMatchesQuery(it.name, name) } }
     // The remote playlist being written to, and the last refusal, so the sheet can say what happened.
     var pending by remember { mutableStateOf<String?>(null) }
     var failure by remember { mutableStateOf<RemoteTrackAddition?>(null) }
     val signedOut = stringResource(R.string.remove_from_playlist_signed_out)
     val failed = stringResource(R.string.add_to_playlist_failed)
+    // Same fix the update sheet needed: opening at the half-height anchor left the sheet's own
+    // primary action below the cut, with nothing on screen saying there was more to reach.
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
         onDismissRequest = { if (pending == null) close() },
+        sheetState = sheetState,
         containerColor = Neutral.container,
         contentColor = Neutral.ink,
         shape = RoundedCornerShape(topStart = RadiusTokens.sheet, topEnd = RadiusTokens.sheet),
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) }
     ) {
-        Column(
-            Modifier.fillMaxWidth()
-                .navigationBarsPadding()
-                .imePadding()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(
-                stringResource(R.string.add_to_playlist),
-                color = Neutral.ink,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
-            if (playlists.isNotEmpty() || remote.isNotEmpty()) {
-                LazyColumn(
-                    Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(max = 260.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    items(playlists, key = { "local-${it.id}" }) { playlist ->
-                        PlaylistPickerRow(name = playlist.name, enabled = pending == null) {
-                            model.addToPlaylist(playlist.id, track)
-                            close()
+        // The sheet's height has to stop short of the window, or the keyboard closes it: the sheet
+        // grows by the IME height, its anchors no longer fit on screen, Material reads that as the
+        // sheet having been dragged away and dismisses it. Capped, the list scrolls instead and the
+        // field keeps the keyboard without taking the sheet down with it.
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val cap = (maxHeight * .86f).coerceAtMost(720.dp)
+            Column(
+                Modifier.fillMaxWidth()
+                    .heightIn(max = cap)
+                    .navigationBarsPadding()
+                    .imePadding()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    stringResource(R.string.add_to_playlist),
+                    color = Neutral.ink,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    placeholder = { Text(stringResource(R.string.playlist_filter_hint), color = NeutralMuted) },
+                    leadingIcon = {
+                        Icon(Icons.Default.Search, null, Modifier.size(18.dp), NeutralMuted)
+                    },
+                    trailingIcon = if (searching) ({
+                        IconButton(onClick = { name = "" }) {
+                            Icon(Icons.Default.Close, null, Modifier.size(18.dp), NeutralMuted)
                         }
-                    }
-                    items(remote, key = { "account-${it.id}" }) { record ->
-                        PlaylistPickerRow(
-                            name = record.name,
-                            subtitle = stringResource(R.string.sync_preview_remote),
-                            busy = pending == record.id,
-                            enabled = pending == null,
-                            onClick = {
-                                failure = null
-                                pending = record.id
-                                // The sheet refuses dismissal while this runs, so a request that
-                                // already reached the network is never cancelled by a swipe.
-                                scope.launch {
-                                    val outcome = model.addRemotePlaylistTrack(record.id, track)
-                                    pending = null
-                                    if (outcome == RemoteTrackAddition.Added) {
-                                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                                        close()
-                                    } else {
-                                        failure = outcome
+                    }) else null,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = Neutral.surface,
+                        unfocusedContainerColor = Neutral.surface,
+                        focusedBorderColor = LocalScreenAccent.current,
+                        unfocusedBorderColor = Neutral.ink.copy(alpha = .12f),
+                        focusedTextColor = Neutral.ink,
+                        unfocusedTextColor = Neutral.ink
+                    )
+                )
+                if (localMatches.isNotEmpty() || remoteMatches.isNotEmpty()) {
+                    LazyColumn(
+                        Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(max = 260.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        items(localMatches, key = { "local-${it.id}" }) { playlist ->
+                            PlaylistPickerRow(name = playlist.name, enabled = pending == null) {
+                                model.addToPlaylist(playlist.id, track)
+                                close()
+                            }
+                        }
+                        items(remoteMatches, key = { "account-${it.id}" }) { record ->
+                            PlaylistPickerRow(
+                                name = record.name,
+                                subtitle = stringResource(R.string.sync_preview_remote),
+                                busy = pending == record.id,
+                                enabled = pending == null,
+                                onClick = {
+                                    failure = null
+                                    pending = record.id
+                                    // The sheet refuses dismissal while this runs, so a request that
+                                    // already reached the network is never cancelled by a swipe.
+                                    scope.launch {
+                                        val outcome = model.addRemotePlaylistTrack(record.id, track)
+                                        pending = null
+                                        if (outcome == RemoteTrackAddition.Added) {
+                                            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                                            close()
+                                        } else {
+                                            failure = outcome
+                                        }
                                     }
                                 }
-                            }
-                        )
+                            )
+                        }
                     }
+                } else {
+                    Text(
+                        // A search that finds nothing is not an empty library: it has its own sentence,
+                        // and the create action below is the answer to it.
+                        stringResource(if (searching) R.string.add_to_playlist_no_match else R.string.add_to_playlist_empty),
+                        color = NeutralMuted,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
                 }
-            } else {
-                Text(
-                    stringResource(R.string.add_to_playlist_empty),
-                    color = NeutralMuted,
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            }
-            val message: String? = when (failure) {
-                null, RemoteTrackAddition.Added -> null
-                RemoteTrackAddition.SignedOut -> signedOut
-                RemoteTrackAddition.Rejected, RemoteTrackAddition.Failed, is RemoteTrackAddition.ManagedLocally -> failed
-            }
-            message?.let {
-                Text(it, color = NeutralMuted, style = MaterialTheme.typography.bodyMedium)
-            }
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                label = { Text(stringResource(R.string.new_playlist_name)) },
-                shape = RoundedCornerShape(14.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = Neutral.surface,
-                    unfocusedContainerColor = Neutral.surface,
-                    focusedBorderColor = LocalScreenAccent.current,
-                    unfocusedBorderColor = Neutral.ink.copy(alpha = .12f),
-                    focusedTextColor = Neutral.ink,
-                    unfocusedTextColor = Neutral.ink
-                )
-            )
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)
-            ) {
-                TextButton(onClick = close, enabled = pending == null) {
-                    Text(stringResource(R.string.cancel), color = NeutralMuted)
+                val message: String? = when (failure) {
+                    null, RemoteTrackAddition.Added -> null
+                    RemoteTrackAddition.SignedOut -> signedOut
+                    RemoteTrackAddition.Rejected, RemoteTrackAddition.Failed, is RemoteTrackAddition.ManagedLocally -> failed
                 }
-                Button(
-                    enabled = name.isNotBlank() && pending == null,
-                    onClick = { model.createPlaylist(name, track); close() },
-                    shape = RoundedCornerShape(RadiusTokens.pill),
-                    colors = ButtonDefaults.buttonColors(containerColor = LocalScreenAccent.current, contentColor = readableOn(LocalScreenAccent.current))
+                message?.let {
+                    Text(it, color = NeutralMuted, style = MaterialTheme.typography.bodyMedium)
+                }
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)
                 ) {
-                    Text(stringResource(R.string.create_playlist))
+                    TextButton(onClick = close, enabled = pending == null) {
+                        Text(stringResource(R.string.cancel), color = NeutralMuted)
+                    }
+                    Button(
+                        enabled = searching && pending == null,
+                        onClick = { model.createPlaylist(name, track); close() },
+                        shape = RoundedCornerShape(RadiusTokens.pill),
+                        colors = ButtonDefaults.buttonColors(containerColor = LocalScreenAccent.current, contentColor = readableOn(LocalScreenAccent.current))
+                    ) {
+                        Text(stringResource(R.string.create_playlist))
+                    }
                 }
             }
         }

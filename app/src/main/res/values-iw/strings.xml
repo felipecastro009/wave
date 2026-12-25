@@ -200,6 +200,8 @@
     <string name="add_to_playlist">הוסף לפלייליסט</string>
     <string name="new_playlist_name">שם הפלייליסט החדש</string>
     <string name="create_playlist">צור פלייליסט</string>
+    <string name="playlist_filter_hint">חיפוש או יצירת פלייליסט</string>
+    <string name="add_to_playlist_no_match">אין פלייליסט בשם הזה.</string>
     <string name="add_to_playlist_failed">YouTube Music לא אישר את השינוי. נסו שוב.</string>
     <string name="add_to_playlist_empty">אין פלייליסטים עדיין. כתבו שם למטה כדי ליצור אחד.</string>
     <string name="remove_from_playlist">הסר מהפלייליסט</string>

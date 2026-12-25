@@ -1484,14 +1484,36 @@ O que mudou:
 
 Sem direção visual nova: a linha do picker é a mesma de antes (mesma altura mínima, mesmo raio, mesma tipografia), com uma segunda linha só nas playlists da conta. Essa segunda linha não foi conferida no aparelho nesta rodada e fica como pendência de validação, como qualquer mudança visual.
 
+Prova na tela, no OPPO, variante `rcIntegrated`:
+
+- **12:59–13:01.** O picker passou a listar as playlists da conta com o subtítulo "YouTube Music" (TikTok 2026 Atualizado, jesus my lover, Favorite Songs, Lofi Nordestino, cavalo manco), o toque em "Lofi Nordestino" fechou o sheet sem recusa, e a playlist relida do servidor apareceu com 98 faixas: a adicionada no fim, como faixa tocando. O estado foi restaurado pelo fluxo de remoção do próprio app e a lista voltou a terminar em 97 · "Serenata". A instalação principal (`com.wave.music`, beta.17) não foi tocada; a cópia isolada `.rcintegrated` foi atualizada por cima da que já estava instalada.
+- **13:03–13:06, no app oficial do YouTube Music.** A mesma playlist foi aberta no app do Google e o cabeçalho mostrou **98 itens**, com a faixa adicionada no fim: não era artefato da leitura do Wave. A remoção foi feita de volta no Wave e o app oficial voltou a 97. A nota anterior deste registro dizia que o app oficial não havia sido aberto; ele foi, nesta mesma rodada, depois daquele commit.
+- Evidência privada em `evidence/playlist-picker/` do workspace do ciclo (33 capturas + NOTAS até aqui).
+
 O que **não** está provado:
 
-- **Prova física feita no OPPO em 2026-12-25 (12:59–13:01), na variante `rcIntegrated`.** O picker passou a listar as playlists da conta com o subtítulo "YouTube Music" (TikTok 2026 Atualizado, jesus my lover, Favorite Songs, Lofi Nordestino, cavalo manco), o toque em "Lofi Nordestino" fechou o sheet sem recusa, e a playlist relida do servidor apareceu com 98 faixas: a adicionada no fim, como faixa tocando. O estado foi restaurado pelo fluxo de remoção do próprio app e a lista voltou a terminar em 97 · "Serenata". A instalação principal (`com.wave.music`, beta.17) não foi tocada; a cópia isolada `.rcintegrated` foi atualizada por cima da que já estava instalada. Evidência privada em `evidence/playlist-picker/` do workspace do ciclo (10 capturas + NOTAS).
-- **Nada foi provado no app oficial do YouTube Music.** A leitura que confirmou a faixa foi a da tela de playlist do Wave, que consulta a rede a cada abertura; o app oficial não foi aberto.
 - **Recusa em playlist de terceiro não foi vista na tela.** O caminho existe (o servidor recusa e a folha mostra `add_to_playlist_failed`), mas não foi exercitado. Estado vazio (`add_to_playlist_empty`) e o caminho `ManagedLocally` também não apareceram nesta conta: o picker filtra o id das playlists espelhadas e a conta não tem playlist criada pelo Wave.
 - **Playlist de terceiro não é pré-classificada.** `Record` da listagem da conta não carrega `editable`; quem sabe se a conta pode editar é só o cabeçalho da playlist remota. Por isso o picker oferece todas as playlists da conta não espelhadas e a recusa aparece como `add_to_playlist_failed`, em vez de esconder destinos que o app não sabe julgar.
 - **A adição não entra na fila durável.** Diferente de curtidas e do sync de playlist, esta ação vai direto ao remoto sob o mutex, como a remoção explícita. Se o processo morrer no meio, o retry do usuário é seguro (`DEDUPE_OPTION_SKIP`), mas não há retomada automática.
 
 A publicação continua bloqueada: falta a dupla rodada final aprovada na mesma revisão — esta rodada é a primeira.
 
-Gates nesta branch (`main` + esta mudança, worktree limpo): `:app:testDebugUnitTest` com **1009 testes, 0 falhas**, dos quais nove novos em `RemotePlaylistAddTest` — a contagem é menor que a da branch de curtidas offline (1052 antes desta mudança) porque `main` não tem os 52 testes daquele trabalho; `:app:lintDebug` sem erro; `:app:assembleRcIntegrated` montando.
+Gates no commit `919c544` (`main` + aquela mudança, worktree limpo): `:app:testDebugUnitTest` com **1009 testes, 0 falhas**, dos quais nove novos em `RemotePlaylistAddTest` — a contagem é menor que a da branch de curtidas offline (1052 antes desta mudança) porque `main` não tem os 52 testes daquele trabalho; `:app:lintDebug` sem erro; `:app:assembleRcIntegrated` montando.
+
+### Filtro no card, e a folha que o teclado fechava (2026-12-25, mesma branch)
+
+Felipe aprovou a variante de campo único depois de ver o mockup ("Aprova a variante do campo único, pode implementar"); o desenho está em `evidence/playlist-picker/mockup-filtro.html`, fora do Git. O card já lista as playlists da conta, então com a coleção inteira a lista fica longa e o destino procurado some no meio.
+
+O que mudou:
+
+- **Um campo, dois usos.** O campo no topo da folha filtra a lista e nomeia a playlist nova. Antes eram dois campos vazios que pareciam opcionais, e o de baixo, escondido sob a lista, não era alcançável com a coleção cheia. O botão **Criar playlist** só habilita com texto, e o que ele cria é o que foi digitado no filtro.
+- **`playlistMatchesQuery`/`normalizeForSearch`** (`PlaylistFilter.kt`, novos): a busca tira acento e caixa, então "caja" acha "Cajá" e "lofi" acha "Lofi Nordestino". Consulta vazia mantém tudo.
+- **Busca sem resultado tem frase própria** (`add_to_playlist_no_match`), diferente da biblioteca vazia (`add_to_playlist_empty`): a folha diz que o texto não achou nada e o botão de criar ao lado é a resposta, em vez de sugerir que não existe playlist.
+- **A folha abria pela metade.** O `ModalBottomSheet` abria na âncora parcial e cortava o próprio rodapé: só se via o topo de "Cancelar" e "Criar playlist", sem nada na tela dizendo que havia mais. Corrigido com `rememberModalBottomSheetState(skipPartiallyExpanded = true)`, o mesmo remédio que a folha de atualização já usava. Conferido na tela.
+
+- **O teclado fechava a folha (defeito anterior a esta mudança, corrigido aqui).** Tocar em qualquer campo de texto da folha a fechava em menos de um segundo e o teclado nunca aparecia (`mInputShown=false`, `mImeWindowVis=0`). Investigação no aparelho: com os IMEs desabilitados, o campo foca e a folha fica, ou seja, quem derrubava era o pedido do teclado, não o toque. A comparação com a folha da chave do Gemini, que tem campo e funciona com o teclado aberto, mostrou a diferença: o conteúdo do picker cresce pela altura do teclado (`imePadding`) e passa da altura da janela, as âncoras do `ModalBottomSheet` deixam de caber na tela e o Material lê isso como folha arrastada para fora e chama `onDismissRequest`. Correção: o conteúdo é medido dentro de um `BoxWithConstraints` e limitado a 86% da altura disponível (teto de 720 dp); a lista rola em vez de empurrar a folha para fora da tela. Teste de fonte novo (`thePickerCapsItsHeightSoTheKeyboardCannotDismissIt`) guarda a correção.
+- **O mesmo padrão está em outras duas folhas** (`SpotifyPlaylistImporter`, `RemoveFromPlaylistSheet`, ambos com `contentWindowInsets = WindowInsets(0, 0, 0, 0)`): a de importação do Spotify também tem campo de texto e pode sofrer do mesmo problema. Não foi mexida nesta mudança nem exercitada, e fica registrada como pendência.
+
+**Não provado nesta rodada:** a verificação na tela do filtro e da correção do teclado **não rodou**. O aparelho estava em uso por outro operador no mesmo pacote: às 13:37 outro worktree (`wave-rc2`, `feat/rc-integrada-2`) montou e instalou a variante RC2 (versionCode 28) por cima do RC1 desta branch, e o `adb install` desta rodada foi recusado por downgrade. Sem a rodada física, o filtro e a correção do teclado ficam **NOT_RUN** no aparelho — a correção foi deduzida das medições acima, não medida depois de aplicada.
+
+Gates neste commit (worktree limpo): `:app:testDebugUnitTest` com **1018 testes, 0 falhas** (nove novos: sete em `PlaylistFilterTest`, dois em `RemotePlaylistAddTest`); `:app:lintDebug` com **0 erros, 401 avisos** (a linha de base); `:app:assembleRcIntegrated` montando.

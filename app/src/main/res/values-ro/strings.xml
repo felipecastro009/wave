@@ -200,6 +200,8 @@
     <string name="add_to_playlist">Adaugă în playlist</string>
     <string name="new_playlist_name">Numele noului playlist</string>
     <string name="create_playlist">Creează playlist</string>
+    <string name="playlist_filter_hint">Caută sau creează un playlist</string>
+    <string name="add_to_playlist_no_match">Niciun playlist cu acest nume.</string>
     <string name="add_to_playlist_failed">YouTube Music nu a confirmat modificarea. Încearcă din nou.</string>
     <string name="add_to_playlist_empty">Încă niciun playlist. Scrie un nume mai jos ca să creezi unul.</string>
     <string name="remove_from_playlist">Elimină din playlist</string>

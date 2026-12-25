@@ -202,6 +202,8 @@
     <string name="add_to_playlist">Dodaj do playlisty</string>
     <string name="new_playlist_name">Nazwa nowej playlisty</string>
     <string name="create_playlist">Utwórz playlistę</string>
+    <string name="playlist_filter_hint">Szukaj lub utwórz playlistę</string>
+    <string name="add_to_playlist_no_match">Brak playlisty o tej nazwie.</string>
     <string name="add_to_playlist_failed">YouTube Music nie potwierdził zmiany. Spróbuj ponownie.</string>
     <string name="add_to_playlist_empty">Nie ma jeszcze playlist. Wpisz nazwę poniżej, aby ją utworzyć.</string>
     <string name="remove_from_playlist">Usuń z playlisty</string>

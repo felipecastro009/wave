@@ -196,6 +196,8 @@
     <string name="add_to_playlist">加入播放清單</string>
     <string name="new_playlist_name">新播放清單名稱</string>
     <string name="create_playlist">建立播放清單</string>
+    <string name="playlist_filter_hint">搜尋或建立播放清單</string>
+    <string name="add_to_playlist_no_match">沒有這個名稱的播放清單。</string>
     <string name="add_to_playlist_failed">YouTube Music 未確認變更。請再試一次。</string>
     <string name="add_to_playlist_empty">尚無播放清單。在下方輸入名稱即可建立。</string>
     <string name="remove_from_playlist">從播放清單移除</string>

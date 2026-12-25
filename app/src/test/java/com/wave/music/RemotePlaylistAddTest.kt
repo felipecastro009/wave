@@ -107,4 +107,25 @@ class RemotePlaylistAddTest {
         assertTrue(screen.contains("R.string.add_to_playlist_empty"))
         assertTrue(screen.contains("R.string.add_to_playlist_failed"))
     }
+
+    @Test fun oneFieldFiltersTheListAndNamesTheNewPlaylist() {
+        val screen = MainSource.read("LocalPlaylistScreen.kt")
+        // Both sections are filtered by the same text the create action receives.
+        assertTrue(screen.contains("playlists.filter { playlistMatchesQuery(it.name, name) }"))
+        assertTrue(screen.contains("remote.filter { playlistMatchesQuery(it.name, name) }"))
+        assertTrue(screen.contains("model.createPlaylist(name, track)"))
+        assertTrue(screen.contains("R.string.playlist_filter_hint"))
+        // A search with no result is not an empty library, and the create button follows the text.
+        assertTrue(screen.contains("if (searching) R.string.add_to_playlist_no_match else R.string.add_to_playlist_empty"))
+        assertTrue(screen.contains("enabled = searching && pending == null"))
+    }
+
+    @Test fun thePickerCapsItsHeightSoTheKeyboardCannotDismissIt() {
+        val screen = MainSource.read("LocalPlaylistScreen.kt")
+        // Growing past the window by the IME height left the sheet's anchors off screen, and
+        // Material dismissed the sheet the moment the field took focus.
+        assertTrue(screen.contains("BoxWithConstraints(Modifier.fillMaxWidth())"))
+        assertTrue(screen.contains("heightIn(max = cap)"))
+        assertTrue(screen.contains(".imePadding()"))
+    }
 }

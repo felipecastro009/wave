@@ -202,6 +202,8 @@
     <string name="add_to_playlist">Додати до плейлиста</string>
     <string name="new_playlist_name">Назва нового плейлиста</string>
     <string name="create_playlist">Створити плейлист</string>
+    <string name="playlist_filter_hint">Знайти або створити плейлист</string>
+    <string name="add_to_playlist_no_match">Плейлиста з такою назвою немає.</string>
     <string name="add_to_playlist_failed">YouTube Music не підтвердив зміну. Спробуйте ще раз.</string>
     <string name="add_to_playlist_empty">Плейлистів ще немає. Введіть назву нижче, щоб створити.</string>
     <string name="remove_from_playlist">Видалити з плейлиста</string>

@@ -198,6 +198,8 @@
     <string name="add_to_playlist">प्लेलिस्ट में जोड़ें</string>
     <string name="new_playlist_name">नई प्लेलिस्ट का नाम</string>
     <string name="create_playlist">प्लेलिस्ट बनाएं</string>
+    <string name="playlist_filter_hint">प्लेलिस्ट खोजें या बनाएं</string>
+    <string name="add_to_playlist_no_match">इस नाम की कोई प्लेलिस्ट नहीं।</string>
     <string name="add_to_playlist_failed">YouTube Music ने बदलाव पुष्टि नहीं किया। पुनः प्रयास करें।</string>
     <string name="add_to_playlist_empty">अभी कोई प्लेलिस्ट नहीं है। बनाने के लिए नीचे नाम लिखें।</string>
     <string name="remove_from_playlist">प्लेलिस्ट से हटाएं</string>
