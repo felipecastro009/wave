@@ -1284,11 +1284,13 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                             // navigated on. Popping then closes whatever is on top,
                                             // so the pop is tied to this very playlist entry.
                                             back = {
-                                                val top = nav.currentBackStackEntry
-                                                val sameRoute = top?.destination?.route == screen.destination.route
-                                                val sameId = top?.arguments?.getString("id")
-                                                    ?.toLongOrNull() == id
-                                                if (sameRoute && sameId) nav.popBackStack()
+                                                // The entry, not the route: leaving and reopening
+                                                // the same playlist quickly gives a second entry that
+                                                // matches route and id, and the old callback would
+                                                // close it. `screen.id` is this entry's identity.
+                                                if (nav.currentBackStackEntry?.id == screen.id) {
+                                                    nav.popBackStack()
+                                                }
                                             },
                                             open = open
                                         )
