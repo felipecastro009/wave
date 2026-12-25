@@ -1711,3 +1711,54 @@ Prova física no OPPO, com a build desta árvore, sem apagar nada da biblioteca:
 Gates: `:app:testDebugUnitTest` com **1052 testes, 0 falhas** (quatro em `LikesOfflineCardTest`, os três de estimativa removidos de `LikesOfflinePolicyTest`), `:app:lintDebug` sem erro, `:app:assembleRcIntegrated` montando.
 
 Continua em aberto, sem correção: por que aquelas faixas não baixaram. A suspeita registrada antes (recusas do YouTube durante o lote grande, contadas como falha de fonte) não foi medida, e o `retryFailedResolution()` desta mesma branch pode ter tornado o caso recuperável — também não medido.
+
+## Por que aquelas faixas não baixavam (2026-12-25, mesma branch)
+
+Pergunta de Felipe depois do card honesto: **o motivo de as faixas não baixarem**. As duas do
+relato original, `Atrás dos Filhos Perdidos` (Família Betel Music) e `I'm so sorry, Lord` (May the
+Lord Studio), tinham o download removido e não voltavam, nem pelo botão do lote, nem pelo "Baixar"
+do menu da faixa, nem depois de reiniciar o app.
+
+**O que foi medido no OPPO, nesta árvore:** as duas baixaram. `download source id=... ok=true
+format=OPUS kbps=150` e `kbps=144`, resolvidas pelo perfil `VISIONOS_0_1__nopo`; 16,4 MB em 4,4 s e
+4,9 MB em 2,2 s; `download batch total=3 ok=3 refused=0 skipped=0`. Ou seja: **a falha não é
+propriedade daquelas faixas e não reproduziu**.
+
+**Por que o motivo não existia em lugar nenhum:** a build que roda no aparelho é release-shaped e
+os três avisos do caminho do download eram `BuildConfig.DEBUG`, que ela nunca liga. Um download
+recusado, um HTTP fora de 200/206, um arquivo incompleto, um rename que falhou ou uma exceção: tudo
+isso terminava em `false` sem uma linha de log. A sessão original falhou sem rastro, e por isso a
+causa daquela vez não pode ser lida de log — ela não foi registrada. Agora é: cada saída do caminho
+tem `debugLog` em build de diagnóstico (`download source`, `rejected` com motivo, `http=`,
+`redirected_out`, `incomplete` com bytes esperados, `rename_failed`, `failed` com a classe da
+exceção, `ok` com bytes e duração, `skipped reason=unavailable` e o resumo `batch total= ok=
+refused= skipped=`).
+
+**O que o código garante, e não foi medido:** a assimetria entre tocar e baixar continua de pé. A
+reprodução usa a escada inteira (Downloads, arquivos locais, YouTube Music, Qobuz, Muzo, Palv) e
+tem retry explícito que esquece veredictos e cooldowns; o download usa uma fonte só —
+`downloadAudioSource = YouTubeMusicAudioSource(ytm)`, que só aceita id `ytm:` —, uma tentativa, sem
+escada e sem esquecer veredicto nenhum. Se o YouTube recusar aquela resolução naquele momento, a
+faixa não baixa e nada tenta de novo. É a explicação mais provável para o lote grande (1629 faixas
+em sequência pelo mesmo caminho), mas **não foi provada**: hoje as mesmas faixas resolveram.
+
+**O defeito que apareceu no caminho, esse sim medido e corrigido:** com o aparelho em modo avião, o
+botão do lote deixava o pedido em "Aguardando o Wi-Fi" e ele **nunca retomava** quando o Wi-Fi
+voltava — dois ciclos, 1 min 30 de Wi-Fi validado e o app em primeiro plano, zero download, e o
+botão desabilitado com um "Cancelar" ao lado. A causa era o `distinctUntilChanged` do fluxo de
+rede: ele guarda o último valor que *o fluxo* emitiu, enquanto o modelo muda de estado pela
+classificação feita na hora de decidir o lote. No instante da queda, o callback classificou como
+`Local` antes de o Wi-Fi sair de `allNetworks`; o modelo, ao atender o toque, classificou `Metered`;
+na volta, o `Local` emitido pelo fluxo foi descartado como repetição do valor velho e
+`resumeLikesOfflineOnWifi()` nunca rodou. Correção em `4bcb9c3`: a deduplicação sai do fluxo (quem
+compara é o coletor, contra o estado que ele mesmo mantém), a guarda de reinício passa a perguntar
+se o job está vivo em vez de se ele existe, e uma exceção na retomada é registrada em vez de matar
+a observação. Prova no aparelho depois da correção: modo avião, "Baixar", Wi-Fi de volta, faixa
+baixada sozinha (6,2 MB, `batch total=1 ok=1`) e card de volta a "Tudo baixado".
+
+**O que continua sem prova:** a causa da falha original (não reproduziu, não havia log) e a
+recuperação real das duas faixas num cenário de recusa do YouTube — o cenário nunca ocorreu nesta
+sessão. O que existe agora é o rastro para ler quando ocorrer.
+
+Gates na árvore compartilhada deste checkout: `:app:testDebugUnitTest` com **1061 testes, 0 falhas**,
+`:app:lintDebug` sem erro e `:app:assembleRcIntegrated` montando.
