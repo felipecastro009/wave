@@ -94,10 +94,12 @@ class RemotePlaylistAddTest {
         assertTrue(model.contains("internal suspend fun addRemotePlaylistTrack("))
         assertTrue(model.contains("library.addEntry("))
         assertTrue(model.contains("playlistId = outcome.localPlaylistId"))
-        assertTrue(model.contains("syncController.localPlaylistChanged(outcome.localPlaylistId)"))
+        assertTrue(model.contains("queueLocalPlaylistChange(outcome.localPlaylistId)"))
         // The local write happens after the mutex is released, so it has to survive a playlist that
         // is gone by then, and a hold has to be reported instead of promised away.
-        assertTrue(model.contains("playlistHeldByInterruptedSync(outcome.localPlaylistId)"))
+        assertTrue(model.contains("playlistHeldByInterruptedSync(outcome.localPlaylistId) != false"))
+        // The queueing step cannot take the sheet's coroutine down after the entry is written.
+        assertTrue(model.contains("private suspend fun queueLocalPlaylistChange("))
         // A local file has no counterpart in the account, so the request is refused before the network.
         assertTrue(model.contains("if (!track.id.startsWith(YTM_PREFIX)) return RemoteTrackAddition.Rejected"))
     }

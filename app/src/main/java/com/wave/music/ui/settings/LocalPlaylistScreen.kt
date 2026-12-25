@@ -159,6 +159,8 @@ internal fun AddToPlaylistDialog(track: Track, model: MusicModel, close: () -> U
                                             haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                                             close()
                                         }
+                                        // null is a hold the app could see; false is a write that
+                                        // failed for any other reason and says only that.
                                         null -> held = true
                                         false -> failure = RemoteTrackAddition.Failed
                                     }

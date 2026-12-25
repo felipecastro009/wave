@@ -1896,15 +1896,13 @@ class MusicModel @JvmOverloads constructor(
      * Returns null when the playlist is held (nothing was written), true when the entry is stored.
      */
     internal suspend fun addToLinkedPlaylist(playlistId: Long, track: Track): Boolean? {
-        val held = try {
-            syncController.playlistHeldByInterruptedSync(playlistId)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            // A failed read cannot be taken as permission to write.
-            true
+        when (syncController.playlistHeldByInterruptedSync(playlistId)) {
+            true -> return null
+            // The read failed: neither held nor known healthy, so the sheet reports a failure
+            // instead of a hold nobody observed.
+            null -> return false
+            false -> Unit
         }
-        if (held) return null
         val inserted = try {
             library.addEntry(LocalPlaylistEntry(playlistId = playlistId, snapshot = track.librarySnapshot()))
             true
@@ -1914,8 +1912,9 @@ class MusicModel @JvmOverloads constructor(
             false
         }
         // Once the entry is in, the answer is yes: a failure while queueing it must not turn the
-        // sheet into an invitation to add the same track a second time.
-        if (inserted) syncController.localPlaylistChanged(playlistId)
+        // sheet into an invitation to add the same track a second time, and it must not escape the
+        // sheet's coroutine either.
+        if (inserted) queueLocalPlaylistChange(playlistId)
         return inserted
     }
 
@@ -2264,7 +2263,7 @@ class MusicModel @JvmOverloads constructor(
             is RemoteTrackAddition.ManagedLocally -> {
                 // A held playlist queues nothing, so adding here would leave a local occurrence that
                 // the next tap adds again. Refuse before writing when the hold is already known.
-                if (syncController.playlistHeldByInterruptedSync(outcome.localPlaylistId)) {
+                if (syncController.playlistHeldByInterruptedSync(outcome.localPlaylistId) != false) {
                     return RemoteTrackAddition.Failed
                 }
                 // The engine finds the local twin under the mutex and this write happens after it is
@@ -2285,15 +2284,30 @@ class MusicModel @JvmOverloads constructor(
                     false
                 }
                 if (!added) return RemoteTrackAddition.Failed
-                syncController.localPlaylistChanged(outcome.localPlaylistId)
+                queueLocalPlaylistChange(outcome.localPlaylistId)
                 // A held playlist accepts the local edit and queues nothing: saying "added" here
                 // would promise a write to the account that no one will make.
-                if (syncController.playlistHeldByInterruptedSync(outcome.localPlaylistId)) {
+                if (syncController.playlistHeldByInterruptedSync(outcome.localPlaylistId) != false) {
                     return RemoteTrackAddition.Failed
                 }
                 RemoteTrackAddition.Added
             }
             else -> outcome
+        }
+    }
+
+    /**
+     * Queueing is a second step, not part of the local write: by the time it runs the entry is
+     * already stored, so a failure here changes nothing the person can undo — and it stays inside
+     * the coroutine instead of taking the screen down.
+     */
+    private suspend fun queueLocalPlaylistChange(playlistId: Long) {
+        try {
+            syncController.localPlaylistChanged(playlistId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            Unit
         }
     }
 

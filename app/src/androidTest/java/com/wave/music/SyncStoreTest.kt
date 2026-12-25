@@ -244,14 +244,22 @@ class SyncStoreTest {
             val dao = db.syncDao()
             val chosen = dao.insertOutbox(SyncOutboxRow(accountScope = "scope-fixture", kind = SyncKind.PLAYLIST_SYNC,
                 localPlaylistId = 42, value = PLAYLIST_FORCE_REMOTE, createdAtMs = 1, state = SyncState.RETRY))
-            val held = dao.insertOutbox(SyncOutboxRow(accountScope = "scope-fixture", kind = SyncKind.PLAYLIST_SYNC,
-                localPlaylistId = 43, createdAtMs = 2, state = SyncState.CONFLICT, lastError = SYNC_RESULT_UNKNOWN))
+            // `holdClaim` keeps whatever value the row carried, so a held row can also have a choice
+            // in it. It is an interrupted write, not a queued decision, and must survive the edit.
+            val heldWithChoice = dao.insertOutbox(SyncOutboxRow(accountScope = "scope-fixture",
+                kind = SyncKind.PLAYLIST_SYNC, localPlaylistId = 43, value = PLAYLIST_FORCE_LOCAL,
+                createdAtMs = 2, state = SyncState.CONFLICT, lastError = SYNC_RESULT_UNKNOWN))
             // An edit after the choice replaces it; a hold is not a choice and stays.
-            assertEquals(1, dao.cancelChosenPlaylistSync("scope-fixture", 42))
+            assertEquals(1, dao.cancelChosenPlaylistSync(42))
             assertNull(dao.outboxById(chosen))
-            assertEquals(SyncState.CONFLICT, dao.outboxById(held)?.state)
-            assertEquals(0, dao.cancelChosenPlaylistSync("scope-fixture", 43))
-            assertEquals(0, dao.cancelChosenPlaylistSync("other-scope", 42))
+            assertEquals(SyncState.CONFLICT, dao.outboxById(heldWithChoice)?.state)
+            assertEquals(0, dao.cancelChosenPlaylistSync(43))
+            // No account filter: the row belongs to this playlist, which has one owner, and the edit
+            // may arrive before the session is restored.
+            val otherAccount = dao.insertOutbox(SyncOutboxRow(accountScope = "other-scope", kind = SyncKind.PLAYLIST_SYNC,
+                localPlaylistId = 44, value = PLAYLIST_FORCE_REMOTE, createdAtMs = 3, state = SyncState.RETRY))
+            assertEquals(1, dao.cancelChosenPlaylistSync(44))
+            assertNull(dao.outboxById(otherAccount))
         } finally {
             db.close()
         }

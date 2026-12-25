@@ -215,8 +215,8 @@ internal abstract class SyncDao {
      * than it, so the choice stops being the person's answer — and keeping it would apply an old
      * decision to content it never saw. Held rows are not choices and are left alone.
      */
-    @Query("DELETE FROM sync_outbox WHERE accountScope = :scope AND localPlaylistId = :localId AND kind = 'playlist_sync' AND value IS NOT NULL AND state != 'INFLIGHT'")
-    abstract suspend fun cancelChosenPlaylistSync(scope: String, localId: Long): Int
+    @Query("DELETE FROM sync_outbox WHERE localPlaylistId = :localId AND kind = 'playlist_sync' AND value IS NOT NULL AND state != 'INFLIGHT' AND (lastError IS NULL OR lastError NOT IN ('SYNC_RESULT_UNKNOWN','AUTHORIZATION_INTERRUPTED'))")
+    abstract suspend fun cancelChosenPlaylistSync(localId: Long): Int
 
     /** Clears the mark a hold leaves on the link, so the playlist stops asking to be retried. */
     @Query("UPDATE playlist_sync SET lastError = NULL WHERE localPlaylistId = :id AND accountScope = :scope AND lastError IN ('SYNC_RESULT_UNKNOWN','AUTHORIZATION_INTERRUPTED')")

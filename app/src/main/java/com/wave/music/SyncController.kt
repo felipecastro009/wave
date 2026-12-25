@@ -259,19 +259,17 @@ internal class SyncController(
         return enqueuePlaylistSync(auth, link, force)
     }
 
-    suspend fun localPlaylistChanged(localPlaylistId: Long): Unit = processMutex.withLock {
-        val auth = grant() ?: return@withLock
+    suspend fun localPlaylistChanged(localPlaylistId: Long) {
         // The edit is newer than any choice queued before it, and that is true even when the queue
-        // cannot run right now: with sync off, offline or signed out the enqueue returns early, and
-        // the old "use the account's version" would still be there — and would delete this edit —
-        // the moment sync came back.
-        dao.cancelChosenPlaylistSync(auth.accountScope, localPlaylistId)
+        // cannot run right now — sync off, offline, or a session that has not been restored yet.
+        // Dropping the choice needs no session: the row belongs to this playlist, which has one
+        // owner. The lock is taken only for this, because everything below takes it on its own and
+        // the mutex is not reentrant.
+        processMutex.withLock { dao.cancelChosenPlaylistSync(localPlaylistId) }
+        val auth = grant() ?: return
         val link = dao.link(localPlaylistId)
-        if (link == null) {
-            ensureLocalPlaylistLinked(localPlaylistId, auth)
-        } else {
-            enqueuePlaylistSyncLocked(auth, link, null)
-        }
+        if (link == null) ensureLocalPlaylistLinked(localPlaylistId, auth)
+        else enqueuePlaylistSync(auth, link)
     }
 
     /**
@@ -282,7 +280,7 @@ internal class SyncController(
      * The row is the truth and the mark is a convenience written on top of it, so both are read: a
      * hold left by an older build has no mark yet, and the mark alone would wave it through.
      */
-    suspend fun playlistHeldByInterruptedSync(localPlaylistId: Long): Boolean = try {
+    suspend fun playlistHeldByInterruptedSync(localPlaylistId: Long): Boolean? = try {
         val link = dao.link(localPlaylistId)
         link != null && (
             PlaylistRemovalPolicy.isHoldMark(link.lastError) ||
@@ -291,8 +289,9 @@ internal class SyncController(
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
-        // A read that fails must not let the write through as if the playlist were healthy.
-        true
+        // Neither held nor healthy: the read itself failed. Reporting a hold would explain the
+        // refusal with a cause nobody observed.
+        null
     }
 
     private suspend fun enqueuePlaylistSync(
