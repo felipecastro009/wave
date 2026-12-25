@@ -140,10 +140,17 @@ internal fun AddToPlaylistDialog(track: Track, model: MusicModel, close: () -> U
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         items(localMatches, key = { "local-${it.id}" }) { playlist ->
+                            // A saved or read-only copy is kept in step by the engine; the detail
+                            // screen already refuses edits on it, and offering it here wrote a track
+                            // the person could not remove afterwards.
+                            val editable = links.firstOrNull { it.localPlaylistId == playlist.id }
+                                ?.ownership
+                                ?.let { it == PlaylistOwnership.LOCAL || it == PlaylistOwnership.OWNED }
+                                ?: true
                             PlaylistPickerRow(
                                 name = playlist.name,
                                 busy = pending == "local-${playlist.id}",
-                                enabled = pending == null
+                                enabled = pending == null && editable
                             ) {
                                 failure = null
                                 held = false
@@ -155,14 +162,18 @@ internal fun AddToPlaylistDialog(track: Track, model: MusicModel, close: () -> U
                                     val outcome = model.addToLinkedPlaylist(playlist.id, track)
                                     pending = null
                                     when (outcome) {
-                                        true -> {
+                                        PlaylistEntryAddition.ADDED -> {
                                             haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                                             close()
                                         }
-                                        // null is a hold the app could see; false is a write that
-                                        // failed for any other reason and says only that.
-                                        null -> held = true
-                                        false -> failure = RemoteTrackAddition.Failed
+                                        // Only a hold the app could see gets the hold text; a copy
+                                        // the app keeps in step is refused as read-only, and any
+                                        // other failure says only that it failed.
+                                        PlaylistEntryAddition.HELD -> held = true
+                                        PlaylistEntryAddition.READ_ONLY,
+                                        PlaylistEntryAddition.FAILED,
+                                        PlaylistEntryAddition.NOT_LINKED ->
+                                            failure = RemoteTrackAddition.Failed
                                     }
                                 }
                             }
@@ -205,7 +216,8 @@ internal fun AddToPlaylistDialog(track: Track, model: MusicModel, close: () -> U
                 val message: String? = if (held) holdMessage else when (failure) {
                     null, RemoteTrackAddition.Added -> null
                     RemoteTrackAddition.SignedOut -> signedOut
-                    RemoteTrackAddition.Rejected, RemoteTrackAddition.Failed, is RemoteTrackAddition.ManagedLocally -> failed
+                    RemoteTrackAddition.Rejected, RemoteTrackAddition.Failed,
+                    is RemoteTrackAddition.ManagedLocally -> failed
                 }
                 message?.let {
                     Text(it, color = NeutralMuted, style = MaterialTheme.typography.bodyMedium)

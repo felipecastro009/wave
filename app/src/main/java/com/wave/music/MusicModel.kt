@@ -1895,27 +1895,31 @@ class MusicModel @JvmOverloads constructor(
      *
      * Returns null when the playlist is held (nothing was written), true when the entry is stored.
      */
-    internal suspend fun addToLinkedPlaylist(playlistId: Long, track: Track): Boolean? {
-        when (syncController.playlistHeldByInterruptedSync(playlistId)) {
-            true -> return null
-            // The read failed: neither held nor known healthy, so the sheet reports a failure
-            // instead of a hold nobody observed.
-            null -> return false
-            false -> Unit
+    internal suspend fun addToLinkedPlaylist(playlistId: Long, track: Track): PlaylistEntryAddition {
+        // A playlist the engine owns is written inside the engine's lock — see the controller: the
+        // insert outside it could be read, replaced and deleted by a sync already in flight, with
+        // the sheet confirming it anyway. The plain local path stays here, for playlists with no
+        // link in this account.
+        val snapshot = track.librarySnapshot()
+        val linked = try {
+            syncController.addEntryToLinkedPlaylist(playlistId, snapshot)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            PlaylistEntryAddition.NOT_LINKED
         }
+        if (linked != PlaylistEntryAddition.NOT_LINKED) return linked
         val inserted = try {
-            library.addEntry(LocalPlaylistEntry(playlistId = playlistId, snapshot = track.librarySnapshot()))
+            library.addEntry(LocalPlaylistEntry(playlistId = playlistId, snapshot = snapshot))
             true
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
             false
         }
-        // Once the entry is in, the answer is yes: a failure while queueing it must not turn the
-        // sheet into an invitation to add the same track a second time, and it must not escape the
-        // sheet's coroutine either.
-        if (inserted) queueLocalPlaylistChange(playlistId)
-        return inserted
+        if (!inserted) return PlaylistEntryAddition.FAILED
+        queueLocalPlaylistChange(playlistId)
+        return PlaylistEntryAddition.ADDED
     }
 
     fun createPlaylist(name: String, track: Track) = createPlaylist(name, listOf(track))

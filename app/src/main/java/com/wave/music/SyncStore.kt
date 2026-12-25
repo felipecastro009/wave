@@ -317,6 +317,9 @@ internal abstract class SyncDao {
     @Query("SELECT * FROM playlist_entries WHERE playlistId = :id ORDER BY position, id")
     abstract suspend fun readEntries(id: Long): List<LocalPlaylistEntry>
 
+    @Query("SELECT COALESCE(MAX(position), -1) + 1 FROM playlist_entries WHERE playlistId = :playlistId")
+    abstract suspend fun nextEntryPosition(playlistId: Long): Int
+
     @Insert
     abstract suspend fun insertEntry(entry: LocalPlaylistEntry): Long
 
