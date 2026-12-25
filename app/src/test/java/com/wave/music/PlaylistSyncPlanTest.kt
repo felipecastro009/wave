@@ -1,0 +1,79 @@
+package com.wave.music
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+/**
+ * The conflict screen asks one question and gets one answer: which version wins.
+ *
+ * Answering "the account's" used to fall through the comparison and land in the push, so the local
+ * copy was written over the account — the exact opposite of the choice, and it cost the account the
+ * tracks only it had. This is the matrix that keeps that from happening again: an explicit choice is
+ * never re-decided by the diff.
+ */
+class PlaylistSyncPlanTest {
+    @Test
+    fun choosingTheAccountImportsItEvenWhenBothSidesChanged() {
+        // The state that produced the dialog in the first place.
+        assertEquals(
+            PlaylistSyncAction.PULL,
+            playlistSyncAction(PLAYLIST_FORCE_REMOTE, localChanged = true, remoteChanged = true)
+        )
+    }
+
+    @Test
+    fun choosingTheAccountImportsItWhenOnlyTheLocalCopyChanged() {
+        assertEquals(
+            PlaylistSyncAction.PULL,
+            playlistSyncAction(PLAYLIST_FORCE_REMOTE, localChanged = true, remoteChanged = false)
+        )
+    }
+
+    @Test
+    fun choosingTheAccountWithNothingChangedOnlyRefreshesTheBase() {
+        assertEquals(
+            PlaylistSyncAction.NOTHING,
+            playlistSyncAction(PLAYLIST_FORCE_REMOTE, localChanged = false, remoteChanged = false)
+        )
+    }
+
+    @Test
+    fun choosingTheLocalCopyPushesEvenWhenBothSidesChanged() {
+        assertEquals(
+            PlaylistSyncAction.PUSH,
+            playlistSyncAction(PLAYLIST_FORCE_LOCAL, localChanged = true, remoteChanged = true)
+        )
+    }
+
+    @Test
+    fun withoutAChoiceBothSidesChangingAsksThePerson() {
+        assertEquals(
+            PlaylistSyncAction.CONFLICT,
+            playlistSyncAction(null, localChanged = true, remoteChanged = true)
+        )
+    }
+
+    @Test
+    fun withoutAChoiceOnlyTheAccountChangingIsImported() {
+        assertEquals(
+            PlaylistSyncAction.PULL,
+            playlistSyncAction(null, localChanged = false, remoteChanged = true)
+        )
+    }
+
+    @Test
+    fun withoutAChoiceOnlyTheLocalCopyChangingIsPushed() {
+        assertEquals(
+            PlaylistSyncAction.PUSH,
+            playlistSyncAction(null, localChanged = true, remoteChanged = false)
+        )
+    }
+
+    @Test
+    fun withoutAChoiceAndNothingChangedOnlyTheBaseIsRefreshed() {
+        assertEquals(
+            PlaylistSyncAction.NOTHING,
+            playlistSyncAction(null, localChanged = false, remoteChanged = false)
+        )
+    }
+}

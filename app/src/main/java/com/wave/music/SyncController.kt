@@ -756,30 +756,36 @@ internal class SyncController(
             (current.title != null && current.title != updatedLink.baseName)
         val force = row.value
 
-        if (force == null && localChanged && remoteChanged) throw SyncConflict()
-        if (force != "local" && remoteChanged && !localChanged) {
-            var pull = current
-            var authoritative = false
-            if (!SyncAntiWipeGuard.shouldAllowPlaylistReplacement(localEntries.size, pull.entries.size)) {
-                // A transient empty answer must not erase even a one-track local playlist. Confirm the
-                // same remote page after ~1.5 s; two identical answers are evidence of a real change.
-                delay(1_500L)
-                val confirmed = remote.read(remoteId)
-                authoritative = confirmed.title == pull.title &&
-                    confirmed.entries.map { it.videoId to it.setVideoId } ==
-                    pull.entries.map { it.videoId to it.setVideoId }
-                pull = confirmed
+        when (playlistSyncAction(force, localChanged, remoteChanged)) {
+            PlaylistSyncAction.CONFLICT -> throw SyncConflict()
+            PlaylistSyncAction.PUSH ->
+                pushPlaylist(localId, localPlaylist.name, localSnaps, updatedLink, remoteId, remote)
+            PlaylistSyncAction.NOTHING -> {
+                remote.requireActive()
+                persistSynced(localId, localPlaylist.name, current, localSnaps, updatedLink, remoteId, dao.entryLinks(localId))
             }
-            remote.requireActive()
-            pullPlaylist(localId, localPlaylist, localEntries, pull, updatedLink, authoritative)
-            return
+            PlaylistSyncAction.PULL -> {
+                var pull = current
+                // An explicit choice is the evidence the anti-wipe guard waits for: the person saw
+                // both versions and picked this one. Without it, asking for an account playlist that
+                // happens to be empty would be refused by the guard and the choice would do nothing.
+                var authoritative = force == PLAYLIST_FORCE_REMOTE
+                if (!authoritative &&
+                    !SyncAntiWipeGuard.shouldAllowPlaylistReplacement(localEntries.size, pull.entries.size)
+                ) {
+                    // A transient empty answer must not erase even a one-track local playlist. Confirm
+                    // the same remote page after ~1.5 s; two identical answers are evidence.
+                    delay(1_500L)
+                    val confirmed = remote.read(remoteId)
+                    authoritative = confirmed.title == pull.title &&
+                        confirmed.entries.map { it.videoId to it.setVideoId } ==
+                        pull.entries.map { it.videoId to it.setVideoId }
+                    pull = confirmed
+                }
+                remote.requireActive()
+                pullPlaylist(localId, localPlaylist, localEntries, pull, updatedLink, authoritative)
+            }
         }
-        if (!localChanged && !remoteChanged) {
-            remote.requireActive()
-            persistSynced(localId, localPlaylist.name, current, localSnaps, updatedLink, remoteId, dao.entryLinks(localId))
-            return
-        }
-        pushPlaylist(localId, localPlaylist.name, localSnaps, updatedLink, remoteId, remote)
     }
 
     private suspend fun pushPlaylist(
