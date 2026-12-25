@@ -2231,8 +2231,30 @@ class MusicModel @JvmOverloads constructor(
         if (!track.id.startsWith(YTM_PREFIX)) return RemoteTrackAddition.Rejected
         return when (val outcome = syncController.addRemoteTrack(remotePlaylistId, track.id.removePrefix(YTM_PREFIX))) {
             is RemoteTrackAddition.ManagedLocally -> {
-                library.addEntry(LocalPlaylistEntry(playlistId = outcome.localPlaylistId, snapshot = track.librarySnapshot()))
+                // The engine finds the local twin under the mutex and this write happens after it is
+                // released: by now the playlist can be gone — a remote delete keeps the link as an
+                // ownership proof — and inserting into a missing playlist fails the foreign key.
+                // That used to escape the sheet, so a stale row could crash the app.
+                val added = try {
+                    library.addEntry(
+                        LocalPlaylistEntry(
+                            playlistId = outcome.localPlaylistId,
+                            snapshot = track.librarySnapshot()
+                        )
+                    )
+                    true
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    false
+                }
+                if (!added) return RemoteTrackAddition.Failed
                 syncController.localPlaylistChanged(outcome.localPlaylistId)
+                // A held playlist accepts the local edit and queues nothing: saying "added" here
+                // would promise a write to the account that no one will make.
+                if (syncController.playlistHeldByInterruptedSync(outcome.localPlaylistId)) {
+                    return RemoteTrackAddition.Failed
+                }
                 RemoteTrackAddition.Added
             }
             else -> outcome
@@ -2262,9 +2284,13 @@ class MusicModel @JvmOverloads constructor(
         viewModelScope.launch { onResult(syncController.deleteLocalPlaylist(playlistId, deleteRemote)) }
     }
 
-    /** Releases the interrupted-write hold on one playlist and asks for a fresh sync. */
-    internal fun retryPlaylistSync(playlistId: Long) {
-        viewModelScope.launch { syncController.retryPlaylist(playlistId) }
+    /**
+     * Releases the interrupted-write hold on one playlist and asks for a fresh sync. The answer is
+     * reported because "retry" has states it cannot resolve by itself — an interrupted create among
+     * them — and a button that silently does nothing is the defect this whole path came from.
+     */
+    internal fun retryPlaylistSync(playlistId: Long, onResult: (Boolean) -> Unit = {}) {
+        viewModelScope.launch { onResult(syncController.retryPlaylist(playlistId)) }
     }
 
     internal fun resolvePlaylistConflict(playlistId: Long, choice: String) {

@@ -211,8 +211,22 @@ internal abstract class SyncDao {
     abstract suspend fun releasePlaylistHold(scope: String, localId: Long): Int
 
     /** Clears the mark a hold leaves on the link, so the playlist stops asking to be retried. */
-    @Query("UPDATE playlist_sync SET lastError = NULL WHERE localPlaylistId = :id AND lastError IN ('SYNC_RESULT_UNKNOWN','AUTHORIZATION_INTERRUPTED')")
-    abstract suspend fun clearPlaylistHoldMark(id: Long): Int
+    @Query("UPDATE playlist_sync SET lastError = NULL WHERE localPlaylistId = :id AND accountScope = :scope AND lastError IN ('SYNC_RESULT_UNKNOWN','AUTHORIZATION_INTERRUPTED')")
+    abstract suspend fun clearPlaylistHoldMark(scope: String, id: Long): Int
+
+    /**
+     * Whether this account holds a sync row for the playlist back because a create was interrupted.
+     * A create leaves no remote id to reconcile against, so repeating it could make a second playlist.
+     */
+    @Query("SELECT EXISTS(SELECT 1 FROM sync_outbox WHERE accountScope = :scope AND localPlaylistId = :localId AND kind = 'playlist_sync' AND lastError IN ('SYNC_RESULT_UNKNOWN','AUTHORIZATION_INTERRUPTED'))")
+    abstract suspend fun hasPlaylistSyncHold(scope: String, localId: Long): Boolean
+
+    /**
+     * Links held by a row written before the hold started marking the link. Upgrading must not leave
+     * a playlist wedged and silent: the screen reads the link, and the mark is what it shows.
+     */
+    @Query("SELECT localPlaylistId FROM playlist_sync WHERE accountScope = :scope AND lastError IS NULL AND EXISTS (SELECT 1 FROM sync_outbox AS o WHERE o.accountScope = :scope AND o.localPlaylistId = playlist_sync.localPlaylistId AND o.kind IN ('playlist_sync','playlist_delete') AND o.lastError IN ('SYNC_RESULT_UNKNOWN','AUTHORIZATION_INTERRUPTED'))")
+    abstract suspend fun unmarkedHolds(scope: String): List<Long>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract suspend fun putLink(row: PlaylistSyncRow)

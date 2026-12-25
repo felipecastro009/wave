@@ -266,6 +266,14 @@ internal class SyncController(
         else enqueuePlaylistSync(auth, link)
     }
 
+    /**
+     * Whether an interrupted-write hold is currently refusing writes to this playlist. The picker
+     * uses it: a track added locally under a hold is queued by nobody, so reporting the addition as
+     * confirmed would be a promise the app cannot keep.
+     */
+    suspend fun playlistHeldByInterruptedSync(localPlaylistId: Long): Boolean =
+        PlaylistRemovalPolicy.isHoldMark(dao.link(localPlaylistId)?.lastError)
+
     private suspend fun enqueuePlaylistSync(
         auth: SyncSessionGrant,
         link: PlaylistSyncRow,
@@ -375,9 +383,21 @@ internal class SyncController(
     suspend fun retryPlaylist(localPlaylistId: Long): Boolean = processMutex.withLock {
         val auth = grant() ?: return@withLock false
         if (!recoverAbandonedClaimsLocked(auth)) return@withLock false
+        val link = dao.link(localPlaylistId) ?: return@withLock false
+        // Everything that would make the release pointless is checked first: freeing the hold and
+        // then failing to queue anything would drop the only warning the playlist had.
+        if (!owns(auth, link) || !autoSyncEnabled(auth.accountScope) || !link.syncEnabled ||
+            link.ownership !in setOf(PlaylistOwnership.LOCAL, PlaylistOwnership.OWNED)
+        ) return@withLock false
+        // A create whose answer never arrived has no remote id to reconcile against, and a fresh row
+        // would reset the attempt counter that stops the app from sending it again. Releasing here
+        // would put a second copy of the playlist in the account; the screen offers delete and
+        // unlink instead, and both resolve the uncertainty without guessing.
+        if (link.remotePlaylistId == null && dao.hasPlaylistSyncHold(auth.accountScope, localPlaylistId)) {
+            return@withLock false
+        }
         dao.releasePlaylistHold(auth.accountScope, localPlaylistId)
-        dao.clearPlaylistHoldMark(localPlaylistId)
-        val link = dao.link(localPlaylistId) ?: return@withLock true
+        dao.clearPlaylistHoldMark(auth.accountScope, localPlaylistId)
         enqueuePlaylistSyncLocked(auth, link, null)
     }
 
@@ -422,7 +442,10 @@ internal class SyncController(
                 RemoteTrackRemoval.Removed
             }
         } catch (_: SyncAuthorizationChanged) {
-            RemoteTrackRemoval.SignedOut
+            // The session can still be valid here: offline mode and the sync preference also make
+            // this throw, and telling someone their session ended when it did not asks for a login
+            // that fixes nothing. Only a grant that is really gone reads as signed out.
+            if (valid(auth)) RemoteTrackRemoval.Failed else RemoteTrackRemoval.SignedOut
         } catch (_: SyncExpired) {
             RemoteTrackRemoval.SignedOut
         } catch (e: CancellationException) {
@@ -460,7 +483,8 @@ internal class SyncController(
                 RemoteTrackAddition.Added
             }
         } catch (_: SyncAuthorizationChanged) {
-            RemoteTrackAddition.SignedOut
+            // See the removal above: offline mode is not a signed-out session.
+            if (valid(auth)) RemoteTrackAddition.Failed else RemoteTrackAddition.SignedOut
         } catch (_: SyncExpired) {
             RemoteTrackAddition.SignedOut
         } catch (e: CancellationException) {
@@ -479,7 +503,7 @@ internal class SyncController(
         // returning here made the one screen that offers the choice unable to use it.
         processMutex.withLock {
             dao.releasePlaylistHold(auth.accountScope, localPlaylistId)
-            dao.clearPlaylistHoldMark(localPlaylistId)
+            dao.clearPlaylistHoldMark(auth.accountScope, localPlaylistId)
         }
         when (choice) {
             "both" -> {
@@ -491,6 +515,11 @@ internal class SyncController(
                     }
                 } catch (_: SyncAuthorizationChanged) {
                     // An account or its permission changed. Keep the original local and remote link.
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // Reading the account fails other ways too — an expired session, a dropped
+                    // connection. None of them is a reason to take the screen down with nothing done.
                 }
             }
             "local", "remote" -> enqueuePlaylistSync(auth, link, choice)
@@ -567,6 +596,14 @@ internal class SyncController(
         for (row in dao.abandonedClaims(auth.accountScope)) {
             if (!valid(auth)) return false
             if (row.accountScope == auth.accountScope) holdClaim(row, SYNC_RESULT_UNKNOWN)
+        }
+        // A build older than this one held the row without marking the link, and the playlist screen
+        // reads the link. Without this pass the update would inherit a playlist that is wedged exactly
+        // as before, with no banner and no retry on it.
+        for (localId in dao.unmarkedHolds(auth.accountScope)) {
+            if (!valid(auth)) return false
+            dao.link(localId)?.takeIf { it.accountScope == auth.accountScope }
+                ?.let { dao.putLink(it.copy(lastError = SYNC_RESULT_UNKNOWN)) }
         }
         return valid(auth)
     }

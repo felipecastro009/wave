@@ -92,8 +92,12 @@ class RemotePlaylistAddTest {
     @Test fun aMirroredPlaylistIsWrittenLocallyInsteadOfBehindTheEngine() {
         val model = MainSource.read("MusicModel.kt")
         assertTrue(model.contains("internal suspend fun addRemotePlaylistTrack("))
-        assertTrue(model.contains("library.addEntry(LocalPlaylistEntry(playlistId = outcome.localPlaylistId"))
+        assertTrue(model.contains("library.addEntry("))
+        assertTrue(model.contains("playlistId = outcome.localPlaylistId"))
         assertTrue(model.contains("syncController.localPlaylistChanged(outcome.localPlaylistId)"))
+        // The local write happens after the mutex is released, so it has to survive a playlist that
+        // is gone by then, and a hold has to be reported instead of promised away.
+        assertTrue(model.contains("playlistHeldByInterruptedSync(outcome.localPlaylistId)"))
         // A local file has no counterpart in the account, so the request is refused before the network.
         assertTrue(model.contains("if (!track.id.startsWith(YTM_PREFIX)) return RemoteTrackAddition.Rejected"))
     }
