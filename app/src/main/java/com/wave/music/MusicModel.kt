@@ -2083,6 +2083,24 @@ class MusicModel @JvmOverloads constructor(
         if (!realPlayback || ytmSession?.signedIn?.value != true) RemoteTrackRemoval.SignedOut
         else syncController.removeRemoteTrack(remotePlaylistId, videoId)
 
+    /**
+     * Explicit, user-chosen addition of one track to a playlist that lives in the YouTube Music
+     * account. A playlist the sync engine already mirrors is written locally instead, so the local
+     * copy stays the source of truth and the normal push carries the track to the account.
+     */
+    internal suspend fun addRemotePlaylistTrack(remotePlaylistId: String, track: Track): RemoteTrackAddition {
+        if (!realPlayback || ytmSession?.signedIn?.value != true) return RemoteTrackAddition.SignedOut
+        if (!track.id.startsWith(YTM_PREFIX)) return RemoteTrackAddition.Rejected
+        return when (val outcome = syncController.addRemoteTrack(remotePlaylistId, track.id.removePrefix(YTM_PREFIX))) {
+            is RemoteTrackAddition.ManagedLocally -> {
+                library.addEntry(LocalPlaylistEntry(playlistId = outcome.localPlaylistId, snapshot = track.librarySnapshot()))
+                syncController.localPlaylistChanged(outcome.localPlaylistId)
+                RemoteTrackAddition.Added
+            }
+            else -> outcome
+        }
+    }
+
     internal fun restorePlaylistEntry(entry: LocalPlaylistEntry) {
         viewModelScope.launch {
             library.restoreEntry(entry)

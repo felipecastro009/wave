@@ -198,6 +198,8 @@
     <string name="add_to_playlist">افزودن به پلی‌لیست</string>
     <string name="new_playlist_name">نام پلی‌لیست جدید</string>
     <string name="create_playlist">ساخت پلی‌لیست</string>
+    <string name="add_to_playlist_failed">YouTube Music تغییر را تأیید نکرد. دوباره تلاش کنید.</string>
+    <string name="add_to_playlist_empty">هنوز پلی‌لیستی نیست. برای ساخت یکی، نامی را در پایین بنویسید.</string>
     <string name="remove_from_playlist">حذف از پلی‌لیست</string>
     <string name="remove_from_playlist_title">حذف از پلی‌لیست؟</string>
     <string name="remove_from_playlist_message">این کار آهنگ را از «%1$s» در حساب YouTube Music شما حذف می‌کند. قابل بازگشت نیست.</string>

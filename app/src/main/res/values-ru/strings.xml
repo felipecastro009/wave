@@ -202,6 +202,8 @@
     <string name="add_to_playlist">Добавить в плейлист</string>
     <string name="new_playlist_name">Название нового плейлиста</string>
     <string name="create_playlist">Создать плейлист</string>
+    <string name="add_to_playlist_failed">YouTube Music не подтвердил изменение. Повторите попытку.</string>
+    <string name="add_to_playlist_empty">Плейлистов пока нет. Введите название ниже, чтобы создать.</string>
     <string name="remove_from_playlist">Удалить из плейлиста</string>
     <string name="remove_from_playlist_title">Удалить из плейлиста?</string>
     <string name="remove_from_playlist_message">Трек будет удалён из «%1$s» в вашем аккаунте YouTube Music. Отменить это нельзя.</string>

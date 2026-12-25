@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DragIndicator
@@ -45,9 +46,24 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun AddToPlaylistDialog(track: Track, model: MusicModel, close: () -> Unit) {
     val playlists by model.playlists.collectAsStateWithLifecycle()
+    val accountPlaylists by model.accountPlaylists.collectAsStateWithLifecycle()
+    val links by model.syncLinks.collectAsStateWithLifecycle()
+    // A local file has nothing to publish to the account, and a playlist the sync engine writes to
+    // is already listed below as a local playlist — offering its remote id again would be the same
+    // destination twice, the second one bypassing the engine that keeps both copies in step.
+    val remote = remember(accountPlaylists, links, track.id) {
+        if (track.id.startsWith(YTM_PREFIX)) unmanagedAccountPlaylists(accountPlaylists, links) else emptyList()
+    }
+    val haptics = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
     var name by remember { mutableStateOf("") }
+    // The remote playlist being written to, and the last refusal, so the sheet can say what happened.
+    var pending by remember { mutableStateOf<String?>(null) }
+    var failure by remember { mutableStateOf<RemoteTrackAddition?>(null) }
+    val signedOut = stringResource(R.string.remove_from_playlist_signed_out)
+    val failed = stringResource(R.string.add_to_playlist_failed)
     ModalBottomSheet(
-        onDismissRequest = close,
+        onDismissRequest = { if (pending == null) close() },
         containerColor = Neutral.container,
         contentColor = Neutral.ink,
         shape = RoundedCornerShape(topStart = RadiusTokens.sheet, topEnd = RadiusTokens.sheet),
@@ -67,35 +83,56 @@ internal fun AddToPlaylistDialog(track: Track, model: MusicModel, close: () -> U
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
-            if (playlists.isNotEmpty()) {
+            if (playlists.isNotEmpty() || remote.isNotEmpty()) {
                 LazyColumn(
                     Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(max = 260.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    itemsIndexed(playlists, key = { _, playlist -> playlist.id }) { _, playlist ->
-                        val shape = RoundedCornerShape(14.dp)
-                        Row(
-                            Modifier.fillMaxWidth()
-                                .heightIn(min = 52.dp)
-                                .clip(shape)
-                                .background(Neutral.surface)
-                                .border(1.dp, Neutral.ink.copy(alpha = .06f), shape)
-                                .clickable { model.addToPlaylist(playlist.id, track); close() }
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Icon(Icons.AutoMirrored.Filled.QueueMusic, null, Modifier.size(20.dp), LocalScreenAccent.current)
-                            Text(
-                                playlist.name,
-                                color = Neutral.ink,
-                                style = MaterialTheme.typography.titleSmall,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                    items(playlists, key = { "local-${it.id}" }) { playlist ->
+                        PlaylistPickerRow(name = playlist.name, enabled = pending == null) {
+                            model.addToPlaylist(playlist.id, track)
+                            close()
                         }
                     }
+                    items(remote, key = { "account-${it.id}" }) { record ->
+                        PlaylistPickerRow(
+                            name = record.name,
+                            subtitle = stringResource(R.string.sync_preview_remote),
+                            busy = pending == record.id,
+                            enabled = pending == null,
+                            onClick = {
+                                failure = null
+                                pending = record.id
+                                // The sheet refuses dismissal while this runs, so a request that
+                                // already reached the network is never cancelled by a swipe.
+                                scope.launch {
+                                    val outcome = model.addRemotePlaylistTrack(record.id, track)
+                                    pending = null
+                                    if (outcome == RemoteTrackAddition.Added) {
+                                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                                        close()
+                                    } else {
+                                        failure = outcome
+                                    }
+                                }
+                            }
+                        )
+                    }
                 }
+            } else {
+                Text(
+                    stringResource(R.string.add_to_playlist_empty),
+                    color = NeutralMuted,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+            val message: String? = when (failure) {
+                null, RemoteTrackAddition.Added -> null
+                RemoteTrackAddition.SignedOut -> signedOut
+                RemoteTrackAddition.Rejected, RemoteTrackAddition.Failed, is RemoteTrackAddition.ManagedLocally -> failed
+            }
+            message?.let {
+                Text(it, color = NeutralMuted, style = MaterialTheme.typography.bodyMedium)
             }
             OutlinedTextField(
                 value = name,
@@ -117,17 +154,64 @@ internal fun AddToPlaylistDialog(track: Track, model: MusicModel, close: () -> U
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)
             ) {
-                TextButton(onClick = close) {
+                TextButton(onClick = close, enabled = pending == null) {
                     Text(stringResource(R.string.cancel), color = NeutralMuted)
                 }
                 Button(
-                    enabled = name.isNotBlank(),
+                    enabled = name.isNotBlank() && pending == null,
                     onClick = { model.createPlaylist(name, track); close() },
                     shape = RoundedCornerShape(RadiusTokens.pill),
                     colors = ButtonDefaults.buttonColors(containerColor = LocalScreenAccent.current, contentColor = readableOn(LocalScreenAccent.current))
                 ) {
                     Text(stringResource(R.string.create_playlist))
                 }
+            }
+        }
+    }
+}
+
+/** One destination in the picker; a blank [subtitle] keeps the row a single line. */
+@Composable
+private fun PlaylistPickerRow(
+    name: String,
+    enabled: Boolean = true,
+    subtitle: String? = null,
+    busy: Boolean = false,
+    onClick: () -> Unit
+) {
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        Modifier.fillMaxWidth()
+            .heightIn(min = 52.dp)
+            .clip(shape)
+            .background(Neutral.surface)
+            .border(1.dp, Neutral.ink.copy(alpha = .06f), shape)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        if (busy) {
+            CircularProgressIndicator(Modifier.size(20.dp), color = LocalScreenAccent.current, strokeWidth = 2.dp)
+        } else {
+            Icon(Icons.AutoMirrored.Filled.QueueMusic, null, Modifier.size(20.dp), LocalScreenAccent.current)
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                name,
+                color = Neutral.ink,
+                style = MaterialTheme.typography.titleSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (subtitle != null) {
+                Text(
+                    subtitle,
+                    color = NeutralMuted,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
     }

@@ -129,6 +129,23 @@ internal class SyncRemote(
         } else ""
     }
 
+    /**
+     * Adds one video and returns its new setVideoId, or a blank string when the playlist already
+     * held it and the server skipped the duplicate. Only an added-video result naming this very
+     * video confirms the write: a bare STATUS_SUCCEEDED — the duplicate path, or a response that
+     * edits something else — is not proof that this track now belongs to the playlist.
+     */
+    suspend fun addVideo(id: String, video: String): String = withContext(Dispatchers.IO) {
+        val act = buildJsonObject {
+            put("action", "ACTION_ADD_VIDEO")
+            put("addedVideoId", video)
+            put("dedupeOption", "DEDUPE_OPTION_SKIP")
+        }
+        val res = editPlaylist(id, listOf(act))
+        if (res.str("status") != "STATUS_SUCCEEDED") throw IOException("Add video: ${res.str("status") ?: "unconfirmed"}")
+        res.findAll("playlistEditVideoAddedResultData").firstOrNull { it.str("videoId") == video }?.str("setVideoId") ?: ""
+    }
+
     suspend fun create(title: String): String = withContext(Dispatchers.IO) {
         val body = buildJsonObject {
             put("title", title)

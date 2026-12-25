@@ -1467,3 +1467,27 @@ Base imutável: privada 22 (7a97e67). Mudança confinada à apresentação: mede
 
 ## Candidata privada RC1 24 – experiência em avaliação
 Código 24, mesmo pacote privado, sem publicação. As propostas de Biblioteca e Podcasts têm commits independentes sobre a RC23 e não alteram o checkout ou a instalação principal. O perfil conservador é a RC23 sem nenhuma delas; seleção explícita de cada proposta ao compor uma candidata (não são flags dinâmicas). Relatar escopo real de jornadas, fixtures, comparativos e evidências por SHA.
+
+## O picker de playlist passa a listar as playlists da conta (2026-12-25, `feat/playlist-picker-conta`)
+
+Branch própria, aberta de `main` em `f000c29`, porque esta mudança não pertence à branch de curtidas offline: aquela carrega `MusicModel.kt` e `docs/PROJECT.md` com trabalho em andamento que não deve viajar junto.
+
+Relato recebido por Felipe (Reddit): **"Add to playlist function is broken. Can't add anything to the already existing playlist."** Procede, e a causa não era toque perdido: o diálogo lia `model.playlists`, a tabela Room local, e nada mais. Playlist que já existia na conta do YouTube Music aparecia na Biblioteca, abria como `ytm-playlist/{id}` e só oferecia "salvar cópia" (`SAVED`, `syncEnabled = false`, sem push). Para quem tem a coleção na conta — o caso normal de um cliente do YouTube Music — a pílula **Playlist** do player abria uma lista vazia, e uma lista vazia sem estado vazio lê como função quebrada.
+
+O que mudou:
+
+- **`SyncController.addRemoteTrack(remoteId, videoId)`** adiciona uma ocorrência a uma playlist remota fora do espelho local. É ação explícita: passa por `permitsExplicit` (sessão válida e rede permitida), ignora a preferência global de sincronização como a remoção explícita já fazia, e roda sob o mesmo `processMutex`. Uma adição é aditiva por natureza — não remove entrada de ninguém —, então não carrega o risco de wipe que motivou tratar playlist de terceiro como somente leitura.
+- **`SyncRemote.addVideo`** confirma pelo resultado que nomeia aquele vídeo (`playlistEditVideoAddedResultData` com `videoId` igual), não pelo `STATUS_SUCCEEDED`: o `dedupeOption: DEDUPE_OPTION_SKIP` faz o servidor pular uma duplicata em silêncio, e aí não existe resultado para ler. Sem `setVideoId`, a playlist é relida antes de qualquer coisa ser reportada — a mesma regra de "200 não é prova" da remoção.
+- **`unmanagedAccountPlaylists`** (ao lado de `syncWriterOfRemotePlaylist`, em `SyncStore.kt`) tira do picker o id remoto que o motor de sync já escreve. Essa playlist já aparece como playlist local; oferecer a versão remota seria o mesmo destino duas vezes, a segunda fora do motor que mantém as duas cópias iguais. `addRemoteTrack` devolve `ManagedLocally` no mesmo caso e o modelo grava local + `localPlaylistChanged`, então o push normal leva a faixa.
+- **Faixa local não entra:** sem `YTM_PREFIX` não há contraparte na conta, e o picker nem oferece a seção.
+- **Diálogo:** playlists locais primeiro, depois as da conta com o subtítulo "YouTube Music" (`sync_preview_remote`, chave que já existia). A linha em escrita mostra spinner e o sheet não fecha por baixo (`onDismissRequest` bloqueado enquanto escreve), para um pedido que chegou à rede não ser cancelado por um swipe. Recusa aparece na própria folha. Estado vazio novo (`add_to_playlist_empty`) e falha nova (`add_to_playlist_failed`), as duas chaves nos 32 idiomas; sessão expirada reusa `remove_from_playlist_signed_out`, cujo texto é sobre editar a playlist, não sobre remover.
+
+Sem direção visual nova: a linha do picker é a mesma de antes (mesma altura mínima, mesmo raio, mesma tipografia), com uma segunda linha só nas playlists da conta. Essa segunda linha não foi conferida no aparelho nesta rodada e fica como pendência de validação, como qualquer mudança visual.
+
+O que **não** está provado:
+
+- **Nada rodou no OPPO.** A prova física — adicionar a uma playlist da conta, ver a faixa no YouTube Music oficial, e o caso da playlist de terceiro (que deve recusar e dizer que não confirmou) — continua pendente, e a publicação segue bloqueada por isso.
+- **Playlist de terceiro não é pré-classificada.** `Record` da listagem da conta não carrega `editable`; quem sabe se a conta pode editar é só o cabeçalho da playlist remota. Por isso o picker oferece todas as playlists da conta não espelhadas e a recusa aparece como `add_to_playlist_failed`, em vez de esconder destinos que o app não sabe julgar.
+- **A adição não entra na fila durável.** Diferente de curtidas e do sync de playlist, esta ação vai direto ao remoto sob o mutex, como a remoção explícita. Se o processo morrer no meio, o retry do usuário é seguro (`DEDUPE_OPTION_SKIP`), mas não há retomada automática.
+
+Gates nesta branch (`main` + esta mudança, worktree limpo): `:app:testDebugUnitTest` com **1009 testes, 0 falhas**, dos quais nove novos em `RemotePlaylistAddTest` — a contagem é menor que a da branch de curtidas offline (1052 antes desta mudança) porque `main` não tem os 52 testes daquele trabalho; `:app:lintDebug` sem erro; `:app:assembleRcIntegrated` montando.

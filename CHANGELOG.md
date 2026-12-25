@@ -5,6 +5,10 @@ This project adheres to [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+### Playlists
+- **Add to playlist now lists the playlists in your YouTube Music account.** The picker used to read only the playlists stored on the device, so anyone whose playlists live in the account — which is most people using a YouTube Music client — opened it on an empty list and read that as a broken button. Account playlists appear under their own "YouTube Music" subtitle and the track is written straight to the account, confirmed by the response that names the added track rather than by a plain success status. A playlist the app already keeps in sync is still listed once, as a local playlist, so the same destination never appears twice. A local file, which has no counterpart in the account, is never offered one.
+- **The picker says what happened when nothing did.** An empty picker explains that naming a playlist below creates one, and a refused write stays visible in the sheet instead of closing as if the track had been added.
+
 ## [v1.0.0-beta.17] - 2026-12-24
 
 ### Playback

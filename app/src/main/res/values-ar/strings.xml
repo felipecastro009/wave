@@ -206,6 +206,8 @@
     <string name="add_to_playlist">إضافة إلى قائمة تشغيل</string>
     <string name="new_playlist_name">اسم قائمة التشغيل الجديدة</string>
     <string name="create_playlist">إنشاء قائمة تشغيل</string>
+    <string name="add_to_playlist_failed">لم يؤكد YouTube Music التغيير. حاول مرة أخرى.</string>
+    <string name="add_to_playlist_empty">لا توجد قوائم تشغيل بعد. اكتب اسمًا أدناه لإنشاء واحدة.</string>
     <string name="remove_from_playlist">إزالة من قائمة التشغيل</string>
     <string name="remove_from_playlist_title">إزالة من قائمة التشغيل؟</string>
     <string name="remove_from_playlist_message">ستُزال الأغنية من «%1$s» في حسابك على YouTube Music. لا يمكن التراجع عن ذلك.</string>

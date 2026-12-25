@@ -146,6 +146,14 @@ internal fun syncWriterOfRemotePlaylist(links: List<PlaylistSyncRow>, remoteId: 
             link.ownership in setOf(PlaylistOwnership.LOCAL, PlaylistOwnership.OWNED)
     }?.localPlaylistId
 
+/**
+ * Account playlists the picker may offer as a remote target. A playlist the sync engine writes to
+ * is already listed as a local playlist, so offering its remote id again would be one destination
+ * twice — and the second copy would bypass the engine that keeps the two in step.
+ */
+internal fun unmanagedAccountPlaylists(account: List<Record>, links: List<PlaylistSyncRow>): List<Record> =
+    account.filter { syncWriterOfRemotePlaylist(links, it.id) == null }
+
 @Dao
 internal abstract class SyncDao {
     @Insert

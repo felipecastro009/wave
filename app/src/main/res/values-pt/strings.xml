@@ -202,6 +202,8 @@
     <string name="add_to_playlist">Adicionar à playlist</string>
     <string name="new_playlist_name">Nome da nova playlist</string>
     <string name="create_playlist">Criar playlist</string>
+    <string name="add_to_playlist_failed">O YouTube Music não confirmou a alteração. Tente de novo.</string>
+    <string name="add_to_playlist_empty">Nenhuma playlist ainda. Escreva um nome abaixo para criar uma.</string>
     <string name="remove_from_playlist">Remover da playlist</string>
     <string name="remove_from_playlist_title">Remover da playlist?</string>
     <string name="remove_from_playlist_message">A faixa será removida de “%1$s” na sua conta do YouTube Music. Não é possível desfazer.</string>

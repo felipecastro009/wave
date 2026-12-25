@@ -200,6 +200,8 @@
     <string name="add_to_playlist">Ajouter à une playlist</string>
     <string name="new_playlist_name">Nom de la nouvelle playlist</string>
     <string name="create_playlist">Créer une playlist</string>
+    <string name="add_to_playlist_failed">YouTube Music n’a pas confirmé la modification. Réessayez.</string>
+    <string name="add_to_playlist_empty">Aucune playlist pour l’instant. Saisissez un nom ci-dessous pour en créer une.</string>
     <string name="remove_from_playlist">Retirer de la playlist</string>
     <string name="remove_from_playlist_title">Retirer de la playlist ?</string>
     <string name="remove_from_playlist_message">Le titre sera retiré de « %1$s » dans votre compte YouTube Music. Cette action est irréversible.</string>
