@@ -8,6 +8,74 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ## Estado atual
 
+### O picker e a correção de sync entram na main, com revisão cruzada (2026-12-25, `main`)
+
+Felipe pediu o merge das duas branches e, antes dele, a lista do que a próxima release leva. O merge
+foi feito na `main` local, sem push e sem tag: `5a0602f` (picker) e `e420927` (correção de sync).
+Conflitos só em `docs/PROJECT.md` e `CHANGELOG.md`, ambos de inserção no mesmo ponto — ficaram os dois
+lados. Os 32 `strings.xml` mesclaram sozinhos, sem chave duplicada (conferido por script).
+
+**Revisão independente, em provedor diferente de quem escreveu:** Codex (`gpt-6.3-astra`, esforço
+alto) leu o patch de 1.408 linhas contra `origin/main` e devolveu **NO-GO**, com 2 P0, 7 P1 e 4 P2.
+Aceitei e corrigi onze; um ficou aberto (abaixo). O que aconteceu:
+
+- **P0, escolher a versão da conta no conflito aplicava a escolha ao contrário.** O diálogo manda
+  `"remote"`, e o caminho de importação exigia `!localChanged` — que num conflito verdadeiro é sempre
+  falso. A escolha pulava o pull e caía no push: a conta perdia as faixas que só ela tinha. Defeito
+  anterior a estas branches, agravado pela correção do hold (o retry é justamente o caminho que chega
+  nesse conflito). A decisão saiu para `playlistSyncAction`, pura e com 8 casos em
+  `PlaylistSyncPlanTest`, e a escolha explícita autoriza o anti-wipe guard — sem isso, pedir a versão
+  da conta de uma playlist hoje vazia continuaria sendo recusado e não faria nada.
+- **P0, escrita local do picker derrubava o app.** `addRemoteTrack` acha o gêmeo local sob o mutex e
+  devolve o id; a inserção da faixa ocorre **depois** de liberar o mutex. Se a playlist sumir nesse
+  intervalo (a exclusão remota mantém o vínculo como prova de propriedade), o insert viola a chave
+  estrangeira e a exceção escapava da folha. Agora é falha reportada, e o cancelamento é repropagado.
+- **P1, retry de criação incerta duplicava a playlist na conta.** O retry apagava a linha retida e
+  criava outra com `attempt = 0`, neutralizando a proteção `row.attempt > 1`. Agora o retry valida
+  tudo antes de liberar, e uma criação sem id remoto mantém o hold: a tela diz por quê e aponta
+  excluir/desvincular, as duas saídas que resolvem sem adivinhar.
+- **P1, o retry liberava o hold mesmo quando o enfileiramento ia falhar** (sync automático desligado,
+  playlist desabilitada, vínculo de outra conta) — o aviso desaparecia sem nada ser refeito.
+- **P1, limpar a marca do hold não filtrava a conta.** A conta B apagava o aviso de uma playlist
+  retida da conta A. A query passou a filtrar por conta.
+- **P1, holds anteriores à atualização ficavam invisíveis**: a marca no vínculo só nasce em
+  `holdClaim`, e a tela lê o vínculo. A recuperação agora marca os vínculos com retenção e sem aviso.
+- **P1, "manter ambas" capturava só troca de autorização**; uma queda de conexão escapava do
+  `viewModelScope`. E falha de autorização com sessão ainda válida (modo offline) virava "sessão
+  encerrada", pedindo um login que não resolve nada.
+- **P2, a folha sumia durante uma escrita pendente**: recusar `onDismissRequest` não impede a
+  transição para `Hidden` — o arrasto esconde primeiro e chama o callback depois. Resolvido com
+  `confirmValueChange`.
+- **P2, remoção atrasada fechava a tela errada**: `back()` corria num callback de `viewModelScope`
+  depois de a pessoa sair da tela. Agora só navega se esta tela ainda está em cena.
+- **P2, o estado vazio mandava digitar um nome "abaixo"** e o campo está acima. A frase deixou de
+  indicar direção nos 32 idiomas.
+
+**O que a revisão acertou e não muda:** `addVideo` confirma pelo resultado que nomeia o vídeo, a
+escrita remota, o worker e o WorkManager compartilham o `processMutex` sem vazamento ou recursão, o
+cancelamento propaga, o retry em lote continua preservando holds, e as sete chaves novas estavam
+definidas, usadas e sem placeholder perdido.
+
+**Fica aberto, com cenário e sem correção nesta rodada (P1 da revisão):** morte de processo **durante
+a exclusão remota**. A playlist local já foi apagada e o vínculo fica como prova de propriedade; se a
+linha `PLAYLIST_DELETE` virar hold, não existe tela para aquela playlist, o picker esconde a versão
+remota por causa do vínculo `OWNED` e o retry em lote ignora o hold. Reenviar a exclusão seria seguro
+(404/410 são tolerados), mas o caminho de retry em lote não pode liberar holds por decisão registrada,
+e a saída precisa de um lugar de UI que ainda não existe. É a próxima peça, não um esquecimento.
+
+**O registro público estava incompleto, e isso foi corrigido aqui.** A `main` acumulou 39 commits
+desde a tag `v1.0.0-beta.17` e o `[Unreleased]` do `CHANGELOG.md` só tinha as playlists: as curtidas
+offline inteiras, o rolador da lista e os consertos de reprodução e de download não apareciam. As
+seções `Offline likes`, `Playback` e `Downloads` foram escritas agora, a partir dos commits, para o
+release notes não sair falando de um terço do que mudou.
+
+Gates nesta árvore depois das correções: `:app:lintDebug testDebugUnitTest
+:app:compileDebugAndroidTestKotlin` com **197 suítes, 1 086 testes, 0 falhas, 0 ignorados** e lint
+**0 erros**, 402 avisos e 3 dicas — a mesma linha de base da `main`. Os testes instrumentados novos de
+`SyncStoreTest` (marca e liberação por conta, retenção de criação) **compilam e não rodaram**:
+`NOT_RUN`, porque não há AVD nesta rodada. Também `NOT_RUN` está a prova física das correções: o
+aparelho roda a RC2, e nenhuma delas foi exercitada nele depois da revisão.
+
 ### T3 Code: actions do ciclo e threads em worktree (2026-12-25, `main`)
 
 - **O que entrou:** `t3.json` na raiz com `defaultThreadEnvMode: "worktree"` e seis actions, `qa/android-env.sh` (o resolvedor de SDK que duas delas usam), uma linha no `.gitignore` para os temporários do `local.properties` e esta entrada. O arquivo é o que o T3 Code lê para dar a todo agente e toda máquina o mesmo setup, e perde para configuração de projeto e de ambiente, então nada aqui sobrescreve escolha local.
