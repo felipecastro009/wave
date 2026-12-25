@@ -319,7 +319,10 @@ internal fun SyncConflictDialog(playlistId: Long, model: MusicModel, onDismiss: 
                         name,
                         color = Neutral.ink,
                         style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        // A long name must not push the three answers out of the dialog.
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 Text(stringResource(R.string.sync_conflict_desc))

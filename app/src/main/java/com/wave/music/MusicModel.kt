@@ -1896,16 +1896,27 @@ class MusicModel @JvmOverloads constructor(
      * Returns null when the playlist is held (nothing was written), true when the entry is stored.
      */
     internal suspend fun addToLinkedPlaylist(playlistId: Long, track: Track): Boolean? {
-        if (syncController.playlistHeldByInterruptedSync(playlistId)) return null
-        return try {
+        val held = try {
+            syncController.playlistHeldByInterruptedSync(playlistId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // A failed read cannot be taken as permission to write.
+            true
+        }
+        if (held) return null
+        val inserted = try {
             library.addEntry(LocalPlaylistEntry(playlistId = playlistId, snapshot = track.librarySnapshot()))
-            syncController.localPlaylistChanged(playlistId)
             true
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
             false
         }
+        // Once the entry is in, the answer is yes: a failure while queueing it must not turn the
+        // sheet into an invitation to add the same track a second time.
+        if (inserted) syncController.localPlaylistChanged(playlistId)
+        return inserted
     }
 
     fun createPlaylist(name: String, track: Track) = createPlaylist(name, listOf(track))

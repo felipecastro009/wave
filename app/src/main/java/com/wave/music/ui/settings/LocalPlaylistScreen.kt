@@ -173,6 +173,7 @@ internal fun AddToPlaylistDialog(track: Track, model: MusicModel, close: () -> U
                                 enabled = pending == null,
                                 onClick = {
                                     failure = null
+                                    held = false
                                     pending = record.id
                                     // The sheet refuses dismissal while this runs, so a request that
                                     // already reached the network is never cancelled by a swipe.
