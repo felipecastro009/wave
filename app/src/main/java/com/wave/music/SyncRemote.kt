@@ -169,13 +169,23 @@ internal class SyncRemote(
             InnerTubeParser.parseCollectionPage(id, page).record.name.takeIf(String::isNotBlank)
         }
         val entries = pages.flatMap { page ->
-            page.findAll("musicResponsiveListItemRenderer").mapNotNull { row ->
-                val song = InnerTubeParser.parseSong(row) ?: return@mapNotNull null
-                val sid = row.str("playlistItemData", "playlistSetVideoId")
-                    ?: row.findFirst("setVideoId")?.str()?.takeIf { it.isNotBlank() }
-                    ?: throw IOException("Missing playlist entry id")
-                ManagedPlaylistEntry(song.videoId, sid, song)
-            }
+            // Members live in the playlist shelf; every other shelf in the response is offered
+            // music, and a suggestion has no occurrence id of its own. Reading every row appended
+            // the suggestions to the membership and then failed on them.
+            val shelf = page.findFirst("musicPlaylistShelfRenderer") ?: page.findFirst("musicShelfRenderer")
+            shelf.findAll("musicResponsiveListItemRenderer")
+                .filter { it.obj("playlistItemData") != null }
+                .map { row ->
+                    // A row that cannot be parsed is not an absent track. Dropping it made the page
+                    // look like a shorter playlist, and the engine then deleted the local copy of a
+                    // track nobody removed. Failing the read keeps the local copy and retries.
+                    val song = InnerTubeParser.parseSong(row)
+                        ?: throw IOException("Unreadable playlist entry")
+                    val sid = row.str("playlistItemData", "playlistSetVideoId")
+                        ?: row.findFirst("setVideoId")?.str()?.takeIf { it.isNotBlank() }
+                        ?: throw IOException("Missing playlist entry id")
+                    ManagedPlaylistEntry(song.videoId, sid, song)
+                }
         }
         ManagedPlaylist(title, entries)
     }
