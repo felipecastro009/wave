@@ -16,24 +16,29 @@ Conflitos só em `docs/PROJECT.md` e `CHANGELOG.md`, ambos de inserção no mesm
 lados. Os 32 `strings.xml` mesclaram sozinhos, sem chave duplicada (conferido por script).
 
 **Revisão independente, em provedor diferente de quem escreveu:** Codex (`gpt-6.3-astra`, esforço
-alto) leu o patch de 1.408 linhas contra `origin/main` e devolveu **NO-GO**, com 2 P0, 7 P1 e 4 P2.
-Aceitei e corrigi onze; um ficou aberto (abaixo). O que aconteceu:
+alto) leu o patch de 1.408 linhas contra `origin/main` e devolveu **NO-GO**, com 2 P0, 7 P1 e 4 P2 —
+treze achados. Corrigi doze; um ficou aberto, e a segunda rodada (abaixo) mostrou que três das
+correções ficaram incompletas. O que aconteceu na primeira:
 
 - **P0, escolher a versão da conta no conflito aplicava a escolha ao contrário.** O diálogo manda
   `"remote"`, e o caminho de importação exigia `!localChanged` — que num conflito verdadeiro é sempre
   falso. A escolha pulava o pull e caía no push: a conta perdia as faixas que só ela tinha. Defeito
   anterior a estas branches, agravado pela correção do hold (o retry é justamente o caminho que chega
-  nesse conflito). A decisão saiu para `playlistSyncAction`, pura e com 8 casos em
-  `PlaylistSyncPlanTest`, e a escolha explícita autoriza o anti-wipe guard — sem isso, pedir a versão
-  da conta de uma playlist hoje vazia continuaria sendo recusado e não faria nada.
+  nesse conflito). A decisão saiu para `playlistSyncAction`, pura e com 12 casos em
+  `PlaylistSyncPlanTest`. **A primeira versão desta correção criou um P0 novo:** eu tratei a escolha
+  explícita como autorização para pular o anti-wipe guard, e aí uma resposta vazia transitória
+  apagava a playlist local inteira. A escolha diz qual lado vence, não que a resposta seja confiável —
+  a confirmação de duas leituras continua valendo para ela também, e é o que a rodada 2 restaurou.
 - **P0, escrita local do picker derrubava o app.** `addRemoteTrack` acha o gêmeo local sob o mutex e
   devolve o id; a inserção da faixa ocorre **depois** de liberar o mutex. Se a playlist sumir nesse
   intervalo (a exclusão remota mantém o vínculo como prova de propriedade), o insert viola a chave
   estrangeira e a exceção escapava da folha. Agora é falha reportada, e o cancelamento é repropagado.
 - **P1, retry de criação incerta duplicava a playlist na conta.** O retry apagava a linha retida e
-  criava outra com `attempt = 0`, neutralizando a proteção `row.attempt > 1`. Agora o retry valida
-  tudo antes de liberar, e uma criação sem id remoto mantém o hold: a tela diz por quê e aponta
-  excluir/desvincular, as duas saídas que resolvem sem adivinhar.
+  criava outra com `attempt = 0`, neutralizando a proteção `row.attempt > 1`. Agora o retry valida as
+  condições conhecidas antes de liberar, e uma criação sem id remoto mantém o hold: a tela diz por
+  quê e aponta excluir/desvincular, as duas saídas que resolvem sem adivinhar. O resultado do retry
+  passou a ser tipado (`PlaylistRetryResult`) na rodada 2, porque um booleano fazia toda recusa ser
+  anunciada como criação incerta — inclusive sincronização desligada, que não é isso.
 - **P1, o retry liberava o hold mesmo quando o enfileiramento ia falhar** (sync automático desligado,
   playlist desabilitada, vínculo de outra conta) — o aviso desaparecia sem nada ser refeito.
 - **P1, limpar a marca do hold não filtrava a conta.** A conta B apagava o aviso de uma playlist
@@ -47,9 +52,27 @@ Aceitei e corrigi onze; um ficou aberto (abaixo). O que aconteceu:
   transição para `Hidden` — o arrasto esconde primeiro e chama o callback depois. Resolvido com
   `confirmValueChange`.
 - **P2, remoção atrasada fechava a tela errada**: `back()` corria num callback de `viewModelScope`
-  depois de a pessoa sair da tela. Agora só navega se esta tela ainda está em cena.
+  depois de a pessoa sair da tela. A composição ativa não bastava — durante os 180 ms da animação de
+  saída ela ainda existe. O pop passou a ser amarrado à entrada de navegação desta playlist.
 - **P2, o estado vazio mandava digitar um nome "abaixo"** e o campo está acima. A frase deixou de
   indicar direção nos 32 idiomas.
+
+**Segunda rodada, sobre as correções — também NO-GO, e com razão.** Ela pegou o P0 que eu introduzi
+(o `authoritative = true` no pull forçado), um teste instrumentado meu que falha de forma determinística
+(`clearPlaylistHoldMark` exige a marca para atualizar a linha, e o teste zerava a marca antes de chamar),
+e o fato de a reconciliação automática do WorkManager poder apagar uma escolha explícita ainda na fila
+— `enqueuePlaylistSyncLocked` cancelava a linha com `value = "remote"` e inseria outra sem escolha.
+Corrigido: o guard voltou para todos os pulls, o teste restaura a marca antes do `UPDATE`, e uma escolha
+explícita pendente agora não é substituída por uma passada automática. O picker também deixou de inserir
+a faixa quando o hold já é conhecido — antes ele inseria e devolvia falha, e cada repetição somava outra
+ocorrência local.
+
+**O que a segunda rodada deixou aberto, por decisão:** (a) a troca entre liberar o hold e enfileirar não
+é uma transação Room, então uma morte de processo exatamente entre as duas deixa a playlist sem hold e
+sem linha — o merge seguinte relê a conta e não reenvia às cegas, mas o estado não é atômico; (b) o
+`unmarkedHolds` roda em toda recuperação e pode custar mais do que deveria numa conta com muitas
+playlists, sem medição; (c) a exclusão órfã continua sem tela própria. Os três estão registrados como
+trabalho, não como resolvidos.
 
 **O que a revisão acertou e não muda:** `addVideo` confirma pelo resultado que nomeia o vídeo, a
 escrita remota, o worker e o WorkManager compartilham o `processMutex` sem vazamento ou recursão, o
@@ -69,8 +92,8 @@ offline inteiras, o rolador da lista e os consertos de reprodução e de downloa
 seções `Offline likes`, `Playback` e `Downloads` foram escritas agora, a partir dos commits, para o
 release notes não sair falando de um terço do que mudou.
 
-Gates nesta árvore depois das correções: `:app:lintDebug testDebugUnitTest
-:app:compileDebugAndroidTestKotlin` com **197 suítes, 1 086 testes, 0 falhas, 0 ignorados** e lint
+Gates nesta árvore depois das correções das duas rodadas: `:app:lintDebug testDebugUnitTest
+:app:compileDebugAndroidTestKotlin` com **197 suítes, 1 090 testes, 0 falhas, 0 ignorados** e lint
 **0 erros**, 402 avisos e 3 dicas — a mesma linha de base da `main`. Os testes instrumentados novos de
 `SyncStoreTest` (marca e liberação por conta, retenção de criação) **compilam e não rodaram**:
 `NOT_RUN`, porque não há AVD nesta rodada. Também `NOT_RUN` está a prova física das correções: o
