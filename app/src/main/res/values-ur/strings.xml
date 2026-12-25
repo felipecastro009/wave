@@ -198,6 +198,10 @@
     <string name="add_to_playlist">پلے لسٹ میں شامل کریں</string>
     <string name="new_playlist_name">نئی پلے لسٹ کا نام</string>
     <string name="create_playlist">پلے لسٹ بنائیں</string>
+    <string name="playlist_filter_hint">پلے لسٹ تلاش کریں یا بنائیں</string>
+    <string name="add_to_playlist_no_match">اس نام کی کوئی پلے لسٹ نہیں۔</string>
+    <string name="add_to_playlist_failed">YouTube Music نے تبدیلی کنفرم نہیں کی۔ دوبارہ کوشش کریں۔</string>
+    <string name="add_to_playlist_empty">ابھی کوئی پلے لسٹ نہیں۔ بنانے کے لیے نیچے نام لکھیں۔</string>
     <string name="remove_from_playlist">پلے لسٹ سے ہٹائیں</string>
     <string name="remove_from_playlist_title">پلے لسٹ سے ہٹائیں؟</string>
     <string name="remove_from_playlist_message">یہ گانا آپ کے YouTube Music اکاؤنٹ میں «%1$s» سے ہٹا دیا جائے گا۔ اسے واپس نہیں کیا جا سکتا۔</string>

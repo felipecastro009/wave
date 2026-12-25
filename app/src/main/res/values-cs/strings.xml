@@ -202,6 +202,10 @@
     <string name="add_to_playlist">Přidat do playlistu</string>
     <string name="new_playlist_name">Název nového playlistu</string>
     <string name="create_playlist">Vytvořit playlist</string>
+    <string name="playlist_filter_hint">Hledat nebo vytvořit playlist</string>
+    <string name="add_to_playlist_no_match">Žádný playlist s tímto názvem.</string>
+    <string name="add_to_playlist_failed">YouTube Music nepotvrdil změnu. Zkuste to znovu.</string>
+    <string name="add_to_playlist_empty">Zatím žádné playlisty. Název níže vytvoří nový.</string>
     <string name="remove_from_playlist">Odebrat z playlistu</string>
     <string name="remove_from_playlist_title">Odebrat z playlistu?</string>
     <string name="remove_from_playlist_message">Tímto odeberete skladbu z playlistu „%1$s“ ve svém účtu YouTube Music. Akci nelze vrátit zpět.</string>

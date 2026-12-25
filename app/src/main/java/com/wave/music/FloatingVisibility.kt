@@ -11,10 +11,16 @@ internal data class FloatingVisibilityRequest(
     val catalogTab: Int?,
     val mediaLoaded: Boolean,
     val keyboardVisible: Boolean,
+    /** A sheet opened from the footer is on screen (or was, until the keyboard it raised closes). */
+    val footerHoldsKeyboard: Boolean,
     val playerProgress: State<Float>
 ) {
     fun resolve(): FloatingVisibility {
-        val available = catalogTab != null && !keyboardVisible
+        // Typing on a catalog screen hides the floating chrome so the keyboard owns the bottom of
+        // the screen. It must not hide the footer while the footer itself owns the sheet that asked
+        // for the keyboard: the player and its sheets live inside this footer, so removing it
+        // destroys the sheet mid-typing, and the player comes back collapsed behind it.
+        val available = catalogTab != null && (!keyboardVisible || footerHoldsKeyboard)
         return FloatingVisibility(
             tab = catalogTab.takeIf { available },
             miniPlayer = available && mediaLoaded,

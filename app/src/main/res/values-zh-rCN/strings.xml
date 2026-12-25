@@ -196,6 +196,10 @@
     <string name="add_to_playlist">添加到歌单</string>
     <string name="new_playlist_name">新歌单名称</string>
     <string name="create_playlist">创建歌单</string>
+    <string name="playlist_filter_hint">搜索或创建歌单</string>
+    <string name="add_to_playlist_no_match">没有这个名称的歌单。</string>
+    <string name="add_to_playlist_failed">YouTube Music 未确认更改。请重试。</string>
+    <string name="add_to_playlist_empty">还没有歌单。在下方输入名称即可创建。</string>
     <string name="remove_from_playlist">从歌单移除</string>
     <string name="remove_from_playlist_title">从歌单中移除?</string>
     <string name="remove_from_playlist_message">这会将歌曲从你 YouTube Music 账号的“%1$s”中移除。此操作无法撤销。</string>

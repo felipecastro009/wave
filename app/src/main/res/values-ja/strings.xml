@@ -196,6 +196,10 @@
     <string name="add_to_playlist">プレイリストに追加</string>
     <string name="new_playlist_name">新しいプレイリスト名</string>
     <string name="create_playlist">プレイリストを作成</string>
+    <string name="playlist_filter_hint">プレイリストを検索または作成</string>
+    <string name="add_to_playlist_no_match">その名前のプレイリストはありません。</string>
+    <string name="add_to_playlist_failed">YouTube Music が変更を確認できませんでした。もう一度お試しください。</string>
+    <string name="add_to_playlist_empty">プレイリストはまだありません。下に名前を入力して作成できます。</string>
     <string name="remove_from_playlist">プレイリストから削除</string>
     <string name="remove_from_playlist_title">プレイリストから削除しますか?</string>
     <string name="remove_from_playlist_message">YouTube Music アカウントの「%1$s」から曲を削除します。元に戻せません。</string>

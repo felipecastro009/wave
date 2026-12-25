@@ -450,6 +450,14 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
     val hasDetailContext = detailRecord != null || editorialTones != null
     val density = LocalDensity.current
     val imeVisible = WindowInsets.ime.getBottom(density) > 0
+    // A sheet opened from the footer owns the keyboard it raises. The footer has to stay composed
+    // until both are gone: closing the sheet while the keyboard still retracts would collapse the
+    // player to the mini player behind it and throw away the player's own state.
+    var footerModalOpen by remember { mutableStateOf(false) }
+    var footerHoldsKeyboard by remember { mutableStateOf(false) }
+    LaunchedEffect(footerModalOpen, imeVisible) {
+        if (footerModalOpen) footerHoldsKeyboard = true else if (!imeVisible) footerHoldsKeyboard = false
+    }
     val scope = rememberCoroutineScope()
     var owner by rememberSaveable { mutableStateOf<String?>(null) }
     var expanded by rememberSaveable { mutableStateOf(false) }
@@ -497,7 +505,9 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
     // lambdas or in the isolated player overlay. Reading it here made every frame invalidate the
     // navigation root (and therefore Home, with all its cards and artwork).
     val pState = remember(mediaLoaded, belongsHere, browseVisible, imeVisible) {
-        derivedStateOf { if (mediaLoaded && belongsHere && browseVisible && !imeVisible) progress else 0f }
+        derivedStateOf {
+            if (mediaLoaded && belongsHere && browseVisible && (!imeVisible || footerHoldsKeyboard)) progress else 0f
+        }
     }
     val playerContentHidden by remember(pState) { derivedStateOf { pState.value >= .90f } }
     val artistBarsMixState = remember(pState) {
@@ -533,7 +543,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
     val bottomColorState = remember(pState, lowerTint, playerTones) {
         derivedStateOf { lerp(lowerTint, playerTones.surface, pState.value) }
     }
-    val request = FloatingVisibilityRequest(selected, mediaLoaded, imeVisible, pState)
+    val request = FloatingVisibilityRequest(selected, mediaLoaded, imeVisible, footerHoldsKeyboard, pState)
     // Restored exact pre-4e3c09c scroll-driven mini-player <-> scalloped bubble controller.
     var miniCollapsed by remember { mutableStateOf(false) }
     var miniReopenInstant by remember { mutableStateOf(false) }
@@ -1646,7 +1656,8 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                             primaryBounds = { expandedPrimary = it }, sharedPrimary = sharedControl,
                             openEpisodeSummary = { showPlayerEpisodeSummary = true },
                             openEpisodeSearch = { showPlayerExcerptSearch = true },
-                            onQueueVisibilityChanged = { queueOverlayVisible = it }
+                            onQueueVisibilityChanged = { queueOverlayVisible = it },
+                            onModalOpen = { footerModalOpen = it }
                         )
                     }
                     }

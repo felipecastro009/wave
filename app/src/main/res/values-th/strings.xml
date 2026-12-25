@@ -196,6 +196,10 @@
     <string name="add_to_playlist">เพิ่มในเพลย์ลิสต์</string>
     <string name="new_playlist_name">ชื่อเพลย์ลิสต์ใหม่</string>
     <string name="create_playlist">สร้างเพลย์ลิสต์</string>
+    <string name="playlist_filter_hint">ค้นหาหรือสร้างเพลย์ลิสต์</string>
+    <string name="add_to_playlist_no_match">ไม่มีเพลย์ลิสต์ชื่อนั้น</string>
+    <string name="add_to_playlist_failed">YouTube Music ไม่ยืนยันการเปลี่ยนแปลง ลองอีกครั้ง</string>
+    <string name="add_to_playlist_empty">ยังไม่มีเพลย์ลิสต์ พิมพ์ชื่อด้านล่างเพื่อสร้าง</string>
     <string name="remove_from_playlist">นำออกจากเพลย์ลิสต์</string>
     <string name="remove_from_playlist_title">นำออกจากเพลย์ลิสต์?</string>
     <string name="remove_from_playlist_message">เพลงนี้จะถูกนำออกจาก “%1$s” ในบัญชี YouTube Music ของคุณ ไม่สามารถย้อนกลับได้</string>

@@ -49,6 +49,17 @@ internal sealed interface RemoteTrackRemoval {
     data object Failed : RemoteTrackRemoval
 }
 
+/** Outcome of an explicit, user-chosen addition of one track to a remote playlist. */
+internal sealed interface RemoteTrackAddition {
+    data object Added : RemoteTrackAddition
+    data object SignedOut : RemoteTrackAddition
+    data object Rejected : RemoteTrackAddition
+
+    /** A local playlist owns this remote id; the addition belongs in that playlist, not the remote copy. */
+    data class ManagedLocally(val localPlaylistId: Long) : RemoteTrackAddition
+    data object Failed : RemoteTrackAddition
+}
+
 /**
  * Durable, account-scoped outbox worker. Every network mutation is first written to Room, so a
  * process death or a temporary outage cannot silently lose the user's intent. A single worker
@@ -391,6 +402,44 @@ internal class SyncController(
             throw e
         } catch (_: Exception) {
             RemoteTrackRemoval.Failed
+        }
+    }
+
+    /**
+     * Explicit, user-chosen addition of one track to a remote playlist the app does not mirror.
+     * An addition is additive by nature, so it can never take an entry away from the playlist the
+     * way a replacement can; the request still passes through the same lease so a signed-out or
+     * offline session refuses it. A playlist the sync engine writes to is reported back instead of
+     * being edited behind the engine's back, so the local twin and the remote playlist stay in step.
+     */
+    suspend fun addRemoteTrack(remoteId: String, videoId: String): RemoteTrackAddition {
+        if (!SAFE_PLAYLIST_ID.matches(remoteId) || !SAFE_VIDEO_ID.matches(videoId)) return RemoteTrackAddition.Rejected
+        val auth = grant() ?: return RemoteTrackAddition.SignedOut
+        return try {
+            processMutex.withLock {
+                if (!recoverAbandonedClaimsLocked(auth)) return@withLock RemoteTrackAddition.SignedOut
+                syncWriterOfRemotePlaylist(dao.links(auth.accountScope), remoteId)?.let { localId ->
+                    return@withLock RemoteTrackAddition.ManagedLocally(localId)
+                }
+                val remote = currentRemote(auth, explicit = true)
+                // A response without the added occurrence is not proof: an entry the playlist already
+                // holds is skipped by the server, so read the playlist before reporting anything.
+                val setId = remote.addVideo(remoteId, videoId)
+                remote.requireActive()
+                if (setId.isBlank() && remote.read(remoteId).entries.none { it.videoId == videoId }) {
+                    return@withLock RemoteTrackAddition.Failed
+                }
+                onRemoteLibraryChanged()
+                RemoteTrackAddition.Added
+            }
+        } catch (_: SyncAuthorizationChanged) {
+            RemoteTrackAddition.SignedOut
+        } catch (_: SyncExpired) {
+            RemoteTrackAddition.SignedOut
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            RemoteTrackAddition.Failed
         }
     }
 

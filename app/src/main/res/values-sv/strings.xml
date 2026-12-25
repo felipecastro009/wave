@@ -198,6 +198,10 @@
     <string name="add_to_playlist">Lägg till i spellista</string>
     <string name="new_playlist_name">Namn på ny spellista</string>
     <string name="create_playlist">Skapa spellista</string>
+    <string name="playlist_filter_hint">Sök eller skapa en spellista</string>
+    <string name="add_to_playlist_no_match">Ingen spellista med det namnet.</string>
+    <string name="add_to_playlist_failed">YouTube Music bekräftade inte ändringen. Försök igen.</string>
+    <string name="add_to_playlist_empty">Inga spellistor än. Skriv ett namn nedan för att skapa en.</string>
     <string name="remove_from_playlist">Ta bort från spellista</string>
     <string name="remove_from_playlist_title">Ta bort från spellistan?</string>
     <string name="remove_from_playlist_message">Låten tas bort från ”%1$s” i ditt YouTube Music-konto. Det går inte att ångra.</string>

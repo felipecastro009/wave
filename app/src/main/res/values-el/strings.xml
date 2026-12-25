@@ -198,6 +198,10 @@
     <string name="add_to_playlist">Προσθήκη σε playlist</string>
     <string name="new_playlist_name">Όνομα νέας playlist</string>
     <string name="create_playlist">Δημιουργία playlist</string>
+    <string name="playlist_filter_hint">Αναζήτηση ή δημιουργία playlist</string>
+    <string name="add_to_playlist_no_match">Δεν υπάρχει playlist με αυτό το όνομα.</string>
+    <string name="add_to_playlist_failed">Το YouTube Music δεν επιβεβαίωσε την αλλαγή. Δοκιμάστε ξανά.</string>
+    <string name="add_to_playlist_empty">Δεν υπάρχουν playlist ακόμη. Γράψτε όνομα παρακάτω για να δημιουργήσετε μία.</string>
     <string name="remove_from_playlist">Αφαίρεση από playlist</string>
     <string name="remove_from_playlist_title">Αφαίρεση από τη playlist;</string>
     <string name="remove_from_playlist_message">Το τραγούδι θα αφαιρεθεί από τη «%1$s» στον λογαριασμό σας στο YouTube Music. Δεν είναι δυνατή η αναίρεση.</string>
