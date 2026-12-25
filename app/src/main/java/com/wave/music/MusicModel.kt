@@ -1888,6 +1888,26 @@ class MusicModel @JvmOverloads constructor(
         }
     }
 
+    /**
+     * The picker's local row, answered instead of fired: a synced playlist is only listed as a local
+     * playlist, so this is the path almost everyone takes — and a held one queues nothing. Adding
+     * anyway left an occurrence that the next tap added again.
+     *
+     * Returns null when the playlist is held (nothing was written), true when the entry is stored.
+     */
+    internal suspend fun addToLinkedPlaylist(playlistId: Long, track: Track): Boolean? {
+        if (syncController.playlistHeldByInterruptedSync(playlistId)) return null
+        return try {
+            library.addEntry(LocalPlaylistEntry(playlistId = playlistId, snapshot = track.librarySnapshot()))
+            syncController.localPlaylistChanged(playlistId)
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     fun createPlaylist(name: String, track: Track) = createPlaylist(name, listOf(track))
 
     fun createPlaylist(name: String, tracks: List<Track>) {

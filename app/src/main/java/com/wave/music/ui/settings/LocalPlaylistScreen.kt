@@ -67,7 +67,10 @@ internal fun AddToPlaylistDialog(track: Track, model: MusicModel, close: () -> U
     // The remote playlist being written to, and the last refusal, so the sheet can say what happened.
     var pending by remember { mutableStateOf<String?>(null) }
     var failure by remember { mutableStateOf<RemoteTrackAddition?>(null) }
+    // A held playlist explains itself instead of inviting another tap that would not work.
+    var held by remember { mutableStateOf(false) }
     val signedOut = stringResource(R.string.remove_from_playlist_signed_out)
+    val holdMessage = stringResource(R.string.sync_hold_desc)
     val failed = stringResource(R.string.add_to_playlist_failed)
     // Same fix the update sheet needed: opening at the half-height anchor left the sheet's own
     // primary action below the cut, with nothing on screen saying there was more to reach.
@@ -137,9 +140,29 @@ internal fun AddToPlaylistDialog(track: Track, model: MusicModel, close: () -> U
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         items(localMatches, key = { "local-${it.id}" }) { playlist ->
-                            PlaylistPickerRow(name = playlist.name, enabled = pending == null) {
-                                model.addToPlaylist(playlist.id, track)
-                                close()
+                            PlaylistPickerRow(
+                                name = playlist.name,
+                                busy = pending == "local-${playlist.id}",
+                                enabled = pending == null
+                            ) {
+                                failure = null
+                                held = false
+                                pending = "local-${playlist.id}"
+                                // The local row is the one most people take: a mirrored playlist is
+                                // listed only here. It has to answer like the remote one, because a
+                                // held playlist queues nothing and the sheet was closing anyway.
+                                scope.launch {
+                                    val outcome = model.addToLinkedPlaylist(playlist.id, track)
+                                    pending = null
+                                    when (outcome) {
+                                        true -> {
+                                            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                                            close()
+                                        }
+                                        null -> held = true
+                                        false -> failure = RemoteTrackAddition.Failed
+                                    }
+                                }
                             }
                         }
                         items(remoteMatches, key = { "account-${it.id}" }) { record ->
@@ -176,7 +199,7 @@ internal fun AddToPlaylistDialog(track: Track, model: MusicModel, close: () -> U
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }
-                val message: String? = when (failure) {
+                val message: String? = if (held) holdMessage else when (failure) {
                     null, RemoteTrackAddition.Added -> null
                     RemoteTrackAddition.SignedOut -> signedOut
                     RemoteTrackAddition.Rejected, RemoteTrackAddition.Failed, is RemoteTrackAddition.ManagedLocally -> failed
@@ -295,6 +318,7 @@ internal fun LocalPlaylistScreen(
     val blockedAccountMsg = stringResource(R.string.playlist_removal_blocked_account)
     val retryLabel = stringResource(R.string.retry)
     val createUncertainMsg = stringResource(R.string.playlist_retry_uncertain_create)
+    val holdMessage = stringResource(R.string.sync_hold_desc)
     // Delete and unlink used to refuse in silence, so the buttons read as broken. A refusal that
     // touched nothing says which one it was, and offers the account retry when that is the fix.
     fun reportBlockedRemoval(result: PlaylistRemoval) {
@@ -315,6 +339,15 @@ internal fun LocalPlaylistScreen(
         scope.launch {
             snackbarHostState.currentSnackbarData?.dismiss()
             snackbarHostState.showSnackbar(createUncertainMsg, duration = SnackbarDuration.Long)
+        }
+    }
+    // "Nothing was changed, check sync in Settings" promises two things this path cannot: the notice
+    // itself may already be gone, and the account-wide retry deliberately leaves holds alone. The
+    // banner above the list stays, and it is where the decision belongs.
+    fun reportStillHeld() {
+        scope.launch {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            snackbarHostState.showSnackbar(holdMessage, duration = SnackbarDuration.Long)
         }
     }
     Box(Modifier.fillMaxSize()) {
@@ -348,8 +381,7 @@ internal fun LocalPlaylistScreen(
                                         // Only an interrupted create needs the "delete or unlink"
                                         // advice; a disabled sync is a different problem.
                                         PlaylistRetryResult.UNCERTAIN_CREATE -> reportUncertainCreate()
-                                        PlaylistRetryResult.UNAVAILABLE ->
-                                            reportBlockedRemoval(PlaylistRemoval.SYNC_UNAVAILABLE)
+                                        PlaylistRetryResult.UNAVAILABLE -> reportStillHeld()
                                         PlaylistRetryResult.QUEUED,
                                         PlaylistRetryResult.NOTHING_TO_DO -> Unit
                                     }
