@@ -210,6 +210,14 @@ internal abstract class SyncDao {
     @Query("DELETE FROM sync_outbox WHERE accountScope = :scope AND localPlaylistId = :localId AND kind IN ('playlist_sync','playlist_delete') AND lastError IN ('SYNC_RESULT_UNKNOWN','AUTHORIZATION_INTERRUPTED')")
     abstract suspend fun releasePlaylistHold(scope: String, localId: Long): Int
 
+    /**
+     * Drops a queued conflict choice for this playlist. A local edit made after the choice is newer
+     * than it, so the choice stops being the person's answer — and keeping it would apply an old
+     * decision to content it never saw. Held rows are not choices and are left alone.
+     */
+    @Query("DELETE FROM sync_outbox WHERE accountScope = :scope AND localPlaylistId = :localId AND kind = 'playlist_sync' AND value IS NOT NULL AND state != 'INFLIGHT'")
+    abstract suspend fun cancelChosenPlaylistSync(scope: String, localId: Long): Int
+
     /** Clears the mark a hold leaves on the link, so the playlist stops asking to be retried. */
     @Query("UPDATE playlist_sync SET lastError = NULL WHERE localPlaylistId = :id AND accountScope = :scope AND lastError IN ('SYNC_RESULT_UNKNOWN','AUTHORIZATION_INTERRUPTED')")
     abstract suspend fun clearPlaylistHoldMark(scope: String, id: Long): Int

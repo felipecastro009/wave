@@ -237,6 +237,26 @@ class SyncStoreTest {
         }
     }
 
+    @Test fun aLocalEditDropsTheQueuedChoiceAndLeavesTheHoldAlone() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = Room.inMemoryDatabaseBuilder(context, LocalLibrary::class.java).build()
+        try {
+            val dao = db.syncDao()
+            val chosen = dao.insertOutbox(SyncOutboxRow(accountScope = "scope-fixture", kind = SyncKind.PLAYLIST_SYNC,
+                localPlaylistId = 42, value = PLAYLIST_FORCE_REMOTE, createdAtMs = 1, state = SyncState.RETRY))
+            val held = dao.insertOutbox(SyncOutboxRow(accountScope = "scope-fixture", kind = SyncKind.PLAYLIST_SYNC,
+                localPlaylistId = 43, createdAtMs = 2, state = SyncState.CONFLICT, lastError = SYNC_RESULT_UNKNOWN))
+            // An edit after the choice replaces it; a hold is not a choice and stays.
+            assertEquals(1, dao.cancelChosenPlaylistSync("scope-fixture", 42))
+            assertNull(dao.outboxById(chosen))
+            assertEquals(SyncState.CONFLICT, dao.outboxById(held)?.state)
+            assertEquals(0, dao.cancelChosenPlaylistSync("scope-fixture", 43))
+            assertEquals(0, dao.cancelChosenPlaylistSync("other-scope", 42))
+        } finally {
+            db.close()
+        }
+    }
+
     @Test fun anInterruptedCreateIsTheOnlyHoldThatStopsTheRetry() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val db = Room.inMemoryDatabaseBuilder(context, LocalLibrary::class.java).build()

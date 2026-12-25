@@ -259,20 +259,38 @@ internal class SyncController(
         return enqueuePlaylistSync(auth, link, force)
     }
 
-    suspend fun localPlaylistChanged(localPlaylistId: Long) {
-        val auth = grant() ?: return
+    suspend fun localPlaylistChanged(localPlaylistId: Long) = processMutex.withLock {
+        val auth = grant() ?: return@withLock
+        // The edit is newer than any choice queued before it, and that is true even when the queue
+        // cannot run right now: with sync off, offline or signed out the enqueue returns early, and
+        // the old "use the account's version" would still be there — and would delete this edit —
+        // the moment sync came back.
+        dao.cancelChosenPlaylistSync(auth.accountScope, localPlaylistId)
         val link = dao.link(localPlaylistId)
         if (link == null) ensureLocalPlaylistLinked(localPlaylistId, auth)
-        else enqueuePlaylistSync(auth, link)
+        else enqueuePlaylistSyncLocked(auth, link, null)
     }
 
     /**
      * Whether an interrupted-write hold is currently refusing writes to this playlist. The picker
      * uses it: a track added locally under a hold is queued by nobody, so reporting the addition as
      * confirmed would be a promise the app cannot keep.
+     *
+     * The row is the truth and the mark is a convenience written on top of it, so both are read: a
+     * hold left by an older build has no mark yet, and the mark alone would wave it through.
      */
-    suspend fun playlistHeldByInterruptedSync(localPlaylistId: Long): Boolean =
-        PlaylistRemovalPolicy.isHoldMark(dao.link(localPlaylistId)?.lastError)
+    suspend fun playlistHeldByInterruptedSync(localPlaylistId: Long): Boolean = try {
+        val link = dao.link(localPlaylistId)
+        link != null && (
+            PlaylistRemovalPolicy.isHoldMark(link.lastError) ||
+                dao.hasSafetyHold(link.accountScope, localPlaylistId, "")
+            )
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        // A read that fails must not let the write through as if the playlist were healthy.
+        true
+    }
 
     private suspend fun enqueuePlaylistSync(
         auth: SyncSessionGrant,
