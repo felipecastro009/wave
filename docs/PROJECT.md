@@ -1589,14 +1589,16 @@ Medido no OPPO, modo avião ligado **e Wi-Fi desligado** (`Active default networ
 
 Mudanças:
 
-- `hasActiveNetwork(context)` (em `LikesOfflineNetworks.kt`) responde a pergunta que faltava, pela mesma leitura de transporte que o resto do app usa. Passivo: nunca muda a conectividade.
+- `hasActiveNetwork(context)` (em `LikesOfflineNetworks.kt`) responde a pergunta que faltava: a rede ativa tem `INTERNET` **e** `VALIDATED`. Transporte sozinho não serve — um Wi-Fi com portal cativo, ou um roteador que responde com o uplink caído, tem transporte e não tem internet; nesse caso o sistema já sabe disso e o app agora concorda com ele. Passivo: nunca muda a conectividade.
 - `AudioSourceResolveContext.networkAvailable` carrega a resposta, e `context.networkAllowed` (`!offlineOnly && networkAvailable`) passou a ser o único portão: `networkEligible`, `AudioSourceRequest.allowNetwork`, o rótulo de motivo e a chave de cache usam todos ele. Uma fonte de rede deixa de ser **chamada**, não apenas de falhar mais rápido.
 - `WavePlaybackResolver.audioResolveContext` mede a conexão a cada resolução, nas quatro chamadas (reprodução, prefetch, recuperação de stall e refresh de URL).
 - Motivo novo `AudioResolutionReason.NoConnection`, separado de `Offline`: sem conexão não é o mesmo que Modo offline ligado, e o diálogo de informações de áudio diria a coisa errada. A nota reaproveita a frase já traduzida em 32 idiomas (`state_offline_body`), sem chave nova.
 
 Testes em `ParallelLosslessArmTest`: sem conexão nenhuma fonte de rede é chamada e a desistência é imediata (<300 ms) com motivo `NoConnection`; Modo offline continua com motivo próprio; um arquivo em disco responde do mesmo jeito sem conexão.
 
-O que **não** mudou: a busca de capa da notificação ainda sai pela rede e falha em modo avião (`yt3.googleusercontent.com`). Não segura a reprodução — o áudio começa mesmo assim — e ficou registrado aqui em vez de silenciado.
+Medição no aparelho, A/B com a build anterior e a corrigida instaladas em sequência: com modo avião, Wi-Fi **e** dados móveis desligados, tocar numa faixa sem arquivo para a reprodução em ~70 ms nas duas builds — sem rede nenhuma o próprio sistema recusa as consultas na hora, então **nesse** estado não havia o que economizar, e a medição diz isso em vez de inventar um ganho. O que muda, e é o que o pedido descreve, é a escada: com a correção nenhuma fonte de rede é sequer elegível (`NoConnection`); antes todas eram elegíveis e chamadas uma a uma, e é essa diferença que vira segundos quando a conexão existe e não entrega — Wi-Fi com portal cativo ou sem uplink, que é o caso que motivou o pedido.
+
+O que **não** mudou: a busca de capa da notificação ainda sai pela rede e falha sem conexão (`yt3.googleusercontent.com`). Não segura a reprodução — o áudio começa mesmo assim — e ficou registrado aqui em vez de silenciado.
 
 ## Ponto azul no fim da barra de progresso (2026-12-24, mesma branch)
 

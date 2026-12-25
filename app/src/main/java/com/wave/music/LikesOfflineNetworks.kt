@@ -10,12 +10,22 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 /**
- * Whether the device has any connection at all — not "is it Wi-Fi", which is a different question
- * and the only one playback used to ask. Shared with the audio ladder, which needs it to skip
- * network sources instead of paying their failures one by one.
+ * Whether the device has a connection that actually reaches the internet — not "is it Wi-Fi", which
+ * is a different question and the only one playback used to ask. Shared with the audio ladder, which
+ * needs it to skip network sources instead of paying their failures one by one.
+ *
+ * Transport alone is not enough: a Wi-Fi with a captive portal, or one the router answers on while
+ * the uplink is down, has a transport and no internet. [LikesOfflineNetworks.classify] reads
+ * transports (that is the right question for "is this download local?"); here the system's own
+ * verdict — `VALIDATED` — is the question being asked, so a dead Wi-Fi reads as no connection.
  */
-internal fun hasActiveNetwork(context: Context): Boolean =
-    LikesOfflineNetworks.classify(context) != LikesOfflineNetwork.Offline
+internal fun hasActiveNetwork(context: Context): Boolean = runCatching {
+    val manager = context.getSystemService(ConnectivityManager::class.java) ?: return false
+    val active = manager.activeNetwork ?: return false
+    val capabilities = manager.getNetworkCapabilities(active) ?: return false
+    capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+        capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+}.getOrDefault(false)
 
 /**
  * Reads "is this connection local?" for the offline-likes rule, through [isWifiOrEthernet] so the
