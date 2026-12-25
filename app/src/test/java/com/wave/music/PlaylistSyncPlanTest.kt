@@ -105,6 +105,21 @@ class PlaylistSyncPlanTest {
     }
 
     @Test
+    fun anEntryThatAppearedAfterTheDecisionStopsThePush() {
+        // Someone else added D between the decision and the removals; deleting it would erase work
+        // this app never saw.
+        assertTrue(accountGainedEntries(listOf("a", "b"), listOf("a", "b", "d")))
+    }
+
+    @Test
+    fun aRemovalBySomeoneElseDoesNotStopThePush() {
+        // The other direction is already handled by the merge: fewer remote entries reads as a
+        // change and is imported, not deleted.
+        assertFalse(accountGainedEntries(listOf("a", "b"), listOf("a")))
+        assertFalse(accountGainedEntries(listOf("a", "b"), listOf("b", "a")))
+    }
+
+    @Test
     fun withoutAChoiceOnlyTheAccountChangingIsImported() {
         assertEquals(
             PlaylistSyncAction.PULL,

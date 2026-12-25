@@ -337,6 +337,40 @@ internal class SyncController(
         return true
     }
 
+    /**
+     * Adds one track to a playlist the engine owns, inside the engine's own lock.
+     *
+     * The insert used to happen outside it, from the model: the worker could read the new entry,
+     * apply a queued "use the account's version" and delete it, and the person still saw the sheet
+     * confirm the addition. Holding the lock means the edit is either seen as part of the change
+     * before the merge reads, or after it — never in the middle of a replacement.
+     */
+    suspend fun addEntryToLinkedPlaylist(
+        localPlaylistId: Long,
+        snapshot: String
+    ): PlaylistEntryAddition = processMutex.withLock {
+        val auth = grant() ?: return@withLock PlaylistEntryAddition.NOT_LINKED
+        val link = dao.link(localPlaylistId)?.takeIf { it.accountScope == auth.accountScope }
+            ?: return@withLock PlaylistEntryAddition.NOT_LINKED
+        if (link.ownership !in setOf(PlaylistOwnership.LOCAL, PlaylistOwnership.OWNED)) {
+            return@withLock PlaylistEntryAddition.READ_ONLY
+        }
+        if (PlaylistRemovalPolicy.isHoldMark(link.lastError) ||
+            dao.hasSafetyHold(auth.accountScope, localPlaylistId, "")
+        ) return@withLock PlaylistEntryAddition.HELD
+        // The edit is newer than any queued choice, so it replaces it before the merge can use it.
+        dao.cancelChosenPlaylistSync(localPlaylistId)
+        dao.insertEntry(
+            LocalPlaylistEntry(
+                playlistId = localPlaylistId,
+                snapshot = snapshot,
+                position = dao.nextEntryPosition(localPlaylistId)
+            )
+        )
+        enqueuePlaylistSyncLocked(auth, dao.link(localPlaylistId) ?: link, null)
+        PlaylistEntryAddition.ADDED
+    }
+
     suspend fun renameLocalPlaylist(localPlaylistId: Long, name: String) {
         if (name.isBlank()) return
         dao.renamePlaylist(localPlaylistId, name.trim())
@@ -831,7 +865,7 @@ internal class SyncController(
         when (playlistSyncAction(force, localChanged, remoteChanged)) {
             PlaylistSyncAction.CONFLICT -> throw SyncConflict()
             PlaylistSyncAction.PUSH ->
-                pushPlaylist(localId, localPlaylist.name, localSnaps, updatedLink, remoteId, remote)
+                pushPlaylist(localId, localPlaylist.name, localSnaps, updatedLink, remoteId, remote, current)
             PlaylistSyncAction.NOTHING -> {
                 remote.requireActive()
                 persistSynced(localId, localPlaylist.name, current, localSnaps, updatedLink, remoteId, dao.entryLinks(localId))
@@ -866,9 +900,16 @@ internal class SyncController(
         localSnaps: List<SyncLocalSnapshot>,
         link: PlaylistSyncRow,
         remoteId: String,
-        remote: SyncRemote
+        remote: SyncRemote,
+        baseline: ManagedPlaylist
     ) {
         var current = remote.read(remoteId)
+        // The decision to push was made on `baseline`. If the account gained entries since then,
+        // another client added them: removing what this read does not know would delete that
+        // person's work, and the confirmation would still pass. Hand the turn back to the merge.
+        if (accountGainedEntries(baseline.entries.map { it.setVideoId }, current.entries.map { it.setVideoId })) {
+            throw SyncTemporary("Playlist changed while syncing")
+        }
         val links = dao.entryLinks(localId)
         val mapping = links.associate { it.entryId to it.remoteSetVideoId }.toMutableMap()
         val usedSetIds = HashSet<String>()
