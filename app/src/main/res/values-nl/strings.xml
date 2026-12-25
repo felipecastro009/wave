@@ -201,7 +201,7 @@
     <string name="playlist_filter_hint">Afspeellijst zoeken of maken</string>
     <string name="add_to_playlist_no_match">Geen afspeellijst met die naam.</string>
     <string name="add_to_playlist_failed">YouTube Music heeft de wijziging niet bevestigd. Probeer het opnieuw.</string>
-    <string name="add_to_playlist_empty">Nog geen playlists. Een naam typen maakt er een aan.</string>
+    <string name="add_to_playlist_empty">Nog geen playlists. Typ een naam en maak hem aan.</string>
     <string name="remove_from_playlist">Verwijderen uit afspeellijst</string>
     <string name="remove_from_playlist_title">Verwijderen uit afspeellijst?</string>
     <string name="remove_from_playlist_message">Het nummer wordt verwijderd uit ‘%1$s’ in je YouTube Music-account. Dit kan niet ongedaan worden gemaakt.</string>

@@ -203,7 +203,7 @@
     <string name="playlist_filter_hint">Buscar o crear una lista</string>
     <string name="add_to_playlist_no_match">Ninguna lista con ese nombre.</string>
     <string name="add_to_playlist_failed">YouTube Music no confirmó el cambio. Inténtalo de nuevo.</string>
-    <string name="add_to_playlist_empty">Aún no hay listas. Escribir un nombre crea una.</string>
+    <string name="add_to_playlist_empty">Aún no hay listas. Escribe un nombre y créala.</string>
     <string name="remove_from_playlist">Quitar de la lista</string>
     <string name="remove_from_playlist_title">¿Quitar de la lista?</string>
     <string name="remove_from_playlist_message">Se quitará la canción de «%1$s» en tu cuenta de YouTube Music. No se puede deshacer.</string>

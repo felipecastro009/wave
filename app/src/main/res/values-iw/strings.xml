@@ -203,7 +203,7 @@
     <string name="playlist_filter_hint">חיפוש או יצירת פלייליסט</string>
     <string name="add_to_playlist_no_match">אין פלייליסט בשם הזה.</string>
     <string name="add_to_playlist_failed">YouTube Music לא אישר את השינוי. נסו שוב.</string>
-    <string name="add_to_playlist_empty">אין עדיין פלייליסטים. כתיבת שם יוצרת אחד.</string>
+    <string name="add_to_playlist_empty">אין עדיין פלייליסטים. כתבו שם ואז צרו אותו.</string>
     <string name="remove_from_playlist">הסר מהפלייליסט</string>
     <string name="remove_from_playlist_title">להסיר מהפלייליסט?</string>
     <string name="remove_from_playlist_message">השיר יוסר מ״%1$s״ בחשבון ה-YouTube Music שלך. לא ניתן לבטל פעולה זו.</string>

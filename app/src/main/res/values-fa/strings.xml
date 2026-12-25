@@ -201,7 +201,7 @@
     <string name="playlist_filter_hint">جستجو یا ساخت پلی‌لیست</string>
     <string name="add_to_playlist_no_match">پلی‌لیستی با این نام نیست.</string>
     <string name="add_to_playlist_failed">YouTube Music تغییر را تأیید نکرد. دوباره تلاش کنید.</string>
-    <string name="add_to_playlist_empty">هنوز فهرست پخشی نیست. نوشتن یک نام یکی می‌سازد.</string>
+    <string name="add_to_playlist_empty">هنوز فهرست پخشی نیست. نامی بنویسید و آن را بسازید.</string>
     <string name="remove_from_playlist">حذف از پلی‌لیست</string>
     <string name="remove_from_playlist_title">حذف از پلی‌لیست؟</string>
     <string name="remove_from_playlist_message">این کار آهنگ را از «%1$s» در حساب YouTube Music شما حذف می‌کند. قابل بازگشت نیست.</string>

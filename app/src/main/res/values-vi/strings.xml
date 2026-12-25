@@ -199,7 +199,7 @@
     <string name="playlist_filter_hint">Tìm hoặc tạo danh sách phát</string>
     <string name="add_to_playlist_no_match">Không có danh sách phát nào tên đó.</string>
     <string name="add_to_playlist_failed">YouTube Music chưa xác nhận thay đổi. Hãy thử lại.</string>
-    <string name="add_to_playlist_empty">Chưa có danh sách phát nào. Nhập tên để tạo một danh sách.</string>
+    <string name="add_to_playlist_empty">Chưa có danh sách phát nào. Nhập tên rồi tạo.</string>
     <string name="remove_from_playlist">Xóa khỏi danh sách phát</string>
     <string name="remove_from_playlist_title">Xóa khỏi danh sách phát?</string>
     <string name="remove_from_playlist_message">Bài hát sẽ bị xóa khỏi “%1$s” trong tài khoản YouTube Music của bạn. Không thể hoàn tác.</string>

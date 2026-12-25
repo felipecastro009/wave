@@ -201,7 +201,7 @@
     <string name="playlist_filter_hint">Lejátszási lista keresése vagy létrehozása</string>
     <string name="add_to_playlist_no_match">Nincs ilyen nevű lejátszási lista.</string>
     <string name="add_to_playlist_failed">A YouTube Music nem erősítette meg a módosítást. Próbáld újra.</string>
-    <string name="add_to_playlist_empty">Még nincs lejátszási lista. Név beírásával létrehozhatsz egyet.</string>
+    <string name="add_to_playlist_empty">Még nincs lejátszási lista. Írj be egy nevet, és hozd létre.</string>
     <string name="remove_from_playlist">Eltávolítás a lejátszási listáról</string>
     <string name="remove_from_playlist_title">Eltávolítás a lejátszási listáról?</string>
     <string name="remove_from_playlist_message">Ezzel eltávolítod a számot a(z) „%1$s” listáról a YouTube Music-fiókodban. Ez nem vonható vissza.</string>

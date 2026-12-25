@@ -343,7 +343,17 @@ internal fun LocalPlaylistScreen(
                     TextButton(
                         onClick = {
                             if (holdNotice) {
-                                model.retryPlaylistSync(id) { ok -> if (!ok) reportUncertainCreate() }
+                                model.retryPlaylistSync(id) { result ->
+                                    when (result) {
+                                        // Only an interrupted create needs the "delete or unlink"
+                                        // advice; a disabled sync is a different problem.
+                                        PlaylistRetryResult.UNCERTAIN_CREATE -> reportUncertainCreate()
+                                        PlaylistRetryResult.UNAVAILABLE ->
+                                            reportBlockedRemoval(PlaylistRemoval.SYNC_UNAVAILABLE)
+                                        PlaylistRetryResult.QUEUED,
+                                        PlaylistRetryResult.NOTHING_TO_DO -> Unit
+                                    }
+                                }
                             } else {
                                 showConflict = true
                             }

@@ -201,7 +201,7 @@
     <string name="playlist_filter_hint">প্লেলিস্ট খুঁজুন বা তৈরি করুন</string>
     <string name="add_to_playlist_no_match">এই নামে কোনো প্লেলিস্ট নেই।</string>
     <string name="add_to_playlist_failed">YouTube Music পরিবর্তন নিশ্চিত করেনি। আবার চেষ্টা করুন।</string>
-    <string name="add_to_playlist_empty">এখনো কোনো প্লেলিস্ট নেই। নাম লিখলে একটি তৈরি হবে।</string>
+    <string name="add_to_playlist_empty">এখনো কোনো প্লেলিস্ট নেই। নাম লিখে এটি তৈরি করুন।</string>
     <string name="remove_from_playlist">প্লেলিস্ট থেকে সরান</string>
     <string name="remove_from_playlist_title">প্লেলিস্ট থেকে সরাবেন?</string>
     <string name="remove_from_playlist_message">এটি আপনার YouTube Music অ্যাকাউন্টে “%1$s” থেকে গানটি সরিয়ে দেবে। এটি ফেরানো যাবে না।</string>

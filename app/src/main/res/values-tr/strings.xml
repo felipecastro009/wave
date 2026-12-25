@@ -201,7 +201,7 @@
     <string name="playlist_filter_hint">Çalma listesi ara veya oluştur</string>
     <string name="add_to_playlist_no_match">Bu adda çalma listesi yok.</string>
     <string name="add_to_playlist_failed">YouTube Music değişikliği doğrulamadı. Tekrar dene.</string>
-    <string name="add_to_playlist_empty">Henüz çalma listesi yok. Bir ad yazmak yeni bir tane oluşturur.</string>
+    <string name="add_to_playlist_empty">Henüz çalma listesi yok. Bir ad yaz ve oluştur.</string>
     <string name="remove_from_playlist">Çalma listesinden çıkar</string>
     <string name="remove_from_playlist_title">Çalma listesinden çıkarılsın mı?</string>
     <string name="remove_from_playlist_message">Parça, YouTube Music hesabındaki “%1$s” listesinden çıkarılacak. Bu işlem geri alınamaz.</string>

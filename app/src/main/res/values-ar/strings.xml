@@ -209,7 +209,7 @@
     <string name="playlist_filter_hint">ابحث أو أنشئ قائمة تشغيل</string>
     <string name="add_to_playlist_no_match">لا توجد قائمة تشغيل بهذا الاسم.</string>
     <string name="add_to_playlist_failed">لم يؤكد YouTube Music التغيير. حاول مرة أخرى.</string>
-    <string name="add_to_playlist_empty">لا توجد قوائم تشغيل بعد. كتابة اسم تنشئ واحدة.</string>
+    <string name="add_to_playlist_empty">لا توجد قوائم تشغيل بعد. اكتب اسمًا ثم أنشئها.</string>
     <string name="remove_from_playlist">إزالة من قائمة التشغيل</string>
     <string name="remove_from_playlist_title">إزالة من قائمة التشغيل؟</string>
     <string name="remove_from_playlist_message">ستُزال الأغنية من «%1$s» في حسابك على YouTube Music. لا يمكن التراجع عن ذلك.</string>

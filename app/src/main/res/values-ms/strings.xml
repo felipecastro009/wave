@@ -199,7 +199,7 @@
     <string name="playlist_filter_hint">Cari atau cipta senarai main</string>
     <string name="add_to_playlist_no_match">Tiada senarai main dengan nama itu.</string>
     <string name="add_to_playlist_failed">YouTube Music tidak mengesahkan perubahan. Cuba lagi.</string>
-    <string name="add_to_playlist_empty">Belum ada senarai main. Menaip nama akan mencipta satu.</string>
+    <string name="add_to_playlist_empty">Belum ada senarai main. Taip nama kemudian cipta.</string>
     <string name="remove_from_playlist">Buang daripada senarai main</string>
     <string name="remove_from_playlist_title">Buang daripada senarai main?</string>
     <string name="remove_from_playlist_message">Lagu ini akan dibuang daripada “%1$s” dalam akaun YouTube Music anda. Tindakan ini tidak boleh dibatalkan.</string>

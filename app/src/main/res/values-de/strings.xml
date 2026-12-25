@@ -201,7 +201,7 @@
     <string name="playlist_filter_hint">Playlist suchen oder erstellen</string>
     <string name="add_to_playlist_no_match">Keine Playlist mit diesem Namen.</string>
     <string name="add_to_playlist_failed">YouTube Music hat die Änderung nicht bestätigt. Versuch es erneut.</string>
-    <string name="add_to_playlist_empty">Noch keine Playlists. Ein eingegebener Name erstellt eine.</string>
+    <string name="add_to_playlist_empty">Noch keine Playlists. Gib einen Namen ein und erstelle sie.</string>
     <string name="remove_from_playlist">Aus Playlist entfernen</string>
     <string name="remove_from_playlist_title">Aus Playlist entfernen?</string>
     <string name="remove_from_playlist_message">Der Titel wird aus „%1$s“ in deinem YouTube Music-Konto entfernt. Das lässt sich nicht rückgängig machen.</string>

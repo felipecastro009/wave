@@ -201,7 +201,7 @@
     <string name="playlist_filter_hint">Maghanap o gumawa ng playlist</string>
     <string name="add_to_playlist_no_match">Walang playlist na may ganyang pangalan.</string>
     <string name="add_to_playlist_failed">Hindi kinumpirma ng YouTube Music ang pagbabago. Subukan ulit.</string>
-    <string name="add_to_playlist_empty">Wala pang playlist. Kapag nag-type ka ng pangalan, gagawa ito ng bago.</string>
+    <string name="add_to_playlist_empty">Wala pang playlist. Mag-type ng pangalan at gawin ito.</string>
     <string name="remove_from_playlist">Alisin sa playlist</string>
     <string name="remove_from_playlist_title">Alisin sa playlist?</string>
     <string name="remove_from_playlist_message">Aalisin nito ang kanta mula sa “%1$s” sa iyong YouTube Music account. Hindi na ito maibabalik.</string>

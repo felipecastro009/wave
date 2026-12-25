@@ -85,7 +85,7 @@
     <string name="playlist_filter_hint">Procurar ou criar playlist</string>
     <string name="add_to_playlist_no_match">Nenhuma playlist com esse nome.</string>
     <string name="add_to_playlist_failed">O YouTube Music não confirmou a alteração. Tente novamente.</string>
-    <string name="add_to_playlist_empty">Ainda não há listas de reprodução. Escrever um nome cria uma.</string>
+    <string name="add_to_playlist_empty">Ainda não há listas de reprodução. Indique um nome e crie.</string>
     <string name="remove_from_playlist">Remover da playlist</string>
     <string name="remove_from_playlist_title">Remover da playlist?</string>
     <string name="remove_from_playlist_message">A faixa será removida de «%1$s» na sua conta do YouTube Music. Não é possível anular.</string>

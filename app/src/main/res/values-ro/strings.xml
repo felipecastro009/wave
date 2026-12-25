@@ -203,7 +203,7 @@
     <string name="playlist_filter_hint">Caută sau creează un playlist</string>
     <string name="add_to_playlist_no_match">Niciun playlist cu acest nume.</string>
     <string name="add_to_playlist_failed">YouTube Music nu a confirmat modificarea. Încearcă din nou.</string>
-    <string name="add_to_playlist_empty">Încă nu există playlisturi. Scrie un nume și se creează unul.</string>
+    <string name="add_to_playlist_empty">Încă nu există playlisturi. Scrie un nume și creează-l.</string>
     <string name="remove_from_playlist">Elimină din playlist</string>
     <string name="remove_from_playlist_title">Eliminați din playlistă?</string>
     <string name="remove_from_playlist_message">Piesa va fi eliminată din „%1$s” în contul dvs. YouTube Music. Nu se poate anula.</string>

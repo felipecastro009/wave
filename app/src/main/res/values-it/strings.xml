@@ -203,7 +203,7 @@
     <string name="playlist_filter_hint">Cerca o crea una playlist</string>
     <string name="add_to_playlist_no_match">Nessuna playlist con questo nome.</string>
     <string name="add_to_playlist_failed">YouTube Music non ha confermato la modifica. Riprova.</string>
-    <string name="add_to_playlist_empty">Nessuna playlist. Digitare un nome ne crea una.</string>
+    <string name="add_to_playlist_empty">Nessuna playlist. Digita un nome e creala.</string>
     <string name="remove_from_playlist">Rimuovi dalla playlist</string>
     <string name="remove_from_playlist_title">Rimuovere dalla playlist?</string>
     <string name="remove_from_playlist_message">Il brano verrà rimosso da “%1$s” nel tuo account YouTube Music. L’operazione non può essere annullata.</string>

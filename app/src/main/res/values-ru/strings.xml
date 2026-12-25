@@ -205,7 +205,7 @@
     <string name="playlist_filter_hint">Найти или создать плейлист</string>
     <string name="add_to_playlist_no_match">Плейлиста с таким названием нет.</string>
     <string name="add_to_playlist_failed">YouTube Music не подтвердил изменение. Повторите попытку.</string>
-    <string name="add_to_playlist_empty">Плейлистов пока нет. Введите название, чтобы создать его.</string>
+    <string name="add_to_playlist_empty">Плейлистов пока нет. Введите название и создайте его.</string>
     <string name="remove_from_playlist">Удалить из плейлиста</string>
     <string name="remove_from_playlist_title">Удалить из плейлиста?</string>
     <string name="remove_from_playlist_message">Трек будет удалён из «%1$s» в вашем аккаунте YouTube Music. Отменить это нельзя.</string>

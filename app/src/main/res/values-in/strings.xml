@@ -199,7 +199,7 @@
     <string name="playlist_filter_hint">Cari atau buat playlist</string>
     <string name="add_to_playlist_no_match">Tidak ada playlist dengan nama itu.</string>
     <string name="add_to_playlist_failed">YouTube Music tidak mengonfirmasi perubahan. Coba lagi.</string>
-    <string name="add_to_playlist_empty">Belum ada playlist. Mengetik nama akan membuatnya.</string>
+    <string name="add_to_playlist_empty">Belum ada playlist. Ketik nama lalu buat.</string>
     <string name="remove_from_playlist">Hapus dari playlist</string>
     <string name="remove_from_playlist_title">Hapus dari playlist?</string>
     <string name="remove_from_playlist_message">Lagu akan dihapus dari “%1$s” di akun YouTube Music Anda. Tindakan ini tidak dapat dibatalkan.</string>

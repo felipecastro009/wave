@@ -208,7 +208,7 @@
     <string name="playlist_filter_hint">Search or create a playlist</string>
     <string name="add_to_playlist_no_match">No playlist with that name.</string>
     <string name="add_to_playlist_failed">YouTube Music did not confirm the change. Try again.</string>
-    <string name="add_to_playlist_empty">No playlists yet. Typing a name creates one.</string>
+    <string name="add_to_playlist_empty">No playlists yet. Type a name, then create it.</string>
     <string name="remove_from_playlist">Remove from playlist</string>
     <string name="remove_from_playlist_title">Remove from playlist?</string>
     <string name="remove_from_playlist_message">This removes the track from “%1$s” in your YouTube Music account. It cannot be undone.</string>

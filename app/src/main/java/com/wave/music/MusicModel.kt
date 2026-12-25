@@ -2231,6 +2231,11 @@ class MusicModel @JvmOverloads constructor(
         if (!track.id.startsWith(YTM_PREFIX)) return RemoteTrackAddition.Rejected
         return when (val outcome = syncController.addRemoteTrack(remotePlaylistId, track.id.removePrefix(YTM_PREFIX))) {
             is RemoteTrackAddition.ManagedLocally -> {
+                // A held playlist queues nothing, so adding here would leave a local occurrence that
+                // the next tap adds again. Refuse before writing when the hold is already known.
+                if (syncController.playlistHeldByInterruptedSync(outcome.localPlaylistId)) {
+                    return RemoteTrackAddition.Failed
+                }
                 // The engine finds the local twin under the mutex and this write happens after it is
                 // released: by now the playlist can be gone — a remote delete keeps the link as an
                 // ownership proof — and inserting into a missing playlist fails the foreign key.
@@ -2289,7 +2294,7 @@ class MusicModel @JvmOverloads constructor(
      * reported because "retry" has states it cannot resolve by itself — an interrupted create among
      * them — and a button that silently does nothing is the defect this whole path came from.
      */
-    internal fun retryPlaylistSync(playlistId: Long, onResult: (Boolean) -> Unit = {}) {
+    internal fun retryPlaylistSync(playlistId: Long, onResult: (PlaylistRetryResult) -> Unit = {}) {
         viewModelScope.launch { onResult(syncController.retryPlaylist(playlistId)) }
     }
 
