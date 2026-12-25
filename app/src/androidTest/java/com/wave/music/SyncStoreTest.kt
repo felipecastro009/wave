@@ -210,6 +210,51 @@ class SyncStoreTest {
         }
     }
 
+    @Test fun holdReleaseAndMarkStayInsideTheirAccount() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = Room.inMemoryDatabaseBuilder(context, LocalLibrary::class.java).build()
+        try {
+            val dao = db.syncDao()
+            dao.putLink(PlaylistSyncRow(localPlaylistId = 42, accountScope = "scope-a", lastError = SYNC_RESULT_UNKNOWN))
+            dao.insertOutbox(SyncOutboxRow(accountScope = "scope-a", kind = SyncKind.PLAYLIST_SYNC,
+                localPlaylistId = 42, createdAtMs = 1, state = SyncState.CONFLICT, lastError = SYNC_RESULT_UNKNOWN))
+            // The same local playlist seen from another account must not clear the other one's notice:
+            // that used to hide the hold from the account that actually had it.
+            assertEquals(0, dao.clearPlaylistHoldMark("scope-b", 42))
+            assertEquals(SYNC_RESULT_UNKNOWN, dao.link(42)?.lastError)
+            assertEquals(0, dao.releasePlaylistHold("scope-b", 42))
+            assertTrue(dao.hasSafetyHold("scope-a", 42, ""))
+            // A row held by an older build never wrote the mark; the recovery has to find it.
+            dao.putLink(dao.link(42)!!.copy(lastError = null))
+            assertEquals(listOf(42L), dao.unmarkedHolds("scope-a"))
+            assertTrue(dao.unmarkedHolds("scope-b").isEmpty())
+            assertEquals(1, dao.clearPlaylistHoldMark("scope-a", 42))
+            assertNull(dao.link(42)?.lastError)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test fun anInterruptedCreateIsTheOnlyHoldThatStopsTheRetry() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = Room.inMemoryDatabaseBuilder(context, LocalLibrary::class.java).build()
+        try {
+            val dao = db.syncDao()
+            dao.insertOutbox(SyncOutboxRow(accountScope = "scope-fixture", kind = SyncKind.PLAYLIST_SYNC,
+                localPlaylistId = 42, createdAtMs = 1, state = SyncState.CONFLICT, lastError = SYNC_RESULT_UNKNOWN))
+            // A create leaves no remote id to reconcile against, so the sync hold blocks the retry.
+            assertTrue(dao.hasPlaylistSyncHold("scope-fixture", 42))
+            // A held delete on another playlist is a different decision and must not block this one.
+            dao.insertOutbox(SyncOutboxRow(accountScope = "scope-fixture", kind = SyncKind.PLAYLIST_DELETE,
+                localPlaylistId = 43, remotePlaylistId = "PLremote", createdAtMs = 2,
+                state = SyncState.CONFLICT, lastError = SYNC_RESULT_UNKNOWN))
+            assertFalse(dao.hasPlaylistSyncHold("scope-fixture", 43))
+            assertFalse(dao.hasPlaylistSyncHold("other-scope", 42))
+        } finally {
+            db.close()
+        }
+    }
+
     @Test fun reorderPreservesOccurrenceIdentityAndUpdatesPositions() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val db = Room.inMemoryDatabaseBuilder(context, LocalLibrary::class.java).build()
