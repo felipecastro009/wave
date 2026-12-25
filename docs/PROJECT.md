@@ -1552,3 +1552,9 @@ Toda abertura do app pagava a coleção inteira de curtidas. A causa não era re
 O cache é reescrito sempre que uma varredura termina (`ensureLikedSongsComplete`, `completeLikedTracks`).
 
 **C² foi tentado e revertido no aparelho.** Tirar a espera pela lista completa deixou a tela desenhar 25 faixas e o bloco anunciar "25 faixas · cerca de 120 MB" para um botão que baixaria 1628 — um número honesto sobre a coisa errada. O portão voltou: ele é grátis quando o cache está fresco, e é o único jeito de não prometer tamanho de uma coleção que ainda não foi lida.
+
+## Botão circular no bloco de curtidas (2026-12-24, mesma branch)
+
+O botão de largura inteira fazia o bloco gritar mais alto que a coleção a que pertence. Passou a ser um círculo de 48 dp ao lado do título, com o glifo de download do `StrokeIcons`, fundo `accentSoft` e glifo `accent`: mesma gramática dos cartões de ícone que a Biblioteca já usa, e não a pílula escura da referência enviada, que pertence ao player.
+
+Estados do círculo, todos medidos na tela: glifo de download quando há o que baixar, anel de progresso durante o download, glifo de concluído quando tudo está no aparelho, glifo esmaecido em "Aguardando o Wi-Fi". A barra linear, o percentual, Pausar e Cancelar continuam abaixo do resumo.

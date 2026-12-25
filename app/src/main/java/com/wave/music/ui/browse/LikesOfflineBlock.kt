@@ -1,16 +1,20 @@
 package com.wave.music
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -30,6 +34,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -72,6 +78,7 @@ internal fun LikesOfflineBlock(
     val allDone = total > 0 && done == total
     val waitingForWifi = network != LikesOfflineNetwork.Local
     val pendingWifi = requested && waitingForWifi && !running
+    val actionLabel = stringResource(R.string.offline_download_all)
 
     val fraction = if (total > 0) {
         ((done.toFloat() + (activeFraction ?: 0f)) / total.toFloat()).coerceIn(0.03f, 0.99f)
@@ -103,22 +110,75 @@ internal fun LikesOfflineBlock(
                 .background(Neutral.container)
                 .padding(vertical = SpacingTokens.x8)
         ) {
-            Column(
-                Modifier.padding(horizontal = SpacingTokens.x16, vertical = SpacingTokens.x4),
-                verticalArrangement = Arrangement.spacedBy(SpacingTokens.x2)
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = SpacingTokens.x16, end = SpacingTokens.x8, top = SpacingTokens.x4),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    stringResource(R.string.likes_offline_title),
-                    color = Neutral.ink,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Text(
-                    secondary,
-                    color = NeutralMuted,
-                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-                )
+                Column(
+                    Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(SpacingTokens.x2)
+                ) {
+                    Text(
+                        stringResource(R.string.likes_offline_title),
+                        color = Neutral.ink,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        secondary,
+                        color = NeutralMuted,
+                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                    )
+                }
+                // The action sits beside the title, not under it: a full-width button made the
+                // block shout louder than the collection it belongs to.
+                if (!loading && total > 0) {
+                    Box(
+                        Modifier
+                            .size(SpacingTokens.x48)
+                            .clip(CircleShape)
+                            .background(if (pendingWifi) Neutral.ink.copy(alpha = .05f) else Neutral.accentSoft)
+                            .then(
+                                if (!running && !allDone && !pendingWifi) {
+                                    Modifier.clickable(role = Role.Button) {
+                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        scope.launch {
+                                            failed = model.requestLikesOfflineBatch() == LikesOfflineStart.IncompleteList
+                                        }
+                                    }
+                                } else {
+                                    Modifier
+                                }
+                            )
+                            .semantics { contentDescription = actionLabel },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        when {
+                            running -> CircularProgressIndicator(
+                                progress = { fraction },
+                                modifier = Modifier.size(22.dp),
+                                color = Neutral.accent,
+                                trackColor = Neutral.ink.copy(alpha = .12f),
+                                strokeWidth = 2.dp
+                            )
+                            allDone -> Icon(
+                                StrokeIcons.DownloadDone,
+                                null,
+                                Modifier.size(20.dp),
+                                tint = Neutral.accent
+                            )
+                            else -> Icon(
+                                StrokeIcons.Download,
+                                null,
+                                Modifier.size(20.dp),
+                                tint = if (pendingWifi) NeutralMuted else Neutral.accent
+                            )
+                        }
+                    }
+                }
             }
             if (running) {
                 LinearProgressIndicator(
@@ -178,26 +238,6 @@ internal fun LikesOfflineBlock(
                     ) {
                         Text(stringResource(R.string.cancel), color = NeutralMuted)
                     }
-                }
-            } else if (!loading && total > 0 && !allDone) {
-                FilledTonalButton(
-                    onClick = {
-                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        scope.launch {
-                            failed = model.requestLikesOfflineBatch() == LikesOfflineStart.IncompleteList
-                        }
-                    },
-                    modifier = Modifier
-                        .padding(horizontal = SpacingTokens.x16, vertical = SpacingTokens.x6)
-                        .fillMaxWidth()
-                        .heightIn(min = SpacingTokens.x48),
-                    shape = RoundedCornerShape(RadiusTokens.pill)
-                ) {
-                    Text(
-                        stringResource(R.string.offline_download_all),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold
-                    )
                 }
             }
             SettingsToggleRow(

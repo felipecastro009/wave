@@ -160,6 +160,10 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
         model.ensureAccountLibraryLoaded()
     }
     LaunchedEffect(collectionView, signedIn) {
+        // Kept as a gate on the block, not on the list. With the on-disk cache this call returns
+        // immediately after a fresh seed, so the fast path costs nothing; and while the pages are
+        // still arriving the block cannot promise a size for a collection it has not finished
+        // reading — it showed "25 faixas · 120 MB" for a 1627-track button when it tried.
         if (collectionView == "liked") model.ensureLikedSongsComplete()
     }
 
