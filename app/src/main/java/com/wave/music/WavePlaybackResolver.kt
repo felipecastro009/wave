@@ -371,6 +371,17 @@ internal class WavePlaybackResolver(
         return resolved
     }
 
+    /**
+     * An explicit retry is the person asking again, now — and it must actually ask. Everything that
+     * answered for the failed attempt is dropped: the cached miss, the reason remembered for it, the
+     * per-source cooldowns and the network's refusal verdicts. Positive answers are kept; they are
+     * not what failed.
+     */
+    fun retryFailedResolution() {
+        audioSourceResolver.forgetFailures()
+        YouTubeStreamResolver.forgetVerdicts()
+    }
+
     fun audioResolutionChanged() {
         audioSourceResolver.invalidate()
         qobuzSource.clearCache()

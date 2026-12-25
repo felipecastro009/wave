@@ -1656,3 +1656,39 @@ Duas coisas apareceram nessa conferência e **não** são do card:
 
 1. **Faixa que não volta depois de "Remover download".** Duas faixas curtidas tiveram o download removido para exercitar o estado incompleto (`Atrás dos Filhos Perdidos`, `I'm so sorry, Lord`) e não voltaram: o botão do lote e o "Baixar" do menu da faixa falharam nas duas, antes e depois de reiniciar o app. O lote seguinte terminou sem baixá-las e **sem dizer nada** — o card volta ao resumo de sempre. Se uma faixa curtida não puder ser baixada, "Tudo baixado" fica inalcançável para sempre e a tela não explica por quê. Decisão de produto pendente com Felipe.
 2. **Reprodução de faixa não baixada falhando.** Tocar qualquer faixa sem arquivo local termina em "Indisponível · Reprodução interrompida", inclusive uma faixa da aba Início que nada tem a ver com curtidas. O diálogo "Qualidade do áudio" mostra `Motivo: Nenhuma versão sem perdas foi encontrada nas fontes consultadas`, com conta do YouTube Music conectada, quatro fontes habilitadas, "Modo offline" desligado, Wi-Fi, qualidade Lossless — e a própria tela de qualidade diz que, sem lossless, uma versão comprimida pode tocar. Ou seja: a escada comprimida não devolveu áudio e o motivo exibido fala só de lossless. Fica registrado como bloqueador a investigar fora desta branch; **não** foi remediado aqui.
+
+## Faixa não baixada: a falha era recuperável e ninguém conseguia recuperar (2026-12-25, mesma branch)
+
+O item 2 da seção anterior — "tocar faixa sem arquivo local termina em Indisponível" — não reproduziu na volta do OPPO ao USB. Com a build de `bd16431` e `-PwaveDiagLog=true` instalada, a mesma faixa que falhava (`Quero Meu Vaso`, aba Início) tocou, e uma faixa de busca **nunca baixada** (`So Far Away (Remastered 1996)`) resolveu em 516 ms:
+
+```
+ladder source=downloads   doneAtMs=0 lossless=null
+ladder source=local_files doneAtMs=0 lossless=null
+arm candidate source=youtube_music
+stream resolved via InnerTubeX profile=VISIONOS_0_1__nopo kbps=135
+arm source=youtube_music doneAtMs=516 ok=true
+ladder source=qobuz timedOut=true doneAtMs=2801
+fallback source=youtube_music lossless=false totalMs=2801
+transport ready afterMs=358 playingNow=true
+```
+
+Reprodução em JVM (mesmo código, rede de casa, perfil anônimo): a escada visionOS devolve 5 formatos, o `probe` de 1 MiB aprova o escolhido e `YouTubeStreamResolver.resolve` responde em **823 ms**. Ou seja: a cadeia de rede não está quebrada em perfil limpo, e o estado de falha do aparelho não sobrevive a um processo novo.
+
+O que a leitura do código mostrou — e o que foi corrigido:
+
+- **Fonte em descanso virava "nenhuma versão sem perdas".** Uma fonte dentro do cooldown de `AudioSourceHealth` (30 s subindo até 5 min, contado por `recordFailure`, inclusive por `recordPlaybackFailure` quando um stream morre no meio) é pulada sem registrar nada. Com o YouTube Music descansando e o Qobuz sem responder, a escada chegava ao fim com os contadores todos zerados e `resolutionIssue` caía em `NoLosslessSource` — "Nenhuma versão sem perdas foi encontrada nas fontes consultadas" — mesmo com conta conectada, quatro fontes e `allowFallback` ligado. Agora `ResolutionStats.reportRestingSource` marca `providerError`, e o diálogo diz o que houve: "Uma fonte falhou ou retornou um erro de acesso."
+- **"Tentar novamente" era respondido pelos vereditos da tentativa que falhou.** O app guarda a falha em quatro lugares: o miss negativo do cache (60 s, `NEGATIVE_TTL_MS`), o motivo em `failureEntries`, o cooldown da fonte (30 s a 5 min) e as recusas de rede do `YouTubeStreamResolver` (`refusedUrls` e `unplayable`, 10 min). O botão chamava `toggle()`, que re-resolvia — e recebia de volta o mesmo veredito. `forgetFailures()` (misses + cooldowns + motivos, sem tocar nas respostas positivas) e `forgetVerdicts()` (recusas de rede) são chamados por `retryFailedResolution()` a partir do novo `onExplicitRetry` do `TransportPlaybackEngine`. O caminho vale só para o retry explícito: trocar de faixa não zera cooldown de ninguém.
+
+Prova física, na build com o log ligado, com um estado de falha induzido e controlado — modo avião, faixa não baixada falha; rede volta; retry **29 s depois** da falha, ou seja, dentro dos 60 s em que o miss negativo responderia:
+
+```
+11:28:12.075 qobuz search ms=1626 tracks=1 tier=LOSSLESS
+11:28:13.144 stream resolved via InnerTubeX profile=VISIONOS_0_1__nopo kbps=135
+11:28:13.145 arm source=youtube_music doneAtMs=2697 ok=true
+11:28:13.249 fallback source=youtube_music lossless=false totalMs=2801
+11:28:13.441 transport ready afterMs=191 playingNow=true
+```
+
+A escada inteira rodou de novo — antes disso, o retry devolvia o miss em memória e não produzia nenhuma linha. Gates: `:app:testDebugUnitTest` com **1051 testes, 0 falhas** (1048 antes dos três novos: dois em `AudioSourceRetryTest` e um em `TransportPlaybackEngineTest`), `:app:lintDebug` sem erro e `:app:assembleRcIntegrated` montando.
+
+O que **não** está provado: por que a primeira tentativa falhou naquela sessão. O lote de 1629 downloads é o suspeito natural (recusas do YouTube por volume, contadas como falha de fonte), mas isso não foi medido, e a correção não depende de saber: ela remove o estado que transformava qualquer falha passageira em "Indisponível" permanente e mudo.

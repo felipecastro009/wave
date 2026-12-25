@@ -424,6 +424,8 @@ internal class TransportPlaybackEngine(
     var bypassLosslessUri: (suspend (Track, String?) -> String?)? = null
     // Called whenever the active track actually loads a URI (including prefetched/recovered sources).
     var onCurrentUriLoaded: ((Track, String) -> Unit)? = null
+    // The person asked to try a failed track again: the verdicts of the failed attempt must be dropped.
+    var onExplicitRetry: (() -> Unit)? = null
     var onCurrentAudioOperation: ((Track, String, Long) -> Unit)? = null
     var onAudioSelectionChanged: (() -> Unit)? = null
     private val recoveryBudget = RecoveryBudget()
@@ -1134,6 +1136,9 @@ internal class TransportPlaybackEngine(
             recoveryBudget.reset()
             recoveryPendingStabilitySession = null
             clearRecoveryNotice()
+            // A retry that is answered by the verdicts of the attempt that just failed is not a
+            // retry: the app owns a cached miss and the source cooldowns, and both must go.
+            onExplicitRetry?.invoke()
         }
         val ownsTransport = transportOwnsSelection()
         if (_progress.value >= 1f && ownsTransport) transport.seekTo(0)

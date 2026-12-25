@@ -227,6 +227,15 @@ internal class AudioSourceCache(private val maxEntries: Int = 64) {
         entries.clear()
     }
 
+    /**
+     * Drops the cached misses and keeps the answers. A miss is a verdict about one attempt; an
+     * explicit retry is a new attempt and must not be answered by the old one.
+     */
+    @Synchronized
+    fun removeMisses() {
+        entries.entries.removeAll { it.value.value == null }
+    }
+
     @Synchronized
     fun stats(): AudioSourceCacheStats = AudioSourceCacheStats(hits, misses, entries.size)
 }
@@ -457,6 +466,22 @@ internal class AudioSourceResolver(
     }
 
     /**
+     * Forgets what a failed start left behind: the cached misses, the reason remembered for them and
+     * every source cooldown. The positive answers stay — they are not what failed.
+     *
+     * A person pressing "Tentar novamente" is asking for a new attempt, and until this existed the
+     * old verdicts answered for it: a cached miss covers the next 60 s, and a source resting from a
+     * failure is skipped for 30 s rising to 5 min. The button looked broken because it was: measured
+     * on the OPPO (2026-12-25), every track without a file failed with "Indisponível" while
+     * YouTube Music was connected, and no retry could reach it.
+     */
+    fun forgetFailures() {
+        cache.removeMisses()
+        health.clear()
+        synchronized(failureEntries) { failureEntries.clear() }
+    }
+
+    /**
      * Records that a source handed out a stream that the player then lost mid-track.
      *
      * Until this existed the health map only ever heard about resolution attempts, so a source
@@ -561,7 +586,10 @@ internal class AudioSourceResolver(
                         null
                     )
                 }
-                if (!health.isAvailable(id, now())) continue
+                if (!health.isAvailable(id, now())) {
+                    stats.reportRestingSource(source)
+                    continue
+                }
                 val budgetMs = if (source.requiresNetwork && !context.allowSlowLossless) compressedBudgetMs else null
                 val result = attemptWithinBudget(budgetMs) {
                     attempt(
@@ -669,7 +697,10 @@ internal class AudioSourceResolver(
                     compressed[id] = seed
                     continue
                 }
-                if (!health.isAvailable(id, now())) continue
+                if (!health.isAvailable(id, now())) {
+                    stats.reportRestingSource(source)
+                    continue
+                }
                 attempted += id
                 if (source.requiresNetwork) maybeArm()
                 // Local files are never budgeted: their answer is local and cannot be made faster by
@@ -761,7 +792,10 @@ internal class AudioSourceResolver(
                 // The ladder ran out of time and a compressed answer is already in hand: return it
                 // rather than spending the user's wait on one more resolution.
                 if (candidatesOnly) continue
-                if (!health.isAvailable(id, now())) continue
+                if (!health.isAvailable(id, now())) {
+                    stats.reportRestingSource(source)
+                    continue
+                }
                 attempted += id
                 val budgetMs = if (source.requiresNetwork && !context.allowSlowLossless) fallbackBudgetMs else null
                 // The speculative arm is this exact resolve, already running: consume it instead of
@@ -812,7 +846,18 @@ internal class AudioSourceResolver(
         var networkRestricted: Boolean = false,
         var offlineBlocked: Boolean = false,
         var deferred: Boolean = false
-    )
+    ) {
+        /**
+         * A source skipped because it is resting from a failure is evidence about the failures, not
+         * silence. Without this the ladder reached "nothing answered" with every county empty and
+         * reported `NoLosslessSource` — measured on the OPPO (2026-12-25): YouTube Music connected,
+         * the whole YouTube source resting, and the dialog telling Felipe that no lossless version
+         * existed.
+         */
+        fun reportRestingSource(source: AudioSource) {
+            if (source.requiresNetwork) providerError = true
+        }
+    }
 
     /** A compressed resolve started alongside the lossless hunt. */
     private class SpeculativeArm(

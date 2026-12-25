@@ -418,6 +418,17 @@ internal object YouTubeStreamResolver {
         urlHeaders.clear()
     }
 
+    /**
+     * Forgets what the network said about tracks: refused URLs and "permanently unplayable"
+     * verdicts. An explicit retry by the person is entitled to ask YouTube again instead of being
+     * answered by a ten-minute-old refusal.
+     */
+    fun forgetVerdicts() {
+        forgetResolved()
+        refusedUrls.clear()
+        unplayable.clear()
+    }
+
     fun onSessionChanged() {
         recent.clear()
         inFlight.clear()
