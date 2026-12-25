@@ -513,6 +513,9 @@
     <string name="sync_conflict_remote">Använd versionen YouTube Music</string>
     <string name="sync_conflict_both">Behåll båda</string>
     <string name="sync_conflict_resolve">Lös konflikt</string>
+    <string name="sync_hold_desc">Synkroniseringen av den här spellistan stannade halvvägs. Wave skriver inte i den, så inget i ditt konto skrivs över.</string>
+    <string name="playlist_removal_blocked_sync">Inget ändrades. Kontrollera synkroniseringen i Inställningar och försök igen.</string>
+    <string name="playlist_removal_blocked_account">Inget ändrades: den här spellistan tillhör ett annat konto.</string>
     <string name="sync_publish_playlist">Publicera spellista till YouTube Music</string>
     <string name="sync_playlist_now">Synkronisera spellista</string>
     <string name="sync_playlist_linked">Länkad till YouTube Music</string>

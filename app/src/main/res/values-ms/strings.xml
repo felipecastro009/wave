@@ -507,6 +507,9 @@
     <string name="sync_conflict_remote">Gunakan versi YouTube Music</string>
     <string name="sync_conflict_both">Simpan kedua-duanya</string>
     <string name="sync_conflict_resolve">Selesaikan konflik</string>
+    <string name="sync_hold_desc">Penyegerakan senarai main ini terhenti di pertengahan. Wave tidak menulis ke dalamnya supaya tiada apa dalam akaun anda ditulis ganti.</string>
+    <string name="playlist_removal_blocked_sync">Tiada apa berubah. Semak penyegerakan dalam Tetapan dan cuba lagi.</string>
+    <string name="playlist_removal_blocked_account">Tiada apa berubah: senarai main ini milik akaun lain.</string>
     <string name="sync_publish_playlist">Terbitkan senarai main ke YouTube Music</string>
     <string name="sync_playlist_now">Segerakkan senarai main</string>
     <string name="sync_playlist_linked">Dipautkan kepada YouTube Music</string>

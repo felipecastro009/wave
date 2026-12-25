@@ -301,21 +301,25 @@ internal class SyncController(
         localPlaylistChanged(localPlaylistId)
     }
 
-    suspend fun deleteLocalPlaylist(localPlaylistId: Long, deleteRemote: Boolean) =
+    suspend fun deleteLocalPlaylist(localPlaylistId: Long, deleteRemote: Boolean): PlaylistRemoval =
         processMutex.withLock { deleteLocalPlaylistLocked(localPlaylistId, deleteRemote) }
 
-    private suspend fun deleteLocalPlaylistLocked(localPlaylistId: Long, deleteRemote: Boolean) {
+    private suspend fun deleteLocalPlaylistLocked(localPlaylistId: Long, deleteRemote: Boolean): PlaylistRemoval {
         val auth = grant()
-        if (auth != null && !recoverAbandonedClaimsLocked(auth)) return
+        if (auth != null && !recoverAbandonedClaimsLocked(auth)) return PlaylistRemoval.SYNC_UNAVAILABLE
         val link = dao.link(localPlaylistId)
-        // Another account cannot remove the link or its local backing playlist.
-        if (link != null && (auth == null || !owns(auth, link))) return
-        if (deleteRemote) {
-            if (auth == null || link == null || !autoSyncEnabled(auth.accountScope) ||
-                link.ownership != PlaylistOwnership.OWNED || link.remotePlaylistId.isNullOrBlank()) return
-            if (dao.hasSafetyHold(auth.accountScope, localPlaylistId, "")) return
+        val plan = PlaylistRemovalPolicy.delete(
+            link = link,
+            syncAccount = auth?.accountScope,
+            autoSyncEnabled = auth != null && autoSyncEnabled(auth.accountScope),
+            deleteRemote = deleteRemote
+        )
+        if (plan is PlaylistRemovalPlan.Blocked) return plan.outcome
+        // Deleting the playlist is the decision the hold was waiting for, so it releases it.
+        (link?.accountScope ?: auth?.accountScope)?.let { dao.releasePlaylistHold(it, localPlaylistId) }
+        if (plan is PlaylistRemovalPlan.Remove && plan.queueRemoteDelete && auth != null && link != null) {
             dao.cancelPlaylistSync(auth.accountScope, localPlaylistId)
-            if (!owns(auth, link)) return
+            if (!owns(auth, link)) return PlaylistRemoval.SYNC_UNAVAILABLE
             dao.insertOutbox(SyncOutboxRow(
                 accountScope = auth.accountScope,
                 kind = SyncKind.PLAYLIST_DELETE,
@@ -331,18 +335,23 @@ internal class SyncController(
         dao.clearEntryLinks(localPlaylistId)
         dao.deletePlaylist(localPlaylistId)
         wake()
+        return PlaylistRemoval.REMOVED
     }
 
-    suspend fun unlinkPlaylist(localPlaylistId: Long) = processMutex.withLock { unlinkPlaylistLocked(localPlaylistId) }
+    suspend fun unlinkPlaylist(localPlaylistId: Long): PlaylistRemoval =
+        processMutex.withLock { unlinkPlaylistLocked(localPlaylistId) }
 
-    private suspend fun unlinkPlaylistLocked(localPlaylistId: Long) {
-        val auth = grant() ?: return
-        if (!recoverAbandonedClaimsLocked(auth) || dao.hasSafetyHold(auth.accountScope, localPlaylistId, "")) return
-        val link = dao.link(localPlaylistId) ?: return
-        if (!owns(auth, link)) return
+    private suspend fun unlinkPlaylistLocked(localPlaylistId: Long): PlaylistRemoval {
+        val auth = grant()
+        if (auth != null && !recoverAbandonedClaimsLocked(auth)) return PlaylistRemoval.SYNC_UNAVAILABLE
+        val link = dao.link(localPlaylistId) ?: return PlaylistRemoval.UNLINKED
+        val plan = PlaylistRemovalPolicy.unlink(link, auth?.accountScope)
+        if (plan is PlaylistRemovalPlan.Blocked) return plan.outcome
+        // Unlinking is an explicit decision too: it releases the hold it was waiting on.
+        dao.releasePlaylistHold(link.accountScope, localPlaylistId)
         val name = dao.playlist(localPlaylistId)?.name ?: link.baseName
-        dao.cancelPlaylistSync(auth.accountScope, localPlaylistId)
-        if (!owns(auth, link)) return
+        dao.cancelPlaylistSync(link.accountScope, localPlaylistId)
+        if (auth == null || !owns(auth, link)) return PlaylistRemoval.SYNC_UNAVAILABLE
         // Keep a disabled, owned tombstone so auto-sync cannot republish this playlist.
         dao.putLink(link.copy(
             remotePlaylistId = null,
@@ -355,10 +364,28 @@ internal class SyncController(
         ))
         dao.clearEntryLinks(localPlaylistId)
         wake()
+        return PlaylistRemoval.UNLINKED
+    }
+
+    /**
+     * Releases an interrupted-write hold on one playlist and asks for a fresh sync. This is what the
+     * playlist screen offers when it says the sync stopped: the merge then re-reads the account and
+     * raises a real conflict if the interrupted write did change it.
+     */
+    suspend fun retryPlaylist(localPlaylistId: Long): Boolean = processMutex.withLock {
+        val auth = grant() ?: return@withLock false
+        if (!recoverAbandonedClaimsLocked(auth)) return@withLock false
+        dao.releasePlaylistHold(auth.accountScope, localPlaylistId)
+        dao.clearPlaylistHoldMark(localPlaylistId)
+        val link = dao.link(localPlaylistId) ?: return@withLock true
+        enqueuePlaylistSyncLocked(auth, link, null)
     }
 
     suspend fun retryFailed() {
         val auth = grant() ?: return
+        // Playlist holds are deliberately left alone: an account-wide retry is not a decision about
+        // any one playlist, and re-dispatching an unaudited write is what the hold exists to stop.
+        // The playlist screen offers the per-playlist retry that does release it.
         dao.retryAll(auth.accountScope, now())
         wake()
     }
@@ -448,7 +475,12 @@ internal class SyncController(
         val link = dao.link(localPlaylistId) ?: return
         if (!owns(auth, link) || !autoSyncEnabled(auth.accountScope) ||
             !link.syncEnabled || link.ownership != PlaylistOwnership.OWNED) return
-        if (dao.hasSafetyHold(auth.accountScope, localPlaylistId, "")) return
+        // Picking a version is exactly the decision an interrupted-write hold is waiting for;
+        // returning here made the one screen that offers the choice unable to use it.
+        processMutex.withLock {
+            dao.releasePlaylistHold(auth.accountScope, localPlaylistId)
+            dao.clearPlaylistHoldMark(localPlaylistId)
+        }
         when (choice) {
             "both" -> {
                 try {
@@ -600,6 +632,13 @@ internal class SyncController(
 
     private suspend fun holdClaim(row: SyncOutboxRow, reason: String) {
         dao.updateOutbox(row.copy(state = SyncState.CONFLICT, lastError = reason))
+        // The playlist screen reads the link, not the outbox. Without this mark a held playlist
+        // looks healthy while every write to it is refused, and the banner that offers the retry
+        // never appears at all.
+        if (row.localPlaylistId > 0 && row.kind != SyncKind.HISTORY) {
+            dao.link(row.localPlaylistId)?.takeIf { it.accountScope == row.accountScope }
+                ?.let { dao.putLink(it.copy(lastError = reason)) }
+        }
         val meta = dao.meta(row.accountScope) ?: SyncMetaRow(row.accountScope)
         dao.putMeta(meta.copy(lastError = reason))
         if (grant()?.accountScope == row.accountScope) _lastError.value = reason

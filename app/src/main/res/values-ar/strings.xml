@@ -537,6 +537,9 @@
     <string name="sync_conflict_remote">استخدم إصدار YouTube Music</string>
     <string name="sync_conflict_both">احتفظ بكليهما</string>
     <string name="sync_conflict_resolve">حل الصراع</string>
+    <string name="sync_hold_desc">توقف مزامنة قائمة التشغيل هذه في منتصف الطريق. لا يكتب Wave فيها حتى لا يُستبدل أي شيء في حسابك.</string>
+    <string name="playlist_removal_blocked_sync">لم يتغير شيء. تحقق من المزامنة في الإعدادات وحاول مرة أخرى.</string>
+    <string name="playlist_removal_blocked_account">لم يتغيّر شيء: قائمة التشغيل هذه تنتمي إلى حساب آخر.</string>
     <string name="sync_publish_playlist">نشر قائمة التشغيل إلى YouTube Music</string>
     <string name="sync_playlist_now">مزامنة قائمة التشغيل</string>
     <string name="sync_playlist_linked">مرتبط بـ YouTube Music</string>

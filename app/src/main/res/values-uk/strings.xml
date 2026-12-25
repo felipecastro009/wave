@@ -525,6 +525,9 @@
     <string name="sync_conflict_remote">Використовуйте версію YouTube Music</string>
     <string name="sync_conflict_both">Тримайте обидва</string>
     <string name="sync_conflict_resolve">Вирішіть конфлікт</string>
+    <string name="sync_hold_desc">Синхронізація цього списку відтворення зупинилася на півдорозі. Wave до нього не пише, щоб нічого не перезаписати у вашому акаунті.</string>
+    <string name="playlist_removal_blocked_sync">Нічого не змінилося. Перевірте синхронізацію в Налаштуваннях і спробуйте ще раз.</string>
+    <string name="playlist_removal_blocked_account">Нічого не змінилося: цей список відтворення належить іншому акаунту.</string>
     <string name="sync_publish_playlist">Опублікувати список відтворення на YouTube Music</string>
     <string name="sync_playlist_now">Синхронізувати список відтворення</string>
     <string name="sync_playlist_linked">Пов’язано з YouTube Music</string>

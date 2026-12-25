@@ -513,6 +513,9 @@
     <string name="sync_conflict_remote">YouTube Music sürümünü kullanın</string>
     <string name="sync_conflict_both">İkisini de sakla</string>
     <string name="sync_conflict_resolve">Çatışmayı çöz</string>
+    <string name="sync_hold_desc">Bu çalma listesinin eşitlemesi yarıda durdu. Wave ona yazmıyor, böylece hesabınızda hiçbir şeyin üzerine yazılmıyor.</string>
+    <string name="playlist_removal_blocked_sync">Hiçbir şey değişmedi. Eşitlemeyi Ayarlar bölümünden kontrol edip yeniden deneyin.</string>
+    <string name="playlist_removal_blocked_account">Hiçbir şey değişmedi: bu çalma listesi başka bir hesaba ait.</string>
     <string name="sync_publish_playlist">Çalma listesini YouTube Music\'de yayınla</string>
     <string name="sync_playlist_now">Çalma listesini senkronize et</string>
     <string name="sync_playlist_linked">YouTube Music\'ye bağlı</string>

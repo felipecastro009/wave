@@ -513,6 +513,9 @@
     <string name="sync_conflict_remote">YouTube Music संस्करण का उपयोग करें</string>
     <string name="sync_conflict_both">दोनो रख लो</string>
     <string name="sync_conflict_resolve">विवाद हल करो</string>
+    <string name="sync_hold_desc">इस प्लेलिस्ट का सिंक आधे रास्ते रुक गया। Wave इसमें नहीं लिख रहा, ताकि आपके खाते में कुछ भी अधिलिखित न हो।</string>
+    <string name="playlist_removal_blocked_sync">कुछ नहीं बदला। सेटिंग्स में सिंक जाँचें और फिर से कोशिश करें।</string>
+    <string name="playlist_removal_blocked_account">कुछ नहीं बदला: यह प्लेलिस्ट किसी दूसरे खाते की है।</string>
     <string name="sync_publish_playlist">YouTube Music पर प्लेलिस्ट प्रकाशित करें</string>
     <string name="sync_playlist_now">प्लेलिस्ट सिंक करें</string>
     <string name="sync_playlist_linked">YouTube Music से लिंक किया गया</string>

@@ -519,6 +519,9 @@
     <string name="sync_conflict_remote">Utiliser la version YouTube Music</string>
     <string name="sync_conflict_both">Gardez les deux</string>
     <string name="sync_conflict_resolve">Résoudre le conflit</string>
+    <string name="sync_hold_desc">La synchronisation de cette liste de lecture s’est arrêtée en cours de route. Wave n’y écrit pas, pour ne rien écraser dans votre compte.</string>
+    <string name="playlist_removal_blocked_sync">Rien n’a été modifié. Vérifiez la synchronisation dans les Paramètres et réessayez.</string>
+    <string name="playlist_removal_blocked_account">Rien n’a été modifié : cette liste de lecture appartient à un autre compte.</string>
     <string name="sync_publish_playlist">Publier une playlist sur YouTube Music</string>
     <string name="sync_playlist_now">Synchroniser la liste de lecture</string>
     <string name="sync_playlist_linked">Lié à YouTube Music</string>

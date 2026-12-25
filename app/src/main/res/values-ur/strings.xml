@@ -513,6 +513,9 @@
     <string name="sync_conflict_remote">YouTube Music ورژن استعمال کریں۔</string>
     <string name="sync_conflict_both">دونوں رکھو</string>
     <string name="sync_conflict_resolve">تنازعات کو حل کریں۔</string>
+    <string name="sync_hold_desc">اس پلے لسٹ کی مطابقت پذیری درمیان میں رک گئی۔ Wave اس میں نہیں لکھ رہا، تاکہ آپ کے اکاؤنٹ میں کچھ بھی اوور رائٹ نہ ہو۔</string>
+    <string name="playlist_removal_blocked_sync">کچھ نہیں بدلا۔ ترتیبات میں مطابقت پذیری دیکھیں اور دوبارہ کوشش کریں۔</string>
+    <string name="playlist_removal_blocked_account">کچھ نہیں بدلا: یہ پلے لسٹ کسی دوسرے اکاؤنٹ کی ہے۔</string>
     <string name="sync_publish_playlist">YouTube Music پر پلے لسٹ شائع کریں۔</string>
     <string name="sync_playlist_now">پلے لسٹ کو سنک کریں۔</string>
     <string name="sync_playlist_linked">YouTube Music سے منسلک</string>

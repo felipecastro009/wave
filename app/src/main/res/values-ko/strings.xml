@@ -507,6 +507,9 @@
     <string name="sync_conflict_remote">YouTube Music 버전 사용</string>
     <string name="sync_conflict_both">둘 다 유지</string>
     <string name="sync_conflict_resolve">갈등 해결</string>
+    <string name="sync_hold_desc">이 재생 목록의 동기화가 중간에 멈췄습니다. 계정의 내용을 덮어쓰지 않도록 Wave가 여기에 쓰지 않습니다.</string>
+    <string name="playlist_removal_blocked_sync">아무것도 변경되지 않았습니다. 설정에서 동기화를 확인한 뒤 다시 시도하세요.</string>
+    <string name="playlist_removal_blocked_account">아무것도 변경되지 않았습니다. 이 재생 목록은 다른 계정의 것입니다.</string>
     <string name="sync_publish_playlist">YouTube Music에 재생목록 게시</string>
     <string name="sync_playlist_now">재생목록 동기화</string>
     <string name="sync_playlist_linked">YouTube Music에 연결됨</string>

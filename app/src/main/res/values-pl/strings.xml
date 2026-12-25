@@ -525,6 +525,9 @@
     <string name="sync_conflict_remote">Użyj wersji YouTube Music</string>
     <string name="sync_conflict_both">Zachowaj oba</string>
     <string name="sync_conflict_resolve">Rozwiąż konflikt</string>
+    <string name="sync_hold_desc">Synchronizacja tej playlisty zatrzymała się w połowie. Wave do niej nie zapisuje, żeby nic nie zostało nadpisane na Twoim koncie.</string>
+    <string name="playlist_removal_blocked_sync">Nic nie zostało zmienione. Sprawdź synchronizację w Ustawieniach i spróbuj ponownie.</string>
+    <string name="playlist_removal_blocked_account">Nic nie zostało zmienione: ta playlista należy do innego konta.</string>
     <string name="sync_publish_playlist">Opublikuj playlistę w YouTube Music</string>
     <string name="sync_playlist_now">Synchronizuj listę odtwarzania</string>
     <string name="sync_playlist_linked">Połączone z YouTube Music</string>

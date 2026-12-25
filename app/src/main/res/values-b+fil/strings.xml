@@ -513,6 +513,9 @@
     <string name="sync_conflict_remote">Gamitin ang bersyon ng YouTube Music</string>
     <string name="sync_conflict_both">Panatilihin pareho</string>
     <string name="sync_conflict_resolve">Resolbahin ang conflict</string>
+    <string name="sync_hold_desc">Huminto sa kalagitnaan ang pag-sync ng playlist na ito. Hindi ito sinusulatan ng Wave para walang ma-overwrite sa account mo.</string>
+    <string name="playlist_removal_blocked_sync">Walang nabago. Tingnan ang pag-sync sa Mga Setting at subukan muli.</string>
+    <string name="playlist_removal_blocked_account">Walang nabago: pag-aari ng ibang account ang playlist na ito.</string>
     <string name="sync_publish_playlist">I-publish ang playlist sa YouTube Music</string>
     <string name="sync_playlist_now">I-sync ang playlist</string>
     <string name="sync_playlist_linked">Naka-link sa YouTube Music</string>

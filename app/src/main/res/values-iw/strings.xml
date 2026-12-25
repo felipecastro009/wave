@@ -519,6 +519,9 @@
     <string name="sync_conflict_remote">השתמש בגרסת YouTube Music</string>
     <string name="sync_conflict_both">שמור על שניהם</string>
     <string name="sync_conflict_resolve">לפתור קונפליקט</string>
+    <string name="sync_hold_desc">הסינכרון של רשימת ההשמעה הזו נעצר באמצע. Wave לא כותב לתוכה כדי ששום דבר בחשבון שלך לא יידרס.</string>
+    <string name="playlist_removal_blocked_sync">שום דבר לא השתנה. בדוק את הסינכרון בהגדרות ונסה שוב.</string>
+    <string name="playlist_removal_blocked_account">שום דבר לא השתנה: רשימת ההשמעה הזו שייכת לחשבון אחר.</string>
     <string name="sync_publish_playlist">פרסם רשימת השמעה ב-YouTube Music</string>
     <string name="sync_playlist_now">סנכרון רשימת השמעה</string>
     <string name="sync_playlist_linked">מקושר ל-YouTube Music</string>

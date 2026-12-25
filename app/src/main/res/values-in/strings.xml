@@ -507,6 +507,9 @@
     <string name="sync_conflict_remote">Gunakan versi YouTube Music</string>
     <string name="sync_conflict_both">Pertahankan keduanya</string>
     <string name="sync_conflict_resolve">Selesaikan konflik</string>
+    <string name="sync_hold_desc">Sinkronisasi daftar putar ini berhenti di tengah jalan. Wave tidak menulis ke dalamnya agar tidak ada yang tertimpa di akun Anda.</string>
+    <string name="playlist_removal_blocked_sync">Tidak ada yang berubah. Periksa sinkronisasi di Pengaturan lalu coba lagi.</string>
+    <string name="playlist_removal_blocked_account">Tidak ada yang berubah: daftar putar ini milik akun lain.</string>
     <string name="sync_publish_playlist">Publikasikan daftar putar ke YouTube Music</string>
     <string name="sync_playlist_now">Sinkronkan daftar putar</string>
     <string name="sync_playlist_linked">Tertaut ke YouTube Music</string>

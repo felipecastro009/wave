@@ -513,6 +513,9 @@
     <string name="sync_conflict_remote">Használja a YouTube Music verziót</string>
     <string name="sync_conflict_both">Tartsa meg mindkettőt</string>
     <string name="sync_conflict_resolve">Oldja meg a konfliktust</string>
+    <string name="sync_hold_desc">A lejátszási lista szinkronizálása félúton megállt. A Wave nem ír bele, így semmi nem íródik felül a fiókodban.</string>
+    <string name="playlist_removal_blocked_sync">Semmi nem változott. Ellenőrizd a szinkronizálást a Beállításokban, és próbáld újra.</string>
+    <string name="playlist_removal_blocked_account">Semmi nem változott: ez a lejátszási lista egy másik fiókhoz tartozik.</string>
     <string name="sync_publish_playlist">Lejátszási lista közzététele itt: YouTube Music</string>
     <string name="sync_playlist_now">Lejátszási lista szinkronizálása</string>
     <string name="sync_playlist_linked">A YouTube Music-hez kapcsolódik</string>

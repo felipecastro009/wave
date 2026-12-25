@@ -507,6 +507,9 @@
     <string name="sync_conflict_remote">使用YouTube Music版本</string>
     <string name="sync_conflict_both">兩者都保留</string>
     <string name="sync_conflict_resolve">解決衝突</string>
+    <string name="sync_hold_desc">此播放清單的同步中途停止了。Wave 不會寫入它，以免覆寫您帳戶中的內容。</string>
+    <string name="playlist_removal_blocked_sync">沒有做任何變更。請在設定中檢查同步，然後再試一次。</string>
+    <string name="playlist_removal_blocked_account">沒有做任何變更：此播放清單屬於另一個帳戶。</string>
     <string name="sync_publish_playlist">將播放清單發佈到 YouTube Music</string>
     <string name="sync_playlist_now">同步播放列表</string>
     <string name="sync_playlist_linked">連結至 YouTube Music</string>

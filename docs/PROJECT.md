@@ -1581,7 +1581,7 @@ O que mudou:
 
 Resultado: **PASS**. Teclado aberto (`mInputShown=true`, `mImeWindowVis=3`, `ime=962`) e nenhum `dispose` do diálogo ou do player, tanto pelo caminho direto quanto pelo mais difícil — player completo → ⋮ → **Adicionar à playlist** → tocar no campo. O filtro reduz a lista com o teclado aberto ("lofi" → dois itens, com o ícone de limpar), limpar restaura a lista, texto sem resultado mostra a frase própria e **Criar playlist** cria com o texto digitado e fecha a folha sem glitch. Capturas em `evidence/playlist-picker/` (`42`–`47`), fora do Git.
 
-**Achado, fora do escopo desta branch.** **Excluir lista de reprodução** e **Desvincular playlist** não fazem nada e não dizem por quê. Três tentativas de excluir e duas de desvincular uma playlist local criada durante o teste: o diálogo fecha, a tela volta para a Biblioteca — ou seja, o comando roda — e a playlist continua. `SyncController.deleteLocalPlaylistLocked` e `unlinkPlaylistLocked` retornam em silêncio em `recoverAbandonedClaimsLocked(auth) == false`, em `hasSafetyHold(...)`, em `owns(...)` falso e em `!autoSyncEnabled(...)`; as duas operações falharem juntas aponta para o guard compartilhado, provavelmente um claim abandonado, mas qual guard dispara não foi determinado. Não há caminho de UI que resolva nem que explique, e sair da conta exige autorização de Felipe. Fica como pendência própria, não como parte desta branch.
+**Achado, fora do escopo desta branch.** **Excluir lista de reprodução** e **Desvincular playlist** não fazem nada e não dizem por quê. Três tentativas de excluir e duas de desvincular uma playlist local criada durante o teste: o diálogo fecha, a tela volta para a Biblioteca — ou seja, o comando roda — e a playlist continua. `SyncController.deleteLocalPlaylistLocked` e `unlinkPlaylistLocked` retornam em silêncio em `recoverAbandonedClaimsLocked(auth) == false`, em `hasSafetyHold(...)`, em `owns(...)` falso e em `!autoSyncEnabled(...)`; as duas operações falharem juntas aponta para o guard compartilhado, provavelmente um claim abandonado, mas qual guard dispara não foi determinado. Não há caminho de UI que resolva nem que explique, e sair da conta exige autorização de Felipe. Fica como pendência própria, não como parte desta branch. **Resolvido no mesmo dia:** a branch `fix/sync-hold`, mesclada logo depois desta, achou o guard — o safety hold — e deu a ele saída e mensagem; ver a seção "Excluir e desvincular voltaram a dizer o que fazem".
 
 Gates neste commit (worktree limpo): `:app:lintDebug testDebugUnitTest` com **1018 testes, 0 falhas** e **0 erros, 401 avisos** de lint (a linha de base). O teclado do footer entrou como caso dentro de `catalogAndImmersiveDestinationsUseOnePolicy`, não como teste novo, porque é a mesma política de visibilidade.
 
@@ -1828,3 +1828,45 @@ sessão. O que existe agora é o rastro para ler quando ocorrer.
 
 Gates na árvore compartilhada deste checkout: `:app:testDebugUnitTest` com **1061 testes, 0 falhas**,
 `:app:lintDebug` sem erro e `:app:assembleRcIntegrated` montando.
+
+## Excluir e desvincular voltaram a dizer o que fazem (2026-12-25, branch `fix/sync-hold`)
+
+Achado da rodada do picker: no OPPO, **Excluir lista de reprodução** e **Desvincular playlist** não
+faziam nada e não diziam nada. Três tentativas de excluir e duas de desvincular uma playlist local:
+o diálogo fechava, a tela voltava para a Biblioteca (o comando rodava) e a playlist continuava, sem
+exceção no logcat e com a conta conectada.
+
+**A causa, lida no código e sem ambiguidade.** Um *safety hold* é uma linha em `sync_outbox` com
+`state = CONFLICT` e `lastError = SYNC_RESULT_UNKNOWN`, escrita por `holdClaim` sempre que o app
+morre no meio de uma escrita — qualquer morte de processo em segundo plano, não só reinstalação. E:
+
+- toda operação daquela playlist checa `hasSafetyHold` e **retorna em silêncio** (`deleteLocalPlaylistLocked`, `unlinkPlaylistLocked`, `enqueuePlaylistSyncLocked`, `resolveConflict`);
+- **nada limpava um hold**: `retryAll` só mexe em `FAILED`/`WAITING_CONNECTION`/`RETRY`, e `cancelPlaylistSync` e companhia excluem explicitamente as linhas retidas;
+- o único caminho de UI que poderia resolver — o diálogo de conflito → `resolveConflict` — estava bloqueado **pelo mesmo hold**, e nem aparecia, porque o banner da tela da playlist depende de `link.lastError == "CONFLICT"` e o `holdClaim` escrevia só no outbox e no `sync_meta`.
+
+Resultado: a playlist ficava travada para sempre, sem aviso e sem saída, até limpar os dados do app. A tela de Sincronização ainda mostrava "falha parcial" com um botão de tentar de novo que não podia funcionar.
+
+**O que isso custa além da exclusão:** uma playlist retida aceita "Adicionar à playlist" localmente e descarta o envio para a conta em silêncio. É a mesma forma do relato do Reddit ("can't add anything to the already existing playlist"); a ligação é **hipótese**, não foi medida.
+
+**Correção, em três partes:**
+
+- **`PlaylistRemovalPolicy`** (novo, puro): decide uma vez se a remoção pode acontecer; toda recusa vira um resultado (`OTHER_ACCOUNT`, `SYNC_UNAVAILABLE`), em vez de um `return` vazio. O controller executa exatamente o que o plano diz.
+- **O hold tem saída, e a saída é a decisão de quem usa.** Excluir, desvincular, tentar de novo na playlist e escolher uma versão no conflito liberam o hold daquela playlist. O raciocínio: o hold existe para não escrever por cima de um estado incerto de forma automática; a decisão explícita é a resolução dessa incerteza. Depois de liberar, o merge relê a conta e levanta um conflito de verdade se a escrita interrompida mudou algo lá.
+- **Nada falha em silêncio.** `holdClaim` também marca o link, então a tela da playlist mostra que a sincronização parou e oferece **Tentar de novo**; a exclusão só sai da tela quando realmente removeu, e uma recusa aparece em snackbar com o motivo e, quando é o caso, a ação de sincronizar a conta.
+
+**O retry em lote continua não liberando hold, de propósito.** Um retry da conta inteira não é uma decisão sobre nenhuma playlist, e reenviar uma escrita não auditada é exatamente o que o hold impede. Quem destrava é o retry daquela playlist. Isso mantém de pé o invariante que `uncertainMutationHoldSurvivesBulkRetryAndAutomaticCoalescing` já pinava.
+
+**Verificado no aparelho em 2026-12-25, 14:41–14:48, no OPPO por ADB:** os quatro caminhos funcionaram, no binário `rcIntegrated` montado a partir de `3e83a79`.
+
+- **Excluir voltou a excluir.** `zzz`, a mesma playlist que falhou três vezes no build anterior, saiu na primeira tentativa: diálogo → Biblioteca, playlist fora da lista. Busca por "zzz" na Biblioteca depois disso: **nenhum resultado**, inclusive no filtro que mostra itens da conta — a cópia local e a da conta saíram juntas.
+- **O hold agora aparece.** Playlist nova (`wave-teste`, Maniac) com "Every Breath You Take" adicionada e o app morto com `am force-stop` 0,5 s depois. Ao reabrir, a tela da playlist mostrou o banner novo ("A sincronização desta playlist parou no meio…") com **Tentar novamente** — estado que antes era invisível e sem saída.
+- **O retry funciona.** "Tentar novamente" tirou o banner e a sincronização rodou até o fim, sem conflito.
+- **Desvincular funciona.** O menu da playlist passou de três para dois itens (sumiu "Desvincular playlist") e a playlist local ficou. Excluir depois do desvincular voltou para a Biblioteca.
+
+O scaffolding temporário que esta rodada exigiu — `version = 6` + `MIGRATION_5_6` + `LyricOffsetRow` em `LocalLibrary.kt` e `versionCode` 31 em `rcIntegrated`, porque o banco do aparelho está na versão 6, herdada da RC2, e a branch parte da `main` (Room 5) — foi revertido antes do commit e **não** está nesta árvore. A migração 5→6 continua sendo trabalho da RC2, não desta branch.
+
+**Efeito colateral da rodada, registrado:** o "Tentar novamente" publicou `wave-teste` na conta do YouTube Music de Felipe, e ela continua lá como item vindo da conta (a Biblioteca mostra 213 itens com o selo "Playlists"). Desvincular mantém a cópia da conta por desenho, e o app não tem caminho para apagar uma playlist só-remota — `PLAYLIST_DELETE` exige cópia local com link. Removê-la exige o app oficial ou autorização explícita de Felipe.
+
+Evidências privadas da rodada (fora do Git): `48-zzz-antes.png` a `60-busca-wave-teste-conta.png` em `$WAVE_LOOP_DIR/evidence/playlist-picker/`, com os passos no `NOTES.md` da mesma pasta.
+
+Gates nesta árvore: `:app:lintDebug testDebugUnitTest :app:compileDebugAndroidTestKotlin` com **1060 testes, 0 falhas**, lint **0 erros, 403 avisos** (linha de base da `main` nesta árvore) e os testes instrumentados compilando.

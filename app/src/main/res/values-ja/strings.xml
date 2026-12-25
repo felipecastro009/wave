@@ -507,6 +507,9 @@
     <string name="sync_conflict_remote">YouTube Music バージョンを使用する</string>
     <string name="sync_conflict_both">両方とも保管しておいてください</string>
     <string name="sync_conflict_resolve">競合を解決する</string>
+    <string name="sync_hold_desc">このプレイリストの同期は途中で止まりました。アカウントの内容を上書きしないよう、Wave はこれに書き込みません。</string>
+    <string name="playlist_removal_blocked_sync">何も変更されていません。設定で同期を確認して、もう一度お試しください。</string>
+    <string name="playlist_removal_blocked_account">何も変更されていません。このプレイリストは別のアカウントのものです。</string>
     <string name="sync_publish_playlist">プレイリストを YouTube Music に公開する</string>
     <string name="sync_playlist_now">プレイリストを同期する</string>
     <string name="sync_playlist_linked">YouTube Musicにリンクされています</string>

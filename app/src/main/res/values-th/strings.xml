@@ -507,6 +507,9 @@
     <string name="sync_conflict_remote">ใช้เวอร์ชัน YouTube Music</string>
     <string name="sync_conflict_both">เก็บไว้ทั้งสองอย่าง</string>
     <string name="sync_conflict_resolve">แก้ไขความขัดแย้ง</string>
+    <string name="sync_hold_desc">การซิงค์เพลย์ลิสต์นี้หยุดกลางทาง Wave ไม่ได้เขียนลงไป เพื่อไม่ให้มีอะไรในบัญชีของคุณถูกเขียนทับ</string>
+    <string name="playlist_removal_blocked_sync">ไม่มีอะไรเปลี่ยนแปลง ตรวจสอบการซิงค์ในการตั้งค่าแล้วลองอีกครั้ง</string>
+    <string name="playlist_removal_blocked_account">ไม่มีอะไรเปลี่ยนแปลง: เพลย์ลิสต์นี้เป็นของบัญชีอื่น</string>
     <string name="sync_publish_playlist">เผยแพร่เพลย์ลิสต์ไปที่ YouTube Music</string>
     <string name="sync_playlist_now">ซิงค์เพลย์ลิสต์</string>
     <string name="sync_playlist_linked">เชื่อมโยงกับ YouTube Music</string>
