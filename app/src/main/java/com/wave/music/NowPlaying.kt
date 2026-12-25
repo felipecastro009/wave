@@ -417,13 +417,17 @@ internal fun Player(
     coverBounds: (Rect) -> Unit, titleBounds: (Rect) -> Unit,
     primaryBounds: (Rect) -> Unit, sharedPrimary: Boolean,
     openEpisodeSummary: () -> Unit, openEpisodeSearch: () -> Unit,
-    onQueueVisibilityChanged: (Boolean) -> Unit = {}
+    onQueueVisibilityChanged: (Boolean) -> Unit = {},
+    onModalOpen: (Boolean) -> Unit = {}
 ) {
     val track = playback.track
     var menu by remember { mutableStateOf(false) }
     var showQueue by remember { mutableStateOf(false) }
     var choosePlaylist by remember { mutableStateOf(false) }
     var scrubbing by remember { mutableStateOf(false) }
+    // The player's sheets are hosted here, inside the floating footer: tell the root to keep the
+    // footer composed while one of them is open, or the keyboard would take the sheet down with it.
+    LaunchedEffect(menu, choosePlaylist) { onModalOpen(menu || choosePlaylist) }
     val headerHaptics = LocalHapticFeedback.current
     val collapsed by remember(progress) { derivedStateOf { progress.value < .25f } }
     LaunchedEffect(collapsed) {

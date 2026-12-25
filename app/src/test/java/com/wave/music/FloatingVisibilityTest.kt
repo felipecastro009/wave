@@ -6,8 +6,8 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class FloatingVisibilityTest {
-    private fun request(tab: Int?, loaded: Boolean, keyboard: Boolean, progress: Float) =
-        FloatingVisibilityRequest(tab, loaded, keyboard, mutableStateOf(progress))
+    private fun request(tab: Int?, loaded: Boolean, keyboard: Boolean, progress: Float, holds: Boolean = false) =
+        FloatingVisibilityRequest(tab, loaded, keyboard, holds, mutableStateOf(progress))
 
     @Test fun catalogAndImmersiveDestinationsUseOnePolicy() {
         for (tab in 0..2) {
@@ -19,9 +19,16 @@ class FloatingVisibilityTest {
                 val typing = request(tab, loaded, true, 0f).resolve()
                 assertFalse(typing.hasFooter)
                 assertFalse(typing.controlsInteractive.value)
+                // The sheet that raised the keyboard lives inside the footer: it has to survive.
+                val sheetTyping = request(tab, loaded, true, 0f, holds = true).resolve()
+                assertEquals(tab, sheetTyping.tab)
+                assertEquals(loaded, sheetTyping.miniPlayer)
+                assertTrue(sheetTyping.controlsInteractive.value)
             }
         }
         assertFalse(request(null, true, false, 0f).resolve().hasFooter)
+        // Ownership of the keyboard only excuses the footer while there is a footer to keep.
+        assertFalse(request(null, true, true, 0f, holds = true).resolve().hasFooter)
     }
 
     @Test fun gestureFadesContinuouslyAndKeepsTheMiniPlayerAnchor() {
