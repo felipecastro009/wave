@@ -228,6 +228,8 @@ class SyncStoreTest {
             dao.putLink(dao.link(42)!!.copy(lastError = null))
             assertEquals(listOf(42L), dao.unmarkedHolds("scope-a"))
             assertTrue(dao.unmarkedHolds("scope-b").isEmpty())
+            // Recovery writes the mark the screen reads; only then does clearing it find a row.
+            dao.putLink(dao.link(42)!!.copy(lastError = SYNC_RESULT_UNKNOWN))
             assertEquals(1, dao.clearPlaylistHoldMark("scope-a", 42))
             assertNull(dao.link(42)?.lastError)
         } finally {
