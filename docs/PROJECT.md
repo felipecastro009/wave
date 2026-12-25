@@ -1580,3 +1580,20 @@ Correção: `yield()` antes de coletar e antes do catch-up, para que ambos comec
 Lição de ordem de inicialização: nada lançado de um `init` com `Main.immediate` pode tocar campo declarado depois dele.
 
 Pausar e cancelar deixaram de aparecer juntos (2026-12-24): rodando, só existe "Pausar"; "Cancelar" aparece depois de pausar, porque as duas ações liam como a mesma coisa lado a lado — e cancelar preserva todo arquivo concluído, então a diferença entre elas é pequena e cara de mal explicada.
+
+## Sem conexão, a escada não pergunta à rede (2026-12-24, mesma branch)
+
+Pedido de Felipe: "faixa não baixada, com o telefone sem conexão e o 'Modo offline' desligado, continua tentando fontes de rede antes de desistir". O caminho de resolução só sabia responder uma pergunta — "a pessoa ligou o **Modo offline**?" (`context.offlineOnly`). Não havia em lugar nenhum "existe conexão?"; `isOnWifi()` responde outra coisa (se a conexão é local) e só alimenta a regra de lossless no Wi-Fi.
+
+Medido no OPPO, modo avião ligado **e Wi-Fi desligado** (`Active default network: none`, `airplane_mode_on=1`), com o Modo offline desligado: uma troca de faixa gastava **1,4-3,0 s** antes do áudio, e uma faixa sem arquivo ficava segundos batendo em fontes de rede que não podiam responder.
+
+Mudanças:
+
+- `hasActiveNetwork(context)` (em `LikesOfflineNetworks.kt`) responde a pergunta que faltava, pela mesma leitura de transporte que o resto do app usa. Passivo: nunca muda a conectividade.
+- `AudioSourceResolveContext.networkAvailable` carrega a resposta, e `context.networkAllowed` (`!offlineOnly && networkAvailable`) passou a ser o único portão: `networkEligible`, `AudioSourceRequest.allowNetwork`, o rótulo de motivo e a chave de cache usam todos ele. Uma fonte de rede deixa de ser **chamada**, não apenas de falhar mais rápido.
+- `WavePlaybackResolver.audioResolveContext` mede a conexão a cada resolução, nas quatro chamadas (reprodução, prefetch, recuperação de stall e refresh de URL).
+- Motivo novo `AudioResolutionReason.NoConnection`, separado de `Offline`: sem conexão não é o mesmo que Modo offline ligado, e o diálogo de informações de áudio diria a coisa errada. A nota reaproveita a frase já traduzida em 32 idiomas (`state_offline_body`), sem chave nova.
+
+Testes em `ParallelLosslessArmTest`: sem conexão nenhuma fonte de rede é chamada e a desistência é imediata (<300 ms) com motivo `NoConnection`; Modo offline continua com motivo próprio; um arquivo em disco responde do mesmo jeito sem conexão.
+
+O que **não** mudou: a busca de capa da notificação ainda sai pela rede e falha em modo avião (`yt3.googleusercontent.com`). Não segura a reprodução — o áudio começa mesmo assim — e ficou registrado aqui em vez de silenciado.

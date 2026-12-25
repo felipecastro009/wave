@@ -128,6 +128,13 @@ internal data class AudioSourceResolveContext(
      * play. Requested by Felipe (2026-12-24).
      */
     val isDownloaded: Boolean = false,
+    /**
+     * There is a network to ask. Measured on the OPPO in airplane mode: without this, every track
+     * switch paid 1.4-3.0 s of network attempts before the answer that was already on the device —
+     * the resolver only asked "is the person in offline mode?", never "is there a connection?".
+     */
+    val networkAvailable: Boolean = true,
+
     /** Paid sources may only be considered when the caller is resolving real playback. */
     val allowPaidSources: Boolean = false,
     /** Even on real playback, recovery/rotation must not create a new paid network resolution. */
@@ -148,13 +155,19 @@ internal data class AudioSourceResolveContext(
      * hunt for lossless again: it goes straight to the compressed answer.
      */
     val skipLossless: Boolean = false
-)
+) {
+
+    /** A network source may only be asked when there is a connection, and offline mode is off. */
+    val networkAllowed: Boolean get() = !offlineOnly && networkAvailable
+}
 
 internal enum class AudioResolutionReason {
     NoLosslessSource,
     NoCompatibleSource,
     NetworkRestriction,
     Offline,
+    /** No connection at all, with offline mode off: the person did not ask for this one. */
+    NoConnection,
     CreditsNotAuthorized,
     ProviderError
 }
@@ -525,7 +538,7 @@ internal class AudioSourceResolver(
             for (id in order) {
                 val source = registry.source(id) ?: continue
                 if (!networkEligible(source, context)) {
-                    if (source.requiresNetwork && context.offlineOnly) stats.offlineBlocked = true
+                    if (source.requiresNetwork && !context.networkAllowed) stats.offlineBlocked = true
                     continue
                 }
                 if (!paidAllowed(source, context)) {
@@ -611,7 +624,7 @@ internal class AudioSourceResolver(
             for ((index, id) in order.withIndex()) {
                 val source = registry.source(id) ?: continue
                 if (!networkEligible(source, context)) {
-                    if (source.requiresNetwork && context.offlineOnly) stats.offlineBlocked = true
+                    if (source.requiresNetwork && !context.networkAllowed) stats.offlineBlocked = true
                     continue
                 }
                 if (!paidAllowed(source, context)) {
@@ -712,7 +725,7 @@ internal class AudioSourceResolver(
             for ((index, id) in order.withIndex()) {
                 val source = registry.source(id) ?: continue
                 if (!networkEligible(source, context)) {
-                    if (source.requiresNetwork && context.offlineOnly) stats.offlineBlocked = true
+                    if (source.requiresNetwork && !context.networkAllowed) stats.offlineBlocked = true
                     continue
                 }
                 if (source.costsCredits && (!context.allowPaidSources || !context.allowPaidCredits)) {
@@ -935,7 +948,7 @@ internal class AudioSourceResolver(
     }
 
     private fun networkEligible(source: AudioSource, context: AudioSourceResolveContext): Boolean =
-        !(source.requiresNetwork && context.offlineOnly)
+        !(source.requiresNetwork && !context.networkAllowed)
 
     private fun paidAllowed(source: AudioSource, context: AudioSourceResolveContext): Boolean =
         !source.costsCredits || (context.allowPaidSources && context.allowPaidCredits)
@@ -967,7 +980,7 @@ internal class AudioSourceResolver(
         track = track,
         qualityPreference = quality,
         youtubeQuality = context.youtubeQuality,
-        allowNetwork = !context.offlineOnly,
+        allowNetwork = context.networkAllowed,
         onWifi = context.onWifi,
         allowFallback = allowFallback,
         losslessOnlyOnWifi = context.settings.losslessOnlyOnWifi,
@@ -1101,6 +1114,7 @@ internal class AudioSourceResolver(
         losslessMode: Boolean
     ): AudioResolutionReason = when {
         context.offlineOnly && stats.offlineBlocked -> AudioResolutionReason.Offline
+        !context.networkAvailable && stats.offlineBlocked -> AudioResolutionReason.NoConnection
         stats.networkRestricted -> AudioResolutionReason.NetworkRestriction
         stats.creditsBlocked -> AudioResolutionReason.CreditsNotAuthorized
         stats.providerError -> AudioResolutionReason.ProviderError
@@ -1116,7 +1130,7 @@ internal class AudioSourceResolver(
 
     private fun cacheKey(track: Track, context: AudioSourceResolveContext): String =
         "${context.cacheScope}|${track.id}|${track.seconds}|${context.settings.cacheIdentity()}|" +
-            "${context.offlineOnly}|${context.onWifi}|${context.allowPaidSources}|${context.allowPaidNetworkCalls}|" +
+            "${context.offlineOnly}|${context.networkAvailable}|${context.onWifi}|${context.allowPaidSources}|${context.allowPaidNetworkCalls}|" +
             "${context.allowPaidCredits}|${context.allowPaidLosslessPromotion}|${context.allowNewPipeFallback}|" +
             "skipLossless=${context.skipLossless}"
 

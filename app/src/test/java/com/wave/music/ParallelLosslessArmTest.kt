@@ -252,6 +252,67 @@ class ParallelLosslessArmTest {
         )
     }
 
+    /**
+     * Airplane mode, offline mode off: the ladder used to ask every network source anyway and pay
+     * their failures one by one (measured on the OPPO: 1.4-3.0 s before giving up). With no
+     * connection, a network source is not worth asking at all.
+     */
+    @Test
+    fun withNoConnectionNoNetworkSourceIsAsked() = runBlocking {
+        val qobuz = StubSource(AudioSourceId.Qobuz, true, caps(true), format = AudioFileFormat.FLAC)
+        val youtube = StubSource(AudioSourceId.YouTubeMusic, true, caps(false))
+        val resolver = AudioSourceResolver(
+            AudioSourceRegistry(listOf(qobuz, youtube)),
+            now = { 1_000L },
+            losslessBudgetMs = 2_800L,
+            fallbackBudgetMs = 5_000L
+        )
+
+        val started = System.nanoTime()
+        val resolution = resolver.resolveDetailed(
+            track,
+            context(order = listOf(AudioSourceId.Qobuz, AudioSourceId.YouTubeMusic))
+                .copy(networkAvailable = false, offlineOnly = false)
+        )
+        val elapsedMs = (System.nanoTime() - started) / 1_000_000L
+
+        assertEquals(null, resolution.source)
+        assertEquals("no source may be asked when there is nothing to ask", 0, qobuz.calls)
+        assertEquals(0, youtube.calls)
+        assertEquals(AudioResolutionReason.NoConnection, resolution.issue)
+        assertTrue("giving up must be immediate, waited ${elapsedMs}ms", elapsedMs < 300L)
+    }
+
+    /** No connection and offline mode off must not be reported as offline mode being on. */
+    @Test
+    fun offlineModeStillHasItsOwnReason() = runBlocking {
+        val qobuz = StubSource(AudioSourceId.Qobuz, true, caps(true), format = AudioFileFormat.FLAC)
+        val resolver = AudioSourceResolver(AudioSourceRegistry(listOf(qobuz)), now = { 1_000L })
+
+        // Offline mode on a connected phone: the mode is the reason, not the missing connection.
+        val resolution = resolver.resolveDetailed(track, context(order = listOf(AudioSourceId.Qobuz)).copy(offlineOnly = true))
+
+        assertEquals(AudioResolutionReason.Offline, resolution.issue)
+        assertEquals(0, qobuz.calls)
+    }
+
+    /** The file on the device answers whatever the connection says. */
+    @Test
+    fun withNoConnectionAFileOnTheDeviceStillAnswers() = runBlocking {
+        val local = StubSource(AudioSourceId.Downloads, false, caps(true), format = AudioFileFormat.FLAC, local = true)
+        val qobuz = StubSource(AudioSourceId.Qobuz, true, caps(true), format = AudioFileFormat.FLAC)
+        val resolver = AudioSourceResolver(AudioSourceRegistry(listOf(qobuz, local)), now = { 1_000L })
+
+        val resolution = resolver.resolveDetailed(
+            track,
+            context(order = listOf(AudioSourceId.Qobuz, AudioSourceId.Downloads))
+                .copy(networkAvailable = false, isDownloaded = true)
+        )
+
+        assertEquals(AudioSourceId.Downloads, resolution.source?.provider)
+        assertEquals(0, qobuz.calls)
+    }
+
     @Test
     fun highQualityNeverStartsASpeculativeArm() = runBlocking {
         // Compressed quality has nothing to hunt for, so the single-pass path stays exactly as it was.

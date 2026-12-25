@@ -747,6 +747,7 @@ private fun audioReasonRes(reason: AudioResolutionReason): Int = when (reason) {
     AudioResolutionReason.NoCompatibleSource -> R.string.audio_sources_no_usable
     AudioResolutionReason.NetworkRestriction -> R.string.audio_sources_order_lossless_wifi
     AudioResolutionReason.Offline -> R.string.audio_sources_offline_note
+    AudioResolutionReason.NoConnection -> R.string.state_offline_body
     AudioResolutionReason.CreditsNotAuthorized -> R.string.audio_sources_muzo_credits_off
     AudioResolutionReason.ProviderError -> R.string.audio_reason_provider
 }

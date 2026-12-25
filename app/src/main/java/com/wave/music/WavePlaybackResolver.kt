@@ -249,6 +249,10 @@ internal class WavePlaybackResolver(
         offlineOnly = _offlineOnlyMode.value,
         // A file on the device outranks every source: see AudioSourceResolveContext.isDownloaded.
         isDownloaded = trackId != null && offlineDownloads.isDownloaded(trackId),
+        // No connection means no network source is worth asking. Measured in airplane mode on the
+        // OPPO: without this, a track switch spent 1.4-3.0 s failing at sources that could not
+        // answer before using the bytes already on the device.
+        networkAvailable = hasActiveNetwork(app),
         onWifi = isOnWifi(),
         youtubeQuality = _audioQuality.value,
         cacheScope = "${currentRemoteScope()}|${if (ytmSession?.signedIn?.value == true) "signed" else "anon"}|${muzoData.cacheTag()}",

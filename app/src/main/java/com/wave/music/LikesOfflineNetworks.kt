@@ -10,6 +10,14 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 /**
+ * Whether the device has any connection at all — not "is it Wi-Fi", which is a different question
+ * and the only one playback used to ask. Shared with the audio ladder, which needs it to skip
+ * network sources instead of paying their failures one by one.
+ */
+internal fun hasActiveNetwork(context: Context): Boolean =
+    LikesOfflineNetworks.classify(context) != LikesOfflineNetwork.Offline
+
+/**
  * Reads "is this connection local?" for the offline-likes rule, through [isWifiOrEthernet] so the
  * answer is the same one playback gives — a VPN over Wi-Fi counts as local here too.
  *
