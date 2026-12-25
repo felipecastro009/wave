@@ -259,7 +259,7 @@ internal class SyncController(
         return enqueuePlaylistSync(auth, link, force)
     }
 
-    suspend fun localPlaylistChanged(localPlaylistId: Long) = processMutex.withLock {
+    suspend fun localPlaylistChanged(localPlaylistId: Long): Unit = processMutex.withLock {
         val auth = grant() ?: return@withLock
         // The edit is newer than any choice queued before it, and that is true even when the queue
         // cannot run right now: with sync off, offline or signed out the enqueue returns early, and
@@ -267,8 +267,11 @@ internal class SyncController(
         // the moment sync came back.
         dao.cancelChosenPlaylistSync(auth.accountScope, localPlaylistId)
         val link = dao.link(localPlaylistId)
-        if (link == null) ensureLocalPlaylistLinked(localPlaylistId, auth)
-        else enqueuePlaylistSyncLocked(auth, link, null)
+        if (link == null) {
+            ensureLocalPlaylistLinked(localPlaylistId, auth)
+        } else {
+            enqueuePlaylistSyncLocked(auth, link, null)
+        }
     }
 
     /**
