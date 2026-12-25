@@ -1540,3 +1540,15 @@ Aparece a partir de 80 itens — abaixo disso é mobília. A aritmética (`scrub
 Limite: o rolador é sobreposto à lista e ocupa 28 dp da borda direita; a marca de "baixada" continua visível porque o trilho e o polegar ficam à direita dela.
 
 Na primeira instalação o trilho nascia na borda superior da tela e o polegar, na posição inicial, cobria o ícone de bateria — parecia artefato do sistema. Medido em captura do OPPO e corrigido com `statusBarsPadding()` mais 8 dp de topo; verificado em nova captura.
+
+## Curtidas offline: o acervo em disco (2026-12-24, mesma branch)
+
+Toda abertura do app pagava a coleção inteira de curtidas. A causa não era rede: `likedManager.remoteTracks` vivia só em memória, o `AccountLibraryCache` guardava playlists, álbuns e artistas mas **não** as curtidas, e cada início frio refazia a primeira página. Pior, abrir a coleção chamava `ensureLikedSongsComplete()`, que percorre **todas** as páginas em série — medido no OPPO: a primeira página traz 25 faixas, então 1628 curtidas são cerca de 65 requisições antes de a lista ficar completa, e `likesComplete` segurava o bloco em "Carregando…" até a última.
+
+`LikedTracksCache` grava os snapshots por conta em `liked_tracks_cache.json`, com TTL de 24 h — diferente dos 30 min do cache da biblioteca, porque uma curtida é evento raro e o custo de errar é uma linha velha, não uma ação errada. Na abertura, `seedLikedTracksFromCache()` preenche as páginas antes de qualquer requisição.
+
+**A parte delicada é a reconciliação.** `finishRefreshLocked()` mantém apenas o que veio na varredura que se declarou completa; semear do disco e depois varrer só a primeira página apagaria as outras 64. Por isso o seed usa a validade como contrato: entrada fresca deixa `remoteLoadedOnce = true` e `complete = true` e **não** custa requisição; entrada vencida mostra as linhas mas deixa `remoteLoadedOnce = false`, então o próximo leitor vai à rede de verdade. Quatro testes JVM cobrem exatamente esses caminhos, além de cinco do cache (ordem, isolamento por conta, arquivo corrompido, validade, escrita vazia).
+
+O cache é reescrito sempre que uma varredura termina (`ensureLikedSongsComplete`, `completeLikedTracks`).
+
+**C² foi tentado e revertido no aparelho.** Tirar a espera pela lista completa deixou a tela desenhar 25 faixas e o bloco anunciar "25 faixas · cerca de 120 MB" para um botão que baixaria 1628 — um número honesto sobre a coisa errada. O portão voltou: ele é grátis quando o cache está fresco, e é o único jeito de não prometer tamanho de uma coleção que ainda não foi lida.

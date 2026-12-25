@@ -100,6 +100,30 @@ internal class TrackLikesManager(
 
     suspend fun ensureRemoteComplete(): Boolean = remoteMutex.withLock { ensureRemoteCompleteLocked() }
 
+    /**
+     * Puts the account's liked pages on screen from disk, before any request.
+     *
+     * Never overwrites what a request already returned: a cache that arrives after the network is
+     * older news. [complete] comes from the cache's freshness, and it decides whether the seeded
+     * list may stand for the whole collection — a stale one still shows, it just cannot claim to be
+     * complete, so the next caller that needs everything reads the pages instead of trusting it.
+     */
+    fun seedFromCache(tracks: List<Track>, complete: Boolean): Boolean = synchronized(stateLock) {
+        if (tracks.isEmpty() || remoteLoadedOnce || !accountActive()) return false
+        remoteGeneration = accountGeneration()
+        tracks.forEach { item ->
+            val override = overrides[item.id]
+            if (override?.liked != false) remote[item.id] = override?.track ?: item
+        }
+        _remoteTracks.value = remote.values.toList()
+        // A stale seed leaves remoteLoadedOnce false on purpose: the next load must read the pages.
+        remoteLoadedOnce = complete
+        remoteComplete = complete
+        remoteCursor = null
+        refreshIds = null
+        true
+    }
+
     suspend fun awaitIdle() {
         while (true) {
             val snapshot = jobs.values.toList()

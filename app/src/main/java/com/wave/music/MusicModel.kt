@@ -422,6 +422,29 @@ class MusicModel @JvmOverloads constructor(
     private var accountLibraryJob: Job? = null
     private val accountLibraryStatus = AccountLibraryStatus()
     private val accountLibraryCache = AccountLibraryCache(File(application.filesDir, "account_library_cache.json"))
+
+    /**
+     * The liked collection on disk. Without it every cold start paid a page request and the liked
+     * screen paid the whole pagination — about thirty-three requests for 1627 rows.
+     */
+    private val likedTracksCache = LikedTracksCache(File(application.filesDir, "liked_tracks_cache.json"))
+
+    /** Seeds the liked pages from disk before any request; true when the entry was fresh enough. */
+    private fun seedLikedTracksFromCache(): Boolean {
+        val scope = currentRemoteScope()
+        val cached = likedTracksCache.read(scope) ?: return false
+        val fresh = likedTracksCache.isFresh(scope)
+        if (!likedManager.seedFromCache(cached, complete = fresh)) return false
+        if (fresh) accountLibraryStatus.complete(AccountLibrarySection.LikedSongs)
+        QaAudit.cache("liked_tracks", "disk", fresh)
+        return fresh
+    }
+
+    private fun persistLikedTracksCache() {
+        val tracks = likedManager.remoteTracks.value
+        if (tracks.isEmpty()) return
+        likedTracksCache.write(currentRemoteScope(), tracks)
+    }
     private var lastAccountLibraryNetworkAtMs = 0L
     private var lastPlaylistReconcileAtMs = 0L
 
@@ -442,6 +465,9 @@ class MusicModel @JvmOverloads constructor(
 
     private suspend fun restoreAccountLibraryCache(generation: Long): Boolean {
         if (!realPlayback || ytmSession?.signedIn?.value != true) return false
+        // Before the sections: the liked list is the longest collection in the app and the one
+        // whose screen must never open empty.
+        seedLikedTracksFromCache()
         val entry = accountLibraryCache.read(currentRemoteScope())
         if (entry == null) {
             QaAudit.cache("account_library", "disk", false)
@@ -469,7 +495,9 @@ class MusicModel @JvmOverloads constructor(
 
     internal fun ensureLikedSongsComplete() {
         if (!realPlayback || ytmSession?.signedIn?.value != true) return
-        viewModelScope.launch { likedManager.ensureRemoteComplete() }
+        viewModelScope.launch {
+            if (likedManager.ensureRemoteComplete()) persistLikedTracksCache()
+        }
     }
 
     private val _likesOfflineEnabled = MutableStateFlow(LikesOfflinePreferences.enabled(homePreferences))
@@ -2229,6 +2257,7 @@ class MusicModel @JvmOverloads constructor(
      */
     internal suspend fun completeLikedTracks(): List<Track>? {
         if (realPlayback && ytmSession?.signedIn?.value == true && !likedManager.ensureRemoteComplete()) return null
+        persistLikedTracksCache()
         return (savedTracks.value + likedManager.remoteTracks.value).distinctBy(Track::id)
     }
 
