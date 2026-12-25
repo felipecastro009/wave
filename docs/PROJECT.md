@@ -1597,3 +1597,9 @@ Mudanças:
 Testes em `ParallelLosslessArmTest`: sem conexão nenhuma fonte de rede é chamada e a desistência é imediata (<300 ms) com motivo `NoConnection`; Modo offline continua com motivo próprio; um arquivo em disco responde do mesmo jeito sem conexão.
 
 O que **não** mudou: a busca de capa da notificação ainda sai pela rede e falha em modo avião (`yt3.googleusercontent.com`). Não segura a reprodução — o áudio começa mesmo assim — e ficou registrado aqui em vez de silenciado.
+
+## Ponto azul no fim da barra de progresso (2026-12-24, mesma branch)
+
+Felipe viu "no final dela está azul como se estivesse completo" num lote que ia em 4%. Não era a fração — ela já estava em 0..1. Era o indicador de parada que o Material3 Expressive desenha no fim da trilha, na cor do indicador: um pingo que lê como "chegou ao fim".
+
+`drawStopIndicator = {}` remove o pingo; a barra sozinha passa a dizer a verdade. Nada mais do componente mudou.

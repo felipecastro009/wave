@@ -184,7 +184,11 @@ internal fun LikesOfflineBlock(
                         .height(4.dp)
                         .clip(CircleShape),
                     color = Neutral.accent,
-                    trackColor = Neutral.ink.copy(alpha = .12f)
+                    trackColor = Neutral.ink.copy(alpha = .12f),
+                    // Material3 Expressive draws a dot at the end of the track. Read against a
+                    // dark card it looks like the bar finished, which it has not — Felipe saw
+                    // "complete" in a batch at 4%. The bar alone tells the truth.
+                    drawStopIndicator = {}
                 )
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = SpacingTokens.x8),
