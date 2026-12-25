@@ -204,12 +204,23 @@ internal class OfflineDownloadManager(context: Context) {
         running++
         return try {
             withContext(Dispatchers.IO) {
+                val startedAtMs = System.currentTimeMillis()
                 val source = resolveSource(track)
                 val url = source?.uri
                 if (source == null || url.isNullOrBlank() || !source.downloadAllowed ||
                     source.provider != AudioSourceId.YouTubeMusic || !isAllowedDownloadUrl(url)
                 ) {
-                    if (BuildConfig.DEBUG) android.util.Log.w("WaveOffline", "Rejected stream URL for ${track.id}")
+                    // One line per refusal, with the reason: a download that fails in silence is the
+                    // only state the card cannot describe, and the device is where it happens.
+                    debugLog {
+                        "download rejected id=${track.id.hashCode()} reason=" + when {
+                            source == null -> "no_source"
+                            url.isNullOrBlank() -> "no_url"
+                            !source.downloadAllowed -> "download_disallowed"
+                            source.provider != AudioSourceId.YouTubeMusic -> "provider=${source.provider.key}"
+                            else -> "url_host"
+                        }
+                    }
                     return@withContext false
                 }
                 val targetName = safeFileName(track.id, source)
@@ -240,9 +251,12 @@ internal class OfflineDownloadManager(context: Context) {
                                 .build()
                             val call = http.newCall(req).also { activeCalls[track.id] = it }
                             val status = call.execute().use { resp ->
-                                if (!isAllowedDownloadUrl(resp.request.url.toString())) return@use -1
+                                if (!isAllowedDownloadUrl(resp.request.url.toString())) {
+                                    debugLog { "download redirected_out id=${track.id.hashCode()}" }
+                                    return@use -1
+                                }
                                 if (!resp.isSuccessful && resp.code != 206) {
-                                    if (BuildConfig.DEBUG) android.util.Log.w("WaveOffline", "HTTP ${resp.code} downloading ${track.id}")
+                                    debugLog { "download http=${resp.code} id=${track.id.hashCode()}" }
                                     return@use -1
                                 }
                                 if (resp.code == 206 && totalBytesExpected <= 0L) {
@@ -281,9 +295,19 @@ internal class OfflineDownloadManager(context: Context) {
                         output.flush()
                     }
 
-                    if (!success || offset <= 0L || control.isCancelled(track.id)) return@withContext false
+                    if (!success || offset <= 0L || control.isCancelled(track.id)) {
+                        debugLog {
+                            "download incomplete id=${track.id.hashCode()} bytes=$offset " +
+                                "expected=$totalBytesExpected cancelled=${control.isCancelled(track.id)}"
+                        }
+                        return@withContext false
+                    }
                     if (finalFile.exists()) finalFile.delete()
-                    if (!partFile.renameTo(finalFile)) return@withContext false
+                    if (!partFile.renameTo(finalFile)) {
+                        debugLog { "download rename_failed id=${track.id.hashCode()}" }
+                        return@withContext false
+                    }
+                    debugLog { "download ok id=${track.id.hashCode()} bytes=$offset ms=${System.currentTimeMillis() - startedAtMs}" }
                     promoted = true
                     val record = OfflineTrackRecord(
                         trackId = track.id,
@@ -315,7 +339,8 @@ internal class OfflineDownloadManager(context: Context) {
                 }
             }
         } catch (e: Exception) {
-            if (BuildConfig.DEBUG) android.util.Log.w("WaveOffline", "Download failed (${e.javaClass.simpleName})")
+            // Class name only: an OkHttp message carries the URL, and the log must never hold one.
+            debugLog { "download failed id=${track.id.hashCode()} ${e.javaClass.simpleName}" }
             false
         } finally {
             activeCalls.remove(track.id)
@@ -342,17 +367,27 @@ internal class OfflineDownloadManager(context: Context) {
     private suspend fun downloadAllInternal(tracks: List<Track>, downloadOne: suspend (Track) -> Boolean): Int {
         ensureLoaded()
         var count = 0
+        var skipped = 0
+        var refused = 0
         running++
         try {
             for (track in tracks.distinctBy(Track::id)) {
-                if (!track.available || isDownloaded(track.id)) continue
+                if (!track.available) {
+                    // The batch never even tries these, so without this line a like the catalog
+                    // marks unavailable is indistinguishable from one whose stream failed.
+                    debugLog { "download skipped id=${track.id.hashCode()} reason=unavailable" }
+                    skipped++
+                    continue
+                }
+                if (isDownloaded(track.id)) continue
                 if (control.consumeCancel(track.id)) continue
-                if (downloadOne(track)) count++
+                if (downloadOne(track)) count++ else refused++
             }
         } finally {
             control.clear(tracks.map(Track::id))
             endRun()
         }
+        debugLog { "download batch total=${tracks.size} ok=$count refused=$refused skipped=$skipped" }
         return count
     }
 

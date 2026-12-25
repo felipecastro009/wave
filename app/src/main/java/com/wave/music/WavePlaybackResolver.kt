@@ -405,8 +405,12 @@ internal class WavePlaybackResolver(
         return changed
     }
 
-    suspend fun resolveDownloadSource(track: Track): ResolvedAudioSource? =
-        if (!track.id.startsWith(YTM_PREFIX)) null else downloadAudioSource.resolve(
+    suspend fun resolveDownloadSource(track: Track): ResolvedAudioSource? {
+        if (!track.id.startsWith(YTM_PREFIX)) {
+            debugLog { "download source rejected id=${track.id.hashCode()} reason=not_ytm" }
+            return null
+        }
+        val source = downloadAudioSource.resolve(
             AudioSourceRequest(
                 track = track,
                 qualityPreference = PlaybackQualityPreference.High,
@@ -417,6 +421,14 @@ internal class WavePlaybackResolver(
                 losslessOnlyOnWifi = false
             )
         )
+        // Only the YouTube stream is downloadable (Opus/AAC), so a miss here ends the download
+        // before it starts — the one place the batch's refusal can be explained.
+        debugLog {
+            "download source id=${track.id.hashCode()} ok=${source != null} " +
+                "format=${source?.format?.name ?: "none"} kbps=${source?.bitrateKbps ?: 0}"
+        }
+        return source
+    }
 
     /**
      * Recovery resolver used by the runtime engine after the player's own retries and in-place
