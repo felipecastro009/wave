@@ -907,7 +907,6 @@
         <item quantity="other">%1$d 件のフォルダ</item>
     </plurals>
     <string name="likes_offline_all_done">すべてダウンロード済み</string>
-    <string name="likes_offline_summary">%1$d曲 · 約%2$s</string>
     <string name="likes_offline_auto">新しいお気に入りをダウンロード</string>
     <string name="likes_offline_auto_hint">Wi-Fi のみ · アプリ起動中</string>
     <string name="likes_offline_progress">%1$d / %2$d</string>

@@ -914,7 +914,6 @@
         <item quantity="other">%1$d mga folder</item>
     </plurals>
     <string name="likes_offline_all_done">Na-download lahat</string>
-    <string name="likes_offline_summary">%1$d track · mga %2$s</string>
     <string name="likes_offline_auto">I-download ang mga bagong like</string>
     <string name="likes_offline_auto_hint">Wi-Fi lang · bukas ang app</string>
     <string name="likes_offline_progress">%1$d ng %2$d</string>

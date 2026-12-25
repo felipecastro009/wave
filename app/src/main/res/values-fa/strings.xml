@@ -914,7 +914,6 @@
         <item quantity="other">%1$d پوشه</item>
     </plurals>
     <string name="likes_offline_all_done">همه دانلود شده</string>
-    <string name="likes_offline_summary">%1$d قطعه · حدود %2$s</string>
     <string name="likes_offline_auto">دانلود پسندیده‌های تازه</string>
     <string name="likes_offline_auto_hint">فقط Wi-Fi · برنامه باز است</string>
     <string name="likes_offline_progress">%1$d از %2$d</string>

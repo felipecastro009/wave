@@ -914,7 +914,6 @@
         <item quantity="other">%1$d فولڈرز</item>
     </plurals>
     <string name="likes_offline_all_done">سب ڈاؤن لوڈ ہو گئے</string>
-    <string name="likes_offline_summary">%1$d ٹریک · تقریباً %2$s</string>
     <string name="likes_offline_auto">نئی پسندیدہ ڈاؤن لوڈ کریں</string>
     <string name="likes_offline_auto_hint">صرف Wi-Fi · ایپ کھلی ہے</string>
     <string name="likes_offline_progress">%2$d میں سے %1$d</string>

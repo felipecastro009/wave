@@ -914,7 +914,6 @@
         <item quantity="other">%1$dটি ফোল্ডার</item>
     </plurals>
     <string name="likes_offline_all_done">সব ডাউনলোড হয়েছে</string>
-    <string name="likes_offline_summary">%1$dটি ট্র্যাক · প্রায় %2$s</string>
     <string name="likes_offline_auto">নতুন পছন্দ ডাউনলোড করুন</string>
     <string name="likes_offline_auto_hint">শুধু Wi-Fi · অ্যাপ খোলা</string>
     <string name="likes_offline_progress">%2$dটির মধ্যে %1$dটি</string>

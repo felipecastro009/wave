@@ -96,21 +96,11 @@ internal fun LikesOfflineBlock(
     // A stale failure must not outlive the attempt it belonged to.
     LaunchedEffect(running, requested, network) { if (running || requested) failed = false }
 
-    val secondary = when {
-        loading -> stringResource(R.string.loading)
-        total == 0 -> stringResource(R.string.no_liked_tracks)
-        // Before the failure: a batch held back by mobile data is waiting, not broken, and "try
-        // again" would be advice that cannot work while the connection is what it is.
-        pendingWifi -> stringResource(R.string.likes_offline_waiting_wifi)
-        failed -> stringResource(R.string.ai_error_generic)
-        running -> stringResource(R.string.likes_offline_progress, done, total)
-        allDone -> stringResource(R.string.offline_all_downloaded)
-        else -> stringResource(
-            R.string.likes_offline_summary,
-            total,
-            LikesOfflinePolicy.sizeLabel(total, locale)
-        )
-    }
+    val secondary = stringResource(
+        likesOfflineLineRes(loading, total, pendingWifi, failed, allDone),
+        done,
+        total
+    )
 
     // The list below runs on 8dp between its rows, so the block takes the air of its own weight —
     // 12 above and 16 below. Before this the card sat 8dp from the first track, tighter than two
@@ -327,4 +317,31 @@ private fun AllLikesDownloadedRow(
         )
         Switch(checked = enabled, onCheckedChange = null, colors = settingsSwitchColors())
     }
+}
+
+/**
+ * The sentence the card shows, as a resource id. Extracted from the composable for the same reason
+ * the player's control labels are: so the state that used to go silent can be asserted.
+ *
+ * The last branch is the fix. The card described only the collection ("1629 faixas · 8,1 GB"), a
+ * sentence that reads the same with two tracks missing as with none, so a batch that could not
+ * download everything went back to it in silence. Measured on the OPPO (2026-12-25): two liked
+ * tracks failed, the batch ended, and the card said exactly what it says when everything worked.
+ * Now the count of what is here against what exists is the state, running or not.
+ */
+internal fun likesOfflineLineRes(
+    loading: Boolean,
+    total: Int,
+    pendingWifi: Boolean,
+    failed: Boolean,
+    allDone: Boolean
+): Int = when {
+    loading -> R.string.loading
+    total == 0 -> R.string.no_liked_tracks
+    // Before the failure: a batch held back by mobile data is waiting, not broken, and "try again"
+    // would be advice that cannot work while the connection is what it is.
+    pendingWifi -> R.string.likes_offline_waiting_wifi
+    failed -> R.string.ai_error_generic
+    allDone -> R.string.offline_all_downloaded
+    else -> R.string.likes_offline_progress
 }

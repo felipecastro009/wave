@@ -64,6 +64,5 @@ class LikesOfflineBatchTest {
     @Test fun anEmptyCollectionNeverStartsABatch() {
         assertNull(LikesOfflinePolicy.batchBlocker(true, LikesOfflineNetwork.Local, listComplete = true))
         assertEquals(0, LikesOfflinePolicy.missingLikes(emptyList(), emptySet()).size)
-        assertEquals("0 MB", LikesOfflinePolicy.sizeLabel(0, java.util.Locale.US))
     }
 }

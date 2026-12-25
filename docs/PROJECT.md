@@ -1694,3 +1694,20 @@ A escada inteira rodou de novo — antes disso, o retry devolvia o miss em memó
 O que **não** está provado: por que a primeira tentativa falhou naquela sessão. O lote de 1629 downloads é o suspeito natural (recusas do YouTube por volume, contadas como falha de fonte), mas isso não foi medido, e a correção não depende de saber: ela remove o estado que transformava qualquer falha passageira em "Indisponível" permanente e mudo.
 
 Conferência seguinte, com a conta do YouTube Music reconectada por Felipe: aba Início com "Bom dia, Felipe" e avatar, faixa **não baixada** (`So Far Away (Remastered 1996)`) tocando em `fallback source=youtube_music lossless=false totalMs=2932`, OPUS 48 kHz, depois de um trial IPv4 e três candidatos recusados pelo probe — a escada se recuperou sozinha dentro do orçamento. O diálogo "Qualidade do áudio" mostra ALTA · Fonte YouTube Music · OPUS 48 kHz · Catálogo · preferida Lossless · "Nenhuma versão sem perdas foi encontrada": aqui o motivo está certo, porque a faixa tocou comprimida em vez de falhar. Faixa baixada (`À Espreira de Ti (Ao Vivo)`) continua tocando do arquivo, `scheme=file`, 119 ms, sem escada.
+
+## O lote de curtidas que terminava em silêncio (2026-12-25, mesma branch)
+
+Item 1 da conferência do card: duas faixas curtidas não voltaram ao serem baixadas, o lote terminou sem baixá-las **e sem dizer nada**. A causa da falha de download não foi medida; o que foi corrigido é a tela não conseguir relatar o resultado do lote.
+
+O card descrevia só o acervo — `1629 faixas · 8,1 GB` —, uma frase que lê igual com duas faixas faltando e com nenhuma. A única linha do card que podia contar uma falta era o "798 de 1628" do estado rodando: terminado o lote, o texto voltava ao resumo, então uma execução incompleta e uma completa eram a mesma tela. "Tudo baixado" (`complete = !loading && allDone && !running && !requested`) ficava inalcançável justamente quando algo desse errado, e nada explicava.
+
+Direção aprovada por Felipe antes de implementar, entre três opções: **só a contagem honesta**. Sem aviso novo, sem lista de falhas, sem segunda frase.
+
+- `likesOfflineLineRes` (novo, em `LikesOfflineBlock.kt`) decide a frase por `loading`, `total == 0`, `pendingWifi`, `failed` e `allDone`; a última branch deixou de ser o resumo do acervo e passou a ser `likes_offline_progress` — "N de M" —, rodando ou depois de terminar. O estado passa a ser o que o app sabe de fato: quantas curtidas têm arquivo e quantas existem. A extração existe para o estado que antes era mudo poder ser testado, como os rótulos dos controles do player.
+- `likes_offline_summary` e a estimativa que a alimentava saíram: `likes_offline_summary` dos 32 idiomas, e `LikesOfflinePolicy.estimateBytes`/`sizeLabel` com `AVERAGE_TRACK_BYTES` e os `NumberFormat` do arquivo. Uma estimativa de tamanho que nada mostra é peso morto; a captura do acervo em disco continua no card "Downloads" da Biblioteca.
+
+Prova física no OPPO, com a build desta árvore, sem apagar nada da biblioteca: switch "Baixar novas curtidas" desligado, `Odd Look` curtida pelo coração do player (sem download automático) e `Nightcall` com o download removido pelo menu da faixa — o card passou a ler **"1629 de 1630"** com o botão de baixar. Antes da mudança o mesmo estado lia `1630 faixas · 8,2 GB`. Depois: as duas faixas descurtidas e o switch religado, e o card voltou à linha única "Tudo baixado" com 1629 faixas.
+
+Gates: `:app:testDebugUnitTest` com **1052 testes, 0 falhas** (quatro em `LikesOfflineCardTest`, os três de estimativa removidos de `LikesOfflinePolicyTest`), `:app:lintDebug` sem erro, `:app:assembleRcIntegrated` montando.
+
+Continua em aberto, sem correção: por que aquelas faixas não baixaram. A suspeita registrada antes (recusas do YouTube durante o lote grande, contadas como falha de fonte) não foi medida, e o `retryFailedResolution()` desta mesma branch pode ter tornado o caso recuperável — também não medido.

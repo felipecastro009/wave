@@ -2,8 +2,6 @@ package com.wave.music
 
 import android.content.SharedPreferences
 import androidx.core.content.edit
-import java.text.NumberFormat
-import java.util.Locale
 
 /** Network classes the offline-likes rule has to tell apart. "Só no Wi-Fi" is the whole policy. */
 internal enum class LikesOfflineNetwork { Local, Metered, Offline }
@@ -12,42 +10,18 @@ internal enum class LikesOfflineNetwork { Local, Metered, Offline }
 internal enum class LikesOfflineStart { Started, NothingToDo, IncompleteList, NotOnWifi, Disabled }
 
 /**
- * The rules of "curtidas offline": whether a like may start a download, which likes still need a
- * file, and the space the collection is expected to take.
+ * The rules of "curtidas offline": whether a like may start a download, and which likes still need
+ * a file.
  *
  * Pure Kotlin on purpose — every rule here is decided without Android, a network or a running
  * download, so it is tested directly instead of through the UI. Only YouTube/Opus is in scope
- * (Felipe's decision): the estimate and the batch both assume the compressed stream the download
- * gate already accepts, and neither touches the provider gate in [OfflineDownloadManager].
+ * (Felipe's decision): the batch assumes the compressed stream the download gate already accepts
+ * and never touches the provider gate in [OfflineDownloadManager].
+ *
+ * The expected-size estimate that used to live here went away with the sentence that printed it:
+ * the card counts downloaded against existing now, and an estimate nothing shows is dead weight.
  */
 internal object LikesOfflinePolicy {
-    /**
-     * Expected size of one track as an Opus download at the app's usual quality. Decimal megabytes,
-     * the unit [sizeLabel] prints, so `AVERAGE_TRACK_BYTES × N` and the printed label agree.
-     */
-    const val AVERAGE_TRACK_BYTES: Long = 4_800_000L
-
-    private const val BYTES_PER_MEGABYTE = 1_000_000.0
-    private const val BYTES_PER_GIGABYTE = 1_000_000_000.0
-
-    /** Expected download size of [trackCount] likes; never negative, so an empty set is 0 bytes. */
-    fun estimateBytes(trackCount: Int): Long = trackCount.coerceAtLeast(0).toLong() * AVERAGE_TRACK_BYTES
-
-    /**
-     * "[1,4 GB]" or "[480 MB]" in the digits and separators of [locale]. Below one gigabyte the
-     * label stays in whole megabytes, which is the resolution a download estimate can honestly
-     * claim; above it the tenth is kept because 4,8 GB and 4,3 GB are a visible difference.
-     */
-    fun sizeLabel(trackCount: Int, locale: Locale): String {
-        val bytes = estimateBytes(trackCount).toDouble()
-        if (bytes < BYTES_PER_GIGABYTE) {
-            val mb = (bytes / BYTES_PER_MEGABYTE).toLong()
-            return wholeNumber(locale).format(mb) + " MB"
-        }
-        val gb = bytes / BYTES_PER_GIGABYTE
-        return decimal(locale, maximumFractionDigits = 1).format(gb) + " GB"
-    }
-
     /**
      * Automatic downloads are Wi-Fi only: a metered connection or no connection at all never starts
      * one. Turning the switch on while on mobile data is allowed — the batch simply waits.
@@ -101,16 +75,6 @@ internal object LikesOfflinePolicy {
             .filter { it.id !in previous }
             .distinctBy(Track::id)
             .toList()
-
-    private fun wholeNumber(locale: Locale): NumberFormat =
-        NumberFormat.getIntegerInstance(locale).apply { isGroupingUsed = false }
-
-    private fun decimal(locale: Locale, maximumFractionDigits: Int): NumberFormat =
-        NumberFormat.getNumberInstance(locale).apply {
-            isGroupingUsed = false
-            this.maximumFractionDigits = maximumFractionDigits
-            minimumFractionDigits = 0
-        }
 }
 
 /**

@@ -914,7 +914,6 @@
         <item quantity="other">%1$d mappen</item>
     </plurals>
     <string name="likes_offline_all_done">Alles gedownload</string>
-    <string name="likes_offline_summary">%1$d nummers · ongeveer %2$s</string>
     <string name="likes_offline_auto">Nieuwe favorieten downloaden</string>
     <string name="likes_offline_auto_hint">Alleen wifi · app open</string>
     <string name="likes_offline_progress">%1$d van %2$d</string>

@@ -914,7 +914,6 @@
         <item quantity="other">%1$d klasör</item>
     </plurals>
     <string name="likes_offline_all_done">Tümü indirildi</string>
-    <string name="likes_offline_summary">%1$d parça · yaklaşık %2$s</string>
     <string name="likes_offline_auto">Yeni beğenileri indir</string>
     <string name="likes_offline_auto_hint">Yalnızca Wi-Fi · uygulama açık</string>
     <string name="likes_offline_progress">%1$d / %2$d</string>

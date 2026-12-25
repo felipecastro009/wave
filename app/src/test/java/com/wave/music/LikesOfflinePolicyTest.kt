@@ -1,6 +1,5 @@
 package com.wave.music
 
-import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -9,37 +8,12 @@ import org.junit.Test
 
 /**
  * The rules of "curtidas offline", exercised without a download, a network or a screen: what may
- * start, what still needs a file, and what the collection is expected to cost in storage.
+ * start and what still needs a file.
  */
 class LikesOfflinePolicyTest {
     private val record = Record("album", "Álbum", "Artista", "", ArtKey.Night)
     private fun track(id: String, available: Boolean = true) =
         Track(YTM_PREFIX + id, "Faixa $id", record, 200, available = available)
-
-    @Test fun theEstimateIsTheNamedAverageTimesTheCount() {
-        assertEquals(0L, LikesOfflinePolicy.estimateBytes(0))
-        assertEquals(LikesOfflinePolicy.AVERAGE_TRACK_BYTES, LikesOfflinePolicy.estimateBytes(1))
-        assertEquals(480_000_000L, LikesOfflinePolicy.estimateBytes(100))
-        // A collection cannot be negative; an inconsistent count must not produce a negative label.
-        assertEquals(0L, LikesOfflinePolicy.estimateBytes(-3))
-    }
-
-    @Test fun megabytesBelowOneGigabyteAndGigabytesAbove() {
-        assertEquals("0 MB", LikesOfflinePolicy.sizeLabel(0, Locale.US))
-        assertEquals("480 MB", LikesOfflinePolicy.sizeLabel(100, Locale.US))
-        // 208 x 4,8 MB = 998,4 MB, which still prints in whole megabytes.
-        assertEquals("998 MB", LikesOfflinePolicy.sizeLabel(208, Locale.US))
-        // 209 x 4,8 MB = 1 003,2 MB: the unit changes, and a whole gigabyte keeps no decimal.
-        assertEquals("1 GB", LikesOfflinePolicy.sizeLabel(209, Locale.US))
-        assertEquals("4.8 GB", LikesOfflinePolicy.sizeLabel(1_000, Locale.US))
-    }
-
-    @Test fun theSizeLabelFollowsTheLocaleSeparator() {
-        assertEquals("4,8 GB", LikesOfflinePolicy.sizeLabel(1_000, Locale.forLanguageTag("pt-BR")))
-        assertEquals("4,8 GB", LikesOfflinePolicy.sizeLabel(1_000, Locale.GERMANY))
-        // Thousands grouping would read as a decimal in half the locales, so it is off.
-        assertEquals("48 MB", LikesOfflinePolicy.sizeLabel(10, Locale.forLanguageTag("pt-BR")))
-    }
 
     @Test fun aDownloadStartsOnlyWhenTheModeIsOnAndTheConnectionIsLocal() {
         assertTrue(LikesOfflinePolicy.permitsDownload(true, LikesOfflineNetwork.Local))

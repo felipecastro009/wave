@@ -914,7 +914,6 @@
         <item quantity="other">%1$d mappa</item>
     </plurals>
     <string name="likes_offline_all_done">Minden letöltve</string>
-    <string name="likes_offline_summary">%1$d szám · körülbelül %2$s</string>
     <string name="likes_offline_auto">Új kedvencek letöltése</string>
     <string name="likes_offline_auto_hint">Csak Wi-Fi · az app nyitva</string>
     <string name="likes_offline_progress">%1$d / %2$d</string>

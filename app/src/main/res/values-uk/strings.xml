@@ -940,7 +940,6 @@
         <item quantity="other">%1$d папок</item>
     </plurals>
     <string name="likes_offline_all_done">Усе завантажено</string>
-    <string name="likes_offline_summary">%1$d треків · близько %2$s</string>
     <string name="likes_offline_auto">Завантажувати нове вподобане</string>
     <string name="likes_offline_auto_hint">Лише Wi-Fi · застосунок відкрито</string>
     <string name="likes_offline_progress">%1$d з %2$d</string>

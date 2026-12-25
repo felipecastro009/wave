@@ -914,7 +914,6 @@
         <item quantity="other">%1$d mappar</item>
     </plurals>
     <string name="likes_offline_all_done">Allt nedladdat</string>
-    <string name="likes_offline_summary">%1$d spår · ungefär %2$s</string>
     <string name="likes_offline_auto">Ladda ner nya favoriter</string>
     <string name="likes_offline_auto_hint">Endast wifi · appen öppen</string>
     <string name="likes_offline_progress">%1$d av %2$d</string>
