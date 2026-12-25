@@ -134,9 +134,19 @@ comum).
 Gates nesta árvore depois das correções das cinco rodadas: `:app:lintDebug testDebugUnitTest
 :app:compileDebugAndroidTestKotlin` com **197 suítes, 1 093 testes, 0 falhas, 0 ignorados** e lint
 **0 erros**, 402 avisos e 3 dicas — a mesma linha de base da `main`. Os testes instrumentados novos de
-`SyncStoreTest` (marca e liberação por conta, retenção de criação) **compilam e não rodaram**:
-`NOT_RUN`, porque não há AVD nesta rodada. Também `NOT_RUN` está a prova física das correções: o
-aparelho roda a RC2, e nenhuma delas foi exercitada nele depois da revisão.
+`SyncStoreTest` (marca e liberação por conta, retenção de criação, escolha apagada pela edição)
+**compilam e não rodaram**: `NOT_RUN`, porque não há AVD nesta rodada.
+
+**Prova física, 2026-12-25, relatada por Felipe:** a build desta árvore (`rcIntegrated` de `e09d522`,
+`versionCode` 27, sha256 `f438f009…`) foi instalada no OPPO, aberta sem crash e exercitada por ele no
+uso — adicionar à playlist com as playlists da conta, o campo de busca, excluir/desvincular e as
+curtidas offline — com o relato "tudo funciona". A instalação principal (`com.wave.music`, beta.17) não
+foi tocada: o pacote de teste `com.wave.music.rcintegrated` foi desinstalado antes, porque o build
+anterior nele estava em `versionCode` 31 e o Android recusa downgrade em build que não é debug — os
+dados daquele pacote, inclusive a sessão, foram apagados com isso. **O que a prova não cobre:** os
+caminhos de exceção desta rodada (o hold com banner e retry, a escolha em conflito, a recusa do retry de
+uma criação incerta) não foram provocados de propósito desta vez; para eles, o registro segue sendo a
+rodada de 14:41 (`3e83a79`, quatro caminhos, PASS) mais os testes de política.
 
 ### T3 Code: actions do ciclo e threads em worktree (2026-12-25, `main`)
 
