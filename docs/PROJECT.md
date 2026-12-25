@@ -135,7 +135,14 @@ Gates nesta árvore depois das correções das cinco rodadas: `:app:lintDebug te
 :app:compileDebugAndroidTestKotlin` com **197 suítes, 1 093 testes, 0 falhas, 0 ignorados** e lint
 **0 erros**, 402 avisos e 3 dicas — a mesma linha de base da `main`. Os testes instrumentados novos de
 `SyncStoreTest` (marca e liberação por conta, retenção de criação, escolha apagada pela edição)
-**compilam e não rodaram**: `NOT_RUN`, porque não há AVD nesta rodada.
+**rodaram e passaram no emulador**: 11 de 11 no AVD `wave_api34_qa` (API 34), com
+`-PwaveSyncTest=true` e serial explícito, incluindo os três casos novos. A primeira tentativa falhou
+61 de 115 testes por variante errada — rodei sem a flag e os testes comparem `com.wave.music.synctest`
+com `com.wave.music`; a variante é o que o `AGENTS.md` manda conferir antes de rodar. Os outros testes
+instrumentados do app não são herméticos: 23 de 115 falharam por estado do AVD, não por código — app
+não aberto/composto para os gates de UI (`No compose hierarchies found`), áudio real indisponível no
+AVD subido sem áudio (`real start PCM and reported buffer`), injeção de toque e condição de tecla de
+mídia. Nenhum deles toca no código desta entrega, e eles continuam sem prova de produto.
 
 **Prova física, 2026-12-25, relatada por Felipe:** a build desta árvore (`rcIntegrated` de `e09d522`,
 `versionCode` 27, sha256 `f438f009…`) foi instalada no OPPO, aberta sem crash e exercitada por ele no
