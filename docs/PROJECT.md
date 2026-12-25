@@ -1538,3 +1538,5 @@ Com 1627 faixas, chegar ao fim da lista de Curtidas era minutos de rolagem. O dr
 Aparece a partir de 80 itens — abaixo disso é mobília. A aritmética (`scrubberIndex`, `scrubberLabel`) é pura e testada em JVM; o gesto só a alimenta. Para TalkBack o controle é exposto como valor ajustável (`progressBarRangeInfo` + `setProgress`), então o arraste não é o único caminho: deslizar para cima e para baixo anda pela lista.
 
 Limite: o rolador é sobreposto à lista e ocupa 28 dp da borda direita; a marca de "baixada" continua visível porque o trilho e o polegar ficam à direita dela.
+
+Na primeira instalação o trilho nascia na borda superior da tela e o polegar, na posição inicial, cobria o ícone de bateria — parecia artefato do sistema. Medido em captura do OPPO e corrigido com `statusBarsPadding()` mais 8 dp de topo; verificado em nova captura.

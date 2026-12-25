@@ -457,7 +457,10 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
             labelAt = { filteredTracks[it].title },
             modifier = Modifier
                 .align(Alignment.CenterEnd)
-                .padding(bottom = 96.dp)
+                // Below the status bar: the thumb at the top of the track was landing on the
+                // battery icon and reading as a system artifact.
+                .statusBarsPadding()
+                .padding(top = 8.dp, bottom = 96.dp)
                 .zIndex(1f)
         )
         LazyColumn(
