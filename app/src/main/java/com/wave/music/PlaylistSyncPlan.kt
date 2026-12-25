@@ -43,3 +43,24 @@ internal fun playlistSyncAction(
     localChanged -> PlaylistSyncAction.PUSH
     else -> PlaylistSyncAction.NOTHING
 }
+
+/**
+ * Why a retry did or did not start.
+ *
+ * A single boolean made every refusal read as the interrupted create — the one case where "delete
+ * or unlink" is the answer — and handed that advice to a disabled sync or a playlist of another
+ * account, where it describes nothing.
+ */
+internal enum class PlaylistRetryResult {
+    /** A durable sync row is queued and will run. */
+    QUEUED,
+
+    /** There is no link to retry, so the screen has nothing to show. */
+    NOTHING_TO_DO,
+
+    /** The app was killed while creating this playlist; the account may already have it. */
+    UNCERTAIN_CREATE,
+
+    /** This account, session or preference cannot sync the playlist right now. */
+    UNAVAILABLE
+}

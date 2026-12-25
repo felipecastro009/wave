@@ -30,10 +30,42 @@ class PlaylistSyncPlanTest {
     }
 
     @Test
+    fun choosingTheAccountImportsItWhenOnlyTheAccountChanged() {
+        assertEquals(
+            PlaylistSyncAction.PULL,
+            playlistSyncAction(PLAYLIST_FORCE_REMOTE, localChanged = false, remoteChanged = true)
+        )
+    }
+
+    @Test
     fun choosingTheAccountWithNothingChangedOnlyRefreshesTheBase() {
         assertEquals(
             PlaylistSyncAction.NOTHING,
             playlistSyncAction(PLAYLIST_FORCE_REMOTE, localChanged = false, remoteChanged = false)
+        )
+    }
+
+    @Test
+    fun choosingTheLocalCopyPushesWhenOnlyTheLocalCopyChanged() {
+        assertEquals(
+            PlaylistSyncAction.PUSH,
+            playlistSyncAction(PLAYLIST_FORCE_LOCAL, localChanged = true, remoteChanged = false)
+        )
+    }
+
+    @Test
+    fun choosingTheLocalCopyPushesWhenOnlyTheAccountChanged() {
+        assertEquals(
+            PlaylistSyncAction.PUSH,
+            playlistSyncAction(PLAYLIST_FORCE_LOCAL, localChanged = false, remoteChanged = true)
+        )
+    }
+
+    @Test
+    fun choosingTheLocalCopyWithNothingChangedOnlyRefreshesTheBase() {
+        assertEquals(
+            PlaylistSyncAction.NOTHING,
+            playlistSyncAction(PLAYLIST_FORCE_LOCAL, localChanged = false, remoteChanged = false)
         )
     }
 

@@ -288,6 +288,16 @@ internal class SyncController(
         if (!recoverAbandonedClaimsLocked(auth) || !owns(auth, link) || !autoSyncEnabled(auth.accountScope) || !link.syncEnabled ||
             link.ownership !in setOf(PlaylistOwnership.LOCAL, PlaylistOwnership.OWNED)) return false
         if (dao.hasSafetyHold(auth.accountScope, link.localPlaylistId, "")) return false
+        // "Use the account's version" and "use mine" are decisions a person made. An automatic pass
+        // — the reconciliation the worker runs before draining — must not replace the queued choice
+        // with an unforced sync, which would ask the conflict question again or, worse, push when
+        // the answer was to import.
+        if (force == null) {
+            val queued = dao.pendingFor(
+                auth.accountScope, SyncKind.PLAYLIST_SYNC, link.localPlaylistId.toString()
+            )
+            if (queued?.value != null) return true
+        }
         dao.cancelPlaylistSync(auth.accountScope, link.localPlaylistId)
         if (!owns(auth, link)) return false
         dao.insertOutbox(SyncOutboxRow(
@@ -380,25 +390,26 @@ internal class SyncController(
      * playlist screen offers when it says the sync stopped: the merge then re-reads the account and
      * raises a real conflict if the interrupted write did change it.
      */
-    suspend fun retryPlaylist(localPlaylistId: Long): Boolean = processMutex.withLock {
-        val auth = grant() ?: return@withLock false
-        if (!recoverAbandonedClaimsLocked(auth)) return@withLock false
-        val link = dao.link(localPlaylistId) ?: return@withLock false
+    suspend fun retryPlaylist(localPlaylistId: Long): PlaylistRetryResult = processMutex.withLock {
+        val auth = grant() ?: return@withLock PlaylistRetryResult.UNAVAILABLE
+        if (!recoverAbandonedClaimsLocked(auth)) return@withLock PlaylistRetryResult.UNAVAILABLE
+        val link = dao.link(localPlaylistId) ?: return@withLock PlaylistRetryResult.NOTHING_TO_DO
         // Everything that would make the release pointless is checked first: freeing the hold and
         // then failing to queue anything would drop the only warning the playlist had.
         if (!owns(auth, link) || !autoSyncEnabled(auth.accountScope) || !link.syncEnabled ||
             link.ownership !in setOf(PlaylistOwnership.LOCAL, PlaylistOwnership.OWNED)
-        ) return@withLock false
+        ) return@withLock PlaylistRetryResult.UNAVAILABLE
         // A create whose answer never arrived has no remote id to reconcile against, and a fresh row
         // would reset the attempt counter that stops the app from sending it again. Releasing here
         // would put a second copy of the playlist in the account; the screen offers delete and
         // unlink instead, and both resolve the uncertainty without guessing.
         if (link.remotePlaylistId == null && dao.hasPlaylistSyncHold(auth.accountScope, localPlaylistId)) {
-            return@withLock false
+            return@withLock PlaylistRetryResult.UNCERTAIN_CREATE
         }
         dao.releasePlaylistHold(auth.accountScope, localPlaylistId)
         dao.clearPlaylistHoldMark(auth.accountScope, localPlaylistId)
-        enqueuePlaylistSyncLocked(auth, link, null)
+        if (enqueuePlaylistSyncLocked(auth, link, null)) PlaylistRetryResult.QUEUED
+        else PlaylistRetryResult.UNAVAILABLE
     }
 
     suspend fun retryFailed() {
@@ -803,13 +814,13 @@ internal class SyncController(
             }
             PlaylistSyncAction.PULL -> {
                 var pull = current
-                // An explicit choice is the evidence the anti-wipe guard waits for: the person saw
-                // both versions and picked this one. Without it, asking for an account playlist that
-                // happens to be empty would be refused by the guard and the choice would do nothing.
-                var authoritative = force == PLAYLIST_FORCE_REMOTE
-                if (!authoritative &&
-                    !SyncAntiWipeGuard.shouldAllowPlaylistReplacement(localEntries.size, pull.entries.size)
-                ) {
+                // Choosing the account's version says which side wins; it does not say the answer is
+                // trustworthy. A 200 with an empty page looks exactly like a playlist that was emptied
+                // on purpose, and importing it would delete every local track. The two-read
+                // confirmation below stays in force for an explicit choice too — it only costs one
+                // second when the answer looks destructive.
+                var authoritative = false
+                if (!SyncAntiWipeGuard.shouldAllowPlaylistReplacement(localEntries.size, pull.entries.size)) {
                     // A transient empty answer must not erase even a one-track local playlist. Confirm
                     // the same remote page after ~1.5 s; two identical answers are evidence.
                     delay(1_500L)
