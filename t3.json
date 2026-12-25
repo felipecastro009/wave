@@ -1,0 +1,38 @@
+{
+  "$schema": "https://t3.codes/schema/t3.json",
+  "defaultThreadEnvMode": "worktree",
+  "scripts": [
+    {
+      "name": "Preparar worktree",
+      "command": "export WAVE_ANDROID_ENV_DEFINE_ONLY=1; . qa/android-env.sh || exit 1; if [ -e local.properties ] && [ ! -f local.properties ]; then echo 'local.properties existe e não é arquivo regular; nada foi alterado.' >&2; exit 1; fi; if [ -f local.properties ]; then cur=$(sed -n 's/^sdk[.]dir[[:space:]]*=[[:space:]]*//p' local.properties | tail -1); if wave_android_sdk_ok \"$cur\"; then echo \"local.properties já aponta para $cur\"; exit 0; fi; fi; WAVE_ANDROID_SDK=$(wave_android_sdk_find) || { echo 'SDK do Android não encontrado. Defina ANDROID_HOME.' >&2; exit 1; }; tmp=$(mktemp ./local.properties.XXXXXX) || exit 1; if [ -f local.properties ]; then cp local.properties \"$tmp\" || { rm -f \"$tmp\"; echo 'falha ao copiar local.properties' >&2; exit 1; }; fi; { [ -s \"$tmp\" ] && printf '\\n'; printf 'sdk.dir=%s\\n' \"$WAVE_ANDROID_SDK\"; } >> \"$tmp\" || { rm -f \"$tmp\"; echo 'falha ao escrever local.properties' >&2; exit 1; }; mv \"$tmp\" local.properties || { rm -f \"$tmp\"; echo 'falha ao substituir local.properties' >&2; exit 1; }; echo \"sdk.dir=$WAVE_ANDROID_SDK\"",
+      "icon": "configure",
+      "runOnWorktreeCreate": true,
+      "async": false
+    },
+    {
+      "name": "L1 — lint + testes JVM",
+      "command": "./gradlew :app:lintDebug testDebugUnitTest",
+      "icon": "test"
+    },
+    {
+      "name": "Lint (só estática)",
+      "command": "./gradlew :app:lintDebug",
+      "icon": "lint"
+    },
+    {
+      "name": "Build debug (piloto)",
+      "command": "WAVE_REAL_PLAYBACK=1 WAVE_YTM_PILOT=1 ./gradlew :app:assembleDebug testDebugUnitTest",
+      "icon": "build"
+    },
+    {
+      "name": "APK de QA (sync)",
+      "command": "WAVE_REAL_PLAYBACK=0 WAVE_YTM_PILOT=0 ./gradlew --offline -PwaveSyncTest=true :app:assembleDebug :app:assembleDebugAndroidTest",
+      "icon": "build"
+    },
+    {
+      "name": "L2 — gate de onboarding",
+      "command": ". qa/android-env.sh || exit 1; serial=\"${WAVE_AVD_SERIAL:-}\"; if [ -z \"$serial\" ]; then listed=$(\"$ADB\" devices) || { echo 'adb devices falhou' >&2; exit 1; }; found=$(printf '%s\\n' \"$listed\" | awk '$2==\"device\" && $1 ~ /^emulator-/ {print $1}'); case $(printf '%s\\n' \"$found\" | grep -c .) in 1) ;; *) echo 'Ligue exatamente um AVD, ou defina WAVE_AVD_SERIAL.'; exit 1 ;; esac; printf 'Serial do gate [%s]: ' \"$found\"; if { read -r answer </dev/tty; } 2>/dev/null; then if [ -n \"$answer\" ]; then serial=$answer; else serial=$found; fi; else echo; echo 'Sem terminal para confirmar; defina WAVE_AVD_SERIAL.' >&2; exit 1; fi; fi; echo \"AVD: $serial\"; python3 qa/onboarding-gate.py --serial \"$serial\" --rounds 2 --out \"${WAVE_LOOP_DIR:?defina WAVE_LOOP_DIR}/evidence/onboarding-$(date +%Y%m%d-%H%M%S)\"",
+      "icon": "test"
+    }
+  ]
+}
