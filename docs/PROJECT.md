@@ -1801,6 +1801,17 @@ Resultado: a playlist ficava travada para sempre, sem aviso e sem saída, até l
 
 **O retry em lote continua não liberando hold, de propósito.** Um retry da conta inteira não é uma decisão sobre nenhuma playlist, e reenviar uma escrita não auditada é exatamente o que o hold impede. Quem destrava é o retry daquela playlist. Isso mantém de pé o invariante que `uncertainMutationHoldSurvivesBulkRetryAndAutomaticCoalescing` já pinava.
 
-**Não provado no aparelho:** esta branch parte da `main` (Room 5) e o banco do OPPO está na versão 6, herdada da RC2, então o build não abre sobre ele sem o scaffolding temporário usado na rodada anterior — e o aparelho estava em uso. A verificação física fica **NOT_RUN**, e a exclusão da playlist de teste que sobrou no aparelho é o teste natural dela. O que existe agora é a matriz da política coberta em `PlaylistRemovalTest` (8 casos) e o caminho de guarda do controller.
+**Verificado no aparelho em 2026-12-25, 14:41–14:48, no OPPO por ADB:** os quatro caminhos funcionaram, no binário `rcIntegrated` montado a partir de `3e83a79`.
+
+- **Excluir voltou a excluir.** `zzz`, a mesma playlist que falhou três vezes no build anterior, saiu na primeira tentativa: diálogo → Biblioteca, playlist fora da lista. Busca por "zzz" na Biblioteca depois disso: **nenhum resultado**, inclusive no filtro que mostra itens da conta — a cópia local e a da conta saíram juntas.
+- **O hold agora aparece.** Playlist nova (`wave-teste`, Maniac) com "Every Breath You Take" adicionada e o app morto com `am force-stop` 0,5 s depois. Ao reabrir, a tela da playlist mostrou o banner novo ("A sincronização desta playlist parou no meio…") com **Tentar novamente** — estado que antes era invisível e sem saída.
+- **O retry funciona.** "Tentar novamente" tirou o banner e a sincronização rodou até o fim, sem conflito.
+- **Desvincular funciona.** O menu da playlist passou de três para dois itens (sumiu "Desvincular playlist") e a playlist local ficou. Excluir depois do desvincular voltou para a Biblioteca.
+
+O scaffolding temporário que esta rodada exigiu — `version = 6` + `MIGRATION_5_6` + `LyricOffsetRow` em `LocalLibrary.kt` e `versionCode` 31 em `rcIntegrated`, porque o banco do aparelho está na versão 6, herdada da RC2, e a branch parte da `main` (Room 5) — foi revertido antes do commit e **não** está nesta árvore. A migração 5→6 continua sendo trabalho da RC2, não desta branch.
+
+**Efeito colateral da rodada, registrado:** o "Tentar novamente" publicou `wave-teste` na conta do YouTube Music de Felipe, e ela continua lá como item vindo da conta (a Biblioteca mostra 213 itens com o selo "Playlists"). Desvincular mantém a cópia da conta por desenho, e o app não tem caminho para apagar uma playlist só-remota — `PLAYLIST_DELETE` exige cópia local com link. Removê-la exige o app oficial ou autorização explícita de Felipe.
+
+Evidências privadas da rodada (fora do Git): `48-zzz-antes.png` a `60-busca-wave-teste-conta.png` em `$WAVE_LOOP_DIR/evidence/playlist-picker/`, com os passos no `NOTES.md` da mesma pasta.
 
 Gates nesta árvore: `:app:lintDebug testDebugUnitTest :app:compileDebugAndroidTestKotlin` com **1060 testes, 0 falhas**, lint **0 erros, 403 avisos** (linha de base da `main` nesta árvore) e os testes instrumentados compilando.
