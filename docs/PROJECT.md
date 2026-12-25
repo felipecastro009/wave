@@ -1558,3 +1558,5 @@ O cache é reescrito sempre que uma varredura termina (`ensureLikedSongsComplete
 O botão de largura inteira fazia o bloco gritar mais alto que a coleção a que pertence. Passou a ser um círculo de 48 dp ao lado do título, com o glifo de download do `StrokeIcons`, fundo `accentSoft` e glifo `accent`: mesma gramática dos cartões de ícone que a Biblioteca já usa, e não a pílula escura da referência enviada, que pertence ao player.
 
 Estados do círculo, todos medidos na tela: glifo de download quando há o que baixar, anel de progresso durante o download, glifo de concluído quando tudo está no aparelho, glifo esmaecido em "Aguardando o Wi-Fi". A barra linear, o percentual, Pausar e Cancelar continuam abaixo do resumo.
+
+Ajustes de leitura do bloco (2026-12-24, mesma branch): a barra começava em 3% porque herdava o `coerceIn(0.03f, 0.99f)` do lote de playlists; agora usa a fração real, de 0 a 1. O círculo de download desaparece enquanto o lote roda — a linha de progresso já diz o que está acontecendo, e um segundo controle que muda de significado é um a mais.

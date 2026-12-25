@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -80,8 +79,10 @@ internal fun LikesOfflineBlock(
     val pendingWifi = requested && waitingForWifi && !running
     val actionLabel = stringResource(R.string.offline_download_all)
 
+    // The honest fraction, without the 3% floor the playlist batch uses to look alive: a bar that
+    // starts at 3% before anything was downloaded is telling the person a number that is not true.
     val fraction = if (total > 0) {
-        ((done.toFloat() + (activeFraction ?: 0f)) / total.toFloat()).coerceIn(0.03f, 0.99f)
+        ((done.toFloat() + (activeFraction ?: 0f)) / total.toFloat()).coerceIn(0f, 1f)
     } else 0f
 
     // A stale failure must not outlive the attempt it belonged to.
@@ -135,7 +136,9 @@ internal fun LikesOfflineBlock(
                 }
                 // The action sits beside the title, not under it: a full-width button made the
                 // block shout louder than the collection it belongs to.
-                if (!loading && total > 0) {
+                // The action vanishes while the batch runs: the progress row below already says
+                // what is happening, and a second control that changes meaning is one too many.
+                if (!loading && total > 0 && !running) {
                     Box(
                         Modifier
                             .size(SpacingTokens.x48)
@@ -157,13 +160,6 @@ internal fun LikesOfflineBlock(
                         contentAlignment = Alignment.Center
                     ) {
                         when {
-                            running -> CircularProgressIndicator(
-                                progress = { fraction },
-                                modifier = Modifier.size(22.dp),
-                                color = Neutral.accent,
-                                trackColor = Neutral.ink.copy(alpha = .12f),
-                                strokeWidth = 2.dp
-                            )
                             allDone -> Icon(
                                 StrokeIcons.DownloadDone,
                                 null,
