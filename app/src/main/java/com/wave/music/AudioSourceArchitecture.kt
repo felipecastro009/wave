@@ -121,6 +121,13 @@ internal data class AudioSourceResolveContext(
     val onWifi: Boolean,
     val youtubeQuality: AudioQuality,
     val cacheScope: String,
+    /**
+     * The track already has a file on this device. A downloaded track is answered by the file
+     * before any source is asked, whatever the quality preference says — hunting a lossless stream
+     * for something already stored is how a downloaded song ended up waiting on the network to
+     * play. Requested by Felipe (2026-12-24).
+     */
+    val isDownloaded: Boolean = false,
     /** Paid sources may only be considered when the caller is resolving real playback. */
     val allowPaidSources: Boolean = false,
     /** Even on real playback, recovery/rotation must not create a new paid network resolution. */
@@ -476,7 +483,12 @@ internal class AudioSourceResolver(
         if (order.isEmpty()) {
             order = registry.all().filter { it.id in settings.enabled }.map { it.id }
         }
-        if (settings.quality == PlaybackQualityPreference.Automatic && settings.prioritizeFastStart) {
+        if (context.isDownloaded) {
+            // A file already on the device is the answer. Before this, that only happened in
+            // Automatic quality with fast start on, so someone listening in Lossless mode waited
+            // for a network hunt to fail before playing the file they already had.
+            order = order.sortedBy { id -> if (registry.source(id)?.requiresNetwork == true) 1 else 0 }
+        } else if (settings.quality == PlaybackQualityPreference.Automatic && settings.prioritizeFastStart) {
             // Fast start only moves non-network sources ahead; the configured order among
             // network sources (including paid Muzo and free YouTube Music) is preserved.
             order = order.sortedBy { id -> if (registry.source(id)?.requiresNetwork == true) 1 else 0 }

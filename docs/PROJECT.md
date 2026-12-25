@@ -1560,3 +1560,11 @@ O botão de largura inteira fazia o bloco gritar mais alto que a coleção a que
 Estados do círculo, todos medidos na tela: glifo de download quando há o que baixar, anel de progresso durante o download, glifo de concluído quando tudo está no aparelho, glifo esmaecido em "Aguardando o Wi-Fi". A barra linear, o percentual, Pausar e Cancelar continuam abaixo do resumo.
 
 Ajustes de leitura do bloco (2026-12-24, mesma branch): a barra começava em 3% porque herdava o `coerceIn(0.03f, 0.99f)` do lote de playlists; agora usa a fração real, de 0 a 1. O círculo de download desaparece enquanto o lote roda — a linha de progresso já diz o que está acontecendo, e um segundo controle que muda de significado é um a mais.
+
+## Faixa baixada toca do arquivo (2026-12-24, mesma branch)
+
+Pedido de Felipe: "se ela foi baixada eu não preciso procurar uma fonte melhor". Não era o que acontecia. O avanço de fontes locais só valia em qualidade **Automática** com início rápido ligado (`AudioSourceArchitecture.kt:479`), então quem escolhia Lossless — justamente quem perseguiu FLAC — esperava a caçada de rede falhar antes de tocar o arquivo que já tinha, inclusive **offline**.
+
+Agora `AudioSourceResolveContext.isDownloaded` reordena a escada para as fontes locais primeiro, qualquer que seja a preferência de qualidade. O teste monta a fonte local como o `DownloadsAudioSource` real (`file://`, `isLocal = true`) e prova que a fonte de rede **não é chamada nenhuma vez**; um segundo teste garante que, sem arquivo em disco, a ordem configurada continua valendo e o lossless não é pulado.
+
+Limite: um arquivo Opus baixado não é promovido a FLAC depois. É o que foi pedido, mas é uma troca — quem quiser a promoção precisa reativar a caçada pela qualidade.

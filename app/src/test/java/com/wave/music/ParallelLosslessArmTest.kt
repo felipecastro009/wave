@@ -28,7 +28,8 @@ class ParallelLosslessArmTest {
         private val costs: Boolean = false,
         private val delayMs: Long = 0L,
         private val failure: Exception? = null,
-        private val format: AudioFileFormat = AudioFileFormat.OPUS
+        private val format: AudioFileFormat = AudioFileFormat.OPUS,
+        private val local: Boolean = false
     ) : AudioSource {
         @Volatile var calls = 0
         override val costsCredits: Boolean get() = costs
@@ -39,8 +40,11 @@ class ParallelLosslessArmTest {
             failure?.let { throw it }
             return ResolvedAudioSource(
                 trackId = request.track.id,
-                uri = "https://cdn.test/${id.key}/${request.track.id}",
+                // A local source hands back a file, which is what the real DownloadsAudioSource
+                // does: an https URI with isLocal = false is a shape the ladder rightly distrusts.
+                uri = if (local) "file:///data/test/${id.key}" else "https://cdn.test/${id.key}/${request.track.id}",
                 provider = id,
+                isLocal = local,
                 format = format,
                 codec = if (format == AudioFileFormat.FLAC) "FLAC" else "OPUS"
             )
@@ -71,6 +75,50 @@ class ParallelLosslessArmTest {
             allowPaidSources = true,
             allowPaidCredits = true
         )
+
+    /**
+     * A file on the device is the answer. Before this, local sources only went first in Automatic
+     * quality with fast start on, so a person listening in Lossless mode waited for a network hunt
+     * to fail before the file they already had started playing.
+     */
+    @Test
+    fun aDownloadedTrackIsAnsweredByTheFileBeforeTheNetworkIsAsked() = runBlocking {
+        val local = StubSource(AudioSourceId.Downloads, false, caps(true), format = AudioFileFormat.FLAC, local = true)
+        val qobuz = StubSource(AudioSourceId.Qobuz, true, caps(true), format = AudioFileFormat.FLAC)
+        val resolver = AudioSourceResolver(
+            AudioSourceRegistry(listOf(qobuz, local)),
+            now = { 1_000L },
+            losslessBudgetMs = 2_800L,
+            fallbackBudgetMs = 5_000L
+        )
+        val ordered = context(order = listOf(AudioSourceId.Qobuz, AudioSourceId.Downloads))
+
+        val started = System.nanoTime()
+        val resolution = resolver.resolveDetailed(track, ordered.copy(isDownloaded = true))
+        val elapsedMs = (System.nanoTime() - started) / 1_000_000L
+
+        assertEquals(AudioSourceId.Downloads, resolution.source?.provider)
+        assertEquals("no network source may be asked for a track that is already here", 0, qobuz.calls)
+        assertTrue("a local answer must be immediate, waited ${elapsedMs}ms", elapsedMs < 300L)
+    }
+
+    @Test
+    fun aTrackWithoutAFileStillFollowsTheConfiguredOrder() = runBlocking {
+        val local = StubSource(AudioSourceId.Downloads, false, caps(true), format = AudioFileFormat.FLAC)
+        val qobuz = StubSource(AudioSourceId.Qobuz, true, caps(true), format = AudioFileFormat.FLAC)
+        val resolver = AudioSourceResolver(
+            AudioSourceRegistry(listOf(qobuz, local)),
+            now = { 1_000L },
+            losslessBudgetMs = 2_800L,
+            fallbackBudgetMs = 5_000L
+        )
+        val ordered = context(order = listOf(AudioSourceId.Qobuz, AudioSourceId.Downloads))
+
+        // Nothing on disk: the configured order still decides, so lossless is not skipped.
+        val resolution = resolver.resolveDetailed(track, ordered.copy(isDownloaded = false))
+        assertEquals(AudioSourceId.Qobuz, resolution.source?.provider)
+    }
+
 
     @Test
     fun theCompressedArmRunsAlongsideTheLosslessHunt() = runBlocking {

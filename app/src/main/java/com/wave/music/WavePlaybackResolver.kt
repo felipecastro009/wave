@@ -242,10 +242,13 @@ internal class WavePlaybackResolver(
         allowPaidNetworkCalls: Boolean = allowPaidSources,
         allowNewPipeFallback: Boolean = false,
         forceNewPipeFallback: Boolean = false,
-        allowSlowLossless: Boolean = false
+        allowSlowLossless: Boolean = false,
+        trackId: String? = null
     ): AudioSourceResolveContext = AudioSourceResolveContext(
         settings = audioSourceSettings.settings.value,
         offlineOnly = _offlineOnlyMode.value,
+        // A file on the device outranks every source: see AudioSourceResolveContext.isDownloaded.
+        isDownloaded = trackId != null && offlineDownloads.isDownloaded(trackId),
         onWifi = isOnWifi(),
         youtubeQuality = _audioQuality.value,
         cacheScope = "${currentRemoteScope()}|${if (ytmSession?.signedIn?.value == true) "signed" else "anon"}|${muzoData.cacheTag()}",
@@ -273,7 +276,8 @@ internal class WavePlaybackResolver(
                 allowPaidSources,
                 allowNewPipeFallback,
                 // Background warming is not holding the playhead, so it may wait out a slow provider.
-                allowSlowLossless = forPrefetch
+                allowSlowLossless = forPrefetch,
+                trackId = track.id
             ),
             prefetched = seed
         )
@@ -456,6 +460,7 @@ internal class WavePlaybackResolver(
                 // across the whole recovery ladder is not. Speculative prefetch stays free.
                 allowPaidNetworkCalls = attempt == 1,
                 allowNewPipeFallback = attempt >= 2,
+                trackId = track.id,
                 forceNewPipeFallback = forceNewPipeOnFinalAttempt(
                     attempt,
                     status,
@@ -492,7 +497,8 @@ internal class WavePlaybackResolver(
         val excluded = stuckUri?.takeIf { it.startsWith("https://", ignoreCase = true) || it.startsWith("file://", ignoreCase = true) }
         val recovered = audioSourceResolver.resolve(
             track,
-            audioResolveContext(allowPaidSources = true, allowPaidNetworkCalls = false).copy(skipLossless = true),
+            audioResolveContext(allowPaidSources = true, allowPaidNetworkCalls = false, trackId = track.id)
+                .copy(skipLossless = true),
             excludeUri = excluded
         )
         if (recovered == null) return null
@@ -537,7 +543,8 @@ internal class WavePlaybackResolver(
                 // The user already paid for this stream and it only needs a fresh URL. The paid
                 // manager serves this from its cached variants, so it is usually not a new charge.
                 allowPaidNetworkCalls = true,
-                allowNewPipeFallback = true
+                allowNewPipeFallback = true,
+                trackId = track.id
             ),
             excludeUri = failedUri
         ) ?: return null
