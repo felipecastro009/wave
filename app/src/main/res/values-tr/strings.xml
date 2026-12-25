@@ -913,7 +913,7 @@
         <item quantity="one">%1$d klasör</item>
         <item quantity="other">%1$d klasör</item>
     </plurals>
-    <string name="likes_offline_title">Çevrimdışı beğeniler</string>
+    <string name="likes_offline_all_done">Tümü indirildi</string>
     <string name="likes_offline_summary">%1$d parça · yaklaşık %2$s</string>
     <string name="likes_offline_auto">Yeni beğenileri indir</string>
     <string name="likes_offline_auto_hint">Yalnızca Wi-Fi · uygulama açık</string>

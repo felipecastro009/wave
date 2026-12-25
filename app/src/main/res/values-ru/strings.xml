@@ -939,7 +939,7 @@
         <item quantity="many">%1$d папок</item>
         <item quantity="other">%1$d папок</item>
     </plurals>
-    <string name="likes_offline_title">Избранное офлайн</string>
+    <string name="likes_offline_all_done">Всё загружено</string>
     <string name="likes_offline_summary">%1$d треков · около %2$s</string>
     <string name="likes_offline_auto">Скачивать новое избранное</string>
     <string name="likes_offline_auto_hint">Только Wi-Fi · приложение открыто</string>

@@ -906,7 +906,7 @@
         <item quantity="one">%1$d 個資料夾</item>
         <item quantity="other">%1$d 個資料夾</item>
     </plurals>
-    <string name="likes_offline_title">離線喜歡的歌曲</string>
+    <string name="likes_offline_all_done">已全部下載</string>
     <string name="likes_offline_summary">%1$d 首 · 約 %2$s</string>
     <string name="likes_offline_auto">下載新的喜歡</string>
     <string name="likes_offline_auto_hint">僅限 Wi-Fi · 應用程式開啟時</string>

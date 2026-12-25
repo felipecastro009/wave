@@ -906,7 +906,7 @@
         <item quantity="one">%1$d thư mục</item>
         <item quantity="other">%1$d thư mục</item>
     </plurals>
-    <string name="likes_offline_title">Bài hát đã thích ngoại tuyến</string>
+    <string name="likes_offline_all_done">Đã tải xuống tất cả</string>
     <string name="likes_offline_summary">%1$d bài · khoảng %2$s</string>
     <string name="likes_offline_auto">Tải bài hát thích mới</string>
     <string name="likes_offline_auto_hint">Chỉ Wi-Fi · ứng dụng đang mở</string>

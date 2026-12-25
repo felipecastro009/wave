@@ -927,7 +927,7 @@
         <item quantity="two">שתי תיקיות</item>
         <item quantity="other">%1$d תיקיות</item>
     </plurals>
-    <string name="likes_offline_title">מועדפים במצב לא מקוון</string>
+    <string name="likes_offline_all_done">הכול הורד</string>
     <string name="likes_offline_summary">%1$d שירים · בערך %2$s</string>
     <string name="likes_offline_auto">הורדת מועדפים חדשים</string>
     <string name="likes_offline_auto_hint">Wi-Fi בלבד · האפליקציה פתוחה</string>

@@ -913,7 +913,7 @@
         <item quantity="one">%1$d φάκελος</item>
         <item quantity="other">%1$d φάκελοι</item>
     </plurals>
-    <string name="likes_offline_title">Αγαπημένα εκτός σύνδεσης</string>
+    <string name="likes_offline_all_done">Όλα κατεβασμένα</string>
     <string name="likes_offline_summary">%1$d κομμάτια · περίπου %2$s</string>
     <string name="likes_offline_auto">Λήψη νέων αγαπημένων</string>
     <string name="likes_offline_auto_hint">Μόνο Wi-Fi · app ανοιχτή</string>

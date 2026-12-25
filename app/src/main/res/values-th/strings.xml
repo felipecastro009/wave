@@ -906,7 +906,7 @@
         <item quantity="one">%1$d โฟลเดอร์</item>
         <item quantity="other">%1$d โฟลเดอร์</item>
     </plurals>
-    <string name="likes_offline_title">เพลงที่ชอบแบบออฟไลน์</string>
+    <string name="likes_offline_all_done">ดาวน์โหลดทั้งหมดแล้ว</string>
     <string name="likes_offline_summary">%1$d แทร็ก · ประมาณ %2$s</string>
     <string name="likes_offline_auto">ดาวน์โหลดเพลงที่ชอบใหม่</string>
     <string name="likes_offline_auto_hint">เฉพาะ Wi-Fi · เปิดแอปอยู่</string>

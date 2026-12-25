@@ -924,7 +924,7 @@
         <item quantity="one">%1$d folder</item>
         <item quantity="other">%1$d folders</item>
     </plurals>
-    <string name="likes_offline_title">Offline likes</string>
+    <string name="likes_offline_all_done">All downloaded</string>
     <string name="likes_offline_summary">%1$d tracks · about %2$s</string>
     <string name="likes_offline_auto">Download new likes</string>
     <string name="likes_offline_auto_hint">Wi-Fi only · app open</string>

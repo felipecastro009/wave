@@ -920,7 +920,7 @@
         <item quantity="one">%1$d pasta</item>
         <item quantity="other">%1$d pastas</item>
     </plurals>
-    <string name="likes_offline_title">Gostos offline</string>
+    <string name="likes_offline_all_done">Tudo transferido</string>
     <string name="likes_offline_summary">%1$d faixas · cerca de %2$s</string>
     <string name="likes_offline_auto">Transferir novos gostos</string>
     <string name="likes_offline_auto_hint">Apenas Wi-Fi · app aberta</string>

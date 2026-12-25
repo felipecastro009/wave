@@ -913,7 +913,7 @@
         <item quantity="one">%1$d फ़ोल्डर</item>
         <item quantity="other">%1$d फ़ोल्डर</item>
     </plurals>
-    <string name="likes_offline_title">ऑफ़लाइन पसंद</string>
+    <string name="likes_offline_all_done">सभी डाउनलोड हो गए</string>
     <string name="likes_offline_summary">%1$d ट्रैक · लगभग %2$s</string>
     <string name="likes_offline_auto">नए पसंद डाउनलोड करें</string>
     <string name="likes_offline_auto_hint">केवल Wi-Fi · ऐप खुला</string>

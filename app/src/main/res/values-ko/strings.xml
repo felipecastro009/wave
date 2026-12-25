@@ -906,7 +906,7 @@
         <item quantity="one">폴더 %1$d개</item>
         <item quantity="other">폴더 %1$d개</item>
     </plurals>
-    <string name="likes_offline_title">오프라인 좋아요</string>
+    <string name="likes_offline_all_done">모두 다운로드됨</string>
     <string name="likes_offline_summary">%1$d곡 · 약 %2$s</string>
     <string name="likes_offline_auto">새 좋아요 다운로드</string>
     <string name="likes_offline_auto_hint">Wi-Fi 전용 · 앱 열림</string>

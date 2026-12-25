@@ -919,7 +919,7 @@
         <item quantity="one">%1$d cartella</item>
         <item quantity="other">%1$d cartelle</item>
     </plurals>
-    <string name="likes_offline_title">Brani preferiti offline</string>
+    <string name="likes_offline_all_done">Tutto scaricato</string>
     <string name="likes_offline_summary">%1$d brani · circa %2$s</string>
     <string name="likes_offline_auto">Scarica i nuovi brani preferiti</string>
     <string name="likes_offline_auto_hint">Solo Wi-Fi · app aperta</string>

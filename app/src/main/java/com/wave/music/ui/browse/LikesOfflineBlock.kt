@@ -11,11 +11,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -38,6 +40,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
@@ -75,6 +78,11 @@ internal fun LikesOfflineBlock(
     val activeFraction = remember(ids, downloading) { ids.firstNotNullOfOrNull { downloading[it] } }
     val running = activeFraction != null
     val allDone = total > 0 && done == total
+    // Everything that was missing is here, so the card has nothing left to do: no action, no bar,
+    // no count to report. Loading and an empty collection keep the card, because both still have
+    // something to explain. Requested by Felipe on the OPPO: with all 1628 downloaded the card
+    // still offered a button, and a download control with no download to make is noise.
+    val complete = !loading && allDone && !running && !requested
     val waitingForWifi = network != LikesOfflineNetwork.Local
     val pendingWifi = requested && waitingForWifi && !running
     val actionLabel = stringResource(R.string.offline_download_all)
@@ -104,7 +112,29 @@ internal fun LikesOfflineBlock(
         )
     }
 
-    Column(Modifier.fillMaxWidth().padding(horizontal = SpacingTokens.x20, vertical = SpacingTokens.x4)) {
+    // The list below runs on 8dp between its rows, so the block takes the air of its own weight —
+    // 12 above and 16 below. Before this the card sat 8dp from the first track, tighter than two
+    // neighbouring tracks: Felipe read the whole block as glued to the collection.
+    val outer = Modifier.fillMaxWidth().padding(
+        start = SpacingTokens.x20,
+        end = SpacingTokens.x20,
+        top = SpacingTokens.x12,
+        bottom = SpacingTokens.x16
+    )
+
+    if (complete) {
+        AllLikesDownloadedRow(
+            enabled = enabled,
+            onCheckedChange = { checked ->
+                haptics.performHapticFeedback(HapticFeedbackType.ToggleOn)
+                model.setLikesOfflineEnabled(checked)
+            },
+            modifier = outer
+        )
+        return
+    }
+
+    Column(outer) {
         Column(
             Modifier.fillMaxWidth()
                 .clip(RoundedCornerShape(RadiusTokens.compactCard))
@@ -117,24 +147,19 @@ internal fun LikesOfflineBlock(
                     .padding(start = SpacingTokens.x16, end = SpacingTokens.x8, top = SpacingTokens.x4),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(
-                    Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(SpacingTokens.x2)
-                ) {
-                    Text(
-                        stringResource(R.string.likes_offline_title),
-                        color = Neutral.ink,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        secondary,
-                        color = NeutralMuted,
-                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-                    )
-                }
-                // The action sits beside the title, not under it: a full-width button made the
+                // The title "Curtidas offline" is gone: the screen is already called Músicas
+                // curtidas, so it spent the block's most valuable line repeating the header. The
+                // state takes its place and says something the header does not.
+                Text(
+                    secondary,
+                    modifier = Modifier
+                        .weight(1f)
+                        .semantics { liveRegion = LiveRegionMode.Polite },
+                    color = Neutral.ink,
+                    style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                    fontWeight = FontWeight.SemiBold
+                )
+                // The action sits beside the state, not under it: a full-width button made the
                 // block shout louder than the collection it belongs to.
                 // The action vanishes while the batch runs: the progress row below already says
                 // what is happening, and a second control that changes meaning is one too many.
@@ -145,7 +170,7 @@ internal fun LikesOfflineBlock(
                             .clip(CircleShape)
                             .background(if (pendingWifi) Neutral.ink.copy(alpha = .05f) else Neutral.accentSoft)
                             .then(
-                                if (!running && !allDone && !pendingWifi) {
+                                if (!pendingWifi) {
                                     Modifier.clickable(role = Role.Button) {
                                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                         scope.launch {
@@ -159,20 +184,12 @@ internal fun LikesOfflineBlock(
                             .semantics { contentDescription = actionLabel },
                         contentAlignment = Alignment.Center
                     ) {
-                        when {
-                            allDone -> Icon(
-                                StrokeIcons.DownloadDone,
-                                null,
-                                Modifier.size(20.dp),
-                                tint = Neutral.accent
-                            )
-                            else -> Icon(
-                                StrokeIcons.Download,
-                                null,
-                                Modifier.size(20.dp),
-                                tint = if (pendingWifi) NeutralMuted else Neutral.accent
-                            )
-                        }
+                        Icon(
+                            StrokeIcons.Download,
+                            null,
+                            Modifier.size(20.dp),
+                            tint = if (pendingWifi) NeutralMuted else Neutral.accent
+                        )
                     }
                 }
             }
@@ -258,5 +275,56 @@ internal fun LikesOfflineBlock(
                 }
             )
         }
+    }
+}
+
+/**
+ * The block once every liked track is on the device: one line, no card, no action.
+ *
+ * The card existed to report progress and to start a download. With nothing missing it has neither
+ * job, and keeping it meant offering a button that could only ever say "already done". What is left
+ * is the one decision that still has a future — whether likes that arrive from now on come down on
+ * their own — so the switch stays, with its name beside it, and everything else goes.
+ */
+@Composable
+private fun AllLikesDownloadedRow(
+    enabled: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val label = stringResource(R.string.likes_offline_auto)
+    Row(
+        modifier
+            .heightIn(min = SpacingTokens.x48)
+            // The whole line toggles, as in Settings: the label is small enough that making only
+            // the switch itself tappable would put the target under a thumb's width.
+            .toggleable(value = enabled, role = Role.Switch, onValueChange = onCheckedChange),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x8)
+    ) {
+        Box(
+            Modifier.size(SpacingTokens.x28).clip(CircleShape).background(Neutral.accentSoft),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(StrokeIcons.Check, null, Modifier.size(SpacingTokens.x16), tint = Neutral.accent)
+        }
+        Text(
+            stringResource(R.string.likes_offline_all_done),
+            modifier = Modifier.weight(1f),
+            color = Neutral.ink,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            // The switch's own name is the part that must survive a long translation: this line
+            // yields first, and the count is in the screen header anyway.
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            label,
+            color = NeutralMuted,
+            style = MaterialTheme.typography.bodySmall,
+            maxLines = 1
+        )
+        Switch(checked = enabled, onCheckedChange = null, colors = settingsSwitchColors())
     }
 }

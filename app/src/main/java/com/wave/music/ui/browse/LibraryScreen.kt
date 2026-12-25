@@ -471,7 +471,10 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
             Modifier.fillMaxSize().scrollAwareContinuity(subList),
             state = subList,
             contentPadding = edge.padding(bottom = edge.bottom + SpacingTokens.x24),
-            verticalArrangement = Arrangement.spacedBy(SpacingTokens.x4)
+            // 8dp, not the 4dp of every other list: this drill-in carries a card above its tracks,
+            // and at 4dp the block and the first row read as one crowded stack. Felipe asked for
+            // the air on the OPPO (2026-12-25); the frame "Opção 1" in the Sheet canvas recorded it.
+            verticalArrangement = Arrangement.spacedBy(SpacingTokens.x8)
         ) {
             item {
                 Row(

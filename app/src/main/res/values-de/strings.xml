@@ -913,7 +913,7 @@
         <item quantity="one">%1$d Ordner</item>
         <item quantity="other">%1$d Ordner</item>
     </plurals>
-    <string name="likes_offline_title">Offline-Favoriten</string>
+    <string name="likes_offline_all_done">Alles heruntergeladen</string>
     <string name="likes_offline_summary">%1$d Titel · etwa %2$s</string>
     <string name="likes_offline_auto">Neue Favoriten herunterladen</string>
     <string name="likes_offline_auto_hint">Nur WLAN · App geöffnet</string>

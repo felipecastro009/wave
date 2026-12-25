@@ -906,7 +906,7 @@
         <item quantity="one">%1$d folder</item>
         <item quantity="other">%1$d folder</item>
     </plurals>
-    <string name="likes_offline_title">Suka offline</string>
+    <string name="likes_offline_all_done">Semua terunduh</string>
     <string name="likes_offline_summary">%1$d trek · sekitar %2$s</string>
     <string name="likes_offline_auto">Unduh suka baru</string>
     <string name="likes_offline_auto_hint">Hanya Wi-Fi · app terbuka</string>

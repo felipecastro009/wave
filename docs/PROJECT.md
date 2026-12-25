@@ -1622,3 +1622,16 @@ O subtítulo diz "Na qualidade Lossless" porque é lá que a descoberta existe: 
 O switch entra em `cacheIdentity()`, então alternar invalida a resolução cacheada: sem isso, um arquivo respondido com o switch desligado continuaria respondendo depois de ligado.
 
 Testes em `ParallelLosslessArmTest`: com a descoberta desligada, uma faixa baixada em Opus na qualidade Lossless não chama a fonte de rede nenhuma vez; com ela ligada, o mesmo cenário vai ao Qobuz e recebe FLAC. As duas strings novas foram traduzidas nos 32 idiomas, como o resto da tela.
+
+## O card de curtidas offline depois que tudo está baixado (2026-12-25, mesma branch)
+
+Duas queixas de Felipe olhando a tela no OPPO: "o espaçamento entre as músicas e o card de download em geral" e "depois que você faz o download de tudo, porque se tem tudo baixado aparece o botão? Ele só não deveria aparecer se faltasse alguma?".
+
+Direção aprovada antes de implementar, no canvas "Wave" do Sheet, com quatro frames — "Hoje", "Opção 1", "Opção 2", "Opção 3". Ele escolheu 8dp entre as faixas, linha única no estado completo e **sem o título** dentro do card.
+
+- **Espaçamento:** a lista do drill-in passa de 4dp para 8dp entre itens (`LibraryScreen`), valor que nenhuma outra lista do app usa. É o único drill-in com card no topo, e a 4dp o card e a primeira faixa liam como um bloco só. O bloco ganhou 12dp acima e 16dp abaixo; antes eram 4dp em cima e embaixo, ou seja, o card ficava a 8dp da primeira faixa — mais apertado que duas faixas vizinhas.
+- **Título fora:** "Curtidas offline" repetia o nome da tela na linha mais nobre do card. A linha de estado (`798 de 1628`, `1628 faixas · 4,2 GB`, `Aguardando Wi-Fi`) assume o lugar, em `titleMedium` semi-bold. A string `likes_offline_title` deixou de existir nos 32 idiomas em vez de ficar como recurso morto.
+- **Estado completo:** `complete = !loading && allDone && !running && !requested` troca o card por **uma linha** — círculo com check, "Tudo baixado", o nome do switch e o switch. Sem botão, sem barra, sem cartão de fundo. O botão existia para baixar o que faltava; sem nada faltando ele só podia responder "já foi", e um controle de download sem download para fazer é ruído. O switch fica porque armar as curtidas que chegam depois é a única decisão que ainda tem futuro; a linha inteira é tocável (`Role.Switch`), como em Configurações, porque só o switch seria alvo pequeno demais.
+- A string nova `likes_offline_all_done` ("Tudo baixado") foi traduzida nos 32 idiomas.
+
+Verificação: `:app:testDebugUnitTest` e `:app:lintDebug` passam, `:app:assembleRcIntegrated` monta. **A conferência visual no aparelho não rodou** — o OPPO caiu do USB durante a instalação e não voltou — então o estado completo e o novo espaçamento seguem como pendência de prova física, não como aprovados.

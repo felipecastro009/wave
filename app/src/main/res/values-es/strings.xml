@@ -919,7 +919,7 @@
         <item quantity="one">%1$d carpeta</item>
         <item quantity="other">%1$d carpetas</item>
     </plurals>
-    <string name="likes_offline_title">Favoritos sin conexión</string>
+    <string name="likes_offline_all_done">Todo descargado</string>
     <string name="likes_offline_summary">%1$d pistas · unos %2$s</string>
     <string name="likes_offline_auto">Descargar nuevos favoritos</string>
     <string name="likes_offline_auto_hint">Solo con Wi-Fi · app abierta</string>

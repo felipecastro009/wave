@@ -927,7 +927,7 @@
         <item quantity="few">%1$d dosare</item>
         <item quantity="other">%1$d de dosare</item>
     </plurals>
-    <string name="likes_offline_title">Favorite offline</string>
+    <string name="likes_offline_all_done">Tot descărcat</string>
     <string name="likes_offline_summary">%1$d piese · aproximativ %2$s</string>
     <string name="likes_offline_auto">Descarcă favoritele noi</string>
     <string name="likes_offline_auto_hint">Doar Wi-Fi · aplicația deschisă</string>
