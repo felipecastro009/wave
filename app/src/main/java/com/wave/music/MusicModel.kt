@@ -6,6 +6,7 @@ import android.net.NetworkCapabilities
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -17,6 +18,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -533,9 +535,12 @@ class MusicModel @JvmOverloads constructor(
 
     private var likesOfflineNetworkJob: Job? = null
 
-    /** Starts the observation once; repeated calls are free. */
+    /** Starts the observation once; repeated calls are free while the observation is still alive. */
     internal fun startLikesOfflineNetworkWatch() {
-        if (likesOfflineNetworkJob != null) return
+        // "Not null" was the wrong question: a job that has finished is not a job that watches.
+        // The collector below does network work, so the first exception ended the observation for
+        // the rest of the process and every later call returned here without starting anything.
+        if (likesOfflineNetworkJob?.isActive == true) return
         likesOfflineNetworkJob = viewModelScope.launch {
             // The catch-up that starts this runs from an init block, and viewModelScope dispatches
             // on Main.immediate, so a collect starting here would run its first emission inside
@@ -544,10 +549,24 @@ class MusicModel @JvmOverloads constructor(
             // next main-loop turn, after the class has finished initialising; the same reason the
             // playback collector below is declared after the flow it reads.
             yield()
-            LikesOfflineNetworks.flow(getApplication()).collect { network ->
+            LikesOfflineNetworks.flow(getApplication())
+                .onCompletion { cause -> debugLog { "likes network watch ended ${cause?.javaClass?.simpleName}" } }
+                .collect { network ->
                 val was = _likesOfflineNetwork.value
                 _likesOfflineNetwork.value = network
-                if (network == LikesOfflineNetwork.Local && was != network) resumeLikesOfflineOnWifi()
+                if (was != network) debugLog { "likes network=$network was=$was" }
+                if (network == LikesOfflineNetwork.Local && was != network) {
+                    // The resume reaches the account and the catalogue. An exception here used to
+                    // end the collection, and with it the only observer that could ever bring a
+                    // request that waits for Wi-Fi back to life.
+                    try {
+                        resumeLikesOfflineOnWifi()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        debugLog { "likes network resume failed ${e.javaClass.simpleName}" }
+                    }
+                }
             }
         }
     }
@@ -562,6 +581,10 @@ class MusicModel @JvmOverloads constructor(
      * it is still pending, the request the button made. Nothing here asks for anything new.
      */
     private suspend fun resumeLikesOfflineOnWifi() {
+        debugLog {
+            "likes network resume requested=${_likesOfflineRequested.value} " +
+                "queued=${likesOfflineQueue.size()} enabled=${_likesOfflineEnabled.value}"
+        }
         if (_likesOfflineEnabled.value && likesOfflineQueue.size() > 0) startLikesOfflineDrain()
         if (_likesOfflineRequested.value) requestLikesOfflineBatch()
     }

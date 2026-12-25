@@ -7,7 +7,6 @@ import android.net.NetworkCapabilities
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
 
 /**
  * Whether the device has a connection that actually reaches the internet — not "is it Wi-Fi", which
@@ -62,25 +61,40 @@ internal object LikesOfflineNetworks {
         if (isWifiOrEthernet(transports, connected)) LikesOfflineNetwork.Local else LikesOfflineNetwork.Metered
     }.getOrDefault(LikesOfflineNetwork.Offline)
 
-    /** Emits the current class, then one value per network change; identical values are dropped. */
+    /**
+     * Emits the current class, then one value per network event. No `distinctUntilChanged` here: it
+     * remembers the last value *this flow* sent, and the model's own state can move without going
+     * through it — a batch decision classifies the connection at the moment it decides. With the two
+     * out of step, the emission that comes when Wi-Fi returns looks like a duplicate of a stale
+     * "Local" and never reaches the collector, which is the one that resumes what waited for Wi-Fi.
+     * The collector compares against the state it owns, so repeated values cost it nothing.
+     */
     fun flow(context: Context): Flow<LikesOfflineNetwork> = callbackFlow {
         val appContext = context.applicationContext
         val manager = appContext.getSystemService(ConnectivityManager::class.java)
         val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
-                trySend(classify(appContext))
+                emit(network)
             }
 
             override fun onLost(network: Network) {
-                trySend(classify(appContext))
+                emit(network)
             }
 
             override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
-                trySend(classify(appContext))
+                emit(network)
+            }
+
+            private fun emit(network: Network) {
+                val sent = trySend(classify(appContext))
+                // One line only when the channel refused the value: that is the one case where the
+                // screen can wait for Wi-Fi forever without anything being wrong with the network.
+                if (sent.isFailure) debugLog { "net undelivered ${network.hashCode()}" }
             }
         }
         val registered = manager != null &&
             runCatching { manager.registerDefaultNetworkCallback(callback) }.isSuccess
+        debugLog { "net watching registered=$registered first=${classify(appContext)}" }
         trySend(classify(appContext))
         awaitClose {
             if (registered) {
@@ -91,5 +105,5 @@ internal object LikesOfflineNetworks {
                 }
             }
         }
-    }.distinctUntilChanged()
+    }
 }
