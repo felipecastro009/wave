@@ -22,7 +22,7 @@ This project adheres to [Semantic Versioning](https://semver.org/lang/pt-BR/).
 - **Opening the app catches up on what is missing**, and with the mode off it makes no request at all.
 - **The network is observed instead of read once.** Turning the mode on over mobile data, or getting Wi-Fi back mid-batch, used to leave the card on "waiting for Wi-Fi" with no way out. The batch now resumes by itself when the connection it needs arrives.
 - **The card says how much is left, not how big the collection is.** "1629 of 1630" while it runs and after it stops, and a single "All downloaded" line with no button or bar once nothing is missing.
-- **The percentage no longer reads 100% before the last track**, and the download action is a circle beside the title that carries its own state instead of a full-width button shouting over the collection.
+- **The download action is a circle beside the title** that carries its own state — download, progress, done, or waiting for Wi-Fi — instead of a full-width button shouting over the collection it belongs to.
 - **Pause while the batch runs; cancel appears once it is paused** — side by side the two read as the same action, and cancelling keeps every finished file anyway.
 - **The liked collection is stored on disk**, so it opens filled instead of paying about 65 page requests on every cold start.
 - **A scrubber reaches the end of a long liked list.** It appears from 80 items up, shows the letter under your finger (or the position when the list is not alphabetical), and TalkBack gets it as an adjustable value.
