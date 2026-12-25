@@ -205,7 +205,7 @@
     <string name="playlist_filter_hint">Найти или создать плейлист</string>
     <string name="add_to_playlist_no_match">Плейлиста с таким названием нет.</string>
     <string name="add_to_playlist_failed">YouTube Music не подтвердил изменение. Повторите попытку.</string>
-    <string name="add_to_playlist_empty">Плейлистов пока нет. Введите название ниже, чтобы создать.</string>
+    <string name="add_to_playlist_empty">Плейлистов пока нет. Введите название, чтобы создать его.</string>
     <string name="remove_from_playlist">Удалить из плейлиста</string>
     <string name="remove_from_playlist_title">Удалить из плейлиста?</string>
     <string name="remove_from_playlist_message">Трек будет удалён из «%1$s» в вашем аккаунте YouTube Music. Отменить это нельзя.</string>
@@ -526,6 +526,7 @@
     <string name="sync_conflict_both">Держите оба</string>
     <string name="sync_conflict_resolve">Разрешение конфликта</string>
     <string name="sync_hold_desc">Синхронизация этого плейлиста остановилась на полпути. Wave в него не пишет, чтобы ничего не перезаписать в вашем аккаунте.</string>
+    <string name="playlist_retry_uncertain_create">Этот плейлист, возможно, уже есть в вашем аккаунте. Удалите его или отвяжите, чтобы решить.</string>
     <string name="playlist_removal_blocked_sync">Ничего не изменилось. Проверьте синхронизацию в Настройках и попробуйте снова.</string>
     <string name="playlist_removal_blocked_account">Ничего не изменилось: этот плейлист принадлежит другому аккаунту.</string>
     <string name="sync_publish_playlist">Опубликовать плейлист в YouTube Music</string>

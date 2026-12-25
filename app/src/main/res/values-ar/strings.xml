@@ -209,7 +209,7 @@
     <string name="playlist_filter_hint">ابحث أو أنشئ قائمة تشغيل</string>
     <string name="add_to_playlist_no_match">لا توجد قائمة تشغيل بهذا الاسم.</string>
     <string name="add_to_playlist_failed">لم يؤكد YouTube Music التغيير. حاول مرة أخرى.</string>
-    <string name="add_to_playlist_empty">لا توجد قوائم تشغيل بعد. اكتب اسمًا أدناه لإنشاء واحدة.</string>
+    <string name="add_to_playlist_empty">لا توجد قوائم تشغيل بعد. كتابة اسم تنشئ واحدة.</string>
     <string name="remove_from_playlist">إزالة من قائمة التشغيل</string>
     <string name="remove_from_playlist_title">إزالة من قائمة التشغيل؟</string>
     <string name="remove_from_playlist_message">ستُزال الأغنية من «%1$s» في حسابك على YouTube Music. لا يمكن التراجع عن ذلك.</string>
@@ -538,6 +538,7 @@
     <string name="sync_conflict_both">احتفظ بكليهما</string>
     <string name="sync_conflict_resolve">حل الصراع</string>
     <string name="sync_hold_desc">توقف مزامنة قائمة التشغيل هذه في منتصف الطريق. لا يكتب Wave فيها حتى لا يُستبدل أي شيء في حسابك.</string>
+    <string name="playlist_retry_uncertain_create">قد تكون قائمة التشغيل هذه موجودة بالفعل في حسابك. احذفها أو ألغِ ربطها لحل المشكلة.</string>
     <string name="playlist_removal_blocked_sync">لم يتغير شيء. تحقق من المزامنة في الإعدادات وحاول مرة أخرى.</string>
     <string name="playlist_removal_blocked_account">لم يتغيّر شيء: قائمة التشغيل هذه تنتمي إلى حساب آخر.</string>
     <string name="sync_publish_playlist">نشر قائمة التشغيل إلى YouTube Music</string>

@@ -205,7 +205,7 @@
     <string name="playlist_filter_hint">Hledat nebo vytvořit playlist</string>
     <string name="add_to_playlist_no_match">Žádný playlist s tímto názvem.</string>
     <string name="add_to_playlist_failed">YouTube Music nepotvrdil změnu. Zkuste to znovu.</string>
-    <string name="add_to_playlist_empty">Zatím žádné playlisty. Název níže vytvoří nový.</string>
+    <string name="add_to_playlist_empty">Zatím žádné seznamy. Napsání názvu jeden vytvoří.</string>
     <string name="remove_from_playlist">Odebrat z playlistu</string>
     <string name="remove_from_playlist_title">Odebrat z playlistu?</string>
     <string name="remove_from_playlist_message">Tímto odeberete skladbu z playlistu „%1$s“ ve svém účtu YouTube Music. Akci nelze vrátit zpět.</string>
@@ -526,6 +526,7 @@
     <string name="sync_conflict_both">Nechte si obojí</string>
     <string name="sync_conflict_resolve">Vyřešit konflikt</string>
     <string name="sync_hold_desc">Synchronizace tohoto seznamu skladeb se zastavila v polovině. Wave do něj nezapisuje, aby se ve vašem účtu nic nepřepsalo.</string>
+    <string name="playlist_retry_uncertain_create">Tento seznam už možná ve vašem účtu existuje. Vyřešte to smazáním nebo odpojením.</string>
     <string name="playlist_removal_blocked_sync">Nic se nezměnilo. Zkontrolujte synchronizaci v Nastavení a zkuste to znovu.</string>
     <string name="playlist_removal_blocked_account">Nic se nezměnilo: tento seznam skladeb patří jinému účtu.</string>
     <string name="sync_publish_playlist">Publikovat seznam skladeb na YouTube Music</string>

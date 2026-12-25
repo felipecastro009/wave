@@ -71,7 +71,13 @@ internal fun AddToPlaylistDialog(track: Track, model: MusicModel, close: () -> U
     val failed = stringResource(R.string.add_to_playlist_failed)
     // Same fix the update sheet needed: opening at the half-height anchor left the sheet's own
     // primary action below the cut, with nothing on screen saying there was more to reach.
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    // A refusal while a write is in flight must stay readable, and refusing `onDismissRequest` is not
+    // enough: a drag hides the sheet first and calls back afterwards, leaving the message invisible.
+    // Blocking the transition to Hidden is what actually keeps it on screen.
+    val sheetState = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true,
+        confirmValueChange = { value -> pending == null || value != SheetValue.Hidden }
+    )
     ModalBottomSheet(
         onDismissRequest = { if (pending == null) close() },
         sheetState = sheetState,
@@ -279,11 +285,16 @@ internal fun LocalPlaylistScreen(
     val colors = tones(artwork?.record, FloatingTokens.missingArtwork)
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    // A removal runs under the sync mutex and can finish after the person has already left this
+    // screen and opened another one. Navigating then would close the wrong screen.
+    var onScreen by remember { mutableStateOf(true) }
+    DisposableEffect(Unit) { onDispose { onScreen = false } }
     val undoLabel = stringResource(R.string.undo)
     val removedMsg = stringResource(R.string.remove_from_playlist)
     val blockedSyncMsg = stringResource(R.string.playlist_removal_blocked_sync)
     val blockedAccountMsg = stringResource(R.string.playlist_removal_blocked_account)
     val retryLabel = stringResource(R.string.retry)
+    val createUncertainMsg = stringResource(R.string.playlist_retry_uncertain_create)
     // Delete and unlink used to refuse in silence, so the buttons read as broken. A refusal that
     // touched nothing says which one it was, and offers the account retry when that is the fix.
     fun reportBlockedRemoval(result: PlaylistRemoval) {
@@ -296,6 +307,14 @@ internal fun LocalPlaylistScreen(
                 duration = SnackbarDuration.Long
             )
             if (answer == SnackbarResult.ActionPerformed) model.syncNow()
+        }
+    }
+    // The one retry that cannot run: an interrupted create may already exist in the account, and
+    // repeating it would leave a second copy. Saying that is what tells the person what to do instead.
+    fun reportUncertainCreate() {
+        scope.launch {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            snackbarHostState.showSnackbar(createUncertainMsg, duration = SnackbarDuration.Long)
         }
     }
     Box(Modifier.fillMaxSize()) {
@@ -322,7 +341,13 @@ internal fun LocalPlaylistScreen(
                         modifier = Modifier.weight(1f)
                     )
                     TextButton(
-                        onClick = { if (holdNotice) model.retryPlaylistSync(id) else showConflict = true },
+                        onClick = {
+                            if (holdNotice) {
+                                model.retryPlaylistSync(id) { ok -> if (!ok) reportUncertainCreate() }
+                            } else {
+                                showConflict = true
+                            }
+                        },
                         modifier = Modifier.heightIn(min = 48.dp)
                     ) { Text(stringResource(if (holdNotice) R.string.retry else R.string.sync_conflict_resolve)) }
                 }
@@ -496,7 +521,11 @@ internal fun LocalPlaylistScreen(
                         model.deleteLocalPlaylist(id, deleteRemote = syncLink?.ownership == PlaylistOwnership.OWNED) { result ->
                             // Only a real removal leaves the screen: the playlist is still there
                             // when the engine declined, and the message has to be able to say so.
-                            if (result == PlaylistRemoval.REMOVED) back() else reportBlockedRemoval(result)
+                            if (result == PlaylistRemoval.REMOVED) {
+                                if (onScreen) back()
+                            } else {
+                                reportBlockedRemoval(result)
+                            }
                         }
                     }) { Text(stringResource(R.string.sync_playlist_delete)) }
                 },

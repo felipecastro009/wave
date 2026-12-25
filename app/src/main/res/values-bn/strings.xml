@@ -201,7 +201,7 @@
     <string name="playlist_filter_hint">প্লেলিস্ট খুঁজুন বা তৈরি করুন</string>
     <string name="add_to_playlist_no_match">এই নামে কোনো প্লেলিস্ট নেই।</string>
     <string name="add_to_playlist_failed">YouTube Music পরিবর্তন নিশ্চিত করেনি। আবার চেষ্টা করুন।</string>
-    <string name="add_to_playlist_empty">এখনও কোনো প্লেলিস্ট নেই। একটি তৈরি করতে নিচে নাম লিখুন।</string>
+    <string name="add_to_playlist_empty">এখনো কোনো প্লেলিস্ট নেই। নাম লিখলে একটি তৈরি হবে।</string>
     <string name="remove_from_playlist">প্লেলিস্ট থেকে সরান</string>
     <string name="remove_from_playlist_title">প্লেলিস্ট থেকে সরাবেন?</string>
     <string name="remove_from_playlist_message">এটি আপনার YouTube Music অ্যাকাউন্টে “%1$s” থেকে গানটি সরিয়ে দেবে। এটি ফেরানো যাবে না।</string>
@@ -514,6 +514,7 @@
     <string name="sync_conflict_both">দুটোই রাখুন</string>
     <string name="sync_conflict_resolve">দ্বন্দ্ব সমাধান করুন</string>
     <string name="sync_hold_desc">এই প্লেলিস্টের সিঙ্ক অর্ধেক পথে থেমে গেছে। Wave এতে লিখছে না, যাতে আপনার অ্যাকাউন্টে কিছুই ওভাররাইট না হয়।</string>
+    <string name="playlist_retry_uncertain_create">এই প্লেলিস্ট হয়তো আপনার অ্যাকাউন্টে আগেই আছে। সমাধান করতে এটি মুছুন বা আনলিংক করুন।</string>
     <string name="playlist_removal_blocked_sync">কিছুই বদলায়নি। সেটিংসে সিঙ্ক দেখে আবার চেষ্টা করুন।</string>
     <string name="playlist_removal_blocked_account">কিছুই বদলায়নি: এই প্লেলিস্ট অন্য একটি অ্যাকাউন্টের।</string>
     <string name="sync_publish_playlist">YouTube Music-এ প্লেলিস্ট প্রকাশ করুন</string>

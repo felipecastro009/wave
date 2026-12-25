@@ -201,7 +201,7 @@
     <string name="playlist_filter_hint">Çalma listesi ara veya oluştur</string>
     <string name="add_to_playlist_no_match">Bu adda çalma listesi yok.</string>
     <string name="add_to_playlist_failed">YouTube Music değişikliği doğrulamadı. Tekrar dene.</string>
-    <string name="add_to_playlist_empty">Henüz çalma listesi yok. Oluşturmak için aşağıya bir ad yaz.</string>
+    <string name="add_to_playlist_empty">Henüz çalma listesi yok. Bir ad yazmak yeni bir tane oluşturur.</string>
     <string name="remove_from_playlist">Çalma listesinden çıkar</string>
     <string name="remove_from_playlist_title">Çalma listesinden çıkarılsın mı?</string>
     <string name="remove_from_playlist_message">Parça, YouTube Music hesabındaki “%1$s” listesinden çıkarılacak. Bu işlem geri alınamaz.</string>
@@ -514,6 +514,7 @@
     <string name="sync_conflict_both">İkisini de sakla</string>
     <string name="sync_conflict_resolve">Çatışmayı çöz</string>
     <string name="sync_hold_desc">Bu çalma listesinin eşitlemesi yarıda durdu. Wave ona yazmıyor, böylece hesabınızda hiçbir şeyin üzerine yazılmıyor.</string>
+    <string name="playlist_retry_uncertain_create">Bu çalma listesi hesabında zaten olabilir. Çözmek için sil veya bağlantısını kaldır.</string>
     <string name="playlist_removal_blocked_sync">Hiçbir şey değişmedi. Eşitlemeyi Ayarlar bölümünden kontrol edip yeniden deneyin.</string>
     <string name="playlist_removal_blocked_account">Hiçbir şey değişmedi: bu çalma listesi başka bir hesaba ait.</string>
     <string name="sync_publish_playlist">Çalma listesini YouTube Music\'de yayınla</string>

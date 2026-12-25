@@ -199,7 +199,7 @@
     <string name="playlist_filter_hint">Cari atau cipta senarai main</string>
     <string name="add_to_playlist_no_match">Tiada senarai main dengan nama itu.</string>
     <string name="add_to_playlist_failed">YouTube Music tidak mengesahkan perubahan. Cuba lagi.</string>
-    <string name="add_to_playlist_empty">Belum ada senarai main. Taip nama di bawah untuk mencipta satu.</string>
+    <string name="add_to_playlist_empty">Belum ada senarai main. Menaip nama akan mencipta satu.</string>
     <string name="remove_from_playlist">Buang daripada senarai main</string>
     <string name="remove_from_playlist_title">Buang daripada senarai main?</string>
     <string name="remove_from_playlist_message">Lagu ini akan dibuang daripada “%1$s” dalam akaun YouTube Music anda. Tindakan ini tidak boleh dibatalkan.</string>
@@ -508,6 +508,7 @@
     <string name="sync_conflict_both">Simpan kedua-duanya</string>
     <string name="sync_conflict_resolve">Selesaikan konflik</string>
     <string name="sync_hold_desc">Penyegerakan senarai main ini terhenti di pertengahan. Wave tidak menulis ke dalamnya supaya tiada apa dalam akaun anda ditulis ganti.</string>
+    <string name="playlist_retry_uncertain_create">Senarai main ini mungkin sudah ada dalam akaun anda. Padam atau nyahpaut untuk menyelesaikannya.</string>
     <string name="playlist_removal_blocked_sync">Tiada apa berubah. Semak penyegerakan dalam Tetapan dan cuba lagi.</string>
     <string name="playlist_removal_blocked_account">Tiada apa berubah: senarai main ini milik akaun lain.</string>
     <string name="sync_publish_playlist">Terbitkan senarai main ke YouTube Music</string>

@@ -201,7 +201,7 @@
     <string name="playlist_filter_hint">Lejátszási lista keresése vagy létrehozása</string>
     <string name="add_to_playlist_no_match">Nincs ilyen nevű lejátszási lista.</string>
     <string name="add_to_playlist_failed">A YouTube Music nem erősítette meg a módosítást. Próbáld újra.</string>
-    <string name="add_to_playlist_empty">Még nincs lejátszási lista. Írj be egy nevet lentebb az elsőhöz.</string>
+    <string name="add_to_playlist_empty">Még nincs lejátszási lista. Név beírásával létrehozhatsz egyet.</string>
     <string name="remove_from_playlist">Eltávolítás a lejátszási listáról</string>
     <string name="remove_from_playlist_title">Eltávolítás a lejátszási listáról?</string>
     <string name="remove_from_playlist_message">Ezzel eltávolítod a számot a(z) „%1$s” listáról a YouTube Music-fiókodban. Ez nem vonható vissza.</string>
@@ -514,6 +514,7 @@
     <string name="sync_conflict_both">Tartsa meg mindkettőt</string>
     <string name="sync_conflict_resolve">Oldja meg a konfliktust</string>
     <string name="sync_hold_desc">A lejátszási lista szinkronizálása félúton megállt. A Wave nem ír bele, így semmi nem íródik felül a fiókodban.</string>
+    <string name="playlist_retry_uncertain_create">Ez a lejátszási lista talán már létezik a fiókodban. Töröld vagy válaszd le a megoldáshoz.</string>
     <string name="playlist_removal_blocked_sync">Semmi nem változott. Ellenőrizd a szinkronizálást a Beállításokban, és próbáld újra.</string>
     <string name="playlist_removal_blocked_account">Semmi nem változott: ez a lejátszási lista egy másik fiókhoz tartozik.</string>
     <string name="sync_publish_playlist">Lejátszási lista közzététele itt: YouTube Music</string>

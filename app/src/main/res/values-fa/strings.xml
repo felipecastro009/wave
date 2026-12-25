@@ -201,7 +201,7 @@
     <string name="playlist_filter_hint">جستجو یا ساخت پلی‌لیست</string>
     <string name="add_to_playlist_no_match">پلی‌لیستی با این نام نیست.</string>
     <string name="add_to_playlist_failed">YouTube Music تغییر را تأیید نکرد. دوباره تلاش کنید.</string>
-    <string name="add_to_playlist_empty">هنوز پلی‌لیستی نیست. برای ساخت یکی، نامی را در پایین بنویسید.</string>
+    <string name="add_to_playlist_empty">هنوز فهرست پخشی نیست. نوشتن یک نام یکی می‌سازد.</string>
     <string name="remove_from_playlist">حذف از پلی‌لیست</string>
     <string name="remove_from_playlist_title">حذف از پلی‌لیست؟</string>
     <string name="remove_from_playlist_message">این کار آهنگ را از «%1$s» در حساب YouTube Music شما حذف می‌کند. قابل بازگشت نیست.</string>
@@ -514,6 +514,7 @@
     <string name="sync_conflict_both">هر دو را نگه دارید</string>
     <string name="sync_conflict_resolve">تعارض را حل کنید</string>
     <string name="sync_hold_desc">همگام‌سازی این لیست پخش در میانه متوقف شد. Wave در آن نمی‌نویسد تا چیزی در حساب شما بازنویسی نشود.</string>
+    <string name="playlist_retry_uncertain_create">ممکن است این فهرست پخش از قبل در حساب شما وجود داشته باشد. برای رفع آن آن را حذف یا از پیوند خارج کنید.</string>
     <string name="playlist_removal_blocked_sync">چیزی تغییر نکرد. همگام‌سازی را در تنظیمات بررسی کنید و دوباره امتحان کنید.</string>
     <string name="playlist_removal_blocked_account">چیزی تغییر نکرد: این لیست پخش به حساب دیگری تعلق دارد.</string>
     <string name="sync_publish_playlist">لیست پخش را در YouTube Music منتشر کنید</string>

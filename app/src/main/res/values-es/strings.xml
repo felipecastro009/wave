@@ -203,7 +203,7 @@
     <string name="playlist_filter_hint">Buscar o crear una lista</string>
     <string name="add_to_playlist_no_match">Ninguna lista con ese nombre.</string>
     <string name="add_to_playlist_failed">YouTube Music no confirmó el cambio. Inténtalo de nuevo.</string>
-    <string name="add_to_playlist_empty">Aún no hay listas. Escribe un nombre abajo para crear una.</string>
+    <string name="add_to_playlist_empty">Aún no hay listas. Escribir un nombre crea una.</string>
     <string name="remove_from_playlist">Quitar de la lista</string>
     <string name="remove_from_playlist_title">¿Quitar de la lista?</string>
     <string name="remove_from_playlist_message">Se quitará la canción de «%1$s» en tu cuenta de YouTube Music. No se puede deshacer.</string>
@@ -520,6 +520,7 @@
     <string name="sync_conflict_both">Mantenga ambos</string>
     <string name="sync_conflict_resolve">Resolver conflicto</string>
     <string name="sync_hold_desc">La sincronización de esta lista de reproducción se detuvo a medias. Wave no escribe en ella para no sobrescribir nada en tu cuenta.</string>
+    <string name="playlist_retry_uncertain_create">Es posible que esta lista ya exista en tu cuenta. Elimínala o desvincúlala para resolverlo.</string>
     <string name="playlist_removal_blocked_sync">No se cambió nada. Revisa la sincronización en Configuración e inténtalo de nuevo.</string>
     <string name="playlist_removal_blocked_account">No se cambió nada: esta lista de reproducción pertenece a otra cuenta.</string>
     <string name="sync_publish_playlist">Publicar lista de reproducción en YouTube Music</string>

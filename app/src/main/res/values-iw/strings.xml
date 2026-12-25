@@ -203,7 +203,7 @@
     <string name="playlist_filter_hint">חיפוש או יצירת פלייליסט</string>
     <string name="add_to_playlist_no_match">אין פלייליסט בשם הזה.</string>
     <string name="add_to_playlist_failed">YouTube Music לא אישר את השינוי. נסו שוב.</string>
-    <string name="add_to_playlist_empty">אין פלייליסטים עדיין. כתבו שם למטה כדי ליצור אחד.</string>
+    <string name="add_to_playlist_empty">אין עדיין פלייליסטים. כתיבת שם יוצרת אחד.</string>
     <string name="remove_from_playlist">הסר מהפלייליסט</string>
     <string name="remove_from_playlist_title">להסיר מהפלייליסט?</string>
     <string name="remove_from_playlist_message">השיר יוסר מ״%1$s״ בחשבון ה-YouTube Music שלך. לא ניתן לבטל פעולה זו.</string>
@@ -520,6 +520,7 @@
     <string name="sync_conflict_both">שמור על שניהם</string>
     <string name="sync_conflict_resolve">לפתור קונפליקט</string>
     <string name="sync_hold_desc">הסינכרון של רשימת ההשמעה הזו נעצר באמצע. Wave לא כותב לתוכה כדי ששום דבר בחשבון שלך לא יידרס.</string>
+    <string name="playlist_retry_uncertain_create">ייתכן שהפלייליסט הזה כבר קיים בחשבון שלך. מחק או נתק אותו כדי לפתור.</string>
     <string name="playlist_removal_blocked_sync">שום דבר לא השתנה. בדוק את הסינכרון בהגדרות ונסה שוב.</string>
     <string name="playlist_removal_blocked_account">שום דבר לא השתנה: רשימת ההשמעה הזו שייכת לחשבון אחר.</string>
     <string name="sync_publish_playlist">פרסם רשימת השמעה ב-YouTube Music</string>

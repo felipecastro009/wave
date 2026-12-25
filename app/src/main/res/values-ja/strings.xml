@@ -199,7 +199,7 @@
     <string name="playlist_filter_hint">プレイリストを検索または作成</string>
     <string name="add_to_playlist_no_match">その名前のプレイリストはありません。</string>
     <string name="add_to_playlist_failed">YouTube Music が変更を確認できませんでした。もう一度お試しください。</string>
-    <string name="add_to_playlist_empty">プレイリストはまだありません。下に名前を入力して作成できます。</string>
+    <string name="add_to_playlist_empty">プレイリストはまだありません。名前を入力すると作成できます。</string>
     <string name="remove_from_playlist">プレイリストから削除</string>
     <string name="remove_from_playlist_title">プレイリストから削除しますか?</string>
     <string name="remove_from_playlist_message">YouTube Music アカウントの「%1$s」から曲を削除します。元に戻せません。</string>
@@ -508,6 +508,7 @@
     <string name="sync_conflict_both">両方とも保管しておいてください</string>
     <string name="sync_conflict_resolve">競合を解決する</string>
     <string name="sync_hold_desc">このプレイリストの同期は途中で止まりました。アカウントの内容を上書きしないよう、Wave はこれに書き込みません。</string>
+    <string name="playlist_retry_uncertain_create">このプレイリストはすでにアカウントに存在する可能性があります。削除するかリンクを解除してください。</string>
     <string name="playlist_removal_blocked_sync">何も変更されていません。設定で同期を確認して、もう一度お試しください。</string>
     <string name="playlist_removal_blocked_account">何も変更されていません。このプレイリストは別のアカウントのものです。</string>
     <string name="sync_publish_playlist">プレイリストを YouTube Music に公開する</string>

@@ -201,7 +201,7 @@
     <string name="playlist_filter_hint">Sök eller skapa en spellista</string>
     <string name="add_to_playlist_no_match">Ingen spellista med det namnet.</string>
     <string name="add_to_playlist_failed">YouTube Music bekräftade inte ändringen. Försök igen.</string>
-    <string name="add_to_playlist_empty">Inga spellistor än. Skriv ett namn nedan för att skapa en.</string>
+    <string name="add_to_playlist_empty">Inga spellistor än. Att skriva ett namn skapar en.</string>
     <string name="remove_from_playlist">Ta bort från spellista</string>
     <string name="remove_from_playlist_title">Ta bort från spellistan?</string>
     <string name="remove_from_playlist_message">Låten tas bort från ”%1$s” i ditt YouTube Music-konto. Det går inte att ångra.</string>
@@ -514,6 +514,7 @@
     <string name="sync_conflict_both">Behåll båda</string>
     <string name="sync_conflict_resolve">Lös konflikt</string>
     <string name="sync_hold_desc">Synkroniseringen av den här spellistan stannade halvvägs. Wave skriver inte i den, så inget i ditt konto skrivs över.</string>
+    <string name="playlist_retry_uncertain_create">Den här spellistan kan redan finnas i ditt konto. Ta bort eller koppla från den för att lösa det.</string>
     <string name="playlist_removal_blocked_sync">Inget ändrades. Kontrollera synkroniseringen i Inställningar och försök igen.</string>
     <string name="playlist_removal_blocked_account">Inget ändrades: den här spellistan tillhör ett annat konto.</string>
     <string name="sync_publish_playlist">Publicera spellista till YouTube Music</string>

@@ -201,7 +201,7 @@
     <string name="playlist_filter_hint">Αναζήτηση ή δημιουργία playlist</string>
     <string name="add_to_playlist_no_match">Δεν υπάρχει playlist με αυτό το όνομα.</string>
     <string name="add_to_playlist_failed">Το YouTube Music δεν επιβεβαίωσε την αλλαγή. Δοκιμάστε ξανά.</string>
-    <string name="add_to_playlist_empty">Δεν υπάρχουν playlist ακόμη. Γράψτε όνομα παρακάτω για να δημιουργήσετε μία.</string>
+    <string name="add_to_playlist_empty">Δεν υπάρχουν λίστες αναπαραγωγής. Γράψε ένα όνομα για να δημιουργήσεις μία.</string>
     <string name="remove_from_playlist">Αφαίρεση από playlist</string>
     <string name="remove_from_playlist_title">Αφαίρεση από τη playlist;</string>
     <string name="remove_from_playlist_message">Το τραγούδι θα αφαιρεθεί από τη «%1$s» στον λογαριασμό σας στο YouTube Music. Δεν είναι δυνατή η αναίρεση.</string>
@@ -514,6 +514,7 @@
     <string name="sync_conflict_both">Κρατήστε και τα δύο</string>
     <string name="sync_conflict_resolve">Επίλυση σύγκρουσης</string>
     <string name="sync_hold_desc">Ο συγχρονισμός αυτής της λίστας αναπαραγωγής σταμάτησε στη μέση. Το Wave δεν γράφει σε αυτήν, ώστε να μην αντικατασταθεί τίποτα στον λογαριασμό σας.</string>
+    <string name="playlist_retry_uncertain_create">Αυτή η λίστα αναπαραγωγής μπορεί να υπάρχει ήδη στον λογαριασμό σου. Διάγραψέ την ή αποσύνδεσέ την για να το λύσεις.</string>
     <string name="playlist_removal_blocked_sync">Δεν άλλαξε τίποτα. Ελέγξτε τον συγχρονισμό στις Ρυθμίσεις και δοκιμάστε ξανά.</string>
     <string name="playlist_removal_blocked_account">Δεν άλλαξε τίποτα: αυτή η λίστα αναπαραγωγής ανήκει σε άλλον λογαριασμό.</string>
     <string name="sync_publish_playlist">Δημοσίευση λίστας αναπαραγωγής σε YouTube Music</string>

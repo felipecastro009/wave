@@ -201,7 +201,7 @@
     <string name="playlist_filter_hint">प्लेलिस्ट खोजें या बनाएं</string>
     <string name="add_to_playlist_no_match">इस नाम की कोई प्लेलिस्ट नहीं।</string>
     <string name="add_to_playlist_failed">YouTube Music ने बदलाव पुष्टि नहीं किया। पुनः प्रयास करें।</string>
-    <string name="add_to_playlist_empty">अभी कोई प्लेलिस्ट नहीं है। बनाने के लिए नीचे नाम लिखें।</string>
+    <string name="add_to_playlist_empty">अभी कोई प्लेलिस्ट नहीं है। नाम लिखने से एक बन जाएगी।</string>
     <string name="remove_from_playlist">प्लेलिस्ट से हटाएं</string>
     <string name="remove_from_playlist_title">प्लेलिस्ट से हटाएं?</string>
     <string name="remove_from_playlist_message">इससे गाना आपके YouTube Music खाते की “%1$s” से हट जाएगा। इसे पूर्ववत नहीं किया जा सकता।</string>
@@ -514,6 +514,7 @@
     <string name="sync_conflict_both">दोनो रख लो</string>
     <string name="sync_conflict_resolve">विवाद हल करो</string>
     <string name="sync_hold_desc">इस प्लेलिस्ट का सिंक आधे रास्ते रुक गया। Wave इसमें नहीं लिख रहा, ताकि आपके खाते में कुछ भी अधिलिखित न हो।</string>
+    <string name="playlist_retry_uncertain_create">यह प्लेलिस्ट आपके खाते में पहले से हो सकती है। हल करने के लिए इसे हटाएँ या अनलिंक करें।</string>
     <string name="playlist_removal_blocked_sync">कुछ नहीं बदला। सेटिंग्स में सिंक जाँचें और फिर से कोशिश करें।</string>
     <string name="playlist_removal_blocked_account">कुछ नहीं बदला: यह प्लेलिस्ट किसी दूसरे खाते की है।</string>
     <string name="sync_publish_playlist">YouTube Music पर प्लेलिस्ट प्रकाशित करें</string>

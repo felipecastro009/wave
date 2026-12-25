@@ -199,7 +199,7 @@
     <string name="playlist_filter_hint">搜索或创建歌单</string>
     <string name="add_to_playlist_no_match">没有这个名称的歌单。</string>
     <string name="add_to_playlist_failed">YouTube Music 未确认更改。请重试。</string>
-    <string name="add_to_playlist_empty">还没有歌单。在下方输入名称即可创建。</string>
+    <string name="add_to_playlist_empty">还没有播放列表。输入名称即可创建。</string>
     <string name="remove_from_playlist">从歌单移除</string>
     <string name="remove_from_playlist_title">从歌单中移除?</string>
     <string name="remove_from_playlist_message">这会将歌曲从你 YouTube Music 账号的“%1$s”中移除。此操作无法撤销。</string>
@@ -508,6 +508,7 @@
     <string name="sync_conflict_both">两者都保留</string>
     <string name="sync_conflict_resolve">解决冲突</string>
     <string name="sync_hold_desc">此播放列表的同步中途停止了。Wave 不会写入它，以免覆盖您账户中的内容。</string>
+    <string name="playlist_retry_uncertain_create">此播放列表可能已存在于你的账号中。请删除或取消关联来解决。</string>
     <string name="playlist_removal_blocked_sync">没有做任何更改。请在设置中检查同步，然后重试。</string>
     <string name="playlist_removal_blocked_account">没有做任何更改：此播放列表属于另一个账户。</string>
     <string name="sync_publish_playlist">将播放列表发布到 YouTube Music</string>

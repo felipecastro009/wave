@@ -199,7 +199,7 @@
     <string name="playlist_filter_hint">Tìm hoặc tạo danh sách phát</string>
     <string name="add_to_playlist_no_match">Không có danh sách phát nào tên đó.</string>
     <string name="add_to_playlist_failed">YouTube Music chưa xác nhận thay đổi. Hãy thử lại.</string>
-    <string name="add_to_playlist_empty">Chưa có danh sách phát nào. Nhập tên bên dưới để tạo.</string>
+    <string name="add_to_playlist_empty">Chưa có danh sách phát nào. Nhập tên để tạo một danh sách.</string>
     <string name="remove_from_playlist">Xóa khỏi danh sách phát</string>
     <string name="remove_from_playlist_title">Xóa khỏi danh sách phát?</string>
     <string name="remove_from_playlist_message">Bài hát sẽ bị xóa khỏi “%1$s” trong tài khoản YouTube Music của bạn. Không thể hoàn tác.</string>
@@ -508,6 +508,7 @@
     <string name="sync_conflict_both">Giữ cả hai</string>
     <string name="sync_conflict_resolve">Giải quyết xung đột</string>
     <string name="sync_hold_desc">Quá trình đồng bộ danh sách phát này dừng giữa chừng. Wave không ghi vào đó để không ghi đè gì trong tài khoản của bạn.</string>
+    <string name="playlist_retry_uncertain_create">Danh sách phát này có thể đã tồn tại trong tài khoản của bạn. Hãy xóa hoặc hủy liên kết để giải quyết.</string>
     <string name="playlist_removal_blocked_sync">Không có gì thay đổi. Hãy kiểm tra đồng bộ trong Cài đặt và thử lại.</string>
     <string name="playlist_removal_blocked_account">Không có gì thay đổi: danh sách phát này thuộc về một tài khoản khác.</string>
     <string name="sync_publish_playlist">Xuất bản danh sách phát lên YouTube Music</string>

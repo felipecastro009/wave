@@ -208,7 +208,7 @@
     <string name="playlist_filter_hint">Search or create a playlist</string>
     <string name="add_to_playlist_no_match">No playlist with that name.</string>
     <string name="add_to_playlist_failed">YouTube Music did not confirm the change. Try again.</string>
-    <string name="add_to_playlist_empty">No playlists yet. Type a name below to create one.</string>
+    <string name="add_to_playlist_empty">No playlists yet. Typing a name creates one.</string>
     <string name="remove_from_playlist">Remove from playlist</string>
     <string name="remove_from_playlist_title">Remove from playlist?</string>
     <string name="remove_from_playlist_message">This removes the track from “%1$s” in your YouTube Music account. It cannot be undone.</string>
@@ -529,6 +529,7 @@
     <string name="sync_conflict_both">Keep both</string>
     <string name="sync_conflict_resolve">Resolve conflict</string>
     <string name="sync_hold_desc">Syncing this playlist stopped halfway. Wave is not writing to it, so nothing in your account is overwritten.</string>
+    <string name="playlist_retry_uncertain_create">This playlist may already exist in your account. Delete or unlink it to resolve.</string>
     <string name="playlist_removal_blocked_sync">Nothing was changed. Check sync in Settings and try again.</string>
     <string name="playlist_removal_blocked_account">Nothing was changed: this playlist belongs to another account.</string>
     <string name="sync_publish_playlist">Publish playlist to YouTube Music</string>

@@ -201,7 +201,7 @@
     <string name="playlist_filter_hint">Maghanap o gumawa ng playlist</string>
     <string name="add_to_playlist_no_match">Walang playlist na may ganyang pangalan.</string>
     <string name="add_to_playlist_failed">Hindi kinumpirma ng YouTube Music ang pagbabago. Subukan ulit.</string>
-    <string name="add_to_playlist_empty">Wala pang playlist. Maglagay ng pangalan sa ibaba para gumawa ng isa.</string>
+    <string name="add_to_playlist_empty">Wala pang playlist. Kapag nag-type ka ng pangalan, gagawa ito ng bago.</string>
     <string name="remove_from_playlist">Alisin sa playlist</string>
     <string name="remove_from_playlist_title">Alisin sa playlist?</string>
     <string name="remove_from_playlist_message">Aalisin nito ang kanta mula sa “%1$s” sa iyong YouTube Music account. Hindi na ito maibabalik.</string>
@@ -514,6 +514,7 @@
     <string name="sync_conflict_both">Panatilihin pareho</string>
     <string name="sync_conflict_resolve">Resolbahin ang conflict</string>
     <string name="sync_hold_desc">Huminto sa kalagitnaan ang pag-sync ng playlist na ito. Hindi ito sinusulatan ng Wave para walang ma-overwrite sa account mo.</string>
+    <string name="playlist_retry_uncertain_create">Maaaring may ganito nang playlist sa account mo. Tanggalin o i-unlink ito para malutas.</string>
     <string name="playlist_removal_blocked_sync">Walang nabago. Tingnan ang pag-sync sa Mga Setting at subukan muli.</string>
     <string name="playlist_removal_blocked_account">Walang nabago: pag-aari ng ibang account ang playlist na ito.</string>
     <string name="sync_publish_playlist">I-publish ang playlist sa YouTube Music</string>

@@ -201,7 +201,7 @@
     <string name="playlist_filter_hint">Afspeellijst zoeken of maken</string>
     <string name="add_to_playlist_no_match">Geen afspeellijst met die naam.</string>
     <string name="add_to_playlist_failed">YouTube Music heeft de wijziging niet bevestigd. Probeer het opnieuw.</string>
-    <string name="add_to_playlist_empty">Nog geen afspeellijsten. Typ hieronder een naam om er een te maken.</string>
+    <string name="add_to_playlist_empty">Nog geen playlists. Een naam typen maakt er een aan.</string>
     <string name="remove_from_playlist">Verwijderen uit afspeellijst</string>
     <string name="remove_from_playlist_title">Verwijderen uit afspeellijst?</string>
     <string name="remove_from_playlist_message">Het nummer wordt verwijderd uit ‘%1$s’ in je YouTube Music-account. Dit kan niet ongedaan worden gemaakt.</string>
@@ -514,6 +514,7 @@
     <string name="sync_conflict_both">Bewaar beide</string>
     <string name="sync_conflict_resolve">Conflicten oplossen</string>
     <string name="sync_hold_desc">Het synchroniseren van deze afspeellijst stopte halverwege. Wave schrijft er niet in, zodat er niets in je account wordt overschreven.</string>
+    <string name="playlist_retry_uncertain_create">Deze playlist staat misschien al in je account. Verwijder of ontkoppel hem om dit op te lossen.</string>
     <string name="playlist_removal_blocked_sync">Er is niets gewijzigd. Controleer de synchronisatie in Instellingen en probeer het opnieuw.</string>
     <string name="playlist_removal_blocked_account">Er is niets gewijzigd: deze afspeellijst hoort bij een ander account.</string>
     <string name="sync_publish_playlist">Publiceer afspeellijst naar YouTube Music</string>

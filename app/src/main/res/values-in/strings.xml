@@ -199,7 +199,7 @@
     <string name="playlist_filter_hint">Cari atau buat playlist</string>
     <string name="add_to_playlist_no_match">Tidak ada playlist dengan nama itu.</string>
     <string name="add_to_playlist_failed">YouTube Music tidak mengonfirmasi perubahan. Coba lagi.</string>
-    <string name="add_to_playlist_empty">Belum ada playlist. Tulis nama di bawah untuk membuatnya.</string>
+    <string name="add_to_playlist_empty">Belum ada playlist. Mengetik nama akan membuatnya.</string>
     <string name="remove_from_playlist">Hapus dari playlist</string>
     <string name="remove_from_playlist_title">Hapus dari playlist?</string>
     <string name="remove_from_playlist_message">Lagu akan dihapus dari “%1$s” di akun YouTube Music Anda. Tindakan ini tidak dapat dibatalkan.</string>
@@ -508,6 +508,7 @@
     <string name="sync_conflict_both">Pertahankan keduanya</string>
     <string name="sync_conflict_resolve">Selesaikan konflik</string>
     <string name="sync_hold_desc">Sinkronisasi daftar putar ini berhenti di tengah jalan. Wave tidak menulis ke dalamnya agar tidak ada yang tertimpa di akun Anda.</string>
+    <string name="playlist_retry_uncertain_create">Playlist ini mungkin sudah ada di akun Anda. Hapus atau lepaskan tautannya untuk menyelesaikan.</string>
     <string name="playlist_removal_blocked_sync">Tidak ada yang berubah. Periksa sinkronisasi di Pengaturan lalu coba lagi.</string>
     <string name="playlist_removal_blocked_account">Tidak ada yang berubah: daftar putar ini milik akun lain.</string>
     <string name="sync_publish_playlist">Publikasikan daftar putar ke YouTube Music</string>
