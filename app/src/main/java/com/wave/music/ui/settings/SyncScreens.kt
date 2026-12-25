@@ -305,11 +305,23 @@ internal fun SyncSettingsContent(model: MusicModel, signedIn: Boolean = true) {
 
 @Composable
 internal fun SyncConflictDialog(playlistId: Long, model: MusicModel, onDismiss: () -> Unit) {
+    // Which playlist is being decided used to be invisible: the screen offered three answers about
+    // "this playlist" without ever naming it, and the entry point picks the first conflict.
+    val playlists by model.playlists.collectAsStateWithLifecycle()
+    val name = playlists.firstOrNull { it.id == playlistId }?.name
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.sync_status_conflict)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (name != null) {
+                    Text(
+                        name,
+                        color = Neutral.ink,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
                 Text(stringResource(R.string.sync_conflict_desc))
                 TextButton(
                     onClick = { model.resolvePlaylistConflict(playlistId, "local"); onDismiss() },
