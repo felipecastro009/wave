@@ -509,6 +509,9 @@
     <string name="sync_conflict_remote">از نسخه YouTube Music استفاده کنید</string>
     <string name="sync_conflict_both">هر دو را نگه دارید</string>
     <string name="sync_conflict_resolve">تعارض را حل کنید</string>
+    <string name="sync_hold_desc">همگام‌سازی این لیست پخش در میانه متوقف شد. Wave در آن نمی‌نویسد تا چیزی در حساب شما بازنویسی نشود.</string>
+    <string name="playlist_removal_blocked_sync">چیزی تغییر نکرد. همگام‌سازی را در تنظیمات بررسی کنید و دوباره امتحان کنید.</string>
+    <string name="playlist_removal_blocked_account">چیزی تغییر نکرد: این لیست پخش به حساب دیگری تعلق دارد.</string>
     <string name="sync_publish_playlist">لیست پخش را در YouTube Music منتشر کنید</string>
     <string name="sync_playlist_now">همگام سازی لیست پخش</string>
     <string name="sync_playlist_linked">مرتبط با YouTube Music</string>

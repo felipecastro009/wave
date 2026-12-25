@@ -176,7 +176,9 @@ class SyncStoreTest {
             assertEquals(SyncState.CONFLICT, dao.outboxById(orphan)?.state)
             assertEquals(SYNC_RESULT_UNKNOWN, dao.outboxById(orphan)?.lastError)
             assertTrue(dao.hasSafetyHold(owner.cacheScope, local, ""))
-            assertEquals(link, dao.link(local))
+            // The hold marks the link as well: the playlist screen reads the link, and without the
+            // mark a held playlist looked healthy while every write to it was being refused.
+            assertEquals(link.copy(lastError = SYNC_RESULT_UNKNOWN), dao.link(local))
             assertEquals(0, transportAttempts)
         } finally {
             child.coroutineContext[kotlinx.coroutines.Job]?.cancel()

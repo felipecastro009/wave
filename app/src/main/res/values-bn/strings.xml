@@ -509,6 +509,9 @@
     <string name="sync_conflict_remote">YouTube Music সংস্করণ ব্যবহার করুন</string>
     <string name="sync_conflict_both">দুটোই রাখুন</string>
     <string name="sync_conflict_resolve">দ্বন্দ্ব সমাধান করুন</string>
+    <string name="sync_hold_desc">এই প্লেলিস্টের সিঙ্ক অর্ধেক পথে থেমে গেছে। Wave এতে লিখছে না, যাতে আপনার অ্যাকাউন্টে কিছুই ওভাররাইট না হয়।</string>
+    <string name="playlist_removal_blocked_sync">কিছুই বদলায়নি। সেটিংসে সিঙ্ক দেখে আবার চেষ্টা করুন।</string>
+    <string name="playlist_removal_blocked_account">কিছুই বদলায়নি: এই প্লেলিস্ট অন্য একটি অ্যাকাউন্টের।</string>
     <string name="sync_publish_playlist">YouTube Music-এ প্লেলিস্ট প্রকাশ করুন</string>
     <string name="sync_playlist_now">প্লেলিস্ট সিঙ্ক করুন</string>
     <string name="sync_playlist_linked">YouTube Music এর সাথে লিঙ্ক করা হয়েছে</string>

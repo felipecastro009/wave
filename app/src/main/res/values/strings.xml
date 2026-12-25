@@ -524,6 +524,9 @@
     <string name="sync_conflict_remote">Use YouTube Music version</string>
     <string name="sync_conflict_both">Keep both</string>
     <string name="sync_conflict_resolve">Resolve conflict</string>
+    <string name="sync_hold_desc">Syncing this playlist stopped halfway. Wave is not writing to it, so nothing in your account is overwritten.</string>
+    <string name="playlist_removal_blocked_sync">Nothing was changed. Check sync in Settings and try again.</string>
+    <string name="playlist_removal_blocked_account">Nothing was changed: this playlist belongs to another account.</string>
     <string name="sync_publish_playlist">Publish playlist to YouTube Music</string>
     <string name="sync_playlist_now">Sync playlist</string>
     <string name="sync_playlist_linked">Linked to YouTube Music</string>

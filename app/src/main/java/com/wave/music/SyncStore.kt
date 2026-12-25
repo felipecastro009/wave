@@ -193,6 +193,19 @@ internal abstract class SyncDao {
     @Query("DELETE FROM sync_outbox WHERE accountScope = :scope AND localPlaylistId = :localId AND kind = 'playlist_sync' AND state != 'INFLIGHT' AND (lastError IS NULL OR lastError NOT IN ('SYNC_RESULT_UNKNOWN','AUTHORIZATION_INTERRUPTED'))")
     abstract suspend fun cancelPlaylistSync(scope: String, localId: Long)
 
+    /**
+     * Drops the interrupted-write hold on one playlist, which is what an explicit user decision
+     * (delete, unlink, retry) does. Nothing else could release it: the hold lives in a `CONFLICT`
+     * row, `retryAll` only touches failed rows, and every cancel path skips held rows — so one
+     * process death during a sync used to wedge that playlist for good, in silence.
+     */
+    @Query("DELETE FROM sync_outbox WHERE accountScope = :scope AND localPlaylistId = :localId AND kind IN ('playlist_sync','playlist_delete') AND lastError IN ('SYNC_RESULT_UNKNOWN','AUTHORIZATION_INTERRUPTED')")
+    abstract suspend fun releasePlaylistHold(scope: String, localId: Long): Int
+
+    /** Clears the mark a hold leaves on the link, so the playlist stops asking to be retried. */
+    @Query("UPDATE playlist_sync SET lastError = NULL WHERE localPlaylistId = :id AND lastError IN ('SYNC_RESULT_UNKNOWN','AUTHORIZATION_INTERRUPTED')")
+    abstract suspend fun clearPlaylistHoldMark(id: Long): Int
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract suspend fun putLink(row: PlaylistSyncRow)
 

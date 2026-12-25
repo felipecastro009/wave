@@ -521,6 +521,9 @@
     <string name="sync_conflict_remote">Используйте версию YouTube Music</string>
     <string name="sync_conflict_both">Держите оба</string>
     <string name="sync_conflict_resolve">Разрешение конфликта</string>
+    <string name="sync_hold_desc">Синхронизация этого плейлиста остановилась на полпути. Wave в него не пишет, чтобы ничего не перезаписать в вашем аккаунте.</string>
+    <string name="playlist_removal_blocked_sync">Ничего не изменилось. Проверьте синхронизацию в Настройках и попробуйте снова.</string>
+    <string name="playlist_removal_blocked_account">Ничего не изменилось: этот плейлист принадлежит другому аккаунту.</string>
     <string name="sync_publish_playlist">Опубликовать плейлист в YouTube Music</string>
     <string name="sync_playlist_now">Синхронизировать плейлист</string>
     <string name="sync_playlist_linked">Связано с YouTube Music</string>

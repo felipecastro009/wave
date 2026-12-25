@@ -1848,8 +1848,8 @@ class MusicModel @JvmOverloads constructor(
         return true
     }
     internal fun playlistLink(id: Long) = syncDao.observeLink(id)
-    internal fun unlinkLocalPlaylist(id: Long) {
-        viewModelScope.launch { syncController.unlinkPlaylist(id) }
+    internal fun unlinkLocalPlaylist(id: Long, onResult: (PlaylistRemoval) -> Unit = {}) {
+        viewModelScope.launch { onResult(syncController.unlinkPlaylist(id)) }
     }
 
     internal suspend fun exportBackup(uri: android.net.Uri): Boolean =
@@ -2232,8 +2232,21 @@ class MusicModel @JvmOverloads constructor(
         viewModelScope.launch { syncController.renameLocalPlaylist(playlistId, name) }
     }
 
-    internal fun deleteLocalPlaylist(playlistId: Long, deleteRemote: Boolean) {
-        viewModelScope.launch { syncController.deleteLocalPlaylist(playlistId, deleteRemote) }
+    /**
+     * Removes a playlist and hands the outcome back, because "nothing happened" is an outcome the
+     * screen has to be able to say out loud.
+     */
+    internal fun deleteLocalPlaylist(
+        playlistId: Long,
+        deleteRemote: Boolean,
+        onResult: (PlaylistRemoval) -> Unit = {}
+    ) {
+        viewModelScope.launch { onResult(syncController.deleteLocalPlaylist(playlistId, deleteRemote)) }
+    }
+
+    /** Releases the interrupted-write hold on one playlist and asks for a fresh sync. */
+    internal fun retryPlaylistSync(playlistId: Long) {
+        viewModelScope.launch { syncController.retryPlaylist(playlistId) }
     }
 
     internal fun resolvePlaylistConflict(playlistId: Long, choice: String) {

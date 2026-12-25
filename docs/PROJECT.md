@@ -1773,3 +1773,34 @@ sessão. O que existe agora é o rastro para ler quando ocorrer.
 
 Gates na árvore compartilhada deste checkout: `:app:testDebugUnitTest` com **1061 testes, 0 falhas**,
 `:app:lintDebug` sem erro e `:app:assembleRcIntegrated` montando.
+
+## Excluir e desvincular voltaram a dizer o que fazem (2026-12-25, branch `fix/sync-hold`)
+
+Achado da rodada do picker: no OPPO, **Excluir lista de reprodução** e **Desvincular playlist** não
+faziam nada e não diziam nada. Três tentativas de excluir e duas de desvincular uma playlist local:
+o diálogo fechava, a tela voltava para a Biblioteca (o comando rodava) e a playlist continuava, sem
+exceção no logcat e com a conta conectada.
+
+**A causa, lida no código e sem ambiguidade.** Um *safety hold* é uma linha em `sync_outbox` com
+`state = CONFLICT` e `lastError = SYNC_RESULT_UNKNOWN`, escrita por `holdClaim` sempre que o app
+morre no meio de uma escrita — qualquer morte de processo em segundo plano, não só reinstalação. E:
+
+- toda operação daquela playlist checa `hasSafetyHold` e **retorna em silêncio** (`deleteLocalPlaylistLocked`, `unlinkPlaylistLocked`, `enqueuePlaylistSyncLocked`, `resolveConflict`);
+- **nada limpava um hold**: `retryAll` só mexe em `FAILED`/`WAITING_CONNECTION`/`RETRY`, e `cancelPlaylistSync` e companhia excluem explicitamente as linhas retidas;
+- o único caminho de UI que poderia resolver — o diálogo de conflito → `resolveConflict` — estava bloqueado **pelo mesmo hold**, e nem aparecia, porque o banner da tela da playlist depende de `link.lastError == "CONFLICT"` e o `holdClaim` escrevia só no outbox e no `sync_meta`.
+
+Resultado: a playlist ficava travada para sempre, sem aviso e sem saída, até limpar os dados do app. A tela de Sincronização ainda mostrava "falha parcial" com um botão de tentar de novo que não podia funcionar.
+
+**O que isso custa além da exclusão:** uma playlist retida aceita "Adicionar à playlist" localmente e descarta o envio para a conta em silêncio. É a mesma forma do relato do Reddit ("can't add anything to the already existing playlist"); a ligação é **hipótese**, não foi medida.
+
+**Correção, em três partes:**
+
+- **`PlaylistRemovalPolicy`** (novo, puro): decide uma vez se a remoção pode acontecer; toda recusa vira um resultado (`OTHER_ACCOUNT`, `SYNC_UNAVAILABLE`), em vez de um `return` vazio. O controller executa exatamente o que o plano diz.
+- **O hold tem saída, e a saída é a decisão de quem usa.** Excluir, desvincular, tentar de novo na playlist e escolher uma versão no conflito liberam o hold daquela playlist. O raciocínio: o hold existe para não escrever por cima de um estado incerto de forma automática; a decisão explícita é a resolução dessa incerteza. Depois de liberar, o merge relê a conta e levanta um conflito de verdade se a escrita interrompida mudou algo lá.
+- **Nada falha em silêncio.** `holdClaim` também marca o link, então a tela da playlist mostra que a sincronização parou e oferece **Tentar de novo**; a exclusão só sai da tela quando realmente removeu, e uma recusa aparece em snackbar com o motivo e, quando é o caso, a ação de sincronizar a conta.
+
+**O retry em lote continua não liberando hold, de propósito.** Um retry da conta inteira não é uma decisão sobre nenhuma playlist, e reenviar uma escrita não auditada é exatamente o que o hold impede. Quem destrava é o retry daquela playlist. Isso mantém de pé o invariante que `uncertainMutationHoldSurvivesBulkRetryAndAutomaticCoalescing` já pinava.
+
+**Não provado no aparelho:** esta branch parte da `main` (Room 5) e o banco do OPPO está na versão 6, herdada da RC2, então o build não abre sobre ele sem o scaffolding temporário usado na rodada anterior — e o aparelho estava em uso. A verificação física fica **NOT_RUN**, e a exclusão da playlist de teste que sobrou no aparelho é o teste natural dela. O que existe agora é a matriz da política coberta em `PlaylistRemovalTest` (8 casos) e o caminho de guarda do controller.
+
+Gates nesta árvore: `:app:lintDebug testDebugUnitTest :app:compileDebugAndroidTestKotlin` com **1060 testes, 0 falhas**, lint **0 erros, 403 avisos** (linha de base da `main` nesta árvore) e os testes instrumentados compilando.

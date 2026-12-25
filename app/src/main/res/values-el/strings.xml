@@ -509,6 +509,9 @@
     <string name="sync_conflict_remote">Χρησιμοποιήστε την έκδοση YouTube Music</string>
     <string name="sync_conflict_both">Κρατήστε και τα δύο</string>
     <string name="sync_conflict_resolve">Επίλυση σύγκρουσης</string>
+    <string name="sync_hold_desc">Ο συγχρονισμός αυτής της λίστας αναπαραγωγής σταμάτησε στη μέση. Το Wave δεν γράφει σε αυτήν, ώστε να μην αντικατασταθεί τίποτα στον λογαριασμό σας.</string>
+    <string name="playlist_removal_blocked_sync">Δεν άλλαξε τίποτα. Ελέγξτε τον συγχρονισμό στις Ρυθμίσεις και δοκιμάστε ξανά.</string>
+    <string name="playlist_removal_blocked_account">Δεν άλλαξε τίποτα: αυτή η λίστα αναπαραγωγής ανήκει σε άλλον λογαριασμό.</string>
     <string name="sync_publish_playlist">Δημοσίευση λίστας αναπαραγωγής σε YouTube Music</string>
     <string name="sync_playlist_now">Συγχρονισμός λίστας αναπαραγωγής</string>
     <string name="sync_playlist_linked">Συνδέεται με το YouTube Music</string>

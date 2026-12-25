@@ -5,6 +5,10 @@ This project adheres to [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+### Playlists
+- **Deleting or unlinking a playlist no longer does nothing.** Both used to refuse in silence once the playlist's sync had been interrupted — the app holds a playlist back after being killed mid-write, so an unaudited change is never written over — and nothing ever released that hold: the bulk retry skipped it, every cancel path skipped it, and the conflict screen that could have resolved it was blocked by the same hold and never appeared at all. One process death during a sync wedged that playlist for good, with no message and no way out but clearing the app data. The hold is now released by an explicit decision about that playlist (delete, unlink, retry, or picking a version in a conflict), the playlist screen says when its sync stopped and offers the retry, and a removal that could not happen says why instead of looking like a dead button. A bulk retry still leaves holds alone on purpose: an account-wide retry is not a decision about any one playlist.
+- **A playlist whose sync was interrupted says so.** Adding tracks to it looked like it worked while the account write was dropped without a word — which is what a broken "add to playlist" looks like from the outside. The playlist now shows that its sync stopped and offers the retry.
+
 ## [v1.0.0-beta.17] - 2026-12-24
 
 ### Playback

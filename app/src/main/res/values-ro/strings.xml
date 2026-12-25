@@ -515,6 +515,9 @@
     <string name="sync_conflict_remote">Utilizați versiunea YouTube Music</string>
     <string name="sync_conflict_both">Păstrați ambele</string>
     <string name="sync_conflict_resolve">Rezolvați conflictul</string>
+    <string name="sync_hold_desc">Sincronizarea acestei liste de redare s-a oprit la jumătate. Wave nu scrie în ea, ca să nu suprascrie nimic din contul tău.</string>
+    <string name="playlist_removal_blocked_sync">Nu s-a schimbat nimic. Verifică sincronizarea în Setări și încearcă din nou.</string>
+    <string name="playlist_removal_blocked_account">Nu s-a schimbat nimic: această listă de redare aparține altui cont.</string>
     <string name="sync_publish_playlist">Publicați lista de redare în YouTube Music</string>
     <string name="sync_playlist_now">Sincronizați lista de redare</string>
     <string name="sync_playlist_linked">Conectat la YouTube Music</string>

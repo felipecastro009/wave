@@ -168,6 +168,23 @@ internal fun LocalPlaylistScreen(
     val scope = rememberCoroutineScope()
     val undoLabel = stringResource(R.string.undo)
     val removedMsg = stringResource(R.string.remove_from_playlist)
+    val blockedSyncMsg = stringResource(R.string.playlist_removal_blocked_sync)
+    val blockedAccountMsg = stringResource(R.string.playlist_removal_blocked_account)
+    val retryLabel = stringResource(R.string.retry)
+    // Delete and unlink used to refuse in silence, so the buttons read as broken. A refusal that
+    // touched nothing says which one it was, and offers the account retry when that is the fix.
+    fun reportBlockedRemoval(result: PlaylistRemoval) {
+        val retry = result == PlaylistRemoval.SYNC_UNAVAILABLE
+        scope.launch {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            val answer = snackbarHostState.showSnackbar(
+                message = if (result == PlaylistRemoval.OTHER_ACCOUNT) blockedAccountMsg else blockedSyncMsg,
+                actionLabel = retryLabel.takeIf { retry },
+                duration = SnackbarDuration.Long
+            )
+            if (answer == SnackbarResult.ActionPerformed) model.syncNow()
+        }
+    }
     Box(Modifier.fillMaxSize()) {
         EditorialDetail(title, DetailKind.Playlist, colors, back, hero = { anchor ->
             val count = androidx.compose.ui.res.pluralStringResource(R.plurals.track_count, if (entries.size == 0) 2 else entries.size, entries.size)
@@ -175,22 +192,26 @@ internal fun LocalPlaylistScreen(
                 PlaybackArtwork(artwork?.artwork, mod, radius.dp, colors, artwork?.record?.artworkUrl, sharedKey = "local-playlist-$id")
             }
         }) {
-            if (syncLink?.lastError == "CONFLICT") item("playlist-conflict") {
+            // A playlist whose sync was interrupted has to say so here: every write to it is being
+            // refused, and until now nothing on this screen showed it.
+            val holdNotice = PlaylistRemovalPolicy.isHoldMark(syncLink?.lastError)
+            val conflictNotice = syncLink?.lastError == "CONFLICT"
+            if (holdNotice || conflictNotice) item("playlist-sync-notice") {
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        stringResource(R.string.sync_conflict_desc),
+                        stringResource(if (holdNotice) R.string.sync_hold_desc else R.string.sync_conflict_desc),
                         color = NeutralMuted,
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.weight(1f)
                     )
                     TextButton(
-                        onClick = { showConflict = true },
+                        onClick = { if (holdNotice) model.retryPlaylistSync(id) else showConflict = true },
                         modifier = Modifier.heightIn(min = 48.dp)
-                    ) { Text(stringResource(R.string.sync_conflict_resolve)) }
+                    ) { Text(stringResource(if (holdNotice) R.string.retry else R.string.sync_conflict_resolve)) }
                 }
             }
             if (entries.isNotEmpty()) item { CollectionActions(model, entries, colors, playback, source = source) }
@@ -341,7 +362,9 @@ internal fun LocalPlaylistScreen(
                 confirmButton = {
                     TextButton(onClick = {
                         showUnlink = false
-                        model.unlinkLocalPlaylist(id)
+                        model.unlinkLocalPlaylist(id) { result ->
+                            if (result != PlaylistRemoval.UNLINKED) reportBlockedRemoval(result)
+                        }
                     }) { Text(stringResource(R.string.sync_playlist_unlink)) }
                 },
                 dismissButton = {
@@ -357,8 +380,11 @@ internal fun LocalPlaylistScreen(
                 confirmButton = {
                     TextButton(onClick = {
                         showDelete = false
-                        model.deleteLocalPlaylist(id, deleteRemote = syncLink?.ownership == PlaylistOwnership.OWNED)
-                        back()
+                        model.deleteLocalPlaylist(id, deleteRemote = syncLink?.ownership == PlaylistOwnership.OWNED) { result ->
+                            // Only a real removal leaves the screen: the playlist is still there
+                            // when the engine declined, and the message has to be able to say so.
+                            if (result == PlaylistRemoval.REMOVED) back() else reportBlockedRemoval(result)
+                        }
                     }) { Text(stringResource(R.string.sync_playlist_delete)) }
                 },
                 dismissButton = {

@@ -521,6 +521,9 @@
     <string name="sync_conflict_remote">Použijte verzi YouTube Music</string>
     <string name="sync_conflict_both">Nechte si obojí</string>
     <string name="sync_conflict_resolve">Vyřešit konflikt</string>
+    <string name="sync_hold_desc">Synchronizace tohoto seznamu skladeb se zastavila v polovině. Wave do něj nezapisuje, aby se ve vašem účtu nic nepřepsalo.</string>
+    <string name="playlist_removal_blocked_sync">Nic se nezměnilo. Zkontrolujte synchronizaci v Nastavení a zkuste to znovu.</string>
+    <string name="playlist_removal_blocked_account">Nic se nezměnilo: tento seznam skladeb patří jinému účtu.</string>
     <string name="sync_publish_playlist">Publikovat seznam skladeb na YouTube Music</string>
     <string name="sync_playlist_now">Synchronizovat seznam skladeb</string>
     <string name="sync_playlist_linked">Propojeno s YouTube Music</string>

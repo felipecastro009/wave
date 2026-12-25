@@ -515,6 +515,9 @@
     <string name="sync_conflict_remote">Utilice la versión YouTube Music</string>
     <string name="sync_conflict_both">Mantenga ambos</string>
     <string name="sync_conflict_resolve">Resolver conflicto</string>
+    <string name="sync_hold_desc">La sincronización de esta lista de reproducción se detuvo a medias. Wave no escribe en ella para no sobrescribir nada en tu cuenta.</string>
+    <string name="playlist_removal_blocked_sync">No se cambió nada. Revisa la sincronización en Configuración e inténtalo de nuevo.</string>
+    <string name="playlist_removal_blocked_account">No se cambió nada: esta lista de reproducción pertenece a otra cuenta.</string>
     <string name="sync_publish_playlist">Publicar lista de reproducción en YouTube Music</string>
     <string name="sync_playlist_now">Sincronizar lista de reproducción</string>
     <string name="sync_playlist_linked">Vinculado a YouTube Music</string>

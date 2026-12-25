@@ -509,6 +509,9 @@
     <string name="sync_conflict_remote">Gebruik de YouTube Music-versie</string>
     <string name="sync_conflict_both">Bewaar beide</string>
     <string name="sync_conflict_resolve">Conflicten oplossen</string>
+    <string name="sync_hold_desc">Het synchroniseren van deze afspeellijst stopte halverwege. Wave schrijft er niet in, zodat er niets in je account wordt overschreven.</string>
+    <string name="playlist_removal_blocked_sync">Er is niets gewijzigd. Controleer de synchronisatie in Instellingen en probeer het opnieuw.</string>
+    <string name="playlist_removal_blocked_account">Er is niets gewijzigd: deze afspeellijst hoort bij een ander account.</string>
     <string name="sync_publish_playlist">Publiceer afspeellijst naar YouTube Music</string>
     <string name="sync_playlist_now">Synchroniseer afspeellijst</string>
     <string name="sync_playlist_linked">Gekoppeld aan YouTube Music</string>
