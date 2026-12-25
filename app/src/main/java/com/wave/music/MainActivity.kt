@@ -1278,7 +1278,20 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                         LocalArtworkTransition provides ArtworkTransition(transition, this),
                                         LocalEditorialTones provides if (screen.id == entry?.id) publishEditorialTones else ({})
                                     ) {
-                                        LocalPlaylistScreen(id, model, playback, saved, back, open = open)
+                                        LocalPlaylistScreen(
+                                            id, model, playback, saved,
+                                            // A removal can finish after the person has already
+                                            // navigated on. Popping then closes whatever is on top,
+                                            // so the pop is tied to this very playlist entry.
+                                            back = {
+                                                val top = nav.currentBackStackEntry
+                                                val sameRoute = top?.destination?.route == screen.destination.route
+                                                val sameId = top?.arguments?.getString("id")
+                                                    ?.toLongOrNull() == id
+                                                if (sameRoute && sameId) nav.popBackStack()
+                                            },
+                                            open = open
+                                        )
                                     }
                                 }
                             }
