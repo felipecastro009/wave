@@ -2407,3 +2407,28 @@ Consequência de produto: a mesma corrida existia no app publicado — o feed po
 minutos defasado além do previsto. Não é só ruído de CI.
 
 Gate L1 depois da correção: **1114 testes, 0 falhas**; lint **0 erros**, 402 avisos e 3 dicas.
+
+## Resultado da release v1.0.0-beta.18 (2026-12-26, `main`)
+
+O run 51881969185 passou inteiro: `build` em 18m21s (testes, lint, `assembleRelease` e a validação
+do `prepare-release.py verify`) e `draft` em 18s (assinatura e verificação do certificado). Tag
+anotada `v1.0.0-beta.18` em `e39cd10`.
+
+APK conferido depois de baixado do release:
+
+- arquivo `wave-1.0.0-beta.18.apk`, 10.214.005 bytes
+- sha256 `1d697a4d21b35716c8dcb6735f984e80903bcf6af17e8b806b9c3b05bd2b8865`, igual ao `.sha256` publicado
+- pacote `com.wave.music`, `versionCode` 35, `versionName` 1.0.0-beta.18, rótulo "Wave"
+- assinado com `CN=Wave Release, O=Wave, C=BR`, digest do certificado
+  `d3923fb27b74a31087dc45cc452ec20b562464f25d1e83b1b056a3596f32932d` (o passo de assinatura do CI já
+  reprova o job se o digest não for o configurado)
+
+Estado observado na API: release `v1.0.0-beta.18` **publicada** como pré-release (`draft=false`,
+`published_at` 02:29:54Z, nove segundos depois do passo que cria o rascunho). O workflow só tem o
+passo que cria rascunho; não há passo de publicação nele, e nenhum humano publicou entre os dois
+eventos. Fica registrado como observado, não como ação deste ciclo.
+
+**Pendências que este registro não fecha:** prova física da beta.18 no OPPO (a publicação saiu por
+instrução de Felipe, não por prova de aparelho nem por aprovação do revisor), exclusão de playlist
+interrompida no meio da escrita ainda sem tela própria, "manter ambas" republicando a cópia local, e
+o escopo de sessão que impede excluir/desvincular depois de relogar.
