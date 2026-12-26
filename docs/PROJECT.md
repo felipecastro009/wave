@@ -3443,3 +3443,87 @@ falhando como devia.
 drenos se cruzam), os quatro médios e os três baixos, incluindo o TOCTOU que eu introduzi no
 `persistCrashTrail` e a asserção de `aPrefixedSessionCookieIsStillACookie`, que só confere o
 primeiro dos quatro segredos que afirma cobrir.
+
+## Modelo C — quem é dono do dreno de curtidas offline (2026-12-26, proposto)
+
+O alto 4 da décima rodada não é um defeito com linha: é a ausência de um dono. `drainOfflineLikes`
+foi escrito como se existisse um dreno por vez, e a etapa 5 acrescentou `pump()` como porta de
+entrada que qualquer evento pode chamar. Duas coisas verdadeiras que juntas quebram o modelo: o
+`pump()` pode iniciar um dreno novo a qualquer momento, e um dreno cancelado **continua executando**
+até o próximo ponto de suspensão.
+
+### O que existe hoje
+
+- `likesOfflineJob: Job?` — o dreno. `cancel()` é chamado sem `join()`, e `downloadInternal` engole
+  `CancellationException` no seu `catch (Exception)`, então a corrotina cancelada não para ali.
+- `likesOfflineQueue` — a fila, global e sem dono. Qualquer dreno a drena.
+- `collectionRequested` — o consentimento, global.
+- `_likesOfflinePhase` — a fase, global, com `setPhase` escrevendo os dois espelhos que a UI lê.
+- `remoteGeneration` — a geração da conta.
+
+### Onde eles discordam
+
+1. **`isActive` não é posse.** Um job cancelado segue pelo `while (true)` enquanto não suspende —
+   `likesOfflineQueue.drain()` não suspende. Ele lê a fila, e a fila agora é de outro.
+2. **O `finally` não pergunta de quem é a fase.** Um dreno antigo saindo sobrescreve `DRAINING` de
+   um dreno novo com `IDLE`.
+3. **O consentimento de quem saiu apaga o de quem chegou.** `collectionRequested = false` no fim do
+   dreno é do pedido, não do job, e roda mesmo quando este job já não é o dono.
+4. **A marca de cancelamento some antes de ser lida.** Corrigido na etapa 9 para o caminho do lote,
+   mas o `CancellationException` engolido é a origem da corrida: enquanto ele for engolido, nenhum
+   trecho do dreno pode confiar em `isActive`.
+5. **Cancelar não espera.** Cancelar e chamar `pump()` em seguida põe dois drenos vivos; o segundo
+   não sabe que o primeiro ainda não parou.
+
+### O desenho
+
+**C1. A posse é um token, e não uma flag.** Cada dreno carrega `DrainToken`, um objeto novo por
+dreno. `drainOwner: DrainToken?` é escrito de forma síncrona, só em `startDrain` e em `cancelDrain`.
+Toda escrita em fase, fila ou consentimento é guardada por `if (drainOwner === token)`. `isActive`
+deixa de ser consultado como prova de posse — ele diz se a corrotina foi cancelada, não de quem é a
+fila.
+
+**C2. Um dreno novo toma a posse e espera o anterior.** `startDrain` grava o token novo e chama
+`previous?.cancelAndJoin()` **antes** de tocar na fila. Como o anterior perdeu a posse no instante em
+que o token foi gravado, tudo o que ele fizer até terminar é descartado pelos guardas de C1. A espera
+não é para a correção: é para que dois drenos nunca estejam drenando a mesma fila ao mesmo tempo.
+
+**C3. A fase tem um dono, e só ele escreve.** `setPhase` ganha o token como parâmetro e ignora a
+chamada quando não é o dono. O `finally` pergunta antes de rebaixar `DRAINING` para `IDLE`.
+
+**C4. O consentimento tem duas metades.** `collectionRequested` (a pessoa pediu a coleção) e
+`collectionEnqueued` (a coleção inteira já está na fila). O dreno só zera o primeiro quando o segundo
+é verdadeiro e o dreno terminou sem sobras. Foi o que a décima rodada pegou: um lote de uma faixa
+curtida depois do pedido esvaziava a fila e apagava o pedido pendente da coleção inteira.
+
+**C5. Cancelamento não é falha de download.** `downloadInternal` relança `CancellationException`. O
+`catch (Exception)` continua para todo o resto, com a mesma linha de diagnóstico.
+
+**C6. Cancelar é cancelar, esperar e limpar — nessa ordem, e de posse.** `cancelDrain` grava
+`drainOwner = null` de forma síncrona (o antigo para de escrever no mesmo instante), cancela o job,
+espera o encerramento e só então limpa fila, consentimento e fase. É uma corrotina própria; um
+`pump()` que chegue no meio toma a posse e espera o cancelamento terminar.
+
+### O que cada sintoma da décima rodada vira
+
+| Sintoma | Invariante |
+|---|---|
+| Dreno antigo rouba a fila da conta nova | C1 + C2 |
+| Dreno antigo apaga `DRAINING` do novo | C1 + C3 |
+| Lote de uma faixa apaga o pedido da coleção | C4 |
+| Cancelamento não interrompe o laço | C5 |
+| Cancelar e "Baixar tudo" põem dois drenos vivos | C2 + C6 |
+
+### Ordem de implementação
+
+1. **C5 sozinho.** Uma linha, e é pré-requisito de confiar em qualquer guarda.
+2. **C1 + C3.** Token, `drainOwner`, `setPhase(token, …)`. Sem mudança visível: os testes atuais
+   devem continuar verdes.
+3. **C2.** `startDrain` tomando a posse e esperando o anterior.
+4. **C6.** Cancelamento com espera, em corrotina própria.
+5. **C4.** Separar as duas metades do consentimento. É o único que muda comportamento visível, e o
+   único que precisa de teste de UI.
+
+O que este desenho **não** resolve: a ordem em que os arquivos baixados e as curtidas chegam ao
+disco (é do manifesto, não do dreno), e o `SyncDrainWorker` sem `onLikeRejected`, que continua sendo
+um caminho em segundo plano sem a mesma informação.
