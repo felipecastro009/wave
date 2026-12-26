@@ -89,6 +89,8 @@ internal class SyncController(
     private val historyEnabled: (String) -> Boolean,
     private val now: () -> Long = { System.currentTimeMillis() },
     private val onRemoteLibraryChanged: () -> Unit = {},
+    /** A like the account refused for good, by video id. The local copy has to follow. */
+    private val onLikeRejected: (String) -> Unit = {},
     private val onWakeRequested: () -> Unit = {},
     private val networkAllowed: () -> Boolean = { !WaveOfflineNetwork.enabled },
     private val syncHttp: okhttp3.OkHttpClient = AUTH_HTTP,
@@ -941,6 +943,12 @@ internal class SyncController(
             markLinkWith = CONFLICT.takeIf { conflict },
             meta = meta.copy(lastError = if (conflict) CONFLICT else event)
         )
+        // A like this app recorded locally and the account refused is not a like. Nothing used to
+        // undo the local half, so the collection kept it and — with offline likes on — downloaded it,
+        // spending data and storage on a track the account never accepted.
+        if (row.kind == SyncKind.LIKE && state == SyncState.FAILED && row.value == "true") {
+            onLikeRejected(row.targetId)
+        }
         if (grant()?.accountScope == account) _lastError.value = event
     }
 

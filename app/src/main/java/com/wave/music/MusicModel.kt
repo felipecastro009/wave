@@ -1374,6 +1374,13 @@ class MusicModel @JvmOverloads constructor(
         session = ytmSession,
         historyEnabled = { account -> SyncPreferences.historyEnabled(homePreferences, account) },
         onRemoteLibraryChanged = { viewModelScope.launch { ensureAccountLibraryLoaded(forceRefresh = true) } },
+        onLikeRejected = { videoId ->
+            // The account refused the like, so it is not a like here either. Dropping the file keeps
+            // "curtidas offline" from holding a track the account never accepted.
+            viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                offlineDownloads.remove("$YTM_PREFIX$videoId")
+            }
+        },
         onWakeRequested = {
             if (_syncAutoEnabled.value) SyncDrainWorker.requestOneShot(getApplication<Application>())
         }
