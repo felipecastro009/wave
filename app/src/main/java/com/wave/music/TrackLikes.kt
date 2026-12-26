@@ -275,6 +275,9 @@ internal class TrackLikesManager(
         if (remoteLoadedOnce && _remoteTracks.value.isNotEmpty() && items.isEmpty()) {
             return false
         }
+        // The first page is a network read too. Counting only the continuations meant an account
+        // whose likes fit in one page never counted a read, so it never wrote the cache back.
+        pageReads++
         synchronized(stateLock) {
             when (result) {
                 is CatalogResult.Success -> {

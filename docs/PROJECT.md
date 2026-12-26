@@ -2534,3 +2534,46 @@ existem antes destes commits, então fica registrado como não confirmado, não 
 Com isso os 30 achados das duas revisões estão corrigidos, exceto o que a revisão declarou como
 pendência de produto e continua em aberto: "manter ambas" republicando a cópia local, hold órfão de
 exclusão remota interrompida e o escopo de sessão após relogar. Nada foi empurrado.
+
+## Sétima rodada: as regressões que as próprias correções criaram (2026-12-26, `main`)
+
+Dois revisores `gpt-6.3-astra` (effort máximo) receberam as 30 correções da onda anterior com uma
+pergunta diferente das rodadas passadas: *cada correção fecha o que diz fechar, e alguma quebrou o
+que funcionava?* Um deles (frente B) caiu no limite de uso do Codex no meio do caminho; a frente A
+foi concluída inteira. O parecer consolidado foi **NO-GO**, com **quatro regressões** introduzidas
+pelas correções — duas delas só apareceram porque outro modelo leu o diff.
+
+### Regressões, corrigidas neste commit
+
+- **A chave do cache do Qobuz foi hasheada por engano.** A varredura que tirou os ids crus do
+  diagnóstico trocou também `streamCache`'s `cacheKey`, que não é linha de log: reduzir o id da faixa
+  a um `Int` de 32 bits cria colisão e serve o áudio da faixa errada. Revertido.
+- **Contas com uma página de curtidas nunca mais gravavam o cache em disco.** O contador de leituras
+  que introduzi na onda anterior só incrementava no laço de continuações; para quem cabe na primeira
+  página ele ficava em zero e o cache jamais era reescrito. O incremento passou para a leitura da
+  primeira página.
+- **Curtida recusada apagava download do usuário e deixava o like local de pé.** `onLikeRejected`
+  chamava só `offlineDownloads.remove`: não desfazia a favorita, não cancelava fila nem download em
+  voo, e apagava um arquivo que a pessoa tinha baixado à mão. Agora desfaz tudo o que a curtida
+  produziu e só apaga o arquivo quando ele veio do lote de curtidas.
+- **`fileAnswers` continuava valendo com Downloads desligado**, porque `LocalFiles` também tem
+  `requiresNetwork == false`. Passou a exigir `AudioSourceId.Downloads` na ordem habilitada.
+- **Playlist desvinculada ficava somente leitura ao sair da conta.** O tombstone (`syncEnabled =
+  false`) é a playlist local de novo; agora só um vínculo *ativo* de outra conta responde
+  somente leitura.
+
+### Privacidade do diagnóstico, endurecida
+
+O parecer mostrou que o arquivo exportável ainda carregava o que o contrato promete não carregar:
+`error.message` de OkHttp/Media3, mensagens arbitrárias da biblioteca InnerTubeX e do console JS da
+WebView, e título/artista do Qobuz em texto claro. A redação passou a ser um único ponto de entrada,
+`WaveDiagnostics.record`: URL vira `<url>`, qualquer coisa com cara de token vira `<token>`. O logcat
+continua com a linha crua — ele não sai do aparelho. Títulos e artistas do Qobuz passaram a hash, e o
+`cacheKey` do addon voltou a ser o id.
+
+Também: `share` e a restauração do crash saíram da thread principal, o arquivo de crash ficou separado
+do exportado (a restauração reingeria o cabeçalho a cada abertura), o compartilhamento ganhou
+`runCatching`, e o `rcIntegrated` passou a compilar `DIAG_LOG` por padrão — ele é a build que explica
+a si mesma no telefone, e sem a flag o botão exportava um arquivo vazio.
+
+Gate L1: **1120 testes, 0 falhas**; lint **0 erros**, 402 avisos, 3 dicas.

@@ -399,15 +399,28 @@ internal class SyncController(
         edit: suspend () -> Unit
     ): PlaylistMutation = processMutex.withLock {
         val auth = grant()
+        val anyLink = dao.link(localPlaylistId)
         if (auth == null) {
-            // Without a session the link cannot be checked, but a link that exists at all still
-            // means this playlist belongs to an account. Answering "not linked" made the model fall
-            // through to a plain local insert, so a saved account copy accepted additions the screen
-            // then refused to remove — it stayed silent and editable in only one direction.
-            return@withLock if (dao.link(localPlaylistId) != null) PlaylistMutation.READ_ONLY else PlaylistMutation.NOT_LINKED
+            // Without a session the link cannot be checked, but an enabled link still means this
+            // playlist is an account copy. Answering "not linked" made the model fall through to a
+            // plain local insert, so a saved account copy accepted additions the screen then refused
+            // to remove. A tombstone is the exception: sync is off, the playlist is local again, and
+            // being signed out is not a reason to freeze the person's own playlist.
+            return@withLock when {
+                anyLink == null || !anyLink.syncEnabled -> PlaylistMutation.NOT_LINKED
+                else -> PlaylistMutation.READ_ONLY
+            }
         }
-        val link = dao.link(localPlaylistId)?.takeIf { it.accountScope == auth.accountScope }
-            ?: return@withLock PlaylistMutation.NOT_LINKED
+        val link = anyLink?.takeIf { it.accountScope == auth.accountScope }
+        if (link == null) {
+            // A link belonging to another account is that account's mirror. Writing locally would be
+            // an edit this engine never sees and the screen never offers to undo — the same one-way
+            // state, mirrored. A tombstone is local and stays editable.
+            return@withLock when {
+                anyLink == null || !anyLink.syncEnabled -> PlaylistMutation.NOT_LINKED
+                else -> PlaylistMutation.READ_ONLY
+            }
+        }
         if (link.ownership !in setOf(PlaylistOwnership.LOCAL, PlaylistOwnership.OWNED)) {
             return@withLock PlaylistMutation.READ_ONLY
         }

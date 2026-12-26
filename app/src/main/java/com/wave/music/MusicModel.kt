@@ -519,6 +519,11 @@ class MusicModel @JvmOverloads constructor(
     }
 
     private val _likesOfflineEnabled = MutableStateFlow(LikesOfflinePreferences.enabled(homePreferences))
+    /**
+     * The tracks whose file came from "curtidas offline", not from the person. A like the account
+     * later refuses takes its file away; a manual download is not the batch's to delete.
+     */
+    private val likesOfflineOriginated = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
     /** Whether the liked songs are kept downloaded ("Curtidas offline"). Persisted; see [LikesOfflinePolicy]. */
     val likesOfflineEnabled = _likesOfflineEnabled.asStateFlow()
@@ -1390,10 +1395,19 @@ class MusicModel @JvmOverloads constructor(
         historyEnabled = { account -> SyncPreferences.historyEnabled(homePreferences, account) },
         onRemoteLibraryChanged = { viewModelScope.launch { ensureAccountLibraryLoaded(forceRefresh = true) } },
         onLikeRejected = { videoId ->
-            // The account refused the like, so it is not a like here either. Dropping the file keeps
-            // "curtidas offline" from holding a track the account never accepted.
-            viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                offlineDownloads.remove("$YTM_PREFIX$videoId")
+            // The account refused the like, so it is not a like here either. Everything the app did
+            // on the strength of it is undone — the local favourite, the queued download, the one in
+            // flight, and the file the batch itself produced. A file the person downloaded by hand is
+            // theirs and stays: only what "curtidas offline" produced is removed.
+            viewModelScope.launch {
+                val id = "$YTM_PREFIX$videoId"
+                likesOfflineQueue.remove(id)
+                offlineDownloads.cancel(listOf(id))
+                val fromLikesOffline = likesOfflineOriginated.remove(id)
+                if (fromLikesOffline) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    offlineDownloads.remove(id)
+                }
+                runCatching { library.removeFavorite(libraryKey(LibraryKind.Track, id)) }
             }
         },
         onWakeRequested = {
@@ -2546,7 +2560,9 @@ class MusicModel @JvmOverloads constructor(
         if (tracks.isEmpty()) return
         if (requireMode && !_likesOfflineEnabled.value) return
         if (!realPlayback) { downloadTracks(tracks); return }
-        if (!likesOfflineQueue.offer(LikesOfflinePolicy.missingLikes(tracks, downloaded.value))) return
+        val missing = LikesOfflinePolicy.missingLikes(tracks, downloaded.value)
+        if (!likesOfflineQueue.offer(missing)) return
+        likesOfflineOriginated += missing.map(Track::id)
         // Queued on mobile data too: it waits for Wi-Fi and starts on its own, instead of being
         // dropped and only retried by the next like or the next app open.
         if (LikesOfflinePolicy.permitsDownload(true, _likesOfflineNetwork.value)) startLikesOfflineDrain()

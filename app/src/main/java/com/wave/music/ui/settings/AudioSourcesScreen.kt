@@ -91,6 +91,7 @@ internal fun AudioSourcesScreen(
 ) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
     // The Qobuz row is the only lossless source, and it depends on a shared community addon.
     // Its disclosure has to be reachable from the row itself, not from a wiki.
     var qobuzAddonInfoOpen by rememberSaveable { mutableStateOf(false) }
@@ -532,7 +533,7 @@ internal fun AudioSourcesScreen(
                         )
                         SettingsDivider()
                         AudioActionRow(stringResource(R.string.audio_sources_export_diagnostics)) {
-                            WaveDiagnostics.share(context)
+                            scope.launch { WaveDiagnostics.share(context) }
                         }
                     }
                 }

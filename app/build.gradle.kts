@@ -113,7 +113,9 @@ android {
             signingConfig = signingConfigs.getByName("debug")
             matchingFallbacks += listOf("release")
             buildConfigField("boolean", "RC_PRIVATE", "true")
-            val diagLog = providers.gradleProperty("waveDiagLog").orNull == "true"
+            // On by default like the release: the RC is the build that explains itself on the phone,
+            // and compiling the trail out left "Exportar diagnóstico" handing over an empty file.
+            val diagLog = providers.gradleProperty("waveDiagLog").orNull != "false"
             buildConfigField("boolean", "DIAG_LOG", diagLog.toString())
             // Personal side-by-side build for validating real Gemini and Muzo behaviour with the
             // owner's own keys. It is not part of any automated run, so nothing spends on its own.

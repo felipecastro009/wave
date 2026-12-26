@@ -3,6 +3,8 @@ package com.wave.music
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.FileProvider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -16,24 +18,44 @@ import java.util.Locale
  * with them on the lines only reach logcat — which nobody without a cable can read.
  *
  * This keeps the same lines in a bounded ring, adds the crash that ends the run, and writes them to a
- * file the person can share. The contract of the lines is unchanged: no URL, no IP, no token, no
- * cookie, no raw media id. Anything added to it has to keep that.
+ * file the person can share.
+ *
+ * **The redaction is part of the contract, not a nicety.** Everything that reaches the ring passes
+ * through [redact] first: third-party messages from OkHttp, Media3 and the WebView's JavaScript
+ * arrive here verbatim and routinely carry a signed URL with its query string. Logcat still gets the
+ * raw line — it never leaves the device — but the shareable file never does.
  */
 internal object WaveDiagnostics {
     /** Enough for a whole liked collection and the crash after it; small enough to be a fixed cost. */
     private const val MAX_LINES = 2000
-    private const val FILE_NAME = "diagnostico.txt"
+    private const val EXPORT_FILE = "diagnostico.txt"
+    /** The crash trail only: no header, so restoring it cannot re-ingest a header on every run. */
+    private const val CRASH_FILE = "crash.txt"
+    private const val MAX_LINE_CHARS = 300
 
     private val lines = ArrayDeque<String>()
     private val stamp = SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US)
 
+    private val urlPattern = Regex("""https?://\S+""")
+    private val longTokenPattern = Regex("""[A-Za-z0-9_\-]{24,}""")
+
     val enabled: Boolean get() = BuildConfig.DEBUG || BuildConfig.DIAG_LOG
+
+    /**
+     * The only way into the ring. A URL becomes `<url>` and anything token-shaped becomes `<token>`:
+     * an exception message from a network library is the most likely place for a signed media URL to
+     * appear, and it appears there in full.
+     */
+    internal fun redact(text: String): String {
+        val withoutUrls = urlPattern.replace(text, "<url>")
+        return longTokenPattern.replace(withoutUrls, "<token>").take(MAX_LINE_CHARS)
+    }
 
     @Synchronized
     fun record(message: String) {
         if (!enabled) return
         if (lines.size >= MAX_LINES) lines.removeFirst()
-        lines.addLast("${stamp.format(Date())} $message")
+        lines.addLast("${stamp.format(Date())} ${redact(message)}")
     }
 
     @Synchronized
@@ -54,59 +76,63 @@ internal object WaveDiagnostics {
             runCatching {
                 record("crash thread=${thread.name} ${error.javaClass.name}: ${error.message}")
                 error.stackTrace.take(40).forEach { frame -> record("  at $frame") }
-                writeTo(app)
+                crashFileFor(app).writeText(snapshot().joinToString("\n"))
             }
             previous?.uncaughtException(thread, error)
         }
     }
 
     /**
-     * Brings the previous run's trail back into the ring. A hang or a kill that never reached the
-     * handler leaves its file behind, and starting empty would throw away the only record of it.
+     * Brings the previous run's crash trail back into the ring. A hang or a kill that never reached
+     * the handler leaves its file behind, and starting empty would throw away the only record of it.
+     * Reads off the main thread: this runs from `Application.onCreate`.
      */
     fun restoreFromDisk(context: Context) {
         if (!enabled) return
-        runCatching {
-            val file = fileFor(context)
-            if (!file.isFile) return
-            val previous = file.readLines().takeLast(MAX_LINES)
-            synchronized(this) {
-                if (lines.isEmpty()) previous.forEach(lines::addLast)
+        val app = context.applicationContext
+        Thread {
+            runCatching {
+                val file = crashFileFor(app)
+                if (!file.isFile) return@runCatching
+                val previous = file.readLines().takeLast(MAX_LINES)
+                synchronized(this) { if (lines.isEmpty()) previous.forEach(lines::addLast) }
             }
-        }
+        }.start()
     }
 
-    private fun fileFor(context: Context): File =
-        File(File(context.cacheDir, "diagnostics").apply { mkdirs() }, FILE_NAME)
-
-    /** Writes the trail to the file the share sheet hands over, and to the one the crash handler fills. */
-    fun writeTo(context: Context): File {
-        val file = fileFor(context)
-        val header = buildString {
-            appendLine("Wave ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
-            appendLine("${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} · Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})")
-            appendLine("linhas: ${snapshot().size}")
-            appendLine()
-        }
-        file.writeText(header + snapshot().joinToString("\n"))
-        return file
-    }
+    private fun crashFileFor(context: Context): File =
+        File(File(context.cacheDir, "diagnostics").apply { mkdirs() }, CRASH_FILE)
 
     /**
-     * Writes the trail to a file and opens the share sheet for it.
-     *
-     * Sharing is the only way a release build leaves the phone: the repository has no server, and a
-     * support channel that needs one would be a bigger promise than this feature makes.
+     * Writes the trail to the file the share sheet hands over. Off the main thread: this is a file
+     * write the person is waiting on, not a reason to drop frames.
      */
-    fun share(context: Context) {
-        val file = writeTo(context)
-        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+    suspend fun share(context: Context) = withContext(Dispatchers.IO) {
+        val file = runCatching { writeTo(context) }.getOrNull() ?: return@withContext
+        val uri = runCatching {
+            FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        }.getOrNull() ?: return@withContext
         val send = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(Intent.EXTRA_STREAM, uri)
             putExtra(Intent.EXTRA_SUBJECT, "Wave · diagnóstico")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        runCatching {
+            context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+    }
+
+    internal fun writeTo(context: Context): File {
+        val file = File(File(context.cacheDir, "diagnostics").apply { mkdirs() }, EXPORT_FILE)
+        val trail = snapshot()
+        val header = buildString {
+            appendLine("Wave ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+            appendLine("${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} · Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})")
+            appendLine("linhas: ${trail.size}")
+            appendLine()
+        }
+        file.writeText(header + trail.joinToString("\n"))
+        return file
     }
 }

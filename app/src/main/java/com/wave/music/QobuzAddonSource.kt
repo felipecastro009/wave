@@ -583,15 +583,15 @@ internal class QobuzAddonAudioSource(
         }
         if (reviewed != null) {
             debugLog {
-                "qobuz rank query=\"${query.title}\" by=\"${query.artist}\" dur=${query.durationSec} " +
-                    "total=${tracks.size} accepted=${scored.size}"
+                "qobuz rank query=\"${query.title.hashCode()}\" by=\"${query.artist.hashCode()}\" " +
+                    "dur=${query.durationSec} total=${tracks.size} accepted=${scored.size}"
             }
             reviewed.sortedByDescending { it.score }.take(5).forEach { candidate ->
                 debugLog {
                     val qDur = query.durationSec
                     val cDur = candidate.addon.durationSec
                     val delta = if (qDur != null && cDur != null) cDur - qDur else null
-                    "qobuz rank \"${candidate.addon.title}\" / \"${candidate.addon.artist}\" " +
+                    "qobuz rank \"${candidate.addon.title.hashCode()}\" / \"${candidate.addon.artist.hashCode()}\" " +
                         "dur=${candidate.addon.durationSec} dDur=$delta " +
                         "score=${String.format(Locale.ROOT, "%.3f", candidate.score)} tier=${candidate.tier} " +
                         "accepted=${candidate.accepted} hires=${candidate.addon.isHiRes} " +
@@ -682,7 +682,9 @@ internal class QobuzAddonAudioSource(
         candidate: QobuzAddonTrack,
         params: Map<String, String>
     ): QobuzAddonStream? {
-        val cacheKey = "${candidate.id.hashCode()}|${params[QUALITY_KEY]}"
+        // Not a log line: this is the identity of a cached stream URL. Hashing it to a 32-bit Int
+        // would let two different tracks collide and serve each other's audio.
+        val cacheKey = "${candidate.id}|${params[QUALITY_KEY]}"
         val nowMs = now()
         synchronized(streamCache) {
             streamCache[cacheKey]?.takeIf { it.expiresAtMs > nowMs }?.let { return it.value }

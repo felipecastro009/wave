@@ -531,7 +531,7 @@ internal class AudioSourceResolver(
         // and only YouTube on, the flag used to stay true by the mere existence of the file: that
         // switched the lossless ladder off and let the network answer with Opus in strict Lossless.
         val fileAnswers = context.isDownloaded && !settings.discoverLosslessOnDownloads &&
-            order.any { registry.source(it)?.requiresNetwork == false }
+            AudioSourceId.Downloads in order
         if (fileAnswers) {
             order = order.sortedBy { id -> if (registry.source(id)?.requiresNetwork == true) 1 else 0 }
         } else if (settings.quality == PlaybackQualityPreference.Automatic && settings.prioritizeFastStart) {
