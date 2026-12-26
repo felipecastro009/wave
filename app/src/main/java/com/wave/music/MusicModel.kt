@@ -1745,6 +1745,13 @@ class MusicModel @JvmOverloads constructor(
     )
     val downloaded = if (realPlayback) offlineDownloads.downloadedIds else _downloaded.asStateFlow()
     val downloadingProgress = offlineDownloads.downloading
+    /**
+     * Whether the liked-collection batch is the thing running. The card used to answer that by
+     * looking for a liked track among the active downloads, so unliking the track being downloaded
+     * made the batch disappear and took Retomar and Cancelar with it.
+     */
+    private val _likesOfflineRunning = MutableStateFlow(false)
+    val likesOfflineRunning = _likesOfflineRunning.asStateFlow()
     val downloadsPaused = offlineDownloads.paused
     val offlineTracks = offlineDownloads.tracks
     val offlineBytes = offlineDownloads.totalBytes
@@ -2529,6 +2536,8 @@ class MusicModel @JvmOverloads constructor(
     private fun startLikesOfflineDrain() {
         if (likesOfflineJob?.isActive == true) return
         likesOfflineJob = viewModelScope.launch {
+            _likesOfflineRunning.value = true
+            try {
             while (true) {
                 if (!onLocalNetwork()) return@launch
                 val batch = likesOfflineQueue.drain()
@@ -2546,6 +2555,9 @@ class MusicModel @JvmOverloads constructor(
                     return@launch
                 }
                 if (count > 0) audioResolutionChanged()
+            }
+            } finally {
+                _likesOfflineRunning.value = false
             }
         }
     }

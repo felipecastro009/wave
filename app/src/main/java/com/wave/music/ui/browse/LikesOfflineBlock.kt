@@ -76,7 +76,11 @@ internal fun LikesOfflineBlock(
     val done = remember(ids, downloaded) { ids.count { it in downloaded } }
     // The manager publishes the per-track fraction, not the raw bytes: the block only needs the ring.
     val activeFraction = remember(ids, downloading) { ids.firstNotNullOfOrNull { downloading[it] } }
-    val running = activeFraction != null
+    // Asked of the batch, not of the liked list: unliking the track being downloaded removed it from
+    // `ids`, the card concluded nothing was running, and Retomar and Cancelar disappeared while the
+    // download was still paused in the manager.
+    val batchRunning by model.likesOfflineRunning.collectAsStateWithLifecycle()
+    val running = batchRunning || activeFraction != null
     val allDone = total > 0 && done == total
     // Everything that was missing is here, so the card has nothing left to do: no action, no bar,
     // no count to report. Loading and an empty collection keep the card, because both still have
