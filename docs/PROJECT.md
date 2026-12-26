@@ -3028,3 +3028,37 @@ projeto não exporta schema e não há `MigrationTestHelper`.
 novos) e 15 do `SyncSequenceTest`, todos verdes. Nenhuma mudança de comportamento visível: a etapa
 foi estrutural de propósito — se os testes antigos tivessem ficado vermelhos aqui, o desenho estaria
 errado e era melhor descobrir antes das etapas que mexem em comportamento.
+
+### Etapa 2 executada: a marca do vínculo passa a ser derivada (2026-12-26, `main`)
+
+`playlist_sync.lastError` era escrito à mão em sete lugares — o hold, o conflito, as duas passadas
+de recuperação, o pull, o retry e os dois `clear*`. Cada um podia dizer algo que as linhas da
+`sync_outbox` não diziam, e foi assim que um conflito já resolvido voltou a exibir o banner uma
+passada depois.
+
+Agora existe uma função que calcula a marca a partir das linhas (`syncMarkFor`), e uma porta única
+que a reescreve quando ela muda (`restateMark`). Nenhum `putLink(lastError = …)` sobrevive fora do
+tombstone, que encerra a participação da playlist e limpa a marca por construção.
+
+Precedência: **hold vence pergunta**, porque é o mais restritivo dos dois — recusa toda escrita na
+conta, e a tela que oferece excluir e desvincular é a que o solta.
+
+O que mudou em cada chamador:
+
+| Antes | Agora |
+|---|---|
+| `holdClaim` gravava `lastError = reason` no vínculo | `restateMark` |
+| `recordFailureRow` recebia `markLinkWith` | deriva da própria linha, na mesma transação |
+| duas passadas de recuperação gravavam a marca | `restateMark` |
+| `pullPlaylist` gravava `CONFLICT` antes de lançar | não grava: a linha ainda não existe, e quem a cria deriva a marca |
+| `retryPlaylist` e `resolveConflict` chamavam `clear*Mark` | `restateMark` |
+| `persistSynced` e `keepBoth` gravavam `lastError = null` | `restateMark` |
+| `clearPlaylistHoldMark`, `clearPlaylistConflictMark` | removidas |
+
+**Prova.** L1: **1130 testes, 0 falhas**; lint 0 erros (402 avisos). Instrumentados: 32 testes do
+motor de sync, todos verdes. O teste `theMarkIsWhatTheRowsSayAndStaysInsideItsAccount` prende o
+contrato: derivar é idempotente, outra conta não toca a marca, hold vence pergunta, soltar o hold
+revela a pergunta que restou, e apagar a pergunta não deixa nada.
+
+`SleepTimerTest` falhou uma vez quando rodou junto com o lint no mesmo Gradle — é teste de relógio,
+sem relação com o sync, e passa isolado e na suíte completa depois disso.

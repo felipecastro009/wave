@@ -210,28 +210,52 @@ class SyncStoreTest {
         }
     }
 
-    @Test fun holdReleaseAndMarkStayInsideTheirAccount() = runBlocking {
+    /**
+     * The mark is a function of the rows, and of nothing else.
+     *
+     * Written by hand in seven places, it could disagree with the rows it described — which is how a
+     * resolved conflict put its own banner back, one recovery pass later.
+     */
+    @Test fun theMarkIsWhatTheRowsSayAndStaysInsideItsAccount() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val db = Room.inMemoryDatabaseBuilder(context, LocalLibrary::class.java).build()
         try {
             val dao = db.syncDao()
-            dao.putLink(PlaylistSyncRow(localPlaylistId = 42, accountScope = "scope-a", lastError = SYNC_RESULT_UNKNOWN))
-            dao.insertOutbox(SyncOutboxRow(accountScope = "scope-a", kind = SyncKind.PLAYLIST_SYNC,
+            dao.putLink(PlaylistSyncRow(localPlaylistId = 42, accountScope = "scope-a"))
+            val hold = dao.insertOutbox(SyncOutboxRow(accountScope = "scope-a", kind = SyncKind.PLAYLIST_SYNC,
                 localPlaylistId = 42, createdAtMs = 1, state = SyncState.HELD, lastError = SYNC_RESULT_UNKNOWN))
-            // The same local playlist seen from another account must not clear the other one's notice:
-            // that used to hide the hold from the account that actually had it.
-            assertEquals(0, dao.clearPlaylistHoldMark("scope-b", 42))
+
+            dao.restateMark("scope-a", 42)
             assertEquals(SYNC_RESULT_UNKNOWN, dao.link(42)?.lastError)
-            assertEquals(0, dao.releasePlaylistHold("scope-b", 42))
-            assertTrue(dao.hasSafetyHold("scope-a", 42, ""))
+            // The same local playlist seen from another account cannot touch this one's notice.
+            dao.restateMark("scope-b", 42)
+            assertEquals(SYNC_RESULT_UNKNOWN, dao.link(42)?.lastError)
+            // Deriving twice is the same as deriving once: the value comes from the rows.
+            dao.restateMark("scope-a", 42)
+            assertEquals(SYNC_RESULT_UNKNOWN, dao.link(42)?.lastError)
             // A row held by an older build never wrote the mark; the recovery has to find it.
             dao.putLink(dao.link(42)!!.copy(lastError = null))
             assertEquals(listOf(42L), dao.unmarkedHolds("scope-a"))
             assertTrue(dao.unmarkedHolds("scope-b").isEmpty())
-            // Recovery writes the mark the screen reads; only then does clearing it find a row.
-            dao.putLink(dao.link(42)!!.copy(lastError = SYNC_RESULT_UNKNOWN))
-            assertEquals(1, dao.clearPlaylistHoldMark("scope-a", 42))
+
+            // A question is weaker than a hold: while the hold exists the mark names the hold.
+            dao.insertOutbox(SyncOutboxRow(accountScope = "scope-a", kind = SyncKind.PLAYLIST_SYNC,
+                localPlaylistId = 42, createdAtMs = 2, state = SyncState.CONFLICT,
+                lastError = SyncState.CONFLICT,
+                value = encodeChoice(CHOICE_PENDING, ChoiceReference("Mix", listOf("B" to "s-b")))))
+            dao.restateMark("scope-a", 42)
+            assertEquals(SYNC_RESULT_UNKNOWN, dao.link(42)?.lastError)
+
+            // The hold goes; the question that remains is what the screen must show.
+            dao.releasePlaylistHold("scope-a", 42)
+            dao.restateMark("scope-a", 42)
+            assertEquals(SyncState.CONFLICT, dao.link(42)?.lastError)
+
+            // And with the question answered, there is nothing left to say.
+            dao.deleteConflictReference("scope-a", 42)
+            dao.restateMark("scope-a", 42)
             assertNull(dao.link(42)?.lastError)
+            assertNull(dao.outboxById(hold))
         } finally {
             db.close()
         }

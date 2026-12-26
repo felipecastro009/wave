@@ -567,15 +567,10 @@ internal class SyncController(
             return@withLock PlaylistRetryResult.UNCERTAIN_CREATE
         }
         dao.releasePlaylistHold(auth.accountScope, localPlaylistId)
-        dao.clearPlaylistHoldMark(auth.accountScope, localPlaylistId)
-        // A conflict mark whose reference is gone is a question nobody can answer any more:
-        // nothing releases it — it is not a hold, every cancel path keeps it on purpose, and the
-        // screen offers only the dialog — so the banner stayed and the dialog opened with all three
-        // answers disabled. A normal pass is the way out: it re-reads and asks again if the account
-        // still disagrees. A mark with a reference behind it is a real question and stays.
-        if (dao.playlistSyncValue(auth.accountScope, localPlaylistId) == null) {
-            dao.clearPlaylistConflictMark(auth.accountScope, localPlaylistId)
-        }
+        // The mark follows the rows: with the hold gone it is a question again if one is still open,
+        // and nothing at all otherwise. A question nobody can answer any more is a question with no
+        // row, so it cannot keep the banner up — which is what the manual clear was for.
+        dao.restateMark(auth.accountScope, localPlaylistId)
         if (enqueuePlaylistSyncLocked(auth, link, null)) PlaylistRetryResult.QUEUED
         else PlaylistRetryResult.UNAVAILABLE
     }
@@ -704,8 +699,6 @@ internal class SyncController(
                         val heldBack = dao.hasSafetyHold(auth.accountScope, localPlaylistId, "")
                         if ((!heldBack && stored == null) || askedReference != stored) return@withLock
                         dao.releasePlaylistHold(auth.accountScope, localPlaylistId)
-                        dao.clearPlaylistHoldMark(auth.accountScope, localPlaylistId)
-                        dao.clearPlaylistConflictMark(auth.accountScope, localPlaylistId)
                         if (recoverAbandonedClaimsLocked(auth) && !dao.hasSafetyHold(auth.accountScope, localPlaylistId, "")) {
                             keepBoth(localPlaylistId, link, auth)
                         }
@@ -747,12 +740,11 @@ internal class SyncController(
                 // in line. A stale answer does nothing at all: the question on screen is still open.
                 if (!answeredTheOpenQuestion) return@withLock
                 dao.releasePlaylistHold(auth.accountScope, localPlaylistId)
-                dao.clearPlaylistHoldMark(auth.accountScope, localPlaylistId)
+                // The question is answered, and answering it deletes its row. The mark is derived
+                // from that row, so it goes with it — no separate clear to forget, and none that a
+                // recovery pass can undo a line later.
                 dao.deleteConflictReference(auth.accountScope, localPlaylistId)
-                // The question is answered, so the mark that put the banner on screen goes with it.
-                // Left behind, the screen kept offering to resolve a conflict whose reference had
-                // just been deleted — and the dialog opened with every answer disabled.
-                dao.clearPlaylistConflictMark(auth.accountScope, localPlaylistId)
+                dao.restateMark(auth.accountScope, localPlaylistId)
                 enqueuePlaylistSyncLocked(
                     auth, link,
                     choice.takeIf { reference != null }?.let { encodeChoice(it, reference) }
@@ -784,9 +776,11 @@ internal class SyncController(
             baseName = remote.title,
             baseLocal = SyncSnapshots.encodeLocalPairs(newSnaps),
             baseRemote = SyncSnapshots.encodeRemote(remote.entries.map { PlaylistMerge.RemoteEntry(it.videoId, it.setVideoId) }),
-            lastSyncedAtMs = now(),
-            lastError = null
+            lastSyncedAtMs = now()
         ))
+        // The new link carried the original's mark through `copy`; derived, it has no rows of its own
+        // and therefore nothing to say.
+        dao.restateMark(auth.accountScope, newLocalId)
         // The original local playlist keeps the user's local edits and becomes a local-only copy.
         dao.deleteOwnedLink(localPlaylistId, auth.accountScope)
         dao.clearEntryLinks(localPlaylistId)
@@ -840,15 +834,13 @@ internal class SyncController(
         // as before, with no banner and no retry on it.
         for (localId in dao.unmarkedHolds(auth.accountScope)) {
             if (!valid(auth)) return false
-            dao.link(localId)?.takeIf { it.accountScope == auth.accountScope }
-                ?.let { dao.putLink(it.copy(lastError = SYNC_RESULT_UNKNOWN)) }
+            dao.restateMark(auth.accountScope, localId)
         }
         // The same gap on the conflict side: a death between recording the question and marking the
         // link leaves a reference nobody was asked about, and no screen offering to answer it.
         for (localId in dao.unmarkedConflicts(auth.accountScope)) {
             if (!valid(auth)) return false
-            dao.link(localId)?.takeIf { it.accountScope == auth.accountScope }
-                ?.let { dao.putLink(it.copy(lastError = CONFLICT)) }
+            dao.restateMark(auth.accountScope, localId)
         }
         return valid(auth)
     }
@@ -956,8 +948,7 @@ internal class SyncController(
         // looks healthy while every write to it is refused, and the banner that offers the retry
         // never appears at all.
         if (row.localPlaylistId > 0 && row.kind != SyncKind.HISTORY) {
-            dao.link(row.localPlaylistId)?.takeIf { it.accountScope == row.accountScope }
-                ?.let { dao.putLink(it.copy(lastError = reason)) }
+            dao.restateMark(row.accountScope, row.localPlaylistId)
         }
         val meta = dao.meta(row.accountScope) ?: SyncMetaRow(row.accountScope)
         dao.putMeta(meta.copy(lastError = reason))
@@ -1024,7 +1015,6 @@ internal class SyncController(
         val meta = dao.meta(account) ?: SyncMetaRow(account)
         dao.recordFailureRow(
             row = updated,
-            markLinkWith = CONFLICT.takeIf { conflict },
             meta = meta.copy(lastError = if (conflict) CONFLICT else event)
         )
         // A like this app recorded locally and the account refused is not a like. Nothing used to
@@ -1376,7 +1366,9 @@ internal class SyncController(
         if (!SyncAntiWipeGuard.shouldAllowPlaylistReplacement(
                 localEntries.count { !isLocalFileEntry(it) }, remote.entries.size, authoritative = authoritative
             )) {
-            dao.putLink(link.copy(lastError = CONFLICT))
+            // The mark is not written here: the conflict row does not exist yet, and writing the mark
+            // ahead of it is the second source of truth this pass removes. `recordFailure` creates the
+            // row and derives the mark from it, in one transaction.
             throw SyncConflict(ChoiceReference(remote.title, remote.entries.map { it.videoId to it.setVideoId }))
         }
         val oldLinks = dao.entryLinks(localId)
@@ -1434,9 +1426,11 @@ internal class SyncController(
             baseName = name,
             baseLocal = SyncSnapshots.encodeLocalPairs(snaps),
             baseRemote = SyncSnapshots.encodeRemote(remote.entries.map { PlaylistMerge.RemoteEntry(it.videoId, it.setVideoId) }),
-            lastSyncedAtMs = now(),
-            lastError = null
+            lastSyncedAtMs = now()
         ))
+        // Step 4 of the design makes this the write that also ends the question. Until then the mark
+        // is derived from whatever rows exist, which is at least never wrong about what they say.
+        dao.restateMark(link.accountScope, localId)
     }
 
     private fun ytmSongToTrack(song: YtmSong): Track {

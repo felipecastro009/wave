@@ -256,20 +256,6 @@ internal abstract class SyncDao {
     @Query("DELETE FROM sync_outbox WHERE localPlaylistId = :localId AND kind = 'playlist_sync' AND value IS NOT NULL AND state NOT IN ('INFLIGHT','HELD','CONFLICT')")
     abstract suspend fun cancelChosenPlaylistSync(localId: Long): Int
 
-    /** Clears the mark a hold leaves on the link, so the playlist stops asking to be retried. */
-    @Query("UPDATE playlist_sync SET lastError = NULL WHERE localPlaylistId = :id AND accountScope = :scope AND lastError IN ('SYNC_RESULT_UNKNOWN','AUTHORIZATION_INTERRUPTED')")
-    abstract suspend fun clearPlaylistHoldMark(scope: String, id: Long): Int
-
-    /**
-     * Clears the mark a resolved conflict leaves on the link.
-     *
-     * The banner reads the link, and answering deletes the conflict row the dialog reads. Without
-     * this the two disagreed: no question left to read, a banner still offering to resolve it, and a
-     * dialog with no answer available.
-     */
-    @Query("UPDATE playlist_sync SET lastError = NULL WHERE localPlaylistId = :id AND accountScope = :scope AND lastError = 'CONFLICT'")
-    abstract suspend fun clearPlaylistConflictMark(scope: String, id: Long): Int
-
     /**
      * Whether this account holds a sync row for the playlist back because a create was interrupted.
      * A create leaves no remote id to reconcile against, so repeating it could make a second playlist.
@@ -295,6 +281,7 @@ internal abstract class SyncDao {
      */
     @Transaction
     open suspend fun disablePlaylistSync(scope: String, tombstone: PlaylistSyncRow) {
+        // The derivation below would return nothing anyway: every row of this playlist is dropped.
         putLink(tombstone.copy(syncEnabled = false, remotePlaylistId = null, lastError = null))
         releasePlaylistHold(scope, tombstone.localPlaylistId)
         // Everything, not only what cancellation leaves: a conflict row that outlived the unlink
@@ -325,24 +312,55 @@ internal abstract class SyncDao {
     abstract suspend fun playlistSyncValue(scope: String, localId: Long): String?
 
     /**
+     * The mark the playlist screen reads, calculated from the queue rows that justify it.
+     *
+     * `playlist_sync.lastError` used to be written by hand in seven places — the hold, the conflict,
+     * the recovery passes, the pull, the retry and the two clears — and each of them could disagree
+     * with the rows it was describing. A conflict resolved without going through the dialog left its
+     * reference behind and the next recovery pass put the banner back on a playlist that was already
+     * synchronised. As a derived value, the two cannot disagree: one is a function of the other.
+     *
+     * A hold wins over a question because it is the stricter of the two: it refuses every write to
+     * the account, and the screen that offers delete and unlink is the one that can clear it.
+     */
+    @Query(
+        "SELECT CASE " +
+            "WHEN EXISTS (SELECT 1 FROM sync_outbox WHERE accountScope = :scope AND localPlaylistId = :localId AND state = 'HELD') " +
+            "THEN (SELECT lastError FROM sync_outbox WHERE accountScope = :scope AND localPlaylistId = :localId AND state = 'HELD' ORDER BY id DESC LIMIT 1) " +
+            "WHEN EXISTS (SELECT 1 FROM sync_outbox WHERE accountScope = :scope AND localPlaylistId = :localId AND kind = 'playlist_sync' AND state = 'CONFLICT') " +
+            "THEN 'CONFLICT' " +
+            "ELSE NULL END"
+    )
+    abstract suspend fun syncMarkFor(scope: String, localId: Long): String?
+
+    /**
+     * Rewrites the mark from the rows. The only writer of `playlist_sync.lastError` outside the
+     * tombstone, which ends the link's participation and clears it by construction.
+     */
+    @Transaction
+    open suspend fun restateMark(scope: String, localId: Long) {
+        if (localId <= 0) return
+        val link = link(localId)?.takeIf { it.accountScope == scope } ?: return
+        val mark = syncMarkFor(scope, localId)
+        if (link.lastError != mark) putLink(link.copy(lastError = mark))
+    }
+
+    /**
      * Records a failure: the row, the mark the playlist screen reads and the account's last error,
      * as one write.
      *
      * A conflict written without its mark left a reference nobody was asked about: the row is not
      * scheduled, the hold recovery ignores it, and the screen offers nothing to resolve, so the
-     * playlist stayed parked forever if the process died in between.
+     * playlist stayed parked forever if the process died in between. The mark is recalculated from
+     * the row instead of passed in, so the argument cannot say something the row does not.
      */
     @Transaction
     open suspend fun recordFailureRow(
         row: SyncOutboxRow,
-        markLinkWith: String?,
         meta: SyncMetaRow
     ) {
         updateOutbox(row)
-        if (markLinkWith != null && row.localPlaylistId > 0) {
-            link(row.localPlaylistId)?.takeIf { it.accountScope == row.accountScope }
-                ?.let { putLink(it.copy(lastError = markLinkWith)) }
-        }
+        restateMark(row.accountScope, row.localPlaylistId)
         putMeta(meta)
     }
 
