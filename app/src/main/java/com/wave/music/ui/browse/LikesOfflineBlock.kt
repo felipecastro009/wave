@@ -81,6 +81,8 @@ internal fun LikesOfflineBlock(
     // download was still paused in the manager.
     val batchRunning by model.likesOfflineRunning.collectAsStateWithLifecycle()
     val running = batchRunning || activeFraction != null
+    val loadFailed by model.likesLoadFailed.collectAsStateWithLifecycle()
+    val retryLabel = stringResource(R.string.retry)
     val allDone = total > 0 && done == total
     // Everything that was missing is here, so the card has nothing left to do: no action, no bar,
     // no count to report. Loading and an empty collection keep the card, because both still have
@@ -157,6 +159,21 @@ internal fun LikesOfflineBlock(
                 // block shout louder than the collection it belongs to.
                 // The action vanishes while the batch runs: the progress row below already says
                 // what is happening, and a second control that changes meaning is one too many.
+                // A collection whose pages did not all arrive cannot promise a size, but it can still
+                // offer the one thing the screen otherwise never offers: asking again.
+                if (loading && loadFailed && !running) {
+                    Text(
+                        retryLabel,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(Neutral.accentSoft)
+                            .clickable(role = Role.Button) { model.ensureLikedSongsComplete() }
+                            .padding(horizontal = SpacingTokens.x16, vertical = SpacingTokens.x8),
+                        color = Neutral.accent,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
                 if (!loading && total > 0 && !running) {
                     Box(
                         Modifier

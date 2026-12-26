@@ -496,10 +496,21 @@ class MusicModel @JvmOverloads constructor(
         return true
     }
 
+    /**
+     * Whether the last attempt to read the whole collection failed. The card reads this: a page that
+     * failed to arrive left `complete` false and the card on "Carregando" for good, with nothing on
+     * screen able to ask again — restoring the connection changed nothing because the screen's
+     * effect had no reason to re-run.
+     */
+    private val _likesLoadFailed = MutableStateFlow(false)
+    val likesLoadFailed = _likesLoadFailed.asStateFlow()
+
     internal fun ensureLikedSongsComplete() {
         if (!realPlayback || ytmSession?.signedIn?.value != true) return
         viewModelScope.launch {
-            if (likedManager.ensureRemoteComplete()) persistLikedTracksCache()
+            val complete = likedManager.ensureRemoteComplete()
+            _likesLoadFailed.value = !complete
+            if (complete) persistLikedTracksCache()
         }
     }
 
