@@ -1131,6 +1131,13 @@ class MusicModel @JvmOverloads constructor(
         _aiDiscoveryTracks.value = emptyList()
         aiDiscoverySeedKey = null
         playbackResolver.ytm?.clearCache()
+        // A request about one account's liked collection is not consent for another's. The resume
+        // reads whoever is signed in now, and it used to start downloading that collection — gigabytes
+        // of somebody's data and storage — without anyone having asked for it in this account.
+        _likesOfflineRequested.value = false
+        likesOfflineQueue.clear()
+        likesOfflineJob?.cancel()
+        likesOfflineJob = null
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             homeFeedCache.clear()
         }
