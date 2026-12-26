@@ -1,6 +1,7 @@
 package com.wave.music
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -126,5 +127,16 @@ class LikesOfflineBatchTest {
             LikesOfflinePhase.IDLE,
             phaseForEmptyQueue(collectionRequested = false, collectionEnqueued = false)
         )
+    }
+
+    @Test
+    fun theCollectionIsOnlyServedWhenItWasTheCollectionThatDrained() {
+        // A like in the queue is not the collection. Asking again was gated on the queue being
+        // empty, so the batch drained that one like and the card waited, for good, for a list that
+        // had already arrived.
+        assertTrue(collectionNeedsAsking(collectionRequested = true, collectionEnqueued = false))
+        assertFalse(collectionNeedsAsking(collectionRequested = true, collectionEnqueued = true))
+        assertFalse(collectionNeedsAsking(collectionRequested = false, collectionEnqueued = false))
+        assertFalse(collectionNeedsAsking(collectionRequested = false, collectionEnqueued = true))
     }
 }

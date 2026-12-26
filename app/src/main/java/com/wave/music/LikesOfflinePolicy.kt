@@ -166,3 +166,14 @@ internal fun phaseForEmptyQueue(
 ): LikesOfflinePhase =
     if (collectionRequested && !collectionEnqueued) LikesOfflinePhase.WAITING_LIST
     else LikesOfflinePhase.IDLE
+
+/**
+ * Whether the collection still has to be read and queued.
+ *
+ * The request and the queue are two facts, and only the second says the promise was kept. Asking
+ * again was gated on the queue being empty, so a single like sitting in it made the app drain that
+ * like, find the queue empty and conclude the collection had been served — while it never had. The
+ * card then waited for a list that had already arrived, with nothing left to trigger it.
+ */
+internal fun collectionNeedsAsking(collectionRequested: Boolean, collectionEnqueued: Boolean): Boolean =
+    collectionRequested && !collectionEnqueued

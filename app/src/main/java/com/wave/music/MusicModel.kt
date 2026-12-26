@@ -525,7 +525,9 @@ class MusicModel @JvmOverloads constructor(
             if (complete && likedManager.pagesReadFromNetwork > before) persistLikedTracksCache()
             // A collection asked for while the list was incomplete is delivered now, without the
             // person pressing the button again: the request stands until it is served or cancelled.
-            if (complete && collectionRequested && _likesOfflinePhase.value == LikesOfflinePhase.WAITING_LIST) {
+            // The phase was the wrong test: with a like draining at that exact moment it is
+            // DRAINING, and the request was not delivered even though the list had just arrived.
+            if (complete && collectionNeedsAsking(collectionRequested, collectionEnqueued)) {
                 requestLikesOfflineBatch()
             }
         }
@@ -582,6 +584,14 @@ class MusicModel @JvmOverloads constructor(
      * loop read "empty queue" as "the request was delivered", cancelling a batch nobody had served.
      */
     private var collectionEnqueued = false
+    /**
+     * Bumped by every stop of the drain.
+     *
+     * Reading the liked collection is a network suspension, and everything decided before it can
+     * have moved in the meantime — the person's consent, the account. A request that comes back to
+     * find a different epoch is an answer to a question nobody is asking any more.
+     */
+    private var drainEpoch = 0L
 
     /**
      * A "download everything now" still waiting for Wi-Fi. Not the switch: pressing the button is
@@ -648,7 +658,9 @@ class MusicModel @JvmOverloads constructor(
         // A collection that is still asked for and has nothing queued has to be read again: it may
         // have been asked for while the list was incomplete, or while there was no connection at all.
         // Everything else is the queue's decision — and the queue does not consult the switch.
-        if (collectionRequested && likesOfflineQueue.size() == 0) {
+        // Asked-and-not-yet-queued, not "the queue happens to be empty": a single like in the queue
+        // made this false, and the collection was never read again.
+        if (collectionNeedsAsking(collectionRequested, collectionEnqueued)) {
             requestLikesOfflineBatch()
             return
         }
@@ -2627,6 +2639,9 @@ class MusicModel @JvmOverloads constructor(
         if (realPlayback && ytmSession?.signedIn?.value == true && generation == remoteGeneration) {
             _likesLoadFailed.value = false
         }
+        // The pages read above belong to the account that asked. Returned after a switch, they were
+        // the new account's collection read under the old account's consent.
+        if (generation != remoteGeneration) return null
         if (likedManager.pagesReadFromNetwork > before) persistLikedTracksCache()
         return (savedTracks.value + likedManager.remoteTracks.value).distinctBy(Track::id)
     }
@@ -2642,7 +2657,12 @@ class MusicModel @JvmOverloads constructor(
     internal suspend fun requestLikesOfflineBatch(): LikesOfflineStart {
         startLikesOfflineNetworkWatch()
         collectionRequested = true
+        val epoch = drainEpoch
         val start = runLikesOfflineBatch(automatic = false)
+        // The read inside suspends on the network. If the request was cancelled while it ran, this
+        // answer belongs to a question nobody is asking any more, and acting on it is how a
+        // collection that had just been cancelled went on to download itself.
+        if (epoch != drainEpoch) return start
         // The request stands in the two states where it can still be delivered: no local connection
         // yet, or a list that is not complete yet. Both used to be dead ends — the first burned the
         // request on a promise to re-arm it later, the second simply refused.
@@ -2688,6 +2708,7 @@ class MusicModel @JvmOverloads constructor(
      * still cannot run two drains at once.
      */
     private fun stopDrain() {
+        drainEpoch++
         drainOwnership.revoke()
         // Every drain, not only the last: one that is waiting for an older one is a drain too, and
         // cancelling just it leaves the older one running with the ownership already revoked.
@@ -2711,12 +2732,20 @@ class MusicModel @JvmOverloads constructor(
             LikesOfflinePolicy.manualBatchBlocker(network, listComplete = true)
         }
         blocker?.let { return it }
+        val epoch = drainEpoch
+        val generation = remoteGeneration
         val liked = completeLikedTracks() ?: return LikesOfflineStart.IncompleteList
+        // Reading the collection is a suspension on the network, and everything decided above it can
+        // have moved while it ran: the person cancelled, the account changed, the switch went off.
+        // Without this, a cancelled collection was queued and downloaded anyway.
+        if (epoch != drainEpoch || generation != remoteGeneration) return LikesOfflineStart.NothingToDo
+        if (automatic && !_likesOfflineEnabled.value) return LikesOfflineStart.NothingToDo
         val missing = LikesOfflinePolicy.missingLikes(liked, downloaded.value)
         if (missing.isEmpty()) return LikesOfflineStart.NothingToDo
-        enqueueLikesOffline(missing, requireMode = false)
-        // The collection is in the queue now, so a drained queue will mean it was served.
+        // Before the queue, not after: enqueueing pumps, the pump runs on Main.immediate, and a
+        // drain that reaches the empty queue inside that call would read the flag as still false.
         if (collectionRequested) collectionEnqueued = true
+        enqueueLikesOffline(missing, requireMode = false)
         return LikesOfflineStart.Started
     }
 
