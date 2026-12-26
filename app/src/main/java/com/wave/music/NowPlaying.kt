@@ -423,11 +423,14 @@ internal fun Player(
     val track = playback.track
     var menu by remember { mutableStateOf(false) }
     var showQueue by remember { mutableStateOf(false) }
-    var choosePlaylist by remember { mutableStateOf(false) }
+    // The sheet keeps the track it was opened for. `playback.track` moves on its own when the queue
+    // advances, so a sheet left open across a track change used to add the next track — including to
+    // the account copy, which is a write nobody asked for.
+    var choosePlaylistFor by remember { mutableStateOf<Track?>(null) }
     var scrubbing by remember { mutableStateOf(false) }
     // The player's sheets are hosted here, inside the floating footer: tell the root to keep the
     // footer composed while one of them is open, or the keyboard would take the sheet down with it.
-    LaunchedEffect(menu, choosePlaylist) { onModalOpen(menu || choosePlaylist) }
+    LaunchedEffect(menu, choosePlaylistFor) { onModalOpen(menu || choosePlaylistFor != null) }
     val headerHaptics = LocalHapticFeedback.current
     val collapsed by remember(progress) { derivedStateOf { progress.value < .25f } }
     LaunchedEffect(collapsed) {
@@ -1068,7 +1071,7 @@ internal fun Player(
                             label = stringResource(R.string.player_playlist_pill),
                             active = false,
                             colors = colors,
-                            onClick = { choosePlaylist = true }
+                            onClick = { choosePlaylistFor = track }
                         )
                     }
                 }
@@ -1087,8 +1090,8 @@ internal fun Player(
             )
         }
 
-        if (choosePlaylist) {
-            AddToPlaylistDialog(track, model) { choosePlaylist = false }
+        choosePlaylistFor?.let { chosen ->
+            AddToPlaylistDialog(chosen, model) { choosePlaylistFor = null }
         }
 
         androidx.activity.compose.BackHandler(enabled = showQueue) { showQueue = false }
@@ -2250,7 +2253,7 @@ internal fun TrackActionsSheet(
 ) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
-    var choosePlaylist by remember { mutableStateOf(false) }
+    var choosePlaylistFor by remember { mutableStateOf<Track?>(null) }
     var showSleepOptions by remember { mutableStateOf(false) }
     var showEpisodeSummary by remember { mutableStateOf(false) }
     var showAudioInfo by remember { mutableStateOf(false) }
@@ -2270,9 +2273,11 @@ internal fun TrackActionsSheet(
         )
         return
     }
-    if (choosePlaylist) AddToPlaylistDialog(track, model) {
-        choosePlaylist = false
-        onDismiss()
+    choosePlaylistFor?.let { chosen ->
+        AddToPlaylistDialog(chosen, model) {
+            choosePlaylistFor = null
+            onDismiss()
+        }
     }
     if (showAudioInfo) {
         val info = currentAudioInfo?.takeIf { it.trackId == track.id }
@@ -2429,7 +2434,7 @@ internal fun TrackActionsSheet(
                         label = stringResource(R.string.add_to_playlist),
                         colors = colors
                     ) {
-                        choosePlaylist = true
+                        choosePlaylistFor = track
                     }
                     if (onRemoveFromPlaylist != null) {
                         HorizontalDivider(Modifier.padding(horizontal = SpacingTokens.x16), thickness = Dp.Hairline, color = colors.ink.copy(alpha = .10f))
