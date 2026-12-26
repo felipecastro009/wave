@@ -427,6 +427,11 @@ internal object YouTubeStreamResolver {
         forgetResolved()
         refusedUrls.clear()
         unplayable.clear()
+        // A resolution that outlived its caller — the player gave up on the watchdog while the
+        // lookup kept running in resolverScope — was still the answer a new attempt received. The
+        // person asks again precisely because the last one failed; handing them the hung lookup
+        // makes "try again" a second timeout.
+        inFlight.clear()
     }
 
     fun onSessionChanged() {
