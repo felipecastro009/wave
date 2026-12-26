@@ -3587,3 +3587,55 @@ sem marca órfã e o do cookie com prefixo — foram medidos contra o código an
 atomicidade do MÉDIO 2 é por transação: a resposta a uma pergunta e o enfileiramento que vem depois
 são duas, e uma morte entre elas deixa a decisão consumida e o passe por vir — estado do qual a
 recuperação sai, mas não é atômico. E `SyncDrainWorker` continua sem `onLikeRejected`.
+
+### Modelo C implementado: o dreno de curtidas offline ganha dono (2026-12-26, `main`)
+
+Fecha o alto 4 da décima rodada. As quatro invariantes que faltavam entraram em quatro commits, na
+ordem do desenho — C4 já estava feita na etapa 10.
+
+**C5 — cancelamento deixou de ser uma recusa.** `CancellationException` é uma `Exception`, e o
+`catch` do download a engolia: o lote tomava o cancelamento por uma faixa recusada, seguia para a
+próxima e o dreno continuava achando que estava vivo. Nada abaixo podia confiar em `isActive`
+enquanto esse `catch` existisse. Passou a relançar, e o laço do lote ganhou um ponto próprio de
+verificação entre faixas. O teste mede o sintoma direto — uma chamada cancelada não pode **retornar**
+como se tivesse terminado — e falha com o código anterior.
+
+**C1 + C3 — a fila passou a ter dono.** `DrainOwnership` guarda um token trocado a cada `pump()`. A
+posse muda de forma síncrona, antes de qualquer outra coisa, e toda escrita do estado do dreno a
+confere: a fase (`writePhase`), a fila (antes de `drain()` e antes de devolver o adiado) e o pedido
+(`settleEmptyQueue`). O `finally` do dreno só rebaixa `DRAINING` se ainda for o dono — era assim que
+um dreno antigo apagava a fase do novo. `Job.isActive` deixou de responder uma pergunta que nunca
+foi dele: ele diz se a corrotina foi cancelada, não de quem é a fila.
+
+**C2 — o dreno novo espera o antigo sair.** `handOver(previous, timeoutMs)` faz `join` no anterior
+antes de começar. A espera não é o que torna a troca correta — a posse já garante isso — é o que
+impede dois drenos de trabalharem o mesmo arquivo. E é **limitada**: cinco segundos, mais que
+qualquer entrega que vá acontecer (as transferências de um dreno cancelado são abortadas), curto o
+bastante para que um travamento não segure a fila para sempre.
+
+**C6 — cancelar passa por uma porta só.** Três caminhos paravam o dreno — o cartão, o pedido que
+espera, a troca de conta — cada um com a sua ordem, e só um revogava a posse primeiro. Agora há
+`stopDrain()`: posse revogada, job cancelado, transferências abortadas, estado limpo, na mesma
+chamada síncrona.
+
+**Uma decisão que diverge do desenho, e por quê.** O desenho pedia *cancelar, esperar, limpar*, com o
+`cancelDrain` aguardando o encerramento antes de limpar. Implementado assim, o cartão diria
+"baixando" durante toda a saída do dreno — e, pior, um track que já tinha saído da fila poderia
+voltar para ela no intervalo. A espera foi movida para o lado de quem chega: o cancelamento limpa
+imediatamente e não bloqueia quem chamou, e o dreno seguinte faz o `join`. As duas propriedades que
+o desenho queria continuam valendo — nada do dreno antigo alcança o estado, e nunca há dois drenos
+trabalhando o mesmo arquivo.
+
+**Prova.** L1: **1157 testes, 0 falhas** (eram 1149). Instrumentados: **43**, verdes. Lint: **0
+erros** (402 avisos, 3 dicas). APK instalado e aberto no `wave_api34_qa`: `MainActivity`, sem
+`FATAL EXCEPTION`.
+
+Os testes novos foram medidos contra o código anterior, não só contra o novo: revertendo a C5, o
+teste do lote cancelado falha; tirando o `join` de `handOver`, falham os dois testes de entrega.
+
+**O que esta implementação não prova.** O dreno real não foi exercitado — ele só roda com conta
+assinada, e o emulador não tem uma. O que está provado é a regra de posse (teste puro), a entrega
+(testes de corrotina) e o cancelamento (teste do lote); a fiação entre elas, no `MusicModel`, é
+guardada por três asserções estruturais que leem o fonte — o mesmo tipo de prova que já falhou uma
+vez neste projeto e que o `OfflineBatchGateTest` passou a declarar como tal. E o cenário do alto 4 —
+trocar de conta com o lote em andamento — continua sem reprodução em execução.
