@@ -183,13 +183,22 @@ internal class SyncRemote(
             // with the titled "Suggestions" shelf alone, and those rows carry no occurrence id of
             // their own, so reading them failed the whole sync with "Missing playlist entry id".
             // The catalog parser already draws this line; this reader has to draw it too.
-            val anyShelf = page.findFirst("musicPlaylistShelfRenderer") ?: page.findFirst("musicShelfRenderer")
-            val membership = page.findFirst("musicPlaylistShelfRenderer")
-                ?: page.findAll("musicShelfRenderer").firstOrNull { it.findFirst("title") == null }
-            val rows = when {
-                membership != null -> membership.findAll("musicResponsiveListItemRenderer")
-                anyShelf != null -> emptyList()
-                else -> page.findAll("musicResponsiveListItemRenderer")
+            //
+            // Only the shelf's own title counts: looking for a title anywhere inside it found one
+            // nested in a descendant and threw away a shelf that was membership. And a page that
+            // carries its rows beside a titled shelf keeps them — dropping the whole page because a
+            // suggestion shelf shares it is how 20 entries of a long playlist went missing.
+            val owned = page.findFirst("musicPlaylistShelfRenderer")
+                ?: page.findAll("musicShelfRenderer").firstOrNull { shelf -> (shelf as? JsonObject)?.get("title") == null }
+            val suggestions = page.findAll("musicShelfRenderer")
+                .filter { shelf -> (shelf as? JsonObject)?.get("title") != null }
+                .flatMap { it.findAll("musicResponsiveListItemRenderer") }
+            val rows = if (owned != null) {
+                owned.findAll("musicResponsiveListItemRenderer")
+            } else if (suggestions.isEmpty()) {
+                page.findAll("musicResponsiveListItemRenderer")
+            } else {
+                page.findAll("musicResponsiveListItemRenderer").filter { it !in suggestions }
             }
             rows
                 .filter { it.obj("playlistItemData") != null }

@@ -29,6 +29,50 @@ internal const val PLAYLIST_FORCE_REMOTE = "remote"
 /** The value the conflict screen stores when it asks for the local version. */
 internal const val PLAYLIST_FORCE_LOCAL = "local"
 
+/**
+ * A queued conflict decision, together with the account state it was made against.
+ *
+ * The choice alone was not answerable: "use my version" is a destructive authorization, and the app
+ * kept it indefinitely. When the account moved while the app was suspended, offline or retrying, the
+ * next attempt applied a decision about a playlist that no longer existed in that shape and deleted
+ * what had been added since. A bare choice is kept for rows written by a version that did not record
+ * one; it is treated as stale as soon as an attempt starts, which costs a dialog and never a track.
+ */
+internal data class PlaylistChoice(
+    val kind: String,
+    val reference: List<Pair<String, String>>?
+) {
+    /** True when the account no longer matches the state this decision was made about. */
+    fun isStale(current: List<Pair<String, String>>): Boolean = reference != null && reference != current
+}
+
+// The separator is a unit separator: no video id or occurrence id can contain it, so a malformed
+// row fails to parse instead of splitting into something that looks valid.
+private const val CHOICE_SEPARATOR = '\u001F'
+
+internal fun encodeChoice(kind: String, reference: List<Pair<String, String>>?): String =
+    if (reference == null) kind
+    else kind + CHOICE_SEPARATOR + reference.joinToString(",") { (video, set) -> "$video:$set" }
+
+/**
+ * Reads a stored choice. Returns null for anything that is not a choice this build understands,
+ * which sends the playlist back to the merge — asking again is the safe answer.
+ */
+internal fun decodeChoice(raw: String?): PlaylistChoice? {
+    if (raw == null) return null
+    val parts = raw.split(CHOICE_SEPARATOR)
+    val kind = parts.first()
+    if (kind != PLAYLIST_FORCE_LOCAL && kind != PLAYLIST_FORCE_REMOTE) return null
+    if (parts.size == 1) return PlaylistChoice(kind, null)
+    val body = parts[1]
+    val reference = if (body.isEmpty()) emptyList() else body.split(",").map { entry ->
+        val pair = entry.split(":")
+        if (pair.size != 2 || pair[0].isEmpty() || pair[1].isEmpty()) return null
+        pair[0] to pair[1]
+    }
+    return PlaylistChoice(kind, reference)
+}
+
 internal fun playlistSyncAction(
     force: String?,
     localChanged: Boolean,
@@ -102,6 +146,28 @@ internal fun keepsQueuedChoice(automatic: Boolean, force: String?, queuedValue: 
  * engine replaces playlists with, or the engine can read the new entry, apply a queued decision and
  * delete it while the sheet still reports "added".
  */
+/**
+ * What happened to a local edit that had to go through the engine.
+ *
+ * Every edit of a mirrored playlist — add, remove, reorder, undo — has to be the same kind of
+ * event: seen by the engine either before or after a replacement, never inside one. Each of them
+ * was fixed one at a time, and each time the next one turned out to still insert first and warn the
+ * engine afterwards.
+ */
+internal enum class PlaylistMutation {
+    /** The edit ran inside the engine's lock and the sync was queued. */
+    RAN,
+
+    /** No link for this playlist in this account: the caller owns the plain local path. */
+    NOT_LINKED,
+
+    /** Held back after an interrupted write; the engine refuses to write to the account. */
+    HELD,
+
+    /** A saved or read-only copy, which the app keeps in step and the person cannot edit. */
+    READ_ONLY
+}
+
 internal enum class PlaylistEntryAddition {
     ADDED,
 

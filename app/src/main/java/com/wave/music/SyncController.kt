@@ -356,27 +356,47 @@ internal class SyncController(
     suspend fun addEntryToLinkedPlaylist(
         localPlaylistId: Long,
         snapshot: String
-    ): PlaylistEntryAddition = processMutex.withLock {
-        val auth = grant() ?: return@withLock PlaylistEntryAddition.NOT_LINKED
+    ): PlaylistEntryAddition =
+        when (mutateLinkedPlaylist(localPlaylistId) {
+            dao.insertEntry(
+                LocalPlaylistEntry(
+                    playlistId = localPlaylistId,
+                    snapshot = snapshot,
+                    position = dao.nextEntryPosition(localPlaylistId)
+                )
+            )
+        }) {
+            PlaylistMutation.RAN -> PlaylistEntryAddition.ADDED
+            PlaylistMutation.NOT_LINKED -> PlaylistEntryAddition.NOT_LINKED
+            PlaylistMutation.HELD -> PlaylistEntryAddition.HELD
+            PlaylistMutation.READ_ONLY -> PlaylistEntryAddition.READ_ONLY
+        }
+
+    /**
+     * Runs one local edit of a playlist the engine mirrors, inside the engine's own lock.
+     *
+     * The lock is the whole point: without it the worker can read the edit, apply a queued decision
+     * and replace the playlist between the write and the warning that informs the engine, and the
+     * edit disappears while the person was told it was made. The queued decision is dropped before
+     * the edit because an edit is newer than any choice made before it.
+     */
+    suspend fun mutateLinkedPlaylist(
+        localPlaylistId: Long,
+        edit: suspend () -> Unit
+    ): PlaylistMutation = processMutex.withLock {
+        val auth = grant() ?: return@withLock PlaylistMutation.NOT_LINKED
         val link = dao.link(localPlaylistId)?.takeIf { it.accountScope == auth.accountScope }
-            ?: return@withLock PlaylistEntryAddition.NOT_LINKED
+            ?: return@withLock PlaylistMutation.NOT_LINKED
         if (link.ownership !in setOf(PlaylistOwnership.LOCAL, PlaylistOwnership.OWNED)) {
-            return@withLock PlaylistEntryAddition.READ_ONLY
+            return@withLock PlaylistMutation.READ_ONLY
         }
         if (PlaylistRemovalPolicy.isHoldMark(link.lastError) ||
             dao.hasSafetyHold(auth.accountScope, localPlaylistId, "")
-        ) return@withLock PlaylistEntryAddition.HELD
-        // The edit is newer than any queued choice, so it replaces it before the merge can use it.
+        ) return@withLock PlaylistMutation.HELD
         dao.cancelChosenPlaylistSync(localPlaylistId)
-        dao.insertEntry(
-            LocalPlaylistEntry(
-                playlistId = localPlaylistId,
-                snapshot = snapshot,
-                position = dao.nextEntryPosition(localPlaylistId)
-            )
-        )
+        edit()
         enqueuePlaylistSyncLocked(auth, dao.link(localPlaylistId) ?: link, null)
-        PlaylistEntryAddition.ADDED
+        PlaylistMutation.RAN
     }
 
     suspend fun renameLocalPlaylist(localPlaylistId: Long, name: String) {
@@ -601,7 +621,32 @@ internal class SyncController(
                     // connection. None of them is a reason to take the screen down with nothing done.
                 }
             }
-            "local", "remote" -> enqueuePlaylistSync(auth, link, choice)
+            "local", "remote" -> {
+                // The decision carries the account state it was made about, read now: without it a
+                // later attempt cannot tell whether it is applying the decision to the playlist the
+                // person saw, or to one that changed while the app was not looking.
+                enqueuePlaylistSync(auth, link, encodeChoice(choice, decisionReference(auth, link)))
+            }
+        }
+    }
+
+    /**
+     * The account's rows as they stand when the decision is taken — the yardstick a later attempt
+     * measures itself against. Null when it cannot be read: the decision is still queued, and the
+     * worker will ask again rather than apply it blind.
+     */
+    private suspend fun decisionReference(
+        auth: SyncSessionGrant,
+        link: PlaylistSyncRow
+    ): List<Pair<String, String>>? {
+        val remoteId = link.remotePlaylistId ?: return emptyList()
+        return try {
+            processMutex.withLock { currentRemote(auth, explicit = true).read(remoteId) }
+                .entries.map { it.videoId to it.setVideoId }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
         }
     }
 
@@ -743,8 +788,15 @@ internal class SyncController(
         // A read alone cannot have applied a mutation. Once mutation dispatch starts, preserve
         // evidence and never replay it automatically or via bulk retry after authorization loss.
         if (mutationStarted) holdClaim(inflight, SYNC_AUTHORIZATION_INTERRUPTED)
-        else dao.updateOutbox(row)
+        // Nothing was written, but the decision's authorization has been spent all the same: it was
+        // made about a playlist this attempt never managed to read, and any amount of time has
+        // passed in between. Restoring it verbatim is how a suspension turned into a silent delete.
+        else dao.updateOutbox(withoutSpentChoice(row))
     }
+
+    /** A queued choice authorizes one attempt. Getting here again means asking again. */
+    private fun withoutSpentChoice(row: SyncOutboxRow): SyncOutboxRow =
+        if (row.kind == SyncKind.PLAYLIST_SYNC && row.value != null) row.copy(value = null) else row
 
     private suspend fun holdClaim(row: SyncOutboxRow, reason: String) {
         dao.updateOutbox(row.copy(state = SyncState.CONFLICT, lastError = reason))
@@ -794,13 +846,11 @@ internal class SyncController(
             retry -> SyncBackoff.delayMs(attempt, retryAfter)
             else -> 0L
         }
-        // A queued choice is an authorization for one attempt, not a standing instruction. It was
-        // made against the playlist as it stood then, and nothing here records that state; keeping
+        // A queued choice is an authorization for one attempt, not a standing instruction. Keeping
         // it through a failure is how a decision someone made about [A,B] went on to delete a track
         // another client added while the app was retrying. The next pass asks again — a dialog is
         // cheap, an erased track is not.
-        val spent = if (row.kind == SyncKind.PLAYLIST_SYNC && row.value != null) row.copy(value = null) else row
-        val updated = spent.copy(
+        val updated = withoutSpentChoice(row).copy(
             state = state,
             nextAttemptAtMs = now() + delay,
             lastError = event
@@ -910,7 +960,14 @@ internal class SyncController(
             localPlaylist.name != updatedLink.baseName
         val remoteChanged = current.entries.map { it.videoId to it.setVideoId } != baseRemote.map { it.videoId to it.setVideoId } ||
             (current.title != null && current.title != updatedLink.baseName)
-        val force = row.value
+        // A stored decision is only valid for the account state it was made against. The two-read
+        // guard inside the push catches a change made during this attempt; this one catches a change
+        // made before the attempt started — while the app was suspended, offline or retrying — which
+        // is exactly when an old "use my version" went on to delete a track someone else had added.
+        val choice = decodeChoice(row.value)
+        val currentPairs = current.entries.map { it.videoId to it.setVideoId }
+        if (choice != null && choice.isStale(currentPairs)) throw SyncConflict()
+        val force = choice?.kind
         // A page without a header says nothing about the name, so it must not read as agreement
         // either: the account still carries whatever the base recorded, and comparing against that
         // is what keeps a local rename out of the "nothing to do" branch, where it would be

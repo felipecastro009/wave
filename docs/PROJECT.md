@@ -2204,3 +2204,48 @@ do controlador — paginação, escolha forçada, mudança da conta entre leitur
 escrituras — não estão. É o próximo trabalho com mais retorno, antes de qualquer release nova.
 
 Gates desta revisão: `:app:testDebugUnitTest` verde; lint e `assembleRelease` no gate do CI local.
+
+## A decisão de conflito passa a lembrar sobre o que foi tomada (2026-12-25, `main`)
+
+Terceira rodada de revisão reprovou `74d1f68` e apontou a causa-raiz das duas anteriores: a decisão
+guardava só `"local"`/`"remote"`, **sem registrar o estado da conta sobre o qual foi tomada**. Nenhum
+guard em volta resolvia isso — qualquer tentativa posterior aplicava uma autorização destrutiva a
+faixas que ela nunca viu. Felipe escolheu segurar a tag e fazer o trabalho estrutural.
+
+**O que mudou.**
+
+- **A escolha carrega a referência.** `PlaylistChoice` (em `PlaylistSyncPlan.kt`) codifica o tipo da
+  decisão **e** a lista `videoId:setVideoId` da conta no momento da decisão, num separador que nenhum
+  id contém. `resolveConflict` lê a conta ao gravar a escolha; o worker, antes de aplicar, compara com
+  o estado atual e, se a conta mudou, **descarta a escolha e pergunta de novo** (`SyncConflict`). Um
+  registro ilegível é tratado como "sem decisão": pergunta-se outra vez, nunca se adivinha.
+- **A escolha vale uma tentativa.** `recordFailure` **e** `suspendClaim` consomem a escolha. Antes só
+  o caminho de falha a consumia, e cancelamento ou troca de autorização a restauravam intacta.
+- **Uma porta só para edição local.** `mutateLinkedPlaylist` (no controlador) roda a edição dentro do
+  `processMutex`, depois de validar dono, hold e cópia somente leitura, e invalida a escolha
+  enfileirada. `addEntryToLinkedPlaylist` virou um caso dela, e `addToPlaylist` (seleção múltipla),
+  `removePlaylistEntry`, `reorderPlaylist` e `restorePlaylistEntry` passam todos pelo `localEdit` do
+  modelo. Cada um desses caminhos tinha sido corrigido em separado, e cada vez o próximo ainda
+  escrevia primeiro e avisava o motor depois.
+- **A regra de shelf que eu tinha acabado de escrever estava errada.** `anyShelf != null → zero
+  linhas` descartava uma página que traz membros ao lado de uma shelf titulada, e `findFirst("title")`
+  é recursivo, então uma shelf sem título próprio herdava o de um descendente e era descartada
+  inteira. Agora só o título **direto** da shelf conta, e as linhas da página são mantidas, exceto as
+  que estão dentro de uma shelf titulada.
+
+**Prova de execução, não só de leitura.** Seis testes de unidade novos para a decisão (ida e volta da
+codificação, decisão obsoleta quando a conta ganha ou perde faixa, decisão sem referência, registro
+malformado, separador em id esquisito) e um teste que falha se alguma edição local voltar a sair do
+caminho único. Instrumentados no emulador `wave_api34_qa` (API 34, `-PwaveSyncTest=true`,
+`ANDROID_SERIAL` explícito): **12 testes, 0 falhas**, incluindo o novo
+`unlinkingLandsTombstoneHoldAndQueueTogether`, que verifica a transação de desvincular — tombstone
+desabilitado, hold liberado e fila limpa juntos.
+
+**O que continua sem prova:** as sequências do controlador com rede falsa (o controlador constrói o
+cliente InnerTube internamente; testá-lo de ponta a ponta exige um seam que não existe). O que está
+coberto são as regras puras e as sequências de persistência. A corrida entre duas tomadas do mutex
+(descobrir o vínculo e inserir) segue fechada por `try/catch`→`Failed`, não por transação.
+
+**Pendências de produto, inalteradas:** "Manter ambas" republicando a cópia local, hold órfão de
+exclusão remota interrompida, e o escopo de sessão que muda a cada login (defeito preexistente que
+torna excluir/desvincular impossível após um novo login na mesma conta).

@@ -2,6 +2,7 @@ package com.wave.music
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -186,5 +187,63 @@ class PlaylistSyncPlanTest {
     fun aDifferentSetOfTracksIsADifference() {
         assertFalse(playlistContentsMatch(listOf("a", "b"), listOf("a"), "Mix", "Mix"))
         assertFalse(playlistContentsMatch(emptyList(), listOf("a"), "Mix", "Mix"))
+    }
+
+    private val account = listOf("a" to "s1", "b" to "s2")
+
+    @Test
+    fun aDecisionRemembersTheAccountItWasMadeAbout() {
+        assertEquals(PlaylistChoice("local", account), decodeChoice(encodeChoice("local", account)))
+        assertEquals(PlaylistChoice("remote", emptyList()), decodeChoice(encodeChoice("remote", emptyList())))
+    }
+
+    @Test
+    fun aDecisionIsStaleWhenTheAccountMoved() {
+        val choice = decodeChoice(encodeChoice("local", account))!!
+        assertFalse(choice.isStale(account))
+        // The track someone else added while the app was not looking. Applying "use my version" to
+        // this account is what deletes it.
+        assertTrue(choice.isStale(account + ("c" to "s3")))
+        assertTrue(choice.isStale(listOf("a" to "s1")))
+    }
+
+    @Test
+    fun aDecisionWithNoRecordedAccountApplies() {
+        // Rows written by a build that did not record a reference still work on the attempt that
+        // follows; they are consumed if that attempt fails.
+        val choice = decodeChoice(encodeChoice("local", null))!!
+        assertNull(choice.reference)
+        assertFalse(choice.isStale(account))
+    }
+
+    @Test
+    fun aMalformedDecisionIsNoDecision() {
+        // Never guess: an unreadable row sends the playlist back to the merge, which asks.
+        assertNull(decodeChoice("both"))
+        assertNull(decodeChoice(""))
+        assertNull(decodeChoice("local\u001Fa:"))
+        assertNull(decodeChoice("local\u001Fa:s1,garbage"))
+    }
+
+    @Test
+    fun theSeparatorKeepsIdsThatLookLikeOurPunctuation() {
+        val odd = listOf("a:b" to "s1,s2")
+        assertEquals("local\u001Fa:b:s1,s2", encodeChoice("local", odd))
+    }
+
+    @Test
+    fun everyLocalEditGoesThroughTheEngineLock() {
+        // Add, multi-select, undo, remove and reorder were each fixed one at a time, and each time
+        // the next one still wrote first and told the engine after. This keeps them on one path.
+        val model = MainSource.read("MusicModel.kt")
+        listOf(
+            "viewModelScope.launch { localEdit(playlistId) { library.reorderEntries(playlistId, ordered) } }",
+            "viewModelScope.launch { localEdit(playlistId) { library.removeEntry(playlistId, entryId) } }",
+            "viewModelScope.launch { localEdit(entry.playlistId) { library.restoreEntry(entry) } }",
+            "viewModelScope.launch { addToLinkedPlaylist(id, track) }"
+        ).forEach { call -> assertTrue("faltando: $call", model.contains(call)) }
+        val controller = MainSource.read("SyncController.kt")
+        assertTrue(controller.contains("suspend fun mutateLinkedPlaylist("))
+        assertTrue(controller.contains("dao.cancelChosenPlaylistSync(localPlaylistId)"))
     }
 }

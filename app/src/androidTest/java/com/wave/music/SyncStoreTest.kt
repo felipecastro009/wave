@@ -265,6 +265,34 @@ class SyncStoreTest {
         }
     }
 
+    @Test fun unlinkingLandsTombstoneHoldAndQueueTogether() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = Room.inMemoryDatabaseBuilder(context, LocalLibrary::class.java).build()
+        try {
+            val dao = db.syncDao()
+            dao.putLink(PlaylistSyncRow(localPlaylistId = 42, accountScope = "scope-fixture",
+                ownership = PlaylistOwnership.OWNED))
+            dao.insertOutbox(SyncOutboxRow(accountScope = "scope-fixture", kind = SyncKind.PLAYLIST_SYNC,
+                localPlaylistId = 42, createdAtMs = 1, state = SyncState.CONFLICT, lastError = SYNC_RESULT_UNKNOWN))
+            dao.insertOutbox(SyncOutboxRow(accountScope = "scope-fixture", kind = SyncKind.PLAYLIST_SYNC,
+                localPlaylistId = 42, value = PLAYLIST_FORCE_LOCAL, createdAtMs = 2, state = SyncState.RETRY))
+            // Unlinking used to be three writes. A death between releasing the hold and disabling the
+            // link left it enabled, with no remote id and no hold, and the next reconciliation queued
+            // the create again — a second copy of a playlist the account already had.
+            val link = dao.link(42)!!
+            dao.disablePlaylistSync("scope-fixture", link.copy(baseName = "Mix", baseLocal = "[]", baseRemote = "[]"))
+            val after = dao.link(42)!!
+            assertFalse(after.syncEnabled)
+            assertNull(after.remotePlaylistId)
+            assertNull(after.lastError)
+            assertFalse(dao.hasSafetyHold("scope-fixture", 42, ""))
+            assertFalse(dao.hasPlaylistSyncHold("scope-fixture", 42))
+            assertNull(dao.pendingFor("scope-fixture", SyncKind.PLAYLIST_SYNC, "42"))
+        } finally {
+            db.close()
+        }
+    }
+
     @Test fun anInterruptedCreateIsTheOnlyHoldThatStopsTheRetry() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val db = Room.inMemoryDatabaseBuilder(context, LocalLibrary::class.java).build()

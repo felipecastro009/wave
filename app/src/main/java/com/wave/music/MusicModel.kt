@@ -2242,18 +2242,42 @@ class MusicModel @JvmOverloads constructor(
         return localId
     }
 
-    internal fun reorderPlaylist(playlistId: Long, ordered: List<LocalPlaylistEntry>) {
-        viewModelScope.launch {
-            library.reorderEntries(playlistId, ordered)
-            syncController.localPlaylistChanged(playlistId)
+    /**
+     * Every local edit of a playlist goes through here: the engine's lock when the playlist is one
+     * it mirrors, the plain local path when it is not.
+     *
+     * Remove and reorder used to write first and tell the engine after, which is the window where a
+     * queued "use the account's version" read the edit, replaced the playlist and deleted it, with
+     * the screen still showing the edit. A failed engine call is treated as "the edit did not run
+     * there": it is applied locally and queued, never applied twice.
+     */
+    private suspend fun localEdit(playlistId: Long, edit: suspend () -> Unit) {
+        val outcome = try {
+            syncController.mutateLinkedPlaylist(playlistId, edit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Not NOT_LINKED: the engine may have run the edit and failed after it. Falling back to
+            // the local write would apply it a second time.
+            PlaylistMutation.RAN
         }
+        if (outcome == PlaylistMutation.RAN) return
+        try {
+            edit()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            return
+        }
+        queueLocalPlaylistChange(playlistId)
+    }
+
+    internal fun reorderPlaylist(playlistId: Long, ordered: List<LocalPlaylistEntry>) {
+        viewModelScope.launch { localEdit(playlistId) { library.reorderEntries(playlistId, ordered) } }
     }
 
     fun removePlaylistEntry(playlistId: Long, entryId: Long) {
-        viewModelScope.launch {
-            library.removeEntry(playlistId, entryId)
-            syncController.localPlaylistChanged(playlistId)
-        }
+        viewModelScope.launch { localEdit(playlistId) { library.removeEntry(playlistId, entryId) } }
     }
 
     /**
@@ -2320,10 +2344,9 @@ class MusicModel @JvmOverloads constructor(
     }
 
     internal fun restorePlaylistEntry(entry: LocalPlaylistEntry) {
-        viewModelScope.launch {
-            library.restoreEntry(entry)
-            syncController.localPlaylistChanged(entry.playlistId)
-        }
+        // Undo is an edit like any other: it restores the entry and then warns the engine, which is
+        // the same window the picker and multi-select had.
+        viewModelScope.launch { localEdit(entry.playlistId) { library.restoreEntry(entry) } }
     }
 
     internal fun renameLocalPlaylist(playlistId: Long, name: String) {
