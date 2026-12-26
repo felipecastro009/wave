@@ -263,6 +263,8 @@ class YouTubeMusicProvider(
         }
         requestScope.launch {
             QaAudit.logical("home_feed")
+            var fetched: RemoteHomeFeed? = null
+            var cancelled: CancellationException? = null
             try {
                 val feed = backend.homeFeed(params, cookie)
                 if (requestEpoch == cacheEpoch.get() &&
@@ -271,14 +273,18 @@ class YouTubeMusicProvider(
                     if (cachedHomeFeeds.size >= 16) cachedHomeFeeds.clear()
                     cachedHomeFeeds[cacheKey] = CachedHomeFeed(feed, nowMs())
                 }
-                result.complete(feed)
+                fetched = feed
             } catch (e: CancellationException) {
-                result.cancel(e)
+                cancelled = e
             } catch (_: Exception) {
-                result.complete(RemoteHomeFeed())
+                fetched = RemoteHomeFeed()
             } finally {
+                // Out of the shared map before anyone can be woken by this completion: a caller
+                // arriving after the memory entry expired must fetch again, not reuse this feed.
                 if (!forceRefresh) inFlightHomeFeeds.remove(cacheKey, result)
             }
+            val cancel = cancelled
+            if (cancel != null) result.cancel(cancel) else result.complete(fetched ?: RemoteHomeFeed())
         }
         return result.await()
     }

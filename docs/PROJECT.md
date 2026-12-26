@@ -2380,3 +2380,30 @@ cancelado antes de fechar o banco.
 
 **22 testes instrumentados, 0 falhas** no emulador `wave_api34_qa` (12 do store, 10 de sequência) e
 os cinco de paginação na suíte JVM.
+
+## A release da beta.18 caiu por um cache que ressuscitava o feed vencido (2026-12-26, `main`)
+
+O push da tag `v1.0.0-beta.18` passou em todas as validações da release (tag anotada, ancestralidade
+em `main`, versão, CHANGELOG) e falhou no passo de testes do runner:
+
+```
+Cache002HomeFreshnessTest > providerRevalidatesAfterTheFiveMinuteWindowAndNotBefore FAILED
+    org.junit.ComparisonFailure at Cache002HomeFreshnessTest.kt:23
+1114 tests completed, 1 failed
+```
+
+O teste é anterior a este ciclo e passa localmente; a falha é uma corrida no cache do feed da home.
+Em `YouTubeMusicProvider.homeFeed`, a requisição em voo era removida do mapa **depois** de completar
+o `CompletableDeferred`. Quem chamasse entre o `complete` e o `remove` encontrava um deferred já
+concluído e recebia o feed antigo mesmo com a entrada de memória vencida — ou seja, a expiração de
+cinco minutos podia ser ignorada e o app mostrava a home velha.
+
+Reprodução (fora do Git, sonda temporária de 44 faixas concorrentes × 1.500 iterações cada): **22
+leituras vencidas em 66.000** antes da correção, **0 em 66.000** depois, em três execuções. A
+correção tira a requisição do mapa antes de liberar quem espera, mantendo o `remove(cacheKey, result)`
+de duas vias para não derrubar uma requisição mais nova.
+
+Consequência de produto: a mesma corrida existia no app publicado — o feed podia ficar até cinco
+minutos defasado além do previsto. Não é só ruído de CI.
+
+Gate L1 depois da correção: **1114 testes, 0 falhas**; lint **0 erros**, 402 avisos e 3 dicas.
