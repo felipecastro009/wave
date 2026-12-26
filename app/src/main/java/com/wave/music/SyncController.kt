@@ -1194,14 +1194,13 @@ internal class SyncController(
         )
         // Equal contents need no merge and no dialog, even when the base is gone and both sides
         // therefore look changed. Asking here is what turned a lost baseline into a conflict.
-        val action = if (sameContents) PlaylistSyncAction.NOTHING
-        else if (nothingToPush && playlistSyncAction(force, localChanged, remoteChanged) == PlaylistSyncAction.PUSH) {
-            // The push would send an empty playlist. It is still worth reading the account: this
-            // used to return before the read, so another client's additions were never pulled for
-            // as long as the playlist happened to hold only local files. A change on the account is
-            // imported; otherwise there is nothing to do on either side.
-            if (remoteChanged) PlaylistSyncAction.PULL else PlaylistSyncAction.NOTHING
-        } else playlistSyncAction(force, localChanged, remoteChanged)
+        val action = playlistActionFor(
+            nothingToPush = nothingToPush,
+            sameContents = sameContents,
+            force = force,
+            localChanged = localChanged,
+            remoteChanged = remoteChanged
+        )
 
         when (action) {
             PlaylistSyncAction.CONFLICT -> throw SyncConflict(ChoiceReference(current.title, currentPairs))

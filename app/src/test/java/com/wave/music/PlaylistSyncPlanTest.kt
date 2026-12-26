@@ -296,6 +296,104 @@ class PlaylistSyncPlanTest {
     }
 
     @Test
+    fun aLocalFilesOnlyPlaylistNeverPushesAndNeverImports() {
+        // The action the person was never offered: a push would send the playlist empty, because
+        // every entry is a file on this device and the account copy never held ours. That is a limit
+        // on what the push may send, and answering it with a pull inverted the "keep my version"
+        // that got here — the local copy was replaced by the account's.
+        assertEquals(
+            PlaylistSyncAction.NOTHING,
+            playlistActionFor(
+                nothingToPush = true,
+                sameContents = false,
+                force = PLAYLIST_FORCE_LOCAL,
+                localChanged = false,
+                remoteChanged = true
+            )
+        )
+        assertEquals(
+            PlaylistSyncAction.NOTHING,
+            playlistActionFor(
+                nothingToPush = true,
+                sameContents = false,
+                force = PLAYLIST_FORCE_LOCAL,
+                localChanged = true,
+                remoteChanged = true
+            )
+        )
+    }
+
+    @Test
+    fun theRestrictionOnlyEverRefusesAPush() {
+        // The account's version is still imported when that is what was chosen: refusing a push says
+        // nothing about a pull.
+        assertEquals(
+            PlaylistSyncAction.PULL,
+            playlistActionFor(
+                nothingToPush = true,
+                sameContents = false,
+                force = PLAYLIST_FORCE_REMOTE,
+                localChanged = false,
+                remoteChanged = true
+            )
+        )
+        // And an attempt that was not pushing is left exactly as the diff decided.
+        assertEquals(
+            PlaylistSyncAction.CONFLICT,
+            playlistActionFor(
+                nothingToPush = false,
+                sameContents = false,
+                force = null,
+                localChanged = true,
+                remoteChanged = true
+            )
+        )
+        assertEquals(
+            PlaylistSyncAction.PUSH,
+            playlistActionFor(
+                nothingToPush = false,
+                sameContents = false,
+                force = null,
+                localChanged = true,
+                remoteChanged = false
+            )
+        )
+    }
+
+    @Test
+    fun equalContentsWinOverAnyRestriction() {
+        listOf(true, false).forEach { nothingToPush ->
+            listOf(null, PLAYLIST_FORCE_LOCAL, PLAYLIST_FORCE_REMOTE).forEach { force ->
+                assertEquals(
+                    PlaylistSyncAction.NOTHING,
+                    playlistActionFor(
+                        nothingToPush = nothingToPush,
+                        sameContents = true,
+                        force = force,
+                        localChanged = true,
+                        remoteChanged = true
+                    )
+                )
+            }
+        }
+    }
+
+    @Test
+    fun theWorkerAsksThePlanInsteadOfDecidingOnItsOwn() {
+        // The matrix above only means something while the worker reads it. The empty push was
+        // decided inline, which is how it drifted away from the choice it was supposed to respect.
+        val controller = MainSource.read("SyncController.kt")
+        assertTrue(
+            "o worker precisa consultar playlistActionFor",
+            controller.contains("val action = playlistActionFor(")
+        )
+        assertFalse(
+            "a decisão não volta para dentro do worker",
+            controller.contains("if (nothingToPush && playlistSyncAction(")
+        )
+    }
+
+    @Test
     fun everyLocalEditGoesThroughTheEngineLock() {
         // Add, multi-select, undo, remove and reorder were each fixed one at a time, and each time
         // the next one still wrote first and told the engine after. This keeps them on one path.

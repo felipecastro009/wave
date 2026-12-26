@@ -132,6 +132,32 @@ internal fun playlistSyncAction(
 }
 
 /**
+ * The action for one attempt, after the one restriction that is not about choosing sides.
+ *
+ * [nothingToPush] says a push would send an empty playlist: every entry is a file on this device and
+ * the account copy never held ours, so a push would empty it. That is a limit on **what the push may
+ * send**, and the most it can do is refuse the push — turn a PUSH into NOTHING.
+ *
+ * It used to be answered with PULL whenever the account had a change, which is the opposite side. A
+ * playlist that holds only local files cannot reach PUSH here except through an explicit "keep my
+ * version" (without a stored choice, PUSH already means the account did not change), so the old
+ * branch existed only to invert that answer: the person chose their own copy and got the account's
+ * written over it.
+ */
+internal fun playlistActionFor(
+    nothingToPush: Boolean,
+    sameContents: Boolean,
+    force: String?,
+    localChanged: Boolean,
+    remoteChanged: Boolean
+): PlaylistSyncAction {
+    if (sameContents) return PlaylistSyncAction.NOTHING
+    val planned = playlistSyncAction(force, localChanged, remoteChanged)
+    if (nothingToPush && planned == PlaylistSyncAction.PUSH) return PlaylistSyncAction.NOTHING
+    return planned
+}
+
+/**
  * Whether the two sides already hold the same playlist.
  *
  * The base is what says which side moved, and a base can be missing: the row that held it is

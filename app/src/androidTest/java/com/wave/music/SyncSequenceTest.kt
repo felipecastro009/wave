@@ -383,6 +383,39 @@ class SyncSequenceTest {
         }
     }
 
+    @Test fun aPlaylistOfLocalFilesIsNotImportedAfterKeepMine() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = Room.inMemoryDatabaseBuilder(context, LocalLibrary::class.java).build()
+        try {
+            val fake = FakeAccount(account)
+            val sync = controller(db, fake)
+            // Only a file from this device, in a playlist linked to an account copy that never held
+            // any of our tracks: there is nothing a push could send.
+            val id = linked(db, emptyList())
+            db.dao().insertEntry(
+                LocalPlaylistEntry(playlistId = id, snapshot = fileSnapshot("ferias"), position = 0)
+            )
+            fake.titles["PL1"] = "Mix"
+            fake.entries["PL1"] = mutableListOf(entry("A", "s-a"))
+            db.syncDao().insertOutbox(decision(id, PLAYLIST_FORCE_LOCAL, listOf("A" to "s-a")))
+
+            sync.drainDue()
+
+            // The answer was "keep my version". Sending it would empty the account copy, so the push
+            // is refused — and refusing it is all the restriction may do. The branch used to import
+            // the account instead, which is the other side of the same answer: the local copy was
+            // replaced by the one the person had just rejected.
+            assertTrue("nada pode ter sido enviado", fake.edits.isEmpty())
+            assertEquals(listOf("A"), fake.entries["PL1"]?.map { it.videoId })
+            val entries = db.dao().readEntries(id)
+            assertEquals(1, entries.size)
+            assertTrue("o arquivo local continua", entries.single().snapshot.contains("ferias"))
+        } finally {
+            scope?.cancel()
+            db.close()
+        }
+    }
+
     @Test fun choosingTheAccountImportsIt() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val db = Room.inMemoryDatabaseBuilder(context, LocalLibrary::class.java).build()

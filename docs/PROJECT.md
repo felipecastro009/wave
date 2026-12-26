@@ -3266,3 +3266,58 @@ composable, o outro vive no runtime de playback — e o que existe é compilaç�
 Do MÉDIO 1 está provado o contador, não o `if` em `MusicModel` que passou a consultá-lo. Do ALTO 3
 está provada a regra, não a exclusão mútua entre a restauração e o handler. Do BAIXO 2, só o
 caminho de sucesso: o `Toast` não foi visto falhar em execução.
+
+### Etapa 8 executada: a restrição do push para de escolher o lado (2026-12-26, `main`)
+
+Fecha o ALTO 2 — o último da nona rodada, deixado para o fim de propósito, porque só faz sentido
+depois que A1 separou "não empurrar" de "não sincronizar".
+
+**O que acontecia.** `nothingToPush` marca a playlist que não tem nada que o push possa enviar: todas
+as entradas são arquivos deste aparelho e a cópia da conta nunca teve faixas nossas. Empurrar essa
+playlist significa mandá-la vazia, e isso esvaziaria a conta. O código tratava a restrição assim:
+
+```kotlin
+if (nothingToPush && playlistSyncAction(...) == PUSH) {
+    if (remoteChanged) PULL else NOTHING
+}
+```
+
+O `PULL` é o lado oposto. Quem chegava ali tinha acabado de responder **"usar a minha versão"** ao
+diálogo de conflito — porque é o único caminho que produz PUSH num playlist sem faixas sincronizáveis:
+sem escolha guardada, `playlistSyncAction` já devolve NOTHING quando a conta não mudou, e CONFLICT
+quando ambos mudaram. Ou seja: o ramo só existia para inverter a resposta da pessoa. Ela escolhia a
+própria cópia e recebia a da conta por cima, sem que nada fosse enviado.
+
+**A correção.** A regra saiu do corpo do worker e virou `playlistActionFor(nothingToPush,
+sameContents, force, localChanged, remoteChanged)` em `PlaylistSyncPlan.kt`, ao lado de
+`playlistSyncAction`. `nothingToPush` pode rebaixar PUSH para NOTHING, e nada mais. `sameContents`
+continua vencendo tudo: conteúdos iguais não são conflito nem com restrição. O worker passou a
+chamar a função, e um teste guarda isso — a decisão inline foi como ela se afastou da escolha que
+deveria respeitar.
+
+**A consequência, declarada.** Uma playlist só de arquivos locais, vinculada a uma conta, passa a não
+importar nunca as faixas da conta quando a resposta foi "manter a minha". É o que a resposta significa:
+o registro grava a base com o que a conta tem, os dois lados ficam parados e a próxima passagem não
+tem o que fazer. Não é divergência pendente; é a abstenção pedida.
+
+**Prova.** L1: **1147 testes, 0 falhas** (eram 1143; quatro novos em `PlaylistSyncPlanTest`).
+Instrumentados: **35**, verdes — 19 do `SyncSequenceTest`, um deles novo. E o caso novo foi medido
+contra o comportamento antigo: revertendo o bloco do worker para a forma acima, `aPlaylistOfLocalFiles
+IsNotImportedAfterKeepMine` **falha**; com a correção, passa. O teste não é uma asserção de leitura.
+Lint: **0 erros**. APK instalado e aberto no `wave_api34_qa`: `MainActivity`, sem `FATAL EXCEPTION`.
+
+**O que esta etapa não prova.** O push vazio nunca foi exercitado contra uma conta real — o que está
+provado é que ele não acontece. E o `nothingToPush` continua derivado de `hadSyncedTracks`, uma
+leitura da base local; se a base se perder por outro caminho, a playlist volta a ser tratada como
+"nunca sincronizada", que é o estado seguro (não empurra), mas não o estado verdadeiro.
+
+### As oito etapas, encerradas
+
+O desenho está implementado. A nona rodada fechou com 6 altos, 5 médios, 2 baixos e 3 não
+confirmados; as etapas 1 a 6 fecharam os altos 1, 4, 5 e 6 e os médios 3 e 5, a 7 fechou o alto 3 e
+os médios 1, 2 e 4 e os dois baixos, e a 8 fechou o alto 2. Os três não confirmados continuam não
+confirmados: não foram reproduzidos.
+
+O que o desenho **não** resolve, e segue como decisão de produto, não como dívida técnica escondida:
+"manter ambas" republica a cópia local; o hold órfão de uma exclusão remota interrompida; o escopo de
+sessão novo a cada login. E a prova física no OPPO continua não feita — nada aqui substitui isso.
