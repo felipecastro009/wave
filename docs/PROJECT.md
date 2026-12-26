@@ -3390,3 +3390,56 @@ transação. Os médios e baixos vão junto: `WAITING_LIST` sem feedback e apaga
 mesmo introduzi no `persistCrashTrail`, e quatro testes que passam por acidente — inclusive
 `aPrefixedSessionCookieIsStillACookie`, que só confere o primeiro dos quatro segredos que afirma
 cobrir.
+
+### Etapa 9 executada: os quatro altos locais da décima rodada (2026-12-26, `main`)
+
+O alto 4 do Modelo B fica para desenho; estes quatro são locais e cada um tem teste que **falha**
+quando a correção é revertida — medido, não argumentado.
+
+**ALTO 1 — a migração 5→6 não reconhecia todo hold.** Na versão 5, `holdClaim` escrevia
+`row.copy(state = CONFLICT, lastError = reason)`, preservando o `value` que a linha já tinha. O
+primeiro `UPDATE` da migração exigia `value IS NULL AND kind IN (...)`, então um hold sobre uma
+decisão já tomada em voo e todo hold de `history` — cujo valor é o id da faixa — ficavam em
+`CONFLICT`. Como todas as consultas da versão 6 perguntam por `HELD`, esses holds deixavam de
+existir: a playlist seguia sincronizando por cima de uma escrita de resultado desconhecido, e o
+envio de histórico podia ser repetido. O filtro saiu; o que identifica um hold na versão 5 é a razão,
+não a forma da linha. Um terceiro `UPDATE` põe a marca do vínculo de acordo com as linhas, que é o
+que A3 significa e o que o próprio upgrade quebrava.
+
+**ALTO 2 — a etapa 8 adiava a inversão em um passe.** O ramo `NOTHING` gravava `baseName` com o
+nome **local**. Numa playlist só de arquivos renomeada, com a conta no nome antigo, "manter a minha"
+virava `NOTHING` e registrava o nome local como se fosse o da conta — e na passagem seguinte o
+`remoteChanged` acusava mudança, o plano devolvia `PULL` e a faixa recusada era importada, com o
+nome revertido. O `baseName` passou a ser o título da conta; o teste ganhou o segundo passe com o
+gatilho que faltava (`syncPlaylist`, porque uma passagem nova precisa de linha na outbox) e falha
+sem a correção.
+
+**ALTO 3 — o filtro da etapa 6 era apagado antes de ser lido.** `downloadInternal` limpava a marca
+de cancelamento no seu `finally`, e o lote só consulta `leftoverAfterBatch` depois que ele retorna:
+a faixa cancelada no meio voltava para a fila. Agora a limpeza é do chamador — um download sozinho
+limpa a própria marca, o lote mantém todas até o seu `finally`, depois de `onDeferred`. O teste é o
+primeiro que **executa o laço**: cancela a faixa de dentro da sua própria resolução e confere a
+lista devolvida. Os testes de fonte de `OfflineBatchGateTest` ficaram onde estavam e não foram eles
+que pegaram isto.
+
+**ALTO 5 — "manter ambas" liberava o hold antes da rede.** O `releasePlaylistHold` vinha antes de
+duas chamadas remotas; falhando a rede, `resolveConflict` engolia a exceção, nada era criado e o
+hold — a única memória de que a última escrita não tinha resposta — já tinha sido apagado. A
+liberação passou para o fim, junto com as demais linhas da playlist. O controle positivo também
+está no teste: com a conta respondendo, a cópia é criada e o hold vai com as linhas.
+
+**Prova.** L1: **1147 testes, 0 falhas**. Instrumentados: **40**, verdes (eram 35; um da migração,
+dois do "manter ambas", dois do laço de download). Lint: **0 erros** (402 avisos, 3 dicas). APK
+instalado e aberto no `wave_api34_qa`: `MainActivity`, sem `FATAL EXCEPTION`.
+
+**A medição que vale mais que a suíte verde.** Cada teste novo foi exercitado contra o código
+anterior: revertendo as quatro correções juntas, falham exatamente `aVersionFiveHoldIsAHoldWhatever
+ItCarries`, `keepBothLeavesTheHoldBehindWhenTheAccountCannotBeRead` e `aTrackCancelledWhileItDownloads
+DoesNotComeBackInTheBatch`; o do `baseName` não falhou, e o motivo era o teste — o segundo
+`drainDue()` não tinha linha para processar —, corrigido com o gatilho e então medido de novo,
+falhando como devia.
+
+**O que continua aberto desta rodada.** O alto 4 do Modelo B (dono da fase e da fila quando dois
+drenos se cruzam), os quatro médios e os três baixos, incluindo o TOCTOU que eu introduzi no
+`persistCrashTrail` e a asserção de `aPrefixedSessionCookieIsStillACookie`, que só confere o
+primeiro dos quatro segredos que afirma cobrir.

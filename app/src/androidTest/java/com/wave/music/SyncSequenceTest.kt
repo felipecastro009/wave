@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -45,6 +46,8 @@ class SyncSequenceTest {
         var reads = 0
         var secondReadAnswers: List<ManagedPlaylistEntry>? = null
         var refuseDuplicates = false
+        /** The account cannot be reached: an ordinary network failure, not a session change. */
+        var failReads = false
 
         override fun requireActive() = Unit
         override suspend fun rate(videoId: String, liked: Boolean) = Unit
@@ -53,6 +56,7 @@ class SyncSequenceTest {
         override suspend fun history(videoId: String) = Unit
 
         override suspend fun read(id: String): ManagedPlaylist {
+            if (failReads) throw java.io.IOException("sem rede")
             reads++
             val different = secondReadAnswers
             if (reads >= 2 && different != null) return ManagedPlaylist(titles[id], different)
@@ -397,6 +401,10 @@ class SyncSequenceTest {
             )
             fake.titles["PL1"] = "Mix"
             fake.entries["PL1"] = mutableListOf(entry("A", "s-a"))
+            // Renamed after the link was made: the local name no longer matches the account's, which
+            // is the state where recording the local name as the base turns "keep mine" into a pull
+            // one pass later.
+            db.dao().renamePlaylist(id, "Férias")
             db.syncDao().insertOutbox(decision(id, PLAYLIST_FORCE_LOCAL, listOf("A" to "s-a")))
 
             sync.drainDue()
@@ -410,6 +418,18 @@ class SyncSequenceTest {
             val entries = db.dao().readEntries(id)
             assertEquals(1, entries.size)
             assertTrue("o arquivo local continua", entries.single().snapshot.contains("ferias"))
+
+            // And it has to stay refused. The base written here is what the next reconciliation
+            // compares against; with the local name in it, the account reads as changed and the pull
+            // happens on the following pass — silently, after the answer had been respected once.
+            // A new pass needs a row to run: an edit, a retry, or a sync asked for by hand.
+            sync.syncPlaylist(id)
+            sync.drainDue()
+            assertEquals(listOf("A"), fake.entries["PL1"]?.map { it.videoId })
+            val after = db.dao().readEntries(id)
+            assertEquals("a faixa recusada não pode ser importada depois", 1, after.size)
+            assertTrue(after.single().snapshot.contains("ferias"))
+            assertEquals("Férias", db.dao().playlists().first().first { it.id == id }.name)
         } finally {
             scope?.cancel()
             db.close()
@@ -498,6 +518,65 @@ class SyncSequenceTest {
             // Same path, account unchanged: the decision runs and the account ends up with A.
             assertEquals(listOf("A"), fake.entries["PL1"]?.map { it.videoId })
             assertNull(db.syncDao().link(id)?.lastError)
+        } finally {
+            scope?.cancel()
+            db.close()
+        }
+    }
+
+    @Test fun keepBothLeavesTheHoldBehindWhenTheAccountCannotBeRead() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = Room.inMemoryDatabaseBuilder(context, LocalLibrary::class.java).build()
+        try {
+            val fake = FakeAccount(account)
+            val sync = controller(db, fake)
+            val id = linked(db, listOf("A"))
+            // An interrupted write: the playlist is held, nobody is being asked anything.
+            db.syncDao().insertOutbox(
+                SyncOutboxRow(
+                    accountScope = account, kind = SyncKind.PLAYLIST_SYNC, targetId = id.toString(),
+                    localPlaylistId = id, createdAtMs = 1, state = SyncState.HELD,
+                    lastError = SYNC_RESULT_UNKNOWN
+                )
+            )
+            fake.failReads = true
+
+            sync.resolveConflict(id, "both", null)
+
+            // "Keep both" acts on the account, and the account could not be reached. Nothing was
+            // created, so releasing the hold would leave the playlist free for an automatic sync to
+            // overwrite the very write whose outcome the hold exists to remember.
+            assertTrue("o hold continua de pé", db.syncDao().hasSafetyHold(account, id, ""))
+        } finally {
+            scope?.cancel()
+            db.close()
+        }
+    }
+
+    @Test fun keepBothReleasesTheHoldOnceTheCopyExists() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = Room.inMemoryDatabaseBuilder(context, LocalLibrary::class.java).build()
+        try {
+            val fake = FakeAccount(account)
+            val sync = controller(db, fake)
+            val id = linked(db, listOf("A"))
+            fake.titles["PL1"] = "Mix"
+            fake.entries["PL1"] = mutableListOf(entry("A", "s-0"))
+            db.syncDao().insertOutbox(
+                SyncOutboxRow(
+                    accountScope = account, kind = SyncKind.PLAYLIST_SYNC, targetId = id.toString(),
+                    localPlaylistId = id, createdAtMs = 1, state = SyncState.HELD,
+                    lastError = SYNC_RESULT_UNKNOWN
+                )
+            )
+
+            sync.resolveConflict(id, "both", null)
+
+            // The control: with the account answering, the copy is made and the hold goes with the
+            // rows this playlist no longer has. Without this, the test above would pass on an answer
+            // that never did anything.
+            assertFalse("o hold sai com a cópia feita", db.syncDao().hasSafetyHold(account, id, ""))
+            assertEquals(1, db.dao().playlists().first().count { it.name.contains("(YouTube)") })
         } finally {
             scope?.cancel()
             db.close()

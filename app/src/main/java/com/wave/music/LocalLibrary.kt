@@ -398,20 +398,39 @@ internal abstract class LocalLibrary : RoomDatabase() {
          * The first statement moves the holds to their own state; the second demotes a conflict
          * that was written without the account state it was raised about, which is a question that
          * cannot be answered and therefore is not one. It becomes a pass to redo: the next read
-         * rebuilds the reference and asks with it.
+         * rebuilds the reference and asks with it. The third puts the link back in agreement with
+         * the rows, which is what A3 means and what the upgrade can break on its own.
          */
         internal val MIGRATION_5_6 = object : Migration(5, 6) {
             override fun migrate(db: SupportSQLiteDatabase) {
+                // Every `CONFLICT` row carrying one of these two reasons is a hold: `holdClaim`
+                // wrote it with `row.copy`, so it kept whatever `value` the row already had.
+                // Filtering by `value IS NULL` missed a forced choice interrupted in flight and
+                // every history hold, whose value is the video id — and since every version 6 query
+                // asks for `HELD`, those rows stopped being holds at all: a playlist whose write
+                // had an unknown outcome went on to be synchronized, and a history send could be
+                // repeated. The kind and the value say nothing about whether the write was answered.
                 db.execSQL(
                     "UPDATE sync_outbox SET state = 'HELD' " +
-                        "WHERE state = 'CONFLICT' AND value IS NULL " +
-                        "AND kind IN ('playlist_sync','playlist_delete') " +
+                        "WHERE state = 'CONFLICT' " +
                         "AND lastError IN ('SYNC_RESULT_UNKNOWN','AUTHORIZATION_INTERRUPTED')"
                 )
                 db.execSQL(
                     "UPDATE sync_outbox SET state = 'RETRY', lastError = 'CONFLICT_REREFERENCE', nextAttemptAtMs = 0 " +
                         "WHERE state = 'CONFLICT' AND value IS NULL AND lastError = 'CONFLICT' " +
                         "AND kind = 'playlist_sync'"
+                )
+                // The mark on the link is derived from the rows, and both statements above change
+                // which rows say what. A link left marked after its row was demoted shows a
+                // conflict the screen cannot open and the engine will never answer.
+                db.execSQL(
+                    "UPDATE playlist_sync SET lastError = NULL " +
+                        "WHERE lastError IS NOT NULL AND NOT EXISTS (" +
+                        "SELECT 1 FROM sync_outbox AS o " +
+                        "WHERE o.accountScope = playlist_sync.accountScope " +
+                        "AND o.localPlaylistId = playlist_sync.localPlaylistId " +
+                        "AND o.kind IN ('playlist_sync','playlist_delete') " +
+                        "AND o.state IN ('CONFLICT','HELD'))"
                 )
             }
         }

@@ -208,15 +208,19 @@ internal class OfflineDownloadManager(context: Context) {
 
     suspend fun download(track: Track, resolveStreamUrl: suspend (Track) -> String?): Boolean =
         downloadInternal(track, { true }, null) { candidate ->
-            resolveStreamUrl(candidate)?.takeIf(String::isNotBlank)?.let { url ->
-                ResolvedAudioSource(
-                    trackId = candidate.id,
-                    uri = url,
-                    provider = AudioSourceId.YouTubeMusic,
-                    isLocal = false,
-                    downloadAllowed = true
-                )
-            }
+            urlOnlySource(candidate, resolveStreamUrl(candidate))
+        }
+
+    /** A bare URL from a resolver, shaped into the source a download needs. */
+    private fun urlOnlySource(track: Track, url: String?): ResolvedAudioSource? =
+        url?.takeIf(String::isNotBlank)?.let {
+            ResolvedAudioSource(
+                trackId = track.id,
+                uri = it,
+                provider = AudioSourceId.YouTubeMusic,
+                isLocal = false,
+                downloadAllowed = true
+            )
         }
 
     suspend fun downloadResolved(
@@ -224,7 +228,7 @@ internal class OfflineDownloadManager(context: Context) {
         gate: () -> Boolean = { true },
         origin: String? = null,
         resolveSource: suspend (Track) -> ResolvedAudioSource?
-    ): Boolean = downloadInternal(track, gate, origin, resolveSource)
+    ): Boolean = downloadInternal(track, gate, origin, resolveSource = resolveSource)
 
     /**
      * [gate] is checked between chunks, not only between tracks: a 512 KB chunk is small enough to
@@ -238,6 +242,15 @@ internal class OfflineDownloadManager(context: Context) {
         track: Track,
         gate: () -> Boolean,
         origin: String?,
+        /**
+         * Whether leaving the download clears its cancellation mark.
+         *
+         * A single download answers for itself, so it takes its own mark with it. A batch must not:
+         * the mark is what [leftoverAfterBatch] reads a moment later to decide that a track the
+         * person cancelled is not work left over. Cleared here, the track came back in the deferred
+         * list and was downloaded at the next Wi-Fi — the whole point of the filter.
+         */
+        clearCancellationOnExit: Boolean = true,
         resolveSource: suspend (Track) -> ResolvedAudioSource?
     ): Boolean {
         ensureLoaded()
@@ -392,7 +405,7 @@ internal class OfflineDownloadManager(context: Context) {
             false
         } finally {
             activeCalls.remove(track.id)
-            control.clear(listOf(track.id))
+            if (clearCancellationOnExit) control.clear(listOf(track.id))
             endRun()
             _downloading.update { it - track.id }
             _progress.update { it - track.id }
@@ -403,8 +416,12 @@ internal class OfflineDownloadManager(context: Context) {
      * Downloads all missing tracks in [tracks] sequentially, returning the number of newly downloaded tracks.
      */
     suspend fun downloadAll(tracks: List<Track>, resolveStreamUrl: suspend (Track) -> String?): Int =
-        downloadAllInternal(tracks, { true }, {}) { candidate, _ ->
-            download(candidate, resolveStreamUrl)
+        downloadAllInternal(tracks, { true }, {}) { candidate, gate ->
+            // The batch keeps the cancellation marks until it has decided what it still owes; its
+            // own `finally` clears them for every track, after `onDeferred` has read them.
+            downloadInternal(candidate, gate, null, clearCancellationOnExit = false) { track ->
+                urlOnlySource(track, resolveStreamUrl(track))
+            }
         }
 
     suspend fun downloadAllResolved(
@@ -414,7 +431,9 @@ internal class OfflineDownloadManager(context: Context) {
         origin: String? = null,
         resolveSource: suspend (Track) -> ResolvedAudioSource?
     ): Int = downloadAllInternal(tracks, canContinue, onDeferred) { candidate, gate ->
-        downloadResolved(candidate, gate, origin, resolveSource)
+        // The batch owns the cancellation marks until it has decided what it still owes; its own
+        // `finally` clears them for every track, after `onDeferred` has read them.
+        downloadInternal(candidate, gate, origin, clearCancellationOnExit = false, resolveSource = resolveSource)
     }
 
     private suspend fun downloadAllInternal(

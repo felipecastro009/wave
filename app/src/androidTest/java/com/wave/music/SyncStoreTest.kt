@@ -297,6 +297,47 @@ class SyncStoreTest {
         }
     }
 
+    @Test fun aVersionFiveHoldIsAHoldWhateverItCarries() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = Room.inMemoryDatabaseBuilder(context, LocalLibrary::class.java).build()
+        try {
+            val dao = db.syncDao()
+            // `holdClaim` in version 5 was `row.copy(state = CONFLICT, lastError = reason)`: it kept
+            // the value the row already carried. So a hold about a decision already taken, and a
+            // history hold — whose value is the video id — look exactly like this.
+            val forcedChoice = dao.insertOutbox(SyncOutboxRow(accountScope = "scope-fixture",
+                kind = SyncKind.PLAYLIST_SYNC, localPlaylistId = 51, createdAtMs = 1,
+                state = SyncState.CONFLICT, lastError = SYNC_RESULT_UNKNOWN,
+                value = encodeChoice(PLAYLIST_FORCE_LOCAL, ChoiceReference("Mix", listOf("A" to "s-a")))))
+            val history = dao.insertOutbox(SyncOutboxRow(accountScope = "scope-fixture",
+                kind = SyncKind.HISTORY, targetId = "vid1", createdAtMs = 2,
+                state = SyncState.CONFLICT, lastError = "AUTHORIZATION_INTERRUPTED", value = "vid1"))
+            dao.putLink(PlaylistSyncRow(localPlaylistId = 51, accountScope = "scope-fixture",
+                remotePlaylistId = "PL1", ownership = PlaylistOwnership.OWNED, baseName = "Mix",
+                lastError = SYNC_RESULT_UNKNOWN))
+            dao.putLink(PlaylistSyncRow(localPlaylistId = 52, accountScope = "scope-fixture",
+                remotePlaylistId = "PL2", ownership = PlaylistOwnership.OWNED, baseName = "Outra",
+                lastError = SyncState.CONFLICT))
+
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                LocalLibrary.MIGRATION_5_6.migrate(db.openHelper.writableDatabase)
+            }
+
+            // A hold that stayed CONFLICT is not a hold for any version 6 query, which all ask for
+            // HELD: the playlist would be synchronized over an unknown write, and the history send
+            // repeated.
+            assertEquals(SyncState.HELD, dao.outboxById(forcedChoice)?.state)
+            assertEquals(SyncState.HELD, dao.outboxById(history)?.state)
+            assertTrue(dao.hasSafetyHold("scope-fixture", 51, ""))
+            assertTrue(dao.hasSafetyHold("scope-fixture", 0, "vid1"))
+            // The mark follows the rows. 51 still has a hold row; 52 has none, so its mark is stale.
+            assertEquals(SYNC_RESULT_UNKNOWN, dao.link(51)?.lastError)
+            assertNull(dao.link(52)?.lastError)
+        } finally {
+            db.close()
+        }
+    }
+
     @Test fun aHoldAndAQuestionAreDifferentStates() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val db = Room.inMemoryDatabaseBuilder(context, LocalLibrary::class.java).build()

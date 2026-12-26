@@ -727,10 +727,12 @@ internal class SyncController(
                 val stored = dao.playlistSyncValue(auth.accountScope, localPlaylistId)
                 val heldBack = dao.hasSafetyHold(auth.accountScope, localPlaylistId, "")
                 if ((!heldBack && stored == null) || askedReference != stored) return
-                dao.releasePlaylistHold(auth.accountScope, localPlaylistId)
-                if (recoverAbandonedClaimsLocked(auth) && !dao.hasSafetyHold(auth.accountScope, localPlaylistId, "")) {
-                    keepBoth(localPlaylistId, auth)
-                }
+                // The hold is released inside [keepBoth], once the account has answered. Releasing
+                // it here — before two remote calls that fail in ordinary ways — left the playlist
+                // unheld with nothing created and no mark recalculated: the state that lets the next
+                // automatic sync overwrite a write whose outcome nobody knows.
+                if (!recoverAbandonedClaimsLocked(auth)) return
+                keepBoth(localPlaylistId, auth)
             }
             "local", "remote" -> {
                 // One critical section from releasing the hold, through reading the yardstick, to
@@ -787,6 +789,10 @@ internal class SyncController(
             link.ownership != PlaylistOwnership.OWNED) return
         val client = currentRemote(auth)
         val remote = link.remotePlaylistId?.let { id -> client.read(id) } ?: return
+        // Only past this line is the hold allowed to go, and it goes at the end with every other row
+        // of this playlist. Released earlier — before two remote calls that fail in ordinary ways —
+        // a network error left the playlist unheld with nothing created and no mark recalculated,
+        // and the next automatic sync went on to overwrite a write whose outcome nobody knew.
         val oldName = dao.playlist(localPlaylistId)?.name ?: link.baseName.orEmpty()
         client.requireActive()
         val importedName = "${remote.title?.takeIf(String::isNotBlank) ?: oldName} (YouTube)"
@@ -1208,7 +1214,22 @@ internal class SyncController(
                 pushPlaylist(localId, localPlaylist.name, localSnaps, updatedLink, remoteId, remote, current)
             PlaylistSyncAction.NOTHING -> {
                 remote.requireActive()
-                persistSynced(localId, localPlaylist.name, current, localSnaps, updatedLink, remoteId, dao.entryLinks(localId))
+                // The base records what the account holds, and `remoteChanged` is measured against
+                // it. The local name is the same thing in every NOTHING except the one
+                // `nothingToPush` produces, and it is wrong exactly there: a renamed playlist of
+                // local files would record its own name as the account's, so the next
+                // reconciliation reads the account as changed, pulls it, imports the tracks the
+                // person had just rejected and reverts the name. The account's name keeps every
+                // later pass arriving at the same refusal instead.
+                persistSynced(
+                    localId,
+                    current.title ?: localPlaylist.name,
+                    current,
+                    localSnaps,
+                    updatedLink,
+                    remoteId,
+                    dao.entryLinks(localId)
+                )
             }
             PlaylistSyncAction.PULL -> {
                 var pull = current
