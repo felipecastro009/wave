@@ -1,5 +1,14 @@
 package com.wave.music
 
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
@@ -61,5 +70,34 @@ class DrainOwnershipTest {
         val token = ownership.start()
         assertTrue(ownership.release(token))
         assertFalse(ownership.isOwner(token))
+    }
+
+    @Test
+    fun theNextDrainStartsOnlyAfterThePreviousOneStops() = runBlocking {
+        // Two drains on the same file is what the handover exists to prevent. The wait is bounded so
+        // that a wedge cannot hold the queue, not so that it can be skipped.
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        var previousFinished = false
+        val previous = scope.launch {
+            delay(150)
+            previousFinished = true
+        }
+        var sawPreviousFinished = false
+        handOver(previous, timeoutMs = 5_000L) { sawPreviousFinished = previousFinished }
+        assertTrue("o dreno novo só pode começar depois que o antigo sair", sawPreviousFinished)
+        scope.cancel()
+    }
+
+    @Test
+    fun aDrainThatNeverFinishesDoesNotHoldTheQueueForever() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val wedged = scope.launch { awaitCancellation() }
+        val started = CompletableDeferred<Unit>()
+        val began = System.currentTimeMillis()
+        handOver(wedged, timeoutMs = 120L) { started.complete(Unit) }
+        val elapsed = System.currentTimeMillis() - began
+        assertTrue("o dreno tem de começar mesmo com o anterior preso", started.isCompleted)
+        assertTrue("e só depois do limite: $elapsed ms", elapsed >= 100L)
+        scope.cancel()
     }
 }

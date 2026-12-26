@@ -53,3 +53,20 @@ internal class DrainOwnership {
         return previous
     }
 }
+
+/**
+ * Runs [drain] once [previous] has finished unwinding, or after [timeoutMs] — whichever comes first.
+ *
+ * The wait is not what makes the handover correct: [DrainOwnership] already refuses the old drain's
+ * writes from the moment the token changes. It is what keeps two drains from working the same file,
+ * and it is bounded because a drain that never finishes must not take the queue down with it. Past
+ * the bound the old one is still harmless; it just is not waited for any more.
+ */
+internal suspend fun handOver(
+    previous: kotlinx.coroutines.Job?,
+    timeoutMs: Long,
+    drain: suspend () -> Unit
+) {
+    kotlinx.coroutines.withTimeoutOrNull(timeoutMs) { previous?.join() }
+    drain()
+}

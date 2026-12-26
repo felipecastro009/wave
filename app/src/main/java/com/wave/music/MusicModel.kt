@@ -1243,6 +1243,15 @@ class MusicModel @JvmOverloads constructor(
     private companion object {
         const val RECONCILE_INTERVAL_MS = 5L * 60L * 1_000L
         const val ACCOUNT_LIBRARY_REFRESH_MS = 15L * 60L * 1_000L
+
+        /**
+         * How long a new drain waits for the previous one to finish unwinding.
+         *
+         * Longer than any handover that is going to happen — the transfers of a cancelled drain are
+         * aborted, so it ends in milliseconds — and short enough that a wedge cannot hold the queue
+         * for good. Past it, ownership is what keeps the old drain harmless.
+         */
+        const val DRAIN_HANDOVER_MS = 5_000L
     }
 
     override fun onCleared() {
@@ -2792,9 +2801,18 @@ class MusicModel @JvmOverloads constructor(
             armWaitingForNetwork()
             return
         }
+        // Ownership changes here, synchronously, before anything else: from this line the drain that
+        // is still unwinding cannot write the phase, the queue or the request.
+        val previous = likesOfflineJob
         val token = drainOwnership.start()
         setPhase(token, LikesOfflinePhase.QUEUED)
-        likesOfflineJob = viewModelScope.launch { drainOfflineLikes(token) }
+        val job = viewModelScope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
+            handOver(previous, DRAIN_HANDOVER_MS) {
+                if (drainOwnership.isOwner(token)) drainOfflineLikes(token)
+            }
+        }
+        likesOfflineJob = job
+        job.start()
     }
 
     /**
@@ -2860,6 +2878,7 @@ class MusicModel @JvmOverloads constructor(
     }
 
     private var likesOfflineCatchUpDone = false
+
 
     /**
      * The catch-up at app open: with the mode on, every like without a file goes to the queue.
