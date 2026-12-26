@@ -40,7 +40,7 @@ This project adheres to [Semantic Versioning](https://semver.org/lang/pt-BR/).
 - **A transient source failure no longer becomes a permanent "Unavailable"**, with a reason about lossless when what was missing was audio.
 
 ### Downloads
-- **Every download leaves a trace.** The build that runs on the phone recorded nothing about a download, so a track that refused to download could not be diagnosed at all. Each exit of the path now writes a line — source, format, HTTP status, bytes, and the reason a source was refused — with no URL, IP or token in it.
+- **Every download leaves a trace, and the trace can leave the phone.** The build that runs on the phone recorded nothing about a download, so a track that refused to download could not be diagnosed at all. Each exit of the path writes a line — source, format, HTTP status, bytes, and the reason a source was refused — with no URL, IP or token in it. This build compiles that off in `release`, so the lines only reached logcat; from the next version the shipped app keeps them and Settings → Quality and sources → Preferences → Export diagnostics shares the file.
 - **The percentage no longer rounds up to 100% before the last track**, in the likes card, the track row and the playlist batch alike.
 
 ## [v1.0.0-beta.17] - 2026-12-24

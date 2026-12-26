@@ -2432,3 +2432,68 @@ eventos. Fica registrado como observado, não como ação deste ciclo.
 instrução de Felipe, não por prova de aparelho nem por aprovação do revisor), exclusão de playlist
 interrompida no meio da escrita ainda sem tela própria, "manter ambas" republicando a cópia local, e
 o escopo de sessão que impede excluir/desvincular depois de relogar.
+
+## Auditada a beta.18: trinta achados, duas frentes (2026-12-26, `main`)
+
+Revisão profunda em dois revisores independentes Codex `gpt-6.3-astra` (effort máximo), provedor
+diferente de quem escreveu o código, sobre o delta `v1.0.0-beta.17..e39cd10`. Um no motor de sync e
+playlists (12 achados: 2 críticos, 7 altos, 3 médios), outro em reprodução, downloads, curtidas
+offline e home (18 achados: 5 altos, 10 médios, 3 baixos). Todas as verificações foram por leitura;
+nenhum achado falso sobreviveu à conferência.
+
+### Corrigido nesta rodada
+
+Motor de sync (`A`):
+
+- **Paginação** (`0e5365a`): o contexto de membresia passou a ser decidido pelo browse inteiro. Uma
+  continuação truncada lia onze faixas como dez e o pull apagava a décima primeira.
+- **Push** (`9ecadef`): as releituras de confirmação agora têm de diferir da base exatamente no que o
+  push escreveu. Identidade, não ordem. Desvio devolve o turno ao merge, sem retenção.
+- **Duplicata** (`ff5cb64`): recusa do serviço deixa de ser lida como escrita incerta; é permanente e
+  diz o motivo, em vez de criar um hold que o retry realimentava.
+- **Renomear** (`596d644`): passa pela porta única de edição. Gravação direta no DAO perdia a
+  renomeação para o pull.
+- **Desvincular e excluir** (`ee40362`): descartam a linha de conflito. Antes, a recuperação remarcava
+  o vínculo desativado e a exclusão deixava órfã uma linha que contava na fila para sempre.
+- **Playlist criada** (`3612cc6`): nasce com o nome que recebeu, não com o de antes da renomeação.
+- **Resposta ao conflito** (`e4dd82c`): a tela carrega a referência exibida e devolve junto da
+  resposta; sem correspondência, nada é aplicado.
+- **Arquivo local** (`2279fc8`): fica fora do espelho — não é enviado, não é apagado, não conta na
+  guarda anti-apagamento e não trava mais a playlist.
+- **Leitura após escrita** (`60e0862`): usa a mesma tolerância do resto do caminho.
+- **Exclusão durante a criação** (`5838dbe`): publicada depois de a tela olhar, a exclusão leva a
+  cópia da conta; se não der para enfileirar, nada é apagado e a tela diz por quê.
+- **Sem sessão** (`4a1b0e1`): playlist vinculada responde somente leitura em vez de "não vinculada".
+- **Edição recusada** (`047898b`): a tela não oferece desfazer o que não aconteceu.
+
+Reprodução, downloads e curtidas (`B`):
+
+- **Retry da resolução** (`0be8e67`): `forgetVerdicts` limpa o que está em voo; a nova tentativa não
+  recebe mais a consulta que travou.
+- **Lote no celular** (`5200dba`): a rede é conferida a cada faixa, o excedente volta para a fila e a
+  resolução de download recebe a conexão real, não `onWifi = true` fixo.
+- **Troca de conta** (`675451a`): o pedido em espera e a fila são limpos com a sessão.
+- **Cache da home** (`5ea08cc`): comparação de época e escrita acontecem sob o mesmo cadeado.
+- **Wi-Fi sem internet** (`09badad`): portal cativo deixa de ser classificado como rede local.
+- **Picker** (`b305bb0`): a folha adiciona a faixa que a abriu, não a que a fila avançou.
+- **Curtida recusada** (`2af2b55`): o motor avisa quando a conta recusa em definitivo e o arquivo sai.
+- **Diagnóstico** (`4b17804`): o release passa a compilar `DIAG_LOG`, as linhas ficam em buffer de
+  2.000 entradas com o crash que encerra a execução, e Ajustes → Qualidade e fontes → Preferências →
+  Exportar diagnóstico compartilha o arquivo. Os dois `videoId` crus viraram hash.
+
+Gate L1: **1120 testes, 0 falhas**; lint **0 erros**, 402 avisos e 3 dicas. A suíte instrumentada foi
+estendida com seis sequências novas (resposta a pergunta vencida, duplicata, arquivo local, edição sem
+sessão, referência que sobrevive ao desvincular, paginação truncada).
+
+### Ainda aberto
+
+- `A6` parcial: a leitura depois da escrita ganhou tolerância, mas a regra continua sendo "escrita
+  despachada + qualquer falha = retenção". Vale rever o predicado.
+- `B6` (faixa recém-baixada ainda pode tocar pela rede), `B7` (TTL do cache de curtidas se renova sem
+  consulta), `B8` (descurtir durante o lote não impede o download), `B10` (a home pode sobrescrever
+  atualização manual), `B12` (desligar a descoberta não invalida o próximo item já entregue ao
+  Media3), `B13` (`fileAnswers` ignora fonte de download desabilitada), `B14` (descurtir a faixa
+  pausada esconde Retomar/Cancelar), `B15` (falha de paginação prende o cartão em "Carregando"),
+  `B16` (largura do balão do rolador), `B18` (rodapé pode ficar visível sobre teclado alheio).
+- As três pendências de produto seguem como estavam.
+- Nada foi empurrado: os commits são locais em `main`.
