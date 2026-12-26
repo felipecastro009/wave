@@ -675,6 +675,11 @@ internal class SyncController(
             "both" -> {
                 try {
                     processMutex.withLock {
+                        // The same binding as the other two answers. "Keep both" acts on the account
+                        // too, and an answer to a question that already went by is not an answer.
+                        if (askedReference != null &&
+                            askedReference != dao.playlistSyncValue(auth.accountScope, localPlaylistId)
+                        ) return@withLock
                         dao.releasePlaylistHold(auth.accountScope, localPlaylistId)
                         dao.clearPlaylistHoldMark(auth.accountScope, localPlaylistId)
                         if (recoverAbandonedClaimsLocked(auth) && !dao.hasSafetyHold(auth.accountScope, localPlaylistId, "")) {
@@ -695,8 +700,6 @@ internal class SyncController(
                 // queueing the decision. Split in two, a local edit could release and re-queue in
                 // the gap: this decision then cancelled that edit's sync and replaced it, applying
                 // "use the account's version" to a playlist the person had just added a track to.
-                dao.releasePlaylistHold(auth.accountScope, localPlaylistId)
-                dao.clearPlaylistHoldMark(auth.accountScope, localPlaylistId)
                 // The reference has to be the one the question was asked about. A read taken now
                 // would include whatever changed after the person clicked, and a decision measured
                 // against its own consequences is no decision at all — that is exactly how an old
@@ -714,11 +717,17 @@ internal class SyncController(
                 // was answering had already been consumed. Accepting null made the check pass by
                 // default exactly in the race it exists to refuse.
                 val answeredTheOpenQuestion = askedReference != null && askedReference == stored
+                // Decided before anything is torn down. This used to release the hold, delete the
+                // reference and enqueue a plain pass whatever the answer was — and that pass cancels
+                // the queued sync, so a stale second answer erased the valid first one still waiting
+                // in line. A stale answer does nothing at all: the question on screen is still open.
+                if (!answeredTheOpenQuestion) return@withLock
+                dao.releasePlaylistHold(auth.accountScope, localPlaylistId)
+                dao.clearPlaylistHoldMark(auth.accountScope, localPlaylistId)
                 dao.deleteConflictReference(auth.accountScope, localPlaylistId)
                 enqueuePlaylistSyncLocked(
                     auth, link,
-                    choice.takeIf { reference != null && answeredTheOpenQuestion }
-                        ?.let { encodeChoice(it, reference) }
+                    choice.takeIf { reference != null }?.let { encodeChoice(it, reference) }
                 )
             }
         }
@@ -885,8 +894,10 @@ internal class SyncController(
 
     private suspend fun suspendClaim(row: SyncOutboxRow, inflight: SyncOutboxRow, mutationStarted: Boolean) {
         // A read alone cannot have applied a mutation. Once mutation dispatch starts, preserve
-        // evidence and never replay it automatically or via bulk retry after authorization loss.
-        if (mutationStarted) holdClaim(inflight, SYNC_AUTHORIZATION_INTERRUPTED)
+        // evidence and never replay it automatically or via bulk retry after authorization loss —
+        // unless the account already answered with exactly what this attempt wrote, which is the
+        // opposite of an unanswered write.
+        if (mutationStarted && !accountConfirmed.get()) holdClaim(inflight, SYNC_AUTHORIZATION_INTERRUPTED)
         // Nothing was written, but the decision's authorization has been spent all the same: it was
         // made about a playlist this attempt never managed to read, and any amount of time has
         // passed in between. Restoring it verbatim is how a suspension turned into a silent delete.
@@ -1052,9 +1063,11 @@ internal class SyncController(
             if (!track.id.startsWith(YTM_PREFIX)) return@mapNotNull null
             SyncLocalSnapshot(entry.id, track.id.removePrefix(YTM_PREFIX), entry.position)
         }
-        // Nothing here can be sent: every entry is a file on this device. There is no merge to do,
-        // and a push with no tracks would empty the account copy.
-        if (localSnaps.isEmpty() && localEntries.isNotEmpty()) return
+        // Nothing here can be sent: every entry is a file on this device. A push with no tracks
+        // would empty the account copy — unless the account copy held our tracks before, which is
+        // the case where the person deleted the last one and expects it gone remotely too.
+        val hadSyncedTracks = SyncSnapshots.decodeLocal(link.baseLocal).isNotEmpty()
+        if (localSnaps.isEmpty() && localEntries.isNotEmpty() && !hadSyncedTracks) return
         if (!link.syncEnabled) return
 
         var remoteId = link.remotePlaylistId
@@ -1128,7 +1141,9 @@ internal class SyncController(
                 // confirmation below stays in force for an explicit choice too — it only costs one
                 // second when the answer looks destructive.
                 var authoritative = false
-                if (!SyncAntiWipeGuard.shouldAllowPlaylistReplacement(localEntries.size, pull.entries.size)) {
+                if (!SyncAntiWipeGuard.shouldAllowPlaylistReplacement(
+                        localEntries.count { !isLocalFileEntry(it) }, pull.entries.size
+                    )) {
                     // A transient empty answer must not erase even a one-track local playlist. Confirm
                     // the same remote page after ~1.5 s; two identical answers are evidence.
                     delay(1_500L)

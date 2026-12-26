@@ -421,9 +421,11 @@ class SyncSequenceTest {
             sync.drainDue()
             assertEquals(SyncState.CONFLICT, db.syncDao().link(id)?.lastError)
 
-            // Another client adds C while the dialog is open, then the answer arrives.
+            // Another client adds C while the dialog is open, then the answer arrives, bound to the
+            // question the dialog showed.
+            val asked = db.syncDao().playlistSyncValue(account, id)!!
             fake.entries["PL1"] = mutableListOf(entry("B", "s-b"), entry("C", "s-c"))
-            sync.resolveConflict(id, PLAYLIST_FORCE_LOCAL)
+            sync.resolveConflict(id, PLAYLIST_FORCE_LOCAL, asked)
             sync.drainDue()
 
             // The answer was about [B], the account holds [B, C]: it does not apply, and the playlist

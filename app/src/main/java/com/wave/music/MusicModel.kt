@@ -507,6 +507,9 @@ class MusicModel @JvmOverloads constructor(
 
     internal fun ensureLikedSongsComplete() {
         if (!realPlayback || ytmSession?.signedIn?.value != true) return
+        // Asking again is the retry: the flag has to drop while the attempt runs, or the screen keeps
+        // offering "try again" over a request that is already in flight.
+        _likesLoadFailed.value = false
         viewModelScope.launch {
             val before = likedManager.pagesReadFromNetwork
             val complete = likedManager.ensureRemoteComplete()
@@ -1155,7 +1158,13 @@ class MusicModel @JvmOverloads constructor(
         // reads whoever is signed in now, and it used to start downloading that collection — gigabytes
         // of somebody's data and storage — without anyone having asked for it in this account.
         _likesOfflineRequested.value = false
+        _likesLoadFailed.value = false
+        // Cancelling the coroutine is not enough: the transfer is a blocking call inside the manager
+        // and only its own cancellation flag stops the chunk loop. Without this the track finished
+        // and was written after the account it belonged to was already gone.
+        offlineDownloads.cancel(likesOfflineQueue.ids() + likesOfflineOriginated.toList())
         likesOfflineQueue.clear()
+        likesOfflineOriginated.clear()
         likesOfflineJob?.cancel()
         likesOfflineJob = null
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
@@ -2417,8 +2426,10 @@ class MusicModel @JvmOverloads constructor(
         viewModelScope.launch { localEdit(entry.playlistId) { library.restoreEntry(entry) } }
     }
 
-    internal fun renameLocalPlaylist(playlistId: Long, name: String) {
-        viewModelScope.launch { syncController.renameLocalPlaylist(playlistId, name) }
+    internal fun renameLocalPlaylist(playlistId: Long, name: String, onDone: (Boolean) -> Unit = {}) {
+        // The refusal has to reach the screen: a rename on a held playlist used to close the dialog
+        // as if it had been made, with the old name still there.
+        viewModelScope.launch { onDone(syncController.renameLocalPlaylist(playlistId, name)) }
     }
 
     /**
@@ -2508,7 +2519,13 @@ class MusicModel @JvmOverloads constructor(
      */
     internal suspend fun completeLikedTracks(): List<Track>? {
         val before = likedManager.pagesReadFromNetwork
-        if (realPlayback && ytmSession?.signedIn?.value == true && !likedManager.ensureRemoteComplete()) return null
+        if (realPlayback && ytmSession?.signedIn?.value == true && !likedManager.ensureRemoteComplete()) {
+            // The card reads one state for "the collection could not be read whole"; this path was
+            // failing without ever setting it.
+            _likesLoadFailed.value = true
+            return null
+        }
+        if (realPlayback && ytmSession?.signedIn?.value == true) _likesLoadFailed.value = false
         if (likedManager.pagesReadFromNetwork > before) persistLikedTracksCache()
         return (savedTracks.value + likedManager.remoteTracks.value).distinctBy(Track::id)
     }
@@ -2527,6 +2544,17 @@ class MusicModel @JvmOverloads constructor(
         val start = runLikesOfflineBatch(automatic = false)
         if (start != LikesOfflineStart.NotOnWifi) _likesOfflineRequested.value = false
         return start
+    }
+
+    /**
+     * Cancelling the batch from the card. Cancelling the downloads alone left the queue behind, and
+     * the drain loop picked it straight up again on its next turn.
+     */
+    internal fun cancelLikesOfflineBatch() {
+        _likesOfflineRequested.value = false
+        offlineDownloads.cancel(likesOfflineQueue.ids() + likesOfflineOriginated.toList())
+        likesOfflineQueue.clear()
+        likesOfflineOriginated.clear()
     }
 
     /** Drops a request that is still waiting for Wi-Fi, together with what it had queued. */
@@ -2591,6 +2619,14 @@ class MusicModel @JvmOverloads constructor(
                     // The connection changed under the batch. What is left goes back to the queue and
                     // the drain stops here; the network watcher resumes it when Wi-Fi is back.
                     likesOfflineQueue.offer(deferred)
+                    // The watch has to exist and the request has to be pending, or nothing ever comes
+                    // back for it: the manual button clears the request as soon as it starts, and the
+                    // automatic mode may be off, so the half-finished batch waited for an arrival
+                    // nobody was listening for.
+                    _likesOfflineRequested.value = true
+                    startLikesOfflineNetworkWatch()
+                    _likesOfflineNetwork.value = LikesOfflineNetworks.classify(getApplication())
+                    if (count > 0) audioResolutionChanged()
                     return@launch
                 }
                 if (count > 0) audioResolutionChanged()

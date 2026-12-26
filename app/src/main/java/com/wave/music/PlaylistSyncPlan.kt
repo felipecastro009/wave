@@ -264,4 +264,7 @@ internal fun accountMovedBeyondOurWrite(
     actualSetIds: Set<String>,
     actualTitle: String?,
     baselineTitle: String?
-): Boolean = expectedSetIds != actualSetIds || (actualTitle != null && actualTitle != baselineTitle)
+// A baseline read with no header says nothing about the name, so it cannot disagree with one:
+    // comparing against it made every push abort while the account simply had a title to show.
+): Boolean = expectedSetIds != actualSetIds ||
+    (actualTitle != null && baselineTitle != null && actualTitle != baselineTitle)

@@ -334,6 +334,14 @@ internal fun LocalPlaylistScreen(
     val retryLabel = stringResource(R.string.retry)
     val createUncertainMsg = stringResource(R.string.playlist_retry_uncertain_create)
     val holdMessage = stringResource(R.string.sync_hold_desc)
+    // The one retry that cannot run: an interrupted create may already exist in the account, and
+    // repeating it would leave a second copy. Saying that is what tells the person what to do instead.
+    fun reportUncertainCreate() {
+        scope.launch {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            snackbarHostState.showSnackbar(createUncertainMsg, duration = SnackbarDuration.Long)
+        }
+    }
     // Delete and unlink used to refuse in silence, so the buttons read as broken. A refusal that
     // touched nothing says which one it was, and offers the account retry when that is the fix.
     fun reportBlockedRemoval(result: PlaylistRemoval) {
@@ -345,15 +353,13 @@ internal fun LocalPlaylistScreen(
                 actionLabel = retryLabel.takeIf { retry },
                 duration = SnackbarDuration.Long
             )
-            if (answer == SnackbarResult.ActionPerformed) model.syncNow()
-        }
-    }
-    // The one retry that cannot run: an interrupted create may already exist in the account, and
-    // repeating it would leave a second copy. Saying that is what tells the person what to do instead.
-    fun reportUncertainCreate() {
-        scope.launch {
-            snackbarHostState.currentSnackbarData?.dismiss()
-            snackbarHostState.showSnackbar(createUncertainMsg, duration = SnackbarDuration.Long)
+            // The retry that reaches a held playlist is the per-playlist one. The account-wide pass
+            // deliberately leaves holds alone, so this button never helped the case that offered it.
+            if (answer == SnackbarResult.ActionPerformed) {
+                model.retryPlaylistSync(id) { outcome ->
+                    if (outcome == PlaylistRetryResult.UNCERTAIN_CREATE) reportUncertainCreate()
+                }
+            }
         }
     }
     // "Nothing was changed, check sync in Settings" promises two things this path cannot: the notice
@@ -425,7 +431,7 @@ internal fun LocalPlaylistScreen(
                 fun reorder(from: Int, to: Int, persist: Boolean) {
                     val moved = (pendingOrder ?: latestStored).moved(from, to)
                     pendingOrder = moved
-                    if (persist) model.reorderPlaylist(id, moved)
+                    if (persist) model.reorderPlaylist(id, moved) { ran -> if (!ran) pendingOrder = null }
                     hapticView.playerSegmentTick()
                 }
                 Box(Modifier.animateItem(placementSpec = if (raised) null else MotionSystem.spatialSpec())
@@ -554,7 +560,11 @@ internal fun LocalPlaylistScreen(
                 confirmButton = {
                     TextButton(onClick = {
                         val name = renameValue.trim()
-                        if (name.isNotBlank()) model.renameLocalPlaylist(id, name)
+                        if (name.isNotBlank()) {
+                            model.renameLocalPlaylist(id, name) { ran ->
+                                if (!ran) reportBlockedRemoval(PlaylistRemoval.SYNC_UNAVAILABLE)
+                            }
+                        }
                         showRename = false
                     }) { Text(stringResource(R.string.done)) }
                 },

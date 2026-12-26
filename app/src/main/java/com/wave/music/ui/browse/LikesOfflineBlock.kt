@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
@@ -165,10 +166,13 @@ internal fun LikesOfflineBlock(
                     Text(
                         retryLabel,
                         modifier = Modifier
+                            // A tap target, not a label: 48 dp is the floor everything else here meets.
+                            .heightIn(min = SpacingTokens.x48)
                             .clip(CircleShape)
                             .background(Neutral.accentSoft)
                             .clickable(role = Role.Button) { model.ensureLikedSongsComplete() }
-                            .padding(horizontal = SpacingTokens.x16, vertical = SpacingTokens.x8),
+                            .padding(horizontal = SpacingTokens.x16, vertical = SpacingTokens.x8)
+                            .wrapContentHeight(),
                         color = Neutral.accent,
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold
@@ -246,7 +250,7 @@ internal fun LikesOfflineBlock(
                         TextButton(
                             onClick = {
                                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                model.cancelDownloads(ids)
+                                model.cancelLikesOfflineBatch()
                             },
                             modifier = Modifier.heightIn(min = SpacingTokens.x48)
                         ) {

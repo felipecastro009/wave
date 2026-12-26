@@ -2577,3 +2577,46 @@ do exportado (a restauração reingeria o cabeçalho a cada abertura), o compart
 a si mesma no telefone, e sem a flag o botão exportava um arquivo vazio.
 
 Gate L1: **1120 testes, 0 falhas**; lint **0 erros**, 402 avisos, 3 dicas.
+
+### Segunda parte da sétima rodada
+
+Depois das quatro regressões, o parecer listou o que faltava fechar nas correções já feitas.
+
+**Sync:**
+
+- **A resposta vencida não desmonta mais nada.** `resolveConflict` liberava o hold, apagava a
+  referência e enfileirava uma passagem simples *antes* de saber se a resposta servia — e essa
+  passagem cancela a fila, apagando a primeira resposta válida ainda em espera. Agora a checagem vem
+  primeiro e uma resposta vencida não faz nada: a pergunta continua na tela. `"both"` passou a exigir
+  a mesma vinculação, os três botões ficam desabilitados até a pergunta ser lida (um toque rápido
+  mandava "sem referência" e descartava uma resposta real), e `playlistSyncValue` filtra
+  `state = 'CONFLICT'` — antes podia devolver o valor de uma decisão enfileirada.
+- **`baseline.title == null` não conta como divergência.** Uma base lida sem cabeçalho abortava todo
+  push, em laço.
+- **`suspendClaim` respeita `accountConfirmed`**: cancelamento ou perda de permissão logo depois de a
+  conta confirmar a escrita não vira retenção.
+- **Playlist só de arquivos locais** continua sem empurrar o vazio, mas se ela já tinha faixas
+  sincronizadas antes, o push acontece — apagar a última faixa da conta é uma ação legítima. E a
+  guarda anti-apagamento no push passou a contar só as faixas que não são arquivo, como o pull já
+  fazia.
+
+**Curtidas e reprodução:**
+
+- **Manual volta a retomar:** quando o lote para por troca de rede, o pedido é rearmado e o
+  observador religado; antes, com o modo automático desligado, o resto da fila esperava por uma
+  chegada que ninguém escutava. O `audioResolutionChanged()` deixou de ser pulado nesse caminho.
+- **Rede conferida a cada bloco de 512 KB**, não só entre faixas.
+- **Cancelar no cartão limpa a fila**, e a troca de conta cancela as transferências de verdade — a
+  chamada bloqueante do gerenciador só para pelo próprio sinalizador.
+- **`likesLoadFailed` tem ciclo de vida**: limpa ao tentar de novo, ao trocar de conta, e é atualizado
+  quando `completeLikedTracks` falha.
+- **"Tentar de novo" do cartão** ganhou alvo de 48 dp.
+- **Home**: só um refresh da home principal invalida a carga de retomada, e o refresh manual atualiza
+  `lastHomeFeed`.
+- **"Tentar de novo" da resolução** cancela as consultas travadas em vez de só esquecê-las.
+- **Recusa de renomear e reordenar** (inclusive por TalkBack) chega à tela, e o snackbar de remoção
+  bloqueada oferece o retry por playlist, que é o que solta um hold — o retry da conta inteira não
+  solta.
+
+Gate L1: **1120 testes, 0 falhas**; lint **0 erros**. Instrumentados do sync no `wave_api34_qa`:
+**27 testes, 0 falhas**.

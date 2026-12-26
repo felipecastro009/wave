@@ -312,7 +312,15 @@ internal fun SyncConflictDialog(playlistId: Long, model: MusicModel, onDismiss: 
     // The yardstick of the question as it was shown. Handed back with the answer, so an answer that
     // arrives after the account moved is recognised as an answer to a question nobody is asking.
     var askedReference by remember(playlistId) { mutableStateOf<String?>(null) }
-    LaunchedEffect(playlistId) { askedReference = model.pendingConflictReference(playlistId) }
+    var referenceLoaded by remember(playlistId) { mutableStateOf(false) }
+    LaunchedEffect(playlistId) {
+        askedReference = model.pendingConflictReference(playlistId)
+        referenceLoaded = true
+    }
+    // An answer is only worth taking once the question it answers has been read. The buttons used to
+    // be live immediately, so a fast tap sent "no reference" and the engine — correctly — discarded a
+    // real answer.
+    val canAnswer = referenceLoaded && askedReference != null
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.sync_status_conflict)) },
@@ -332,14 +340,17 @@ internal fun SyncConflictDialog(playlistId: Long, model: MusicModel, onDismiss: 
                 Text(stringResource(R.string.sync_conflict_desc))
                 TextButton(
                     onClick = { model.resolvePlaylistConflict(playlistId, "local", askedReference); onDismiss() },
+                    enabled = canAnswer,
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) { Text(stringResource(R.string.sync_conflict_local)) }
                 TextButton(
                     onClick = { model.resolvePlaylistConflict(playlistId, "remote", askedReference); onDismiss() },
+                    enabled = canAnswer,
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) { Text(stringResource(R.string.sync_conflict_remote)) }
                 TextButton(
                     onClick = { model.resolvePlaylistConflict(playlistId, "both", askedReference); onDismiss() },
+                    enabled = canAnswer,
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) { Text(stringResource(R.string.sync_conflict_both)) }
             }

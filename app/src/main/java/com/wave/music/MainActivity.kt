@@ -1106,7 +1106,10 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                                 onRefresh = {
                                                     if (!refreshing) scope.launch {
                                                         refreshing = true
-                                                        homeGeneration.intValue++
+                                                        // Only a refresh of the main home supersedes the resume load. A
+                                                        // theme refresh writes `themeFeed`, and bumping the generation for
+                                                        // it threw away the feed the person is actually looking at.
+                                                        if (selectedTheme.isBlank()) homeGeneration.intValue++
                                                         val youtube = model.youtube
                                                         if (youtube != null) {
                                                             if (selectedTheme.isNotBlank()) {
@@ -1117,6 +1120,9 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                                                 val fresh = youtube.homeFeed(forceRefresh = true)
                                                                 if (fresh.shelves.isNotEmpty() || fresh.chips.isNotEmpty()) {
                                                                     homeFeed = fresh
+                                                                    // This is the newest home there is; leaving the model
+                                                                    // holding the older one meant the next screen read it.
+                                                                    model.lastHomeFeed = fresh
                                                                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                                                                         model.homeFeedCache.save(remoteScope, fresh)
                                                                     }

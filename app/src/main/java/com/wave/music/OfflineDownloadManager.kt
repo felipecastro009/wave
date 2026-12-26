@@ -98,6 +98,11 @@ internal class OfflineDownloadManager(context: Context) {
     val progress = _progress.asStateFlow()
 
     private val control = DownloadControl()
+    /**
+     * Checked between chunks, not only between tracks: a 512 KB chunk is small enough to stop at, and
+     * the whole track used to be fetched over whatever connection replaced the Wi-Fi mid-flight.
+     */
+    @Volatile private var chunkGate: () -> Boolean = { true }
     private val activeCalls = java.util.concurrent.ConcurrentHashMap<String, okhttp3.Call>()
     @Volatile private var running = 0
 
@@ -240,6 +245,9 @@ internal class OfflineDownloadManager(context: Context) {
                             // Pause waits here, between chunks: the next chunk continues with a Range from [offset].
                             while (control.paused && !control.isCancelled(track.id)) delay(200L)
                             if (control.isCancelled(track.id)) break
+                            // The connection this batch was allowed to spend has changed. Stop here;
+                            // the batch loop reports the rest of the queue back to its owner.
+                            if (!chunkGate()) { break }
                             val rangeEnd = if (totalBytesExpected > 0L) {
                                 minOf(offset + chunkBytes - 1L, totalBytesExpected - 1L)
                             } else {
@@ -379,6 +387,7 @@ internal class OfflineDownloadManager(context: Context) {
         var skipped = 0
         var refused = 0
         running++
+        chunkGate = canContinue
         try {
             val ordered = tracks.distinctBy(Track::id)
             for ((index, track) in ordered.withIndex()) {
@@ -402,6 +411,7 @@ internal class OfflineDownloadManager(context: Context) {
                 if (downloadOne(track)) count++ else refused++
             }
         } finally {
+            chunkGate = { true }
             control.clear(tracks.map(Track::id))
             endRun()
         }

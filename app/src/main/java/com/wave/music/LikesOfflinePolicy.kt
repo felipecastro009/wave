@@ -107,6 +107,9 @@ internal class LikesOfflineQueue {
     fun remove(trackId: String) = synchronized(pending) { pending.remove(trackId) }
 
     fun clear() = synchronized(pending) { pending.clear() }
+
+    /** What is still waiting, so a cancellation can reach the manager's per-chunk guard too. */
+    fun ids(): List<String> = synchronized(pending) { pending.keys.toList() }
 }
 
 /**
