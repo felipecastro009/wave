@@ -3118,3 +3118,50 @@ do `SyncStoreTest`, verdes, incluindo os dois novos: `keepBothDuplicatesTheAccou
 que monta um conflito aberto de verdade e exige a playlist duplicada, o vínculo original desfeito e a
 playlist original preservada como cópia local; e
 `aCompletedPassEndsTheQuestionItStartedWith`, da etapa anterior.
+
+### Etapa 5 executada: a fila decide, e a fase é uma só (2026-12-26, `main`)
+
+Fecha o ALTO 5 da nona rodada — o botão "Baixar tudo" que morria.
+
+**A fila passou a ser o que decide.** `pump()` faz o que falta: se a fila tem trabalho e a conexão é
+local, drena; se não é local, arma a espera. É idempotente e sempre pode ser chamada — toda volta de
+rede, todo enfileiramento e toda retomada passam por ela. Não existe mais "há fila e ninguém
+drenando", porque drenar deixou de ser uma decisão separada.
+
+**O modo decide a entrada, não a saída.** `pump()` não consulta o switch. Era isso que travava o
+botão: com o switch desligado e o pedido manual ligado, a retomada exigia `enabled` para drenar,
+caía no caminho de `requestLikesOfflineBatch` → `enqueueLikesOffline` → `offer`, que devolvia `false`
+porque as faixas já estavam na fila, e voltava `Started` sem drenar nada. `requested` era zerado, o
+aviso "aguardando Wi-Fi" sumia, e cada toque seguinte repetia o mesmo caminho até o processo
+reiniciar.
+
+**Três flags viraram uma fase com uma porta de escrita.** `LikesOfflinePhase` (`IDLE`, `QUEUED`,
+`DRAINING`, `WAITING_NETWORK`, `WAITING_LIST`) é a fonte; `likesOfflineRunning` e
+`likesOfflineRequested` — as duas que o cartão lê — são espelhos escritos só em `setPhase`. A UI não
+mudou: a superfície que `LikesOfflineBlock` consome continua idêntica.
+
+`collectionRequested` não entrou na fase, e isso corrige o desenho: ele não é estado, é **de quem é o
+pedido**. A fase diz o que está acontecendo; ele diz em nome de quem. Forçá-lo dentro da fase faria
+`requested` aparecer para o modo automático, que nunca pediu a coleção.
+
+**O pedido passa a ser lembrado.** Incluído a pedido de Felipe: quando a lista de curtidas ainda não
+está completa, o botão não recusa mais com `IncompleteList` e esquece — ele entra em `WAITING_LIST`, e
+`ensureLikedSongsComplete` o entrega quando a lista chegar, sem a pessoa tocar de novo. O mesmo vale
+para o pedido feito sem Wi-Fi.
+
+**Cancelar cancela o job.** `cancelLikesOfflineBatch` limpava a fila e deixava o laço rodando; o
+`onDeferred` seguinte devolvia tudo que tinha acabado de ser cancelado, e como a fila já estava vazia
+o segundo toque em Cancelar não cancelava mais nada. Agora o job é cancelado, e o dreno não
+re-enfileira quando a corrotina não está mais ativa.
+
+**Prova.** L1: **1131 testes, 0 falhas**; lint 0 erros. Instrumentados: **34** do motor de sync,
+verdes. O APK de debug foi instalado e aberto no `wave_api34_qa`: fica em `MainActivity`, sem `FATAL
+EXCEPTION` — o init das curtidas offline é o ponto onde a ordem de declaração já derrubou o app antes.
+
+**O que esta etapa não fecha:** o cenário da curtida recusada ou descurtida enquanto a rede cai no
+mesmo instante. O dreno ainda re-enfileira `ordered.drop(index)` sem perguntar se aquelas faixas
+continuam válidas — é o filtro de `onDeferred` e a geração do dreno, etapa 6. A troca de conta e o
+cancelamento explícito estão cobertos pela checagem de `isActive`, não pelo filtro.
+
+**A validação do cenário do ALTO 5 não foi feita em execução.** Derrubar o Wi-Fi no meio de um lote
+não é reproduzível no emulador; o que está provado é o contrato de que o dreno não consulta o switch.

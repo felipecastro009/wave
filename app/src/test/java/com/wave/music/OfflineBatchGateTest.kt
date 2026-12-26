@@ -1,5 +1,6 @@
 package com.wave.music
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -43,15 +44,37 @@ class OfflineBatchGateTest {
     }
 
     @Test
-    fun theCollectionRequestIsItsOwnFlag() {
-        // The requested flag is cleared as soon as the batch starts, so re-arming it for every
-        // deferred queue turned "download new likes" into the whole collection: the resume reads
-        // that flag as the manual button's consent.
-        assertTrue(model.contains("private var likesOfflineCollectionRequested = false"))
-        assertTrue(model.contains("if (likesOfflineCollectionRequested) _likesOfflineRequested.value = true"))
+    fun theQueueDecidesWhetherItIsDrained() {
+        // The switch decides what enters the queue, never whether it is drained. The resume used to
+        // require it, so a manual collection that lost Wi-Fi halfway came back to a full queue with
+        // nobody draining it — and pressing the button again did nothing, because the tracks were
+        // already queued and `offer` reported no new ones.
+        assertTrue("o dreno precisa de uma porta única", model.contains("private fun pump() {"))
         assertFalse(
-            "o dreno não pode inventar consentimento",
-            model.contains("_likesOfflineRequested.value = true\n                    startLikesOfflineNetworkWatch()")
+            "o dreno não pode consultar o switch",
+            Regex("""private fun pump\(\) \{[\s\S]{0,700}?_likesOfflineEnabled""").containsMatchIn(model)
         )
+        assertTrue(
+            "a fila é o que decide",
+            model.contains("likesOfflineQueue.size() == 0")
+        )
+    }
+
+    @Test
+    fun thePhaseHasOneWriter() {
+        // The card reads two flags; both are mirrors of one phase, written only where the phase is
+        // written. Set anywhere else they drift apart again — one of them mirrored a job the cancel
+        // path never stopped.
+        assertEquals(
+            "a fase é a única fonte de `running`",
+            1,
+            Regex("""_likesOfflineRunning\.value =""").findAll(model).count()
+        )
+        assertEquals(
+            "a fase é a única fonte de `requested`",
+            1,
+            Regex("""_likesOfflineRequested\.value =""").findAll(model).count()
+        )
+        assertTrue(model.contains("private fun setPhase(phase: LikesOfflinePhase)"))
     }
 }

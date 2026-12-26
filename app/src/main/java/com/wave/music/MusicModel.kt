@@ -523,6 +523,11 @@ class MusicModel @JvmOverloads constructor(
             // itself renewed the 24 h TTL without ever asking the account, so a like made in another
             // client could never appear.
             if (complete && likedManager.pagesReadFromNetwork > before) persistLikedTracksCache()
+            // A collection asked for while the list was incomplete is delivered now, without the
+            // person pressing the button again: the request stands until it is served or cancelled.
+            if (complete && collectionRequested && _likesOfflinePhase.value == LikesOfflinePhase.WAITING_LIST) {
+                requestLikesOfflineBatch()
+            }
         }
     }
 
@@ -555,20 +560,29 @@ class MusicModel @JvmOverloads constructor(
     internal val likesOfflineNetwork = _likesOfflineNetwork.asStateFlow()
 
     /**
-     * A "download everything now" that was asked for and is still waiting for Wi-Fi. Not the switch:
-     * pressing the button is consent for this collection, and the switch is consent for future likes.
+     * What the batch is doing. One value, because the three flags this replaces could disagree:
+     * `running` mirrored a job that the cancel path never stopped, and the request flags were
+     * cleared and re-armed in four different places.
+     */
+    private val _likesOfflinePhase = MutableStateFlow(LikesOfflinePhase.IDLE)
+    internal val likesOfflinePhase = _likesOfflinePhase.asStateFlow()
+
+    /**
+     * A collection asked for with the button that has not been delivered yet. Consent, not state:
+     * the phase says what is happening, this says on whose behalf. Without it, the drain re-armed the
+     * request for every deferred queue and a person who only turned on "download new likes" got the
+     * whole collection on the next Wi-Fi.
+     */
+    private var collectionRequested = false
+
+    /**
+     * A "download everything now" still waiting for Wi-Fi. Not the switch: pressing the button is
+     * consent for this collection, and the switch is consent for future likes.
+     *
+     * Written only by [setPhase], as a mirror of the phase.
      */
     private val _likesOfflineRequested = MutableStateFlow(false)
     internal val likesOfflineRequested = _likesOfflineRequested.asStateFlow()
-
-    /**
-     * Whether the collection that is still downloading was asked for with the button, and has not
-     * finished. The requested flag above is cleared as soon as the batch starts, so a half-finished
-     * collection had nothing left to say it was wanted: the drain re-armed the request for every
-     * deferred queue, and a person who only turned on "download new likes" got the whole collection
-     * on the next Wi-Fi.
-     */
-    private var likesOfflineCollectionRequested = false
 
     private var likesOfflineNetworkJob: Job? = null
 
@@ -619,11 +633,18 @@ class MusicModel @JvmOverloads constructor(
      */
     private suspend fun resumeLikesOfflineOnWifi() {
         debugLog {
-            "likes network resume requested=${_likesOfflineRequested.value} " +
-                "queued=${likesOfflineQueue.size()} enabled=${_likesOfflineEnabled.value}"
+            "likes network resume phase=${_likesOfflinePhase.value} " +
+                "queued=${likesOfflineQueue.size()} requested=$collectionRequested " +
+                "enabled=${_likesOfflineEnabled.value}"
         }
-        if (_likesOfflineEnabled.value && likesOfflineQueue.size() > 0) startLikesOfflineDrain()
-        if (_likesOfflineRequested.value) requestLikesOfflineBatch()
+        // A collection that is still asked for and has nothing queued has to be read again: it may
+        // have been asked for while the list was incomplete, or while there was no connection at all.
+        // Everything else is the queue's decision — and the queue does not consult the switch.
+        if (collectionRequested && likesOfflineQueue.size() == 0) {
+            requestLikesOfflineBatch()
+            return
+        }
+        pump()
     }
 
     internal fun currentSyncAutoDecision(): Boolean? {
@@ -1179,8 +1200,8 @@ class MusicModel @JvmOverloads constructor(
         // A request about one account's liked collection is not consent for another's. The resume
         // reads whoever is signed in now, and it used to start downloading that collection — gigabytes
         // of somebody's data and storage — without anyone having asked for it in this account.
-        _likesOfflineRequested.value = false
-        likesOfflineCollectionRequested = false
+        collectionRequested = false
+        setPhase(LikesOfflinePhase.IDLE)
         _likesLoadFailed.value = false
         // Cancelling the coroutine is not enough: the transfer is a blocking call inside the manager
         // and only its own cancellation flag stops the chunk loop. Without this the track finished
@@ -2583,14 +2604,17 @@ class MusicModel @JvmOverloads constructor(
      */
     internal suspend fun requestLikesOfflineBatch(): LikesOfflineStart {
         startLikesOfflineNetworkWatch()
-        _likesOfflineRequested.value = true
-        likesOfflineCollectionRequested = true
+        collectionRequested = true
         val start = runLikesOfflineBatch(automatic = false)
-        if (start != LikesOfflineStart.NotOnWifi) {
-            _likesOfflineRequested.value = false
-            // Nothing left to download, or nothing could be read: either way this collection is
-            // no longer something the person is waiting on.
-            if (start != LikesOfflineStart.Started) likesOfflineCollectionRequested = false
+        // The request stands in the two states where it can still be delivered: no local connection
+        // yet, or a list that is not complete yet. Both used to be dead ends — the first burned the
+        // request on a promise to re-arm it later, the second simply refused.
+        when (start) {
+            LikesOfflineStart.NotOnWifi -> armWaitingForNetwork()
+            LikesOfflineStart.IncompleteList -> setPhase(LikesOfflinePhase.WAITING_LIST)
+            LikesOfflineStart.NothingToDo -> { collectionRequested = false; pump() }
+            // Started already queued and pumped; Disabled cannot happen for the manual path.
+            else -> Unit
         }
         return start
     }
@@ -2600,18 +2624,26 @@ class MusicModel @JvmOverloads constructor(
      * the drain loop picked it straight up again on its next turn.
      */
     internal fun cancelLikesOfflineBatch() {
-        _likesOfflineRequested.value = false
-        likesOfflineCollectionRequested = false
+        collectionRequested = false
+        // The job belongs to the batch. Cancelling the files and leaving the loop running is how
+        // every track that had just been cancelled came back in the next deferred batch — and the
+        // queue those tracks went into could not be cancelled again, because it was already empty
+        // when the button was pressed.
+        likesOfflineJob?.cancel()
+        likesOfflineJob = null
         offlineDownloads.cancel(likesOfflineQueue.ids() + likesOfflineOriginated.toList())
         likesOfflineQueue.clear()
         likesOfflineOriginated.clear()
+        setPhase(LikesOfflinePhase.IDLE)
     }
 
     /** Drops a request that is still waiting for Wi-Fi, together with what it had queued. */
     internal fun cancelLikesOfflineRequest() {
-        _likesOfflineRequested.value = false
-        likesOfflineCollectionRequested = false
+        collectionRequested = false
+        likesOfflineJob?.cancel()
+        likesOfflineJob = null
         likesOfflineQueue.clear()
+        setPhase(LikesOfflinePhase.IDLE)
     }
 
     private suspend fun runLikesOfflineBatch(automatic: Boolean): LikesOfflineStart {
@@ -2632,41 +2664,78 @@ class MusicModel @JvmOverloads constructor(
     }
 
     /**
-     * Queues likes for download while the mode is on and the connection is local. The batch, a new
-     * like and the catch-up all come through here, so there is one batch at a time and no duplicates.
+     * Queues likes for download. The batch, a new like and the catch-up all come through here, so
+     * there is one batch at a time and no duplicates.
      */
     internal fun enqueueLikesOffline(tracks: List<Track>, requireMode: Boolean = true) {
         if (tracks.isEmpty()) return
         if (requireMode && !_likesOfflineEnabled.value) return
         if (!realPlayback) { downloadTracks(tracks); return }
         val missing = LikesOfflinePolicy.missingLikes(tracks, downloaded.value)
-        if (!likesOfflineQueue.offer(missing)) return
+        // Whether anything was new decides nothing here: the pump looks at the queue, and a queue
+        // that already holds these tracks still needs draining. Making the return value the trigger
+        // is what left a resumed batch with work, no drain, and a button that did nothing.
+        likesOfflineQueue.offer(missing)
         likesOfflineOriginated += missing.map(Track::id)
-        // Queued on mobile data too: it waits for Wi-Fi and starts on its own, instead of being
-        // dropped and only retried by the next like or the next app open.
-        if (LikesOfflinePolicy.permitsDownload(true, _likesOfflineNetwork.value)) startLikesOfflineDrain()
+        pump()
+    }
+
+    /**
+     * The only writer of the phase and of the two flags the card reads.
+     *
+     * They are mirrors of one value on purpose: `running` used to mirror a field the cancel path did
+     * not touch, and `requested` was set and cleared by four callers, each with its own idea of when
+     * the person was still waiting.
+     */
+    private fun setPhase(phase: LikesOfflinePhase) {
+        _likesOfflinePhase.value = phase
+        _likesOfflineRunning.value = phase == LikesOfflinePhase.DRAINING
+        _likesOfflineRequested.value = collectionRequested &&
+            (phase == LikesOfflinePhase.WAITING_NETWORK || phase == LikesOfflinePhase.WAITING_LIST)
+    }
+
+    /** Arms the watcher and records that the queue is waiting for a local connection. */
+    private fun armWaitingForNetwork() {
+        startLikesOfflineNetworkWatch()
+        _likesOfflineNetwork.value = LikesOfflineNetworks.classify(getApplication())
+        setPhase(LikesOfflinePhase.WAITING_NETWORK)
+    }
+
+    /**
+     * Does what is left: drains if the queue has work and the connection allows, or arms the wait.
+     *
+     * Idempotent and always safe to call. Every return of the network, every enqueue and every
+     * resume comes through here, so "the queue has work and nobody is draining it" stops being a
+     * reachable state — which is what a manual batch that lost Wi-Fi halfway used to become.
+     *
+     * It does not consult the switch: the mode decides what enters the queue, never whether it is
+     * drained.
+     */
+    private fun pump() {
+        if (likesOfflineJob?.isActive == true) return
+        if (likesOfflineQueue.size() == 0) {
+            setPhase(if (collectionRequested) LikesOfflinePhase.WAITING_LIST else LikesOfflinePhase.IDLE)
+            return
+        }
+        if (!onLocalNetwork()) {
+            armWaitingForNetwork()
+            return
+        }
+        setPhase(LikesOfflinePhase.QUEUED)
+        likesOfflineJob = viewModelScope.launch { drainOfflineLikes() }
     }
 
     /**
      * Drains the queue in sequence. A like added while a batch runs lands in the queue and is picked
      * up by the loop after it, instead of starting a second batch on top of the running one.
      */
-    private fun startLikesOfflineDrain() {
-        if (likesOfflineJob?.isActive == true) return
-        likesOfflineJob = viewModelScope.launch {
-            _likesOfflineRunning.value = true
-            try {
+    private suspend fun drainOfflineLikes() {
+        setPhase(LikesOfflinePhase.DRAINING)
+        try {
             while (true) {
                 if (!onLocalNetwork()) {
-                    // Nothing can run until the connection is local again, and returning here used
-                    // to leave the queue with nobody listening: the watcher was not guaranteed to
-                    // exist and the requested flag — cleared the moment the batch started — was
-                    // never put back, so the remaining likes waited for an arrival that never
-                    // resumed them.
-                    startLikesOfflineNetworkWatch()
-                    if (likesOfflineCollectionRequested) _likesOfflineRequested.value = true
-                    _likesOfflineNetwork.value = LikesOfflineNetworks.classify(getApplication())
-                    return@launch
+                    armWaitingForNetwork()
+                    return
                 }
                 val batch = likesOfflineQueue.drain()
                 if (batch.isEmpty()) break
@@ -2678,28 +2747,26 @@ class MusicModel @JvmOverloads constructor(
                     origin = OfflineDownloadManager.ORIGIN_LIKES_OFFLINE
                 ) { track -> resolveDownloadSource(track) }
                 if (deferred.isNotEmpty()) {
-                    // The connection changed under the batch. What is left goes back to the queue and
-                    // the drain stops here; the network watcher resumes it when Wi-Fi is back.
+                    // A cancelled drain is not a deferred one. The batch was taken back — the card,
+                    // a refused like, or a session change — and putting its tracks back is how a
+                    // cancelled batch came back on its own at the next Wi-Fi.
+                    if (!kotlinx.coroutines.currentCoroutineContext().isActive) return
                     likesOfflineQueue.offer(deferred)
-                    // The watch has to exist, and a collection the person asked for has to still be
-                    // asked for, or nothing ever comes back for it. This used to re-arm the request
-                    // for every deferred queue, which turned "download new likes" into the whole
-                    // collection: the resume reads that flag as the button's consent.
-                    startLikesOfflineNetworkWatch()
-                    if (likesOfflineCollectionRequested) _likesOfflineRequested.value = true
-                    _likesOfflineNetwork.value = LikesOfflineNetworks.classify(getApplication())
                     if (count > 0) audioResolutionChanged()
-                    return@launch
+                    armWaitingForNetwork()
+                    return
                 }
                 if (count > 0) audioResolutionChanged()
             }
             // The queue drained to the end with the connection still local: a collection that was
-            // asked for has now been delivered, and saying so stops a later Wi-Fi return from
-            // asking for it again.
-            likesOfflineCollectionRequested = false
-            } finally {
-                _likesOfflineRunning.value = false
-            }
+            // asked for has been delivered, and saying so stops a later Wi-Fi return from asking
+            // for it again.
+            collectionRequested = false
+            setPhase(LikesOfflinePhase.IDLE)
+        } finally {
+            // A cancelled drain leaves the phase to whoever cancelled it; a normal exit has already
+            // set it, and this only makes sure DRAINING never outlives its job.
+            if (_likesOfflinePhase.value == LikesOfflinePhase.DRAINING) setPhase(LikesOfflinePhase.IDLE)
         }
     }
 

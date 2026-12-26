@@ -10,6 +10,31 @@ internal enum class LikesOfflineNetwork { Local, Metered, Offline }
 internal enum class LikesOfflineStart { Started, NothingToDo, IncompleteList, NotOnWifi, Disabled }
 
 /**
+ * What the offline-likes batch is doing, in one value.
+ *
+ * The three flags this replaces could disagree: `running` mirrored a job that the cancel path did not
+ * stop, and the two request flags were cleared and re-armed in four different places. The invariant
+ * is that the queue decides: if it has work and the connection is local, it is drained — the switch
+ * decides what enters the queue, never whether it leaves.
+ */
+internal enum class LikesOfflinePhase {
+    /** Nothing queued and nothing asked for. */
+    IDLE,
+
+    /** The queue has work and the connection is local; a drain is about to start. */
+    QUEUED,
+
+    /** The drain is running. */
+    DRAINING,
+
+    /** The queue has work and the connection is not local. The watcher resumes it. */
+    WAITING_NETWORK,
+
+    /** A collection was asked for and its list is not complete yet. The request stands. */
+    WAITING_LIST
+}
+
+/**
  * The rules of "curtidas offline": whether a like may start a download, and which likes still need
  * a file.
  *
