@@ -2627,3 +2627,93 @@ Validação no emulador, além das suítes: o APK de debug foi instalado, aberto
 `MainActivity` com o processo vivo e **zero `FATAL EXCEPTION`** no logcat. O caminho de toque do
 botão "Exportar diagnóstico" **não** foi exercitado na UI: o app abre em onboarding sem conta, e a
 navegação até Ajustes não foi percorrida. O que está provado é a função de trás dele, nos testes.
+
+## Oitava rodada de revisão: dezoito achados, seis regressões minhas (2026-12-26, `main`)
+
+Revisão independente com Gemini `gemini-4-neon-xhigh` (Antigravity), lendo `e15a815`. Veredito
+**NO-GO**: 8 altos, 9 médios, 1 baixo, mais 1 não confirmado por falta de execução. É a primeira
+rodada desde a sexta que **fecha** — a sétima morreu no limite de uso do Codex e cobriu só uma frente.
+
+**Seis dos oito altos eram regressões introduzidas por `0a7e459` e `b49220a`**, os dois commits que
+fecharam a sétima rodada. O padrão é o mesmo em todas: consertei o caso estreito e reabri a regra
+geral em volta dele.
+
+**Altos corrigidos:**
+
+- **Cópia `SAVED`/`READ_ONLY` voltava a aceitar escrita.** `mutateLinkedPlaylist` passou a ler
+  qualquer vínculo com `syncEnabled = false` como tombstone, mas uma cópia salva também tem sync
+  desligado. Deslogado ou em outra conta, o picker inseria faixa numa playlist que a tela continuava
+  marcando como somente leitura. Agora a propriedade é conferida antes do estado de sync: cópia é
+  `READ_ONLY` em qualquer sessão, tombstone (`LOCAL` sem sync) volta a ser local.
+- **O gate de conexão deixou de ser estado do singleton.** Era um `@Volatile var`, e duas chamadas
+  concorrentes o sobrescreviam: o lote de curtidas em Wi-Fi passava a gastar dados móveis quando um
+  download manual começava, e o download manual era abortado por uma regra que nunca foi sobre ele.
+  O gate virou parâmetro de cada download.
+- **A faixa interrompida volta para a fila.** Quando o `chunkGate` parava no meio de uma faixa,
+  `downloadAllInternal` só reportava `ordered.drop(index + 1)` — a faixa em si era esquecida, e se
+  fosse a última, `onDeferred` nunca era chamado e o lote parecia completo com uma faixa faltando.
+  Agora o retorno `false` com a rede mudada conta como interrupção, não como recusa.
+- **O lote não inventa consentimento.** O dreno forçava `_likesOfflineRequested = true` em todo
+  adiamento, e esse sinalizador é o que o botão manual usa. Quem só ligou "baixar novas curtidas"
+  recebia, na volta do Wi-Fi, as 1.600 curtidas antigas que nunca pediu. O pedido manual ganhou um
+  sinalizador próprio que sobrevive ao início do lote.
+- **A favorita recusada é desfeita por inteiro.** `onLikeRejected` limpava o Room e deixava
+  `_localOverrides`, `overrides` e `_remoteTracks` intactos: o coração seguia aceso, a faixa ficava
+  na lista e o lote seguinte a baixava de novo. `TrackLikesManager.forgetRemoteLike` desfaz as três
+  camadas e cancela o toque ainda enfileirado.
+- **O diálogo de conflito nunca fica sem saída.** `cancelChosenPlaylistSync` apagava a própria linha
+  de `CONFLICT` que guarda a referência, `resolveConflict` não limpava o mark do vínculo e
+  `playlistSyncValue` podia ler a linha de um hold (`value = null`). Com isso o banner ficava e os
+  três botões abriam desabilitados. As três causas foram fechadas e, se ainda assim não houver
+  referência, o diálogo oferece "Tentar de novo".
+- **`pushPlaylist` não aborta com `baseline.title == null`.** A guarda que entrou em
+  `accountMovedBeyondOurWrite` não chegou naquele ponto, e `"Mix" != null` disparava
+  `SyncRemoteMovedDuringPush` antes de qualquer escrita, em laço.
+- **A restauração do crash não se perde.** `restoreFromDisk` virou thread própria, e o guarda
+  `if (lines.isEmpty())` sumia com o crash inteiro se uma linha qualquer fosse registrada antes da
+  leitura. Agora o crash é preposto e o arquivo é consumido — antes ele reaparecia em toda abertura.
+
+**Médios corrigidos:**
+
+- **A redação (a) preserva o motivo e (b) cobre o contrato.** O limiar de 24 caracteres transformava
+  `ERROR_CODE_IO_BAD_HTTP_STATUS`, `IllegalArgumentException` e nomes de método em `<token>`, então o
+  arquivo compartilhado descrevia uma falha que ninguém conseguia ler — enquanto deixava passar IPs,
+  cookies `HSID`/`SAPISID` e `videoId`s crus. Agora há regra para URL, IP, cookie, bearer, JWT e id
+  de mídia de 11 caracteres (maiúscula + minúscula + dígito, o que não casa nome de classe), e o
+  token genérico só a partir de 40.
+- **Conta de uma página grava o cache.** `ensureAccountLibraryLoaded` agora persiste quando a leitura
+  já terminou ali; antes só a tela gravava, e ela não via página nova. `pageReads` deixou de contar
+  leitura que falhou.
+- **`"both"` exige pergunta aberta**, não só referência: sem hold e sem referência ele duplicava uma
+  playlist sobre a qual ninguém tinha sido perguntado.
+- **Playlist só de arquivos locais não trava mais o `PULL`.** O retorno precoce acontecia antes da
+  leitura remota, então adições feitas em outro cliente nunca eram puxadas enquanto a playlist
+  tivesse apenas arquivos.
+- **"Tentar de novo" cancela só a faixa pedida.** `forgetVerdicts()` cancelava todo o mapa de
+  resoluções em voo, e o `await()` estourava dentro de downloads e prefetches de outras faixas.
+- **A origem do arquivo é persistida.** `likesOfflineOriginated` vivia em RAM: depois de reiniciar,
+  a curtida recusada mantinha o arquivo do lote, e uma curtida enfileirada e nunca baixada podia
+  apagar o download manual do usuário. O `OfflineTrackRecord` ganhou `origin`.
+- **`_likesLoadFailed` confere a geração** antes de escrever: a resposta de uma conta vencida
+  colocava erro sobre a coleção saudável da conta nova.
+- **`suspendClaim` remove a linha já confirmada.** Recolocá-la pedia de novo uma exclusão cujo
+  vínculo de propriedade já tinha sido apagado, e o retry seguinte falhava para sempre com
+  `PLAYLIST_OWNERSHIP_UNVERIFIED`.
+- **A recusa de reordenar fala**, e playlist de outra conta deixa de ser rotulada como
+  `SYNC_UNAVAILABLE`.
+
+**Não confirmado, e por que não fecha:** `WaveDiagnostics.share` chamava `startActivity` de
+`Dispatchers.IO` com o `Activity` do `LocalContext`. A correção é estrutural — o IO ficou com a
+escrita do arquivo e o `startActivity` foi para `Dispatchers.Main.immediate`, com o retorno
+observado — mas o toque no botão continua **NOT_RUN** na UI: o app abre em onboarding sem conta.
+O caminho de trás dele está coberto por teste.
+
+**Prova.** L1: **1130 testes, 0 falhas**; lint **0 erros** (402 avisos). Instrumentados no
+`wave_api34_qa`: **41 testes, 0 falhas**, incluindo os três novos de sync (cópia salva sem sessão,
+cópia salva em outra conta, "manter ambas" sem pergunta aberta) e o de restauração de crash. Os
+testes de redação saíram do instrumentado para o unitário (`WaveDiagnosticsRedactTest`), para
+rodarem em todo commit em vez de só com emulador.
+
+**Pendências de produto que continuam declaradas**, não são achados: "manter ambas" republica a cópia
+local; um hold órfão de exclusão remota interrompida; escopo de sessão novo a cada login. E a prova
+física da beta.18 no OPPO nunca foi feita.
