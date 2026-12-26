@@ -2734,3 +2734,264 @@ segue consultando o banco depois do `cancel()`. Isolado, o arquivo passa limpo (
 **Pendências de produto que continuam declaradas**, não são achados: "manter ambas" republica a cópia
 local; um hold órfão de exclusão remota interrompida; escopo de sessão novo a cada login. E a prova
 física da beta.18 no OPPO nunca foi feita.
+
+## Desenho dos dois modelos de estado (2026-12-26, proposto)
+
+Três rodadas seguidas com o mesmo padrão: a oitava achou 6 regressões nos commits que fecharam a
+sétima, a nona achou 4 nos que fecharam a oitava. Corrigir achado a achado está produzindo defeito
+mais rápido do que fecha, e a razão é estrutural: **nenhum dos dois modelos foi desenhado.** O sync
+de playlist acumulou quatro fontes de verdade que podem discordar entre si, e o lote de curtidas
+offline tem sete variáveis que decidem, cada uma por conta própria, se há trabalho a fazer.
+
+Este documento desenha os dois antes do código. Ele não é um plano de correção: é o contrato que as
+correções passam a ter de cumprir.
+
+---
+
+## Modelo A — o estado de sincronização de uma playlist
+
+### O que existe hoje
+
+Quatro fontes que descrevem "o que está acontecendo com esta playlist":
+
+| # | Fonte | Onde vive | Quem escreve | Quem apaga |
+|---|---|---|---|---|
+| 1 | `playlist_sync.lastError` | linha do vínculo | `holdClaim`, `recordFailureRow`, `pullPlaylist`, `recoverAbandonedClaimsLocked`, `clearPlaylistHoldMark`, `clearPlaylistConflictMark` | os dois `clear*` |
+| 2 | Linha `CONFLICT` **com** `value` | `sync_outbox` | `recordFailure` (conflito) | `deleteConflictReference`, `cancelPlaylistSync`, `dropPlaylistSyncRows`, `cancelChosenPlaylistSync` |
+| 3 | Linha `CONFLICT` **sem** `value` (hold) | `sync_outbox` | `holdClaim` | `releasePlaylistHold`, `dropPlaylistSyncRows` |
+| 4 | Linhas de passe (`PENDING`/`RETRY`, com ou sem `value`) | `sync_outbox` | `enqueuePlaylistSyncLocked`, `recordFailure` | `cancelPlaylistSync`, `cancelChosenPlaylistSync`, `dropPlaylistSyncRows` |
+
+As fontes 2 e 3 compartilham o mesmo `state = 'CONFLICT'`. **É daqui que sai a maior parte dos
+defeitos:** uma pergunta e um hold não são a mesma coisa, mas o banco, as queries e as telas não
+conseguem distingui-las sem olhar `value` e `lastError` ao mesmo tempo — e cada lugar que faz essa
+distinção a faz com uma condição ligeiramente diferente.
+
+### Onde elas discordam — os três defeitos que a nona rodada achou
+
+1. **Pergunta órfã (ALTO 1).** `persistSynced` reescreve a base e zera a marca, mas não apaga a
+   linha 2. `recoverAbandonedClaimsLocked` vê `lastError IS NULL` com a linha viva e re-marca
+   `CONFLICT` na mesma passada. O conflito deixou de existir e volta em um ciclo de milissegundos.
+2. **Marca derivada por vários caminhos (ALTO 6).** `resolveConflict` lê o `link` fora do mutex,
+   depois muda `lastError` por dentro dele, e entrega o `link` velho para `keepBoth`, que compara o
+   data class inteiro. Sempre diverge, sempre aborta — silenciosamente, e depois de já ter destruído
+   o hold.
+3. **Confirmação remota ≠ registro local (MÉDIO 3).** `accountConfirmed` significa "a conta já tem o
+   que pedimos", não "o app já sabe disso". `suspendClaim` trata os dois como a mesma coisa e apaga a
+   fila antes de `persistSynced` gravar a base.
+
+### O desenho
+
+**A1 — Um hold não é um conflito.** `SyncState` ganha `HELD`. `holdClaim` grava `state = 'HELD'`;
+conflito grava `state = 'CONFLICT'`. Consequência imediata e desejada: toda query que hoje filtra
+`state = 'CONFLICT'` passa a falar só de pergunta, e toda query que filtra por `lastError IN (holds)`
+passa a falar só de hold. A ambiguidade que obrigou a escrever `value IS NOT NULL` em três lugares
+desaparece da origem.
+
+**A2 — Uma pergunta sempre tem régua.** Uma linha `state = 'CONFLICT'` carrega obrigatoriamente
+`value` com a referência. Um conflito detectado sem referência recuperável **não** grava `CONFLICT`:
+grava `RETRY` com `lastError = 'CONFLICT_REREFERENCE'`, e a passada seguinte reconstrói a referência
+a partir da leitura atual. Nunca existe pergunta sem resposta possível — que é o estado em que o
+diálogo abria com três botões desabilitados.
+
+**A3 — A marca do vínculo é derivada, nunca escrita à mão.** Uma única função
+`restateMark(scope, localId)` recalcula `playlist_sync.lastError` a partir das linhas:
+
+```
+mark = HELD(reason)   se existe linha state='HELD'
+     = CONFLICT       se existe linha state='CONFLICT'
+     = NULL           caso contrário
+```
+
+Toda escrita passa por ela, na mesma transação que mudou a linha. Nenhum `putLink(... lastError = X)`
+sobrevive fora dela. As duas colunas deixam de poder discordar porque uma passa a ser função da
+outra, e não irmã dela.
+
+**A4 — A pergunta morre com a resposta, não depois.** `persistSynced` é o ato que reescreve a base;
+portanto é ele que apaga a linha 2 daquela playlist, na mesma transação. Depois disso,
+`recoverAbandonedClaimsLocked` não tem o que re-marcar. O ALTO 1 deixa de ser um caso a tratar e
+passa a ser um estado inalcançável.
+
+**A5 — Estado só se lê sob o mutex.** `resolveConflict` não lê `auth` nem `link` fora de
+`processMutex`, e `keepBoth` recebe o `localPlaylistId`, relendo o vínculo por dentro. Comparar data
+class inteiro entre leituras separadas por uma escrita é o que fez o ALTO 6 abortar sempre.
+
+**A6 — A fila é apagada depois que a base foi gravada, nunca antes.** `accountConfirmed` passa a ser
+setado no último passo de cada `execute`, depois de `persistSynced`/`deleteOwnedLink`. `suspendClaim`
+só apaga a linha quando isso for verdade; até então, a linha continua sendo a prova do trabalho.
+
+### Máquina de estados do vínculo
+
+```
+                    enqueuePlaylistSyncLocked
+        SYNCED ────────────────────────────────▶ PENDING
+          ▲                                        │
+          │ persistSynced                          │ worker pega
+          │ (apaga CONFLICT e HELD da playlist)    ▼
+          │                                     INFLIGHT
+          │                                        │
+          │              ┌─────────────────────────┼──────────────────────┐
+          │              │ sucesso                 │ conta divergiu       │ escrita incerta
+          │              ▼                         ▼                      ▼
+          └────────── SYNCED                    CONFLICT                HELD
+                                                   │                      │
+                              resolveConflict      │                      │ decisão explícita
+                              (local/remote/both)  │                      │ (excluir, desvincular,
+                                                   ▼                      ▼  tentar de novo)
+                                                SYNCED  ◀─────────────────┘
+                                                   │
+                        unlink / delete            ▼
+                                              TOMBSTONE / ausente
+```
+
+`CONFLICT` e `HELD` são os dois únicos estados que bloqueiam escrita automática, e cada um tem uma
+saída nomeada. Nenhum dos dois sobrevive a uma passada bem-sucedida, porque a passada bem-sucedida
+é definida como "a base foi reescrita" — e reescrever a base apaga os dois.
+
+### Quem apaga o quê, depois do desenho
+
+| Query | Quando roda | O que apaga | O que **não** pode apagar |
+|---|---|---|---|
+| `releasePlaylistHold` | decisão explícita de retry/delete/unlink | linhas `HELD` | pergunta (`CONFLICT`) |
+| `deleteConflictReference` | resposta aplicada | linha `CONFLICT` | hold |
+| `cancelChosenPlaylistSync` | edição local nova | passes com `value` e decisões enfileiradas | pergunta e hold |
+| `cancelPlaylistSync` | reconciliação | passes sem pergunta | pergunta e hold |
+| `dropPlaylistSyncRows` | unlink e delete | tudo da playlist | nada fora dela |
+| `persistSynced` (novo) | passe completo bem-sucedido | pergunta **e** hold da playlist | — |
+
+A regra que resume a tabela: **cada linha tem um único dono da própria morte**, e o dono é o evento
+que torna a linha sem sentido. Hoje uma linha de pergunta pode morrer por cinco caminhos e sobreviver
+a dois que deveriam matá-la.
+
+### Migração
+
+`LocalLibrary` vai para a versão 6, com um `UPDATE` sem mudança de schema (as colunas são `TEXT`):
+
+```sql
+-- holds antigos escondidos no estado de conflito
+UPDATE sync_outbox SET state = 'HELD'
+ WHERE state = 'CONFLICT' AND value IS NULL
+   AND kind IN ('playlist_sync','playlist_delete')
+   AND lastError IN ('SYNC_RESULT_UNKNOWN','AUTHORIZATION_INTERRUPTED');
+-- conflito sem régua: não é pergunta, é passada a refazer
+UPDATE sync_outbox SET state = 'RETRY', lastError = 'CONFLICT_REREFERENCE'
+ WHERE state = 'CONFLICT' AND value IS NULL AND lastError = 'CONFLICT';
+```
+
+---
+
+## Modelo B — o ciclo de vida do lote de curtidas offline
+
+### O que existe hoje
+
+Sete peças que decidem, cada uma por conta própria, se há download a fazer:
+
+| Peça | Tipo | Significa hoje | Problema |
+|---|---|---|---|
+| `_likesOfflineEnabled` | StateFlow persistido | o switch "baixar novas curtidas" | também é consultado como "pode drenar" |
+| `_likesOfflineRequested` | StateFlow | o botão "Baixar tudo" está pendente | zerado no início do lote; rearmado por dois caminhos diferentes |
+| `likesOfflineCollectionRequested` | Boolean | a coleção pedida ainda não terminou | só o dreno o lê |
+| `_likesOfflineRunning` | StateFlow | o job está ativo | espelho de `likesOfflineJob`, pode divergir |
+| `likesOfflineQueue` | mapa id→track | o que falta baixar | `offer` devolve "algum é novo", não "a fila mudou" |
+| `likesOfflineOriginated` | set em RAM | o arquivo veio do lote | não persiste, não é limpo ao descurtir |
+| `likesOfflineJob` | Job | o dreno | cancelado sem que ninguém espere |
+
+### Onde elas discordam
+
+1. **O dreno é dirigido por flag, não pela fila (ALTO 5).** `resumeLikesOfflineOnWifi` só chama
+   `startLikesOfflineDrain()` quando `enabled`. Com o switch desligado e o botão manual ligado, o
+   caminho da retomada passa por `requestLikesOfflineBatch` → `enqueueLikesOffline` →
+   `offer(missing)`, que devolve `false` porque as faixas já estão na fila — e o dreno nunca começa.
+   A fila fica cheia, o aviso some e o botão fica morto até o processo reiniciar.
+2. **`onDeferred` não pergunta o que ainda vale (ALTO 4).** O lote devolve `ordered.drop(index)`
+   sem saber se aquelas faixas foram canceladas, recusadas ou pertencem à conta anterior.
+3. **Cancelar não cancela o job.** `cancelLikesOfflineBatch` limpa a fila, mas o laço ainda está
+   dentro de `downloadAllResolved` e o `onDeferred` seguinte re-enfileira tudo que foi cancelado.
+4. **Troca de conta re-enfileira na conta nova.** `invalidateRemoteSession` cancela o job, mas
+   `downloadInternal` engole `CancellationException` e o dreno, sem checar `isActive`, entrega as
+   faixas da conta A para a fila da conta B.
+
+### O desenho
+
+**B1 — A fila é a única fonte de "há trabalho".** Não existe `requested` decidindo dreno. Se a fila
+não está vazia, a rede é local e há um consumidor possível, o dreno roda. As flags dizem o que
+*entra* na fila; nunca dizem se ela *sai*.
+
+**B2 — O modo decide a entrada, não a saída.** `enabled` controla o que o catch-up e as novas
+curtidas enfileiram. Uma vez na fila, a faixa é baixada ou sai por um motivo explícito — desligar o
+switch não aborta o que já foi enfileirado, e desligar não é pré-requisito para drenar.
+
+**B3 — Toda faixa tem motivo de saída.** Uma faixa só sai da fila por: baixada, recusada pela conta,
+cancelada pelo usuário, ou pertencer a outra conta. `onDeferred` recebe apenas as que continuam
+válidas; o resto é descartado com o motivo registrado no diagnóstico.
+
+**B4 — O job pertence à conta.** Troca de conta cancela o job, espera o encerramento (`join`),
+limpa a fila e só então libera a nova conta. O dreno nunca entrega faixas de uma geração para outra:
+ele carrega a geração em que nasceu e descarta o que sobrar de uma geração vencida.
+
+**B5 — O estado é um só.** `_likesOfflineRunning`, `_likesOfflineRequested` e
+`likesOfflineCollectionRequested` colapsam em uma fase:
+
+```kotlin
+enum class LikesOfflinePhase { IDLE, QUEUED, DRAINING, WAITING_NETWORK, WAITING_LIST }
+```
+
+| Fase | Fila | Job | Rede | Sai para |
+|---|---|---|---|---|
+| `IDLE` | vazia | — | — | `QUEUED` quando algo entra |
+| `QUEUED` | não vazia | — | local | `DRAINING` imediatamente |
+| `QUEUED` | não vazia | — | móvel/offline | `WAITING_NETWORK` + watcher |
+| `DRAINING` | qualquer | ativo | local | `IDLE` (esvaziou) ou `WAITING_NETWORK` (caiu) |
+| `WAITING_NETWORK` | não vazia | — | volta local | `QUEUED` |
+| `WAITING_LIST` | não vazia | — | qualquer | `QUEUED` quando a lista fica completa |
+| qualquer | — | — | conta muda | `IDLE`, fila limpa |
+
+Com uma fase só, existe **uma** função `pump()` que sempre pode ser chamada e é idempotente: olha a
+fila, olha a rede, e faz o que falta. Toda volta de rede, todo enfileiramento e toda retomada chamam
+`pump()`. Não existe caminho em que "há fila e ninguém drena", porque drenar não é uma decisão
+separada.
+
+O pedido manual vira: "enfileirar a coleção inteira". Se a lista está completa, enfileira e chama
+`pump()`. Se não está, `WAITING_LIST` e o `pump()` acontece quando ela chegar. Não há mais uma flag
+de "pedido pendente" que precise ser zerada em três lugares.
+
+### O que cada achado da nona rodada vira
+
+| Achado | Fecha por |
+|---|---|
+| ALTO 1 — conflito ressuscitado | A4: `persistSynced` apaga a pergunta na mesma transação |
+| ALTO 2 — `nothingToPush` inverte a escolha | A1: `nothingToPush` é uma restrição sobre **o que o push pode enviar**, não sobre qual lado vence. Sob o desenho, a escolha explícita (`force`) escolhe a ação, e `nothingToPush` só pode rebaixar PUSH para "não empurra nada" — nunca convertê-la em PULL, que é o lado oposto |
+| ALTO 3 — `restoreFromDisk` apaga a cauda | fora dos dois modelos; correção pontual (evictar do início, `delete` sob o mesmo lock) |
+| ALTO 4 — faixa cancelada volta para a fila | B3: `onDeferred` só devolve o que continua válido |
+| ALTO 5 — botão morto | B1/B5: `pump()` não consulta `enabled` |
+| ALTO 6 — `keepBoth` aborta | A3/A5: marca derivada e leitura sob o mutex |
+| MÉDIO 1 — TTL renovado pela própria seed | fora dos modelos; a persistência do cache passa a exigir leitura de rede |
+| MÉDIO 2 — `lastTrack` nulo | fora dos modelos; o retry precisa da faixa da fila, não da última que tocou |
+| MÉDIO 3 — outbox apagada antes da base | A6 |
+| MÉDIO 4 — redação vaza `__Secure-*` | fora dos modelos; a regra de cookie precisa aceitar prefixo e o token volta a cobrir 32+ |
+| MÉDIO 5 — `record()` sem `ensureLoaded()` | B3: a origem da faixa é um campo do registro, lido depois de carregar |
+| BAIXO 1 — deslogado vira "outra conta" | fora dos modelos; `cacheScope` deslogado é `anonymous`, não conta alheia |
+| BAIXO 2 — retorno de `share` descartado | fora dos modelos; a tela precisa dizer que falhou |
+
+---
+
+## Ordem de implementação
+
+Cada etapa é um commit com teste que prova o contrato, e nenhuma começa antes da anterior estar
+verde — porque A2 e A4 mudam o que os testes de A1 esperam.
+
+1. **A1 + A2 + migração 5→6.** `SyncState.HELD`, conflito sempre com régua, holds migrados. Sem
+   mudança de comportamento visível: as queries passam a ser mais simples e os testes atuais devem
+   continuar verdes.
+2. **A3.** `restateMark` como porta única, e todos os `putLink(lastError=)` removidos. Teste de
+   contrato: a marca é sempre igual ao que a função calcularia.
+3. **A4 + A6.** `persistSynced` apaga a pergunta; `accountConfirmed` move para depois da gravação.
+   Fecha ALTO 1 e MÉDIO 3.
+4. **A5.** `resolveConflict` inteiro sob o mutex. Fecha ALTO 6.
+5. **B5 + B1.** Fase única e `pump()`. Fecha ALTO 5.
+6. **B3 + B4.** `onDeferred` filtrado e dreno preso à geração. Fecha ALTO 4 e MÉDIO 5.
+7. **Os pontuais**, que não dependem de modelo: ALTO 3, MÉDIO 1, MÉDIO 2, MÉDIO 4, BAIXO 1, BAIXO 2.
+8. **ALTO 2** por último: é consequência de A1, e o teste dele precisa do estado novo para ser
+   escrito sem ambiguidade.
+
+O que este desenho **não** resolve, e continua sendo decisão de produto: "manter ambas" republica a
+cópia local; o hold órfão de exclusão remota interrompida; escopo de sessão novo a cada login.
