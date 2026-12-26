@@ -4,6 +4,7 @@ import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -571,6 +572,79 @@ class SyncSequenceTest {
             // Answering it does spend the reference.
             dao.deleteConflictReference(account, 7)
             assertNull(dao.playlistSyncValue(account, 7))
+        } finally {
+            scope?.cancel()
+            db.close()
+        }
+    }
+
+    /**
+     * A saved copy is the app's mirror of someone else's playlist. "Sync is off" made it look local
+     * again, so the picker inserted a track the screen then offered no way to remove.
+     */
+    @Test fun aSavedCopyRefusesLocalEditsWithoutASession() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = Room.inMemoryDatabaseBuilder(context, LocalLibrary::class.java).build()
+        try {
+            val sync = controller(db, FakeAccount(account), signedIn = false)
+            assertEquals(
+                PlaylistMutation.READ_ONLY,
+                sync.mutateLinkedPlaylist(savedCopy(db)) { }
+            )
+        } finally {
+            scope?.cancel()
+            db.close()
+        }
+    }
+
+    @Test fun aSavedCopyRefusesLocalEditsInAnotherAccount() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = Room.inMemoryDatabaseBuilder(context, LocalLibrary::class.java).build()
+        try {
+            val sync = controller(db, FakeAccount(account))
+            val id = savedCopy(db, scope = "another-account")
+            assertEquals(PlaylistMutation.READ_ONLY, sync.mutateLinkedPlaylist(id) { })
+        } finally {
+            scope?.cancel()
+            db.close()
+        }
+    }
+
+    private fun savedCopy(db: LocalLibrary, scope: String = account): Long = runBlocking {
+        val id = db.dao().insertPlaylist(LocalPlaylist(name = "Saved"))
+        db.dao().addEntry(LocalPlaylistEntry(playlistId = id, snapshot = snapshot("A"), position = 0))
+        db.syncDao().putLink(
+            PlaylistSyncRow(
+                localPlaylistId = id, accountScope = scope, remotePlaylistId = "PL1",
+                ownership = PlaylistOwnership.SAVED, baseName = "Saved", syncEnabled = false
+            )
+        )
+        id
+    }
+
+    /**
+     * "Keep both" acts on the account, so it answers a question like the other two do. Accepting a
+     * missing reference let it run with nothing open: it released holds that were not there and
+     * duplicated a playlist nobody was in conflict about.
+     */
+    @Test fun keepBothNeedsAQuestionThatIsStillOpen() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = Room.inMemoryDatabaseBuilder(context, LocalLibrary::class.java).build()
+        try {
+            val fake = FakeAccount(account)
+            val sync = controller(db, fake)
+            val id = linkedSynced(db, listOf("A"))
+            fake.entries["PL1"] = mutableListOf(entry("A", "s-0"))
+            fake.titles["PL1"] = "Mix"
+            val before = db.dao().playlists().first().size
+
+            sync.resolveConflict(id, "both", null)
+
+            assertEquals(
+                "sem pergunta aberta, \"manter ambas\" não pode agir",
+                before,
+                db.dao().playlists().first().size
+            )
         } finally {
             scope?.cancel()
             db.close()

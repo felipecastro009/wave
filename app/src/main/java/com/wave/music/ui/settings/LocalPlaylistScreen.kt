@@ -362,11 +362,28 @@ internal fun LocalPlaylistScreen(
             }
         }
     }
+    /**
+     * Which refusal the screen says out loud.
+     *
+     * Everything used to be reported as "sync unavailable", and the snackbar then offered a retry.
+     * A playlist linked to an account that is not the one signed in is not a sync problem: retrying
+     * changes nothing, and the message sent the person to Settings for a fix that is not there.
+     */
+    fun removalFor(mutation: PlaylistMutation): PlaylistRemoval = when (mutation) {
+        PlaylistMutation.READ_ONLY, PlaylistMutation.NOT_LINKED -> {
+            val link = syncLink
+            val signed = model.ytmSession?.cacheScope
+            if (link != null && signed != null && link.accountScope != signed) PlaylistRemoval.OTHER_ACCOUNT
+            else PlaylistRemoval.SYNC_UNAVAILABLE
+        }
+        // A held playlist, a failed write and a best-effort engine call that did not reach the
+        // account share one honest answer: nothing changed and retrying is the offered way out.
+        else -> PlaylistRemoval.SYNC_UNAVAILABLE
+    }
     // "Nothing was changed, check sync in Settings" promises two things this path cannot: the notice
     // itself may already be gone, and the account-wide retry deliberately leaves holds alone. The
     // banner above the list stays, and it is where the decision belongs.
-    fun reportStillHeld() {
-        scope.launch {
+    fun reportStillHeld() {        scope.launch {
             snackbarHostState.currentSnackbarData?.dismiss()
             snackbarHostState.showSnackbar(holdMessage, duration = SnackbarDuration.Long)
         }
@@ -431,7 +448,14 @@ internal fun LocalPlaylistScreen(
                 fun reorder(from: Int, to: Int, persist: Boolean) {
                     val moved = (pendingOrder ?: latestStored).moved(from, to)
                     pendingOrder = moved
-                    if (persist) model.reorderPlaylist(id, moved) { ran -> if (!ran) pendingOrder = null }
+                    if (persist) model.reorderPlaylist(id, moved) { mutation ->
+                        // The stored order wins again, and the refusal is said out loud: the drag
+                        // used to snap back in silence, which reads as a broken gesture.
+                        if (mutation != PlaylistMutation.RAN) {
+                            pendingOrder = null
+                            reportBlockedRemoval(removalFor(mutation))
+                        }
+                    }
                     hapticView.playerSegmentTick()
                 }
                 Box(Modifier.animateItem(placementSpec = if (raised) null else MotionSystem.spatialSpec())
@@ -452,13 +476,23 @@ internal fun LocalPlaylistScreen(
                                         onDragCancel = {
                                             raised = false; distance = 0f
                                             pendingOrder?.let { order ->
-                                                model.reorderPlaylist(id, order) { ran -> if (!ran) pendingOrder = null }
+                                                model.reorderPlaylist(id, order) { mutation ->
+                                                    if (mutation != PlaylistMutation.RAN) {
+                                                        pendingOrder = null
+                                                        reportBlockedRemoval(removalFor(mutation))
+                                                    }
+                                                }
                                             }
                                         },
                                         onDragEnd = {
                                             raised = false; distance = 0f
                                             pendingOrder?.let { order ->
-                                                model.reorderPlaylist(id, order) { ran -> if (!ran) pendingOrder = null }
+                                                model.reorderPlaylist(id, order) { mutation ->
+                                                    if (mutation != PlaylistMutation.RAN) {
+                                                        pendingOrder = null
+                                                        reportBlockedRemoval(removalFor(mutation))
+                                                    }
+                                                }
                                             }
                                         }
                                     ) { change, amount ->
@@ -483,10 +517,15 @@ internal fun LocalPlaylistScreen(
                     TrackMenu(entry.track, model, saved, colors, open, onRemoveFromPlaylist = if (readOnly) null else ({
                         val removedEntry = shown.getOrNull(index) ?: return@TrackMenu
                         val removedTrack = entry.track
-                        model.removePlaylistEntry(id, removedEntry.id) { ran ->
-                            // A held or read-only playlist refuses the edit. Offering "undo" for a
-                            // removal that never happened is worse than saying nothing happened.
-                            if (!ran) { reportBlockedRemoval(PlaylistRemoval.SYNC_UNAVAILABLE); return@removePlaylistEntry }
+                        model.removePlaylistEntry(id, removedEntry.id) { mutation ->
+                            // A held, read-only or another account's playlist refuses the edit.
+                            // Offering "undo" for a removal that never happened is worse than
+                            // saying nothing happened — and saying which refusal it was is better
+                            // than naming the wrong one.
+                            if (mutation != PlaylistMutation.RAN) {
+                                reportBlockedRemoval(removalFor(mutation))
+                                return@removePlaylistEntry
+                            }
                             scope.launch {
                                 snackbarHostState.currentSnackbarData?.dismiss()
                                 val res = snackbarHostState.showSnackbar(
@@ -561,8 +600,8 @@ internal fun LocalPlaylistScreen(
                     TextButton(onClick = {
                         val name = renameValue.trim()
                         if (name.isNotBlank()) {
-                            model.renameLocalPlaylist(id, name) { ran ->
-                                if (!ran) reportBlockedRemoval(PlaylistRemoval.SYNC_UNAVAILABLE)
+                            model.renameLocalPlaylist(id, name) { mutation ->
+                                if (mutation != PlaylistMutation.RAN) reportBlockedRemoval(removalFor(mutation))
                             }
                         }
                         showRename = false

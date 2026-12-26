@@ -233,13 +233,28 @@ internal abstract class SyncDao {
      * Drops a queued conflict choice for this playlist. A local edit made after the choice is newer
      * than it, so the choice stops being the person's answer — and keeping it would apply an old
      * decision to content it never saw. Held rows are not choices and are left alone.
+     *
+     * The conflict itself is not a choice and is left alone too. It used to be deleted here, which
+     * took away the yardstick of a question that was still on screen: the mark stayed on the link,
+     * the banner stayed on the screen, and the dialog opened with every answer disabled and nothing
+     * to click.
      */
-    @Query("DELETE FROM sync_outbox WHERE localPlaylistId = :localId AND kind = 'playlist_sync' AND value IS NOT NULL AND state != 'INFLIGHT' AND (lastError IS NULL OR lastError NOT IN ('SYNC_RESULT_UNKNOWN','AUTHORIZATION_INTERRUPTED'))")
+    @Query("DELETE FROM sync_outbox WHERE localPlaylistId = :localId AND kind = 'playlist_sync' AND value IS NOT NULL AND state != 'INFLIGHT' AND (lastError IS NULL OR lastError NOT IN ('SYNC_RESULT_UNKNOWN','AUTHORIZATION_INTERRUPTED','CONFLICT'))")
     abstract suspend fun cancelChosenPlaylistSync(localId: Long): Int
 
     /** Clears the mark a hold leaves on the link, so the playlist stops asking to be retried. */
     @Query("UPDATE playlist_sync SET lastError = NULL WHERE localPlaylistId = :id AND accountScope = :scope AND lastError IN ('SYNC_RESULT_UNKNOWN','AUTHORIZATION_INTERRUPTED')")
     abstract suspend fun clearPlaylistHoldMark(scope: String, id: Long): Int
+
+    /**
+     * Clears the mark a resolved conflict leaves on the link.
+     *
+     * The banner reads the link, and answering deletes the conflict row the dialog reads. Without
+     * this the two disagreed: no question left to read, a banner still offering to resolve it, and a
+     * dialog with no answer available.
+     */
+    @Query("UPDATE playlist_sync SET lastError = NULL WHERE localPlaylistId = :id AND accountScope = :scope AND lastError = 'CONFLICT'")
+    abstract suspend fun clearPlaylistConflictMark(scope: String, id: Long): Int
 
     /**
      * Whether this account holds a sync row for the playlist back because a create was interrupted.
@@ -290,7 +305,9 @@ internal abstract class SyncDao {
 
     /** The stored value of the newest playlist sync row, which is where a conflict keeps the account
      * state it was raised about. Read when the person answers it. */
-    @Query("SELECT value FROM sync_outbox WHERE accountScope = :scope AND localPlaylistId = :localId AND kind = 'playlist_sync' AND state = 'CONFLICT' AND state != 'INFLIGHT' ORDER BY id DESC LIMIT 1")
+    // `value IS NOT NULL` because a held row is also `state = 'CONFLICT'` and carries no value: the
+    // newest row won the read and answered "no reference" for a question that had one.
+    @Query("SELECT value FROM sync_outbox WHERE accountScope = :scope AND localPlaylistId = :localId AND kind = 'playlist_sync' AND state = 'CONFLICT' AND value IS NOT NULL ORDER BY id DESC LIMIT 1")
     abstract suspend fun playlistSyncValue(scope: String, localId: Long): String?
 
     /**

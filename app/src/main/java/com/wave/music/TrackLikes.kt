@@ -77,6 +77,27 @@ internal class TrackLikesManager(
     fun remoteTrackFor(key: String): Track? =
         remoteTracks.value.firstOrNull { libraryKey(LibraryKind.Track, it.id) == key }
 
+    /**
+     * The account refused this like, so it is not a like here either.
+     *
+     * Every layer that was told it was one has to say so: the remote list, the override the tap
+     * created, a tap still queued, and the refresh set. Left behind, the heart stayed lit on a track
+     * the account had just refused, the track stayed in the liked list, and the next offline batch
+     * downloaded it again — the same write the account had already rejected, forever.
+     */
+    fun forgetRemoteLike(trackId: String) {
+        val key = libraryKey(LibraryKind.Track, trackId)
+        jobs.remove(key)?.cancel()
+        synchronized(stateLock) {
+            overrides.remove(trackId)
+            remote.remove(trackId)
+            refreshIds?.remove(trackId)
+            _remoteTracks.value = remote.values.toList()
+            _pending.update { it - key }
+            _localOverrides.update { it - key }
+        }
+    }
+
     fun resetRemote() {
         jobs.values.forEach { it.cancel() }
         jobs.clear()
@@ -277,10 +298,11 @@ internal class TrackLikesManager(
         }
         // The first page is a network read too. Counting only the continuations meant an account
         // whose likes fit in one page never counted a read, so it never wrote the cache back.
-        pageReads++
+        // Counted inside the branches that carry an answer: a failed read is not a page.
         synchronized(stateLock) {
             when (result) {
                 is CatalogResult.Success -> {
+                    pageReads++
                     refreshIds = items.mapTo(LinkedHashSet()) { it.id }
                     applyRemoteItemsLocked(items)
                     remoteLoadedOnce = true
@@ -291,6 +313,7 @@ internal class TrackLikesManager(
                     remoteGeneration = generation
                 }
                 CatalogResult.Empty -> {
+                    pageReads++
                     refreshIds = mutableSetOf()
                     finishRefreshLocked()
                     remoteLoadedOnce = true

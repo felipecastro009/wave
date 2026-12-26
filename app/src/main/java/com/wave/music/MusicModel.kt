@@ -510,9 +510,14 @@ class MusicModel @JvmOverloads constructor(
         // Asking again is the retry: the flag has to drop while the attempt runs, or the screen keeps
         // offering "try again" over a request that is already in flight.
         _likesLoadFailed.value = false
+        val generation = remoteGeneration
         viewModelScope.launch {
             val before = likedManager.pagesReadFromNetwork
             val complete = likedManager.ensureRemoteComplete()
+            // The answer belongs to the account that asked. Written after a switch, a page read
+            // that lost its account put "could not load" over a collection that was loading fine —
+            // and the screen offered a retry for a failure that never happened.
+            if (generation != remoteGeneration) return@launch
             _likesLoadFailed.value = !complete
             // Writing the cache stamps it as fresh. Doing that after a seed that came from the cache
             // itself renewed the 24 h TTL without ever asking the account, so a like made in another
@@ -555,6 +560,15 @@ class MusicModel @JvmOverloads constructor(
      */
     private val _likesOfflineRequested = MutableStateFlow(false)
     internal val likesOfflineRequested = _likesOfflineRequested.asStateFlow()
+
+    /**
+     * Whether the collection that is still downloading was asked for with the button, and has not
+     * finished. The requested flag above is cleared as soon as the batch starts, so a half-finished
+     * collection had nothing left to say it was wanted: the drain re-armed the request for every
+     * deferred queue, and a person who only turned on "download new likes" got the whole collection
+     * on the next Wi-Fi.
+     */
+    private var likesOfflineCollectionRequested = false
 
     private var likesOfflineNetworkJob: Job? = null
 
@@ -703,7 +717,15 @@ class MusicModel @JvmOverloads constructor(
                                 }
                                 AccountLibrarySection.LikedSongs -> {
                                     val loaded = likedManager.loadFirstPage(forceRefresh)
-                                    if (generation == remoteGeneration && loaded) accountLibraryStatus.complete(section)
+                                    if (generation == remoteGeneration && loaded) {
+                                        accountLibraryStatus.complete(section)
+                                        // The read that finishes here is a whole read for an account
+                                        // whose likes fit in one page, and the liked screen will
+                                        // later find nothing new to read and write nothing. Without
+                                        // this the file was only ever written by the screen, so the
+                                        // account library was read from the network on every launch.
+                                        if (likedManager.complete.value) persistLikedTracksCache()
+                                    }
                                 }
                                 AccountLibrarySection.Albums -> {
                                     val previous = _accountAlbums.value
@@ -1158,6 +1180,7 @@ class MusicModel @JvmOverloads constructor(
         // reads whoever is signed in now, and it used to start downloading that collection — gigabytes
         // of somebody's data and storage — without anyone having asked for it in this account.
         _likesOfflineRequested.value = false
+        likesOfflineCollectionRequested = false
         _likesLoadFailed.value = false
         // Cancelling the coroutine is not enough: the transfer is a blocking call inside the manager
         // and only its own cancellation flag stops the chunk loop. Without this the track finished
@@ -1412,10 +1435,19 @@ class MusicModel @JvmOverloads constructor(
                 val id = "$YTM_PREFIX$videoId"
                 likesOfflineQueue.remove(id)
                 offlineDownloads.cancel(listOf(id))
-                val fromLikesOffline = likesOfflineOriginated.remove(id)
+                // Read from the record, not from the in-memory set: the decision outlives the run
+                // that made it, and a like queued but never downloaded has no record at all — which
+                // is exactly why a manual download used to be deleted in its place.
+                val fromLikesOffline = offlineDownloads.record(id)?.origin ==
+                    OfflineDownloadManager.ORIGIN_LIKES_OFFLINE
+                likesOfflineOriginated.remove(id)
                 if (fromLikesOffline) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     offlineDownloads.remove(id)
                 }
+                // The heart the tap lit, the entry in the liked list and any tap still queued come
+                // from the same place the favourite does. Dropping only the Room row left the
+                // screen showing a like the account had refused, and the next batch downloaded it.
+                likedManager.forgetRemoteLike(id)
                 runCatching { library.removeFavorite(libraryKey(LibraryKind.Track, id)) }
             }
         },
@@ -1432,7 +1464,9 @@ class MusicModel @JvmOverloads constructor(
     private val favorites = library.favorites()
     internal val localFavoriteIds = library.favoriteIds().map { ids -> ids.toSet() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, legacyFavorites)
-    private val likedManager = TrackLikesManager(
+    // The type is written out because the two managers call each other: `rateRemote` reaches the
+    // sync controller and `onLikeRejected` reaches back here. Inference alone cannot order that.
+    private val likedManager: TrackLikesManager = TrackLikesManager(
         scope = viewModelScope,
         localLiked = { localFavoriteIds.value },
         localSet = { key, track, liked ->
@@ -2321,7 +2355,7 @@ class MusicModel @JvmOverloads constructor(
      * the screen still showing the edit. A failed engine call is treated as "the edit did not run
      * there": it is applied locally and queued, never applied twice.
      */
-    private suspend fun localEdit(playlistId: Long, edit: suspend () -> Unit): Boolean {
+    private suspend fun localEdit(playlistId: Long, edit: suspend () -> Unit): PlaylistMutation {
         val outcome = try {
             syncController.mutateLinkedPlaylist(playlistId, edit)
         } catch (e: CancellationException) {
@@ -2331,29 +2365,34 @@ class MusicModel @JvmOverloads constructor(
             // the local write would apply it a second time.
             PlaylistMutation.RAN
         }
-        if (outcome == PlaylistMutation.RAN) return true
+        if (outcome == PlaylistMutation.RAN) return PlaylistMutation.RAN
         // These two are refusals, not "no link": a held playlist accepts nothing and a saved copy is
         // the app's, not the person's. Applying the edit here anyway was the old behaviour and it
         // contradicted both screens: the button worked while the playlist said it was not writing.
-        // The caller has to hear about it: the row stayed on screen while the screen offered to undo
-        // a removal that never happened, or kept the dragged order in a list that never changed.
-        if (outcome == PlaylistMutation.HELD || outcome == PlaylistMutation.READ_ONLY) return false
+        // The caller has to hear about it, and has to hear which one it was: a screen that reports
+        // "sync unavailable" for a playlist that belongs to another account sends the person to the
+        // wrong place.
+        if (outcome == PlaylistMutation.HELD || outcome == PlaylistMutation.READ_ONLY) return outcome
         return try {
             edit()
             queueLocalPlaylistChange(playlistId)
-            true
+            PlaylistMutation.RAN
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            false
+            PlaylistMutation.FAILED
         }
     }
 
-    internal fun reorderPlaylist(playlistId: Long, ordered: List<LocalPlaylistEntry>, onDone: (Boolean) -> Unit = {}) {
+    internal fun reorderPlaylist(
+        playlistId: Long,
+        ordered: List<LocalPlaylistEntry>,
+        onDone: (PlaylistMutation) -> Unit = {}
+    ) {
         viewModelScope.launch { onDone(localEdit(playlistId) { library.reorderEntries(playlistId, ordered) }) }
     }
 
-    fun removePlaylistEntry(playlistId: Long, entryId: Long, onDone: (Boolean) -> Unit = {}) {
+    internal fun removePlaylistEntry(playlistId: Long, entryId: Long, onDone: (PlaylistMutation) -> Unit = {}) {
         viewModelScope.launch { onDone(localEdit(playlistId) { library.removeEntry(playlistId, entryId) }) }
     }
 
@@ -2426,7 +2465,7 @@ class MusicModel @JvmOverloads constructor(
         viewModelScope.launch { localEdit(entry.playlistId) { library.restoreEntry(entry) } }
     }
 
-    internal fun renameLocalPlaylist(playlistId: Long, name: String, onDone: (Boolean) -> Unit = {}) {
+    internal fun renameLocalPlaylist(playlistId: Long, name: String, onDone: (PlaylistMutation) -> Unit = {}) {
         // The refusal has to reach the screen: a rename on a held playlist used to close the dialog
         // as if it had been made, with the old name still there.
         viewModelScope.launch { onDone(syncController.renameLocalPlaylist(playlistId, name)) }
@@ -2485,7 +2524,7 @@ class MusicModel @JvmOverloads constructor(
         }
     }
 
-    fun downloadTracks(tracks: List<Track>) {
+    fun downloadTracks(tracks: List<Track>, origin: String? = null) {
         if (tracks.isEmpty()) return
         if (!realPlayback) {
             val ids = tracks.filter(Track::available).map(Track::id).toSet()
@@ -2494,7 +2533,7 @@ class MusicModel @JvmOverloads constructor(
             return
         }
         viewModelScope.launch {
-            val downloaded = offlineDownloads.downloadAllResolved(tracks) { t -> resolveDownloadSource(t) }
+            val downloaded = offlineDownloads.downloadAllResolved(tracks, origin = origin) { t -> resolveDownloadSource(t) }
             if (downloaded > 0) audioResolutionChanged()
         }
     }
@@ -2519,13 +2558,17 @@ class MusicModel @JvmOverloads constructor(
      */
     internal suspend fun completeLikedTracks(): List<Track>? {
         val before = likedManager.pagesReadFromNetwork
+        val generation = remoteGeneration
         if (realPlayback && ytmSession?.signedIn?.value == true && !likedManager.ensureRemoteComplete()) {
             // The card reads one state for "the collection could not be read whole"; this path was
-            // failing without ever setting it.
-            _likesLoadFailed.value = true
+            // failing without ever setting it. Only for the account that asked: after a switch the
+            // failure says nothing about the collection now on screen.
+            if (generation == remoteGeneration) _likesLoadFailed.value = true
             return null
         }
-        if (realPlayback && ytmSession?.signedIn?.value == true) _likesLoadFailed.value = false
+        if (realPlayback && ytmSession?.signedIn?.value == true && generation == remoteGeneration) {
+            _likesLoadFailed.value = false
+        }
         if (likedManager.pagesReadFromNetwork > before) persistLikedTracksCache()
         return (savedTracks.value + likedManager.remoteTracks.value).distinctBy(Track::id)
     }
@@ -2541,8 +2584,14 @@ class MusicModel @JvmOverloads constructor(
     internal suspend fun requestLikesOfflineBatch(): LikesOfflineStart {
         startLikesOfflineNetworkWatch()
         _likesOfflineRequested.value = true
+        likesOfflineCollectionRequested = true
         val start = runLikesOfflineBatch(automatic = false)
-        if (start != LikesOfflineStart.NotOnWifi) _likesOfflineRequested.value = false
+        if (start != LikesOfflineStart.NotOnWifi) {
+            _likesOfflineRequested.value = false
+            // Nothing left to download, or nothing could be read: either way this collection is
+            // no longer something the person is waiting on.
+            if (start != LikesOfflineStart.Started) likesOfflineCollectionRequested = false
+        }
         return start
     }
 
@@ -2552,6 +2601,7 @@ class MusicModel @JvmOverloads constructor(
      */
     internal fun cancelLikesOfflineBatch() {
         _likesOfflineRequested.value = false
+        likesOfflineCollectionRequested = false
         offlineDownloads.cancel(likesOfflineQueue.ids() + likesOfflineOriginated.toList())
         likesOfflineQueue.clear()
         likesOfflineOriginated.clear()
@@ -2560,6 +2610,7 @@ class MusicModel @JvmOverloads constructor(
     /** Drops a request that is still waiting for Wi-Fi, together with what it had queued. */
     internal fun cancelLikesOfflineRequest() {
         _likesOfflineRequested.value = false
+        likesOfflineCollectionRequested = false
         likesOfflineQueue.clear()
     }
 
@@ -2606,31 +2657,46 @@ class MusicModel @JvmOverloads constructor(
             _likesOfflineRunning.value = true
             try {
             while (true) {
-                if (!onLocalNetwork()) return@launch
+                if (!onLocalNetwork()) {
+                    // Nothing can run until the connection is local again, and returning here used
+                    // to leave the queue with nobody listening: the watcher was not guaranteed to
+                    // exist and the requested flag — cleared the moment the batch started — was
+                    // never put back, so the remaining likes waited for an arrival that never
+                    // resumed them.
+                    startLikesOfflineNetworkWatch()
+                    if (likesOfflineCollectionRequested) _likesOfflineRequested.value = true
+                    _likesOfflineNetwork.value = LikesOfflineNetworks.classify(getApplication())
+                    return@launch
+                }
                 val batch = likesOfflineQueue.drain()
                 if (batch.isEmpty()) break
                 var deferred: List<Track> = emptyList()
                 val count = offlineDownloads.downloadAllResolved(
                     batch,
                     canContinue = { onLocalNetwork() },
-                    onDeferred = { deferred = it }
+                    onDeferred = { deferred = it },
+                    origin = OfflineDownloadManager.ORIGIN_LIKES_OFFLINE
                 ) { track -> resolveDownloadSource(track) }
                 if (deferred.isNotEmpty()) {
                     // The connection changed under the batch. What is left goes back to the queue and
                     // the drain stops here; the network watcher resumes it when Wi-Fi is back.
                     likesOfflineQueue.offer(deferred)
-                    // The watch has to exist and the request has to be pending, or nothing ever comes
-                    // back for it: the manual button clears the request as soon as it starts, and the
-                    // automatic mode may be off, so the half-finished batch waited for an arrival
-                    // nobody was listening for.
-                    _likesOfflineRequested.value = true
+                    // The watch has to exist, and a collection the person asked for has to still be
+                    // asked for, or nothing ever comes back for it. This used to re-arm the request
+                    // for every deferred queue, which turned "download new likes" into the whole
+                    // collection: the resume reads that flag as the button's consent.
                     startLikesOfflineNetworkWatch()
+                    if (likesOfflineCollectionRequested) _likesOfflineRequested.value = true
                     _likesOfflineNetwork.value = LikesOfflineNetworks.classify(getApplication())
                     if (count > 0) audioResolutionChanged()
                     return@launch
                 }
                 if (count > 0) audioResolutionChanged()
             }
+            // The queue drained to the end with the connection still local: a collection that was
+            // asked for has now been delivered, and saying so stops a later Wi-Fi return from
+            // asking for it again.
+            likesOfflineCollectionRequested = false
             } finally {
                 _likesOfflineRunning.value = false
             }

@@ -33,6 +33,13 @@ internal data class SyncStatus(
 )
 
 private class SyncPermanent(message: String) : IOException(message)
+
+/**
+ * The ownerships whose copy the app keeps in step with the account and the person never edits.
+ * Kept in one place because the local-edit gate has to tell them apart from a tombstone, which is
+ * also a link with sync off but belongs to the person again.
+ */
+private val copyOwnerships = setOf(PlaylistOwnership.SAVED, PlaylistOwnership.READ_ONLY)
 /**
  * The two sides disagree and nobody has answered yet. It carries the account state the question was
  * asked about, so the answer is measured against what the person was shown rather than against
@@ -384,6 +391,9 @@ internal class SyncController(
             PlaylistMutation.NOT_LINKED -> PlaylistEntryAddition.NOT_LINKED
             PlaylistMutation.HELD -> PlaylistEntryAddition.HELD
             PlaylistMutation.READ_ONLY -> PlaylistEntryAddition.READ_ONLY
+            // `mutateLinkedPlaylist` does not fail on its own: an exception there is handled above
+            // as RAN. Mapped for exhaustiveness, and answered as a refusal because nothing was added.
+            PlaylistMutation.FAILED -> PlaylistEntryAddition.FAILED
         }
 
     /**
@@ -400,22 +410,24 @@ internal class SyncController(
     ): PlaylistMutation = processMutex.withLock {
         val auth = grant()
         val anyLink = dao.link(localPlaylistId)
-        if (auth == null) {
-            // Without a session the link cannot be checked, but an enabled link still means this
-            // playlist is an account copy. Answering "not linked" made the model fall through to a
-            // plain local insert, so a saved account copy accepted additions the screen then refused
-            // to remove. A tombstone is the exception: sync is off, the playlist is local again, and
-            // being signed out is not a reason to freeze the person's own playlist.
-            return@withLock when {
-                anyLink == null || !anyLink.syncEnabled -> PlaylistMutation.NOT_LINKED
-                else -> PlaylistMutation.READ_ONLY
-            }
+        // A saved or read-only copy is the app's mirror of a playlist that belongs to the account,
+        // and it is not the person's to edit in any session — signed out, in the account that saved
+        // it, or in another one. This used to be read as "sync is off, so it is local again", which
+        // let the picker insert into a copy the screen still offered no way to undo.
+        if (anyLink != null && anyLink.ownership in copyOwnerships) {
+            return@withLock PlaylistMutation.READ_ONLY
         }
-        val link = anyLink?.takeIf { it.accountScope == auth.accountScope }
+        // `auth` is captured before the lambda: inside it, a nullable grant is not smart-cast, and
+        // the two were written as one expression where the compiler could not see it either.
+        val link = auth?.let { session ->
+            anyLink?.takeIf { it.accountScope == session.accountScope }
+        }
         if (link == null) {
             // A link belonging to another account is that account's mirror. Writing locally would be
             // an edit this engine never sees and the screen never offers to undo — the same one-way
-            // state, mirrored. A tombstone is local and stays editable.
+            // state, mirrored. A tombstone is local and stays editable, which is what keeps a
+            // signed-out person's own playlist usable: sync off means the account copy is gone.
+            // Ownership is checked above, so a disabled link here is a tombstone, never a copy.
             return@withLock when {
                 anyLink == null || !anyLink.syncEnabled -> PlaylistMutation.NOT_LINKED
                 else -> PlaylistMutation.READ_ONLY
@@ -442,8 +454,8 @@ internal class SyncController(
      * for a playlist the engine does not mirror, and renaming twice is harmless, which is why the
      * fallback below is safe here where an insert would not be.
      */
-    suspend fun renameLocalPlaylist(localPlaylistId: Long, name: String): Boolean {
-        if (name.isBlank()) return false
+    suspend fun renameLocalPlaylist(localPlaylistId: Long, name: String): PlaylistMutation {
+        if (name.isBlank()) return PlaylistMutation.FAILED
         val trimmed = name.trim()
         val outcome = try {
             mutateLinkedPlaylist(localPlaylistId) { dao.renamePlaylist(localPlaylistId, trimmed) }
@@ -453,11 +465,11 @@ internal class SyncController(
             // The engine may have renamed and failed after it. Same value, so repeating is free.
             PlaylistMutation.NOT_LINKED
         }
-        if (outcome == PlaylistMutation.RAN) return true
-        if (outcome == PlaylistMutation.HELD || outcome == PlaylistMutation.READ_ONLY) return false
+        if (outcome == PlaylistMutation.RAN) return PlaylistMutation.RAN
+        if (outcome == PlaylistMutation.HELD || outcome == PlaylistMutation.READ_ONLY) return outcome
         dao.renamePlaylist(localPlaylistId, trimmed)
         localPlaylistChanged(localPlaylistId)
-        return true
+        return PlaylistMutation.RAN
     }
 
     suspend fun deleteLocalPlaylist(localPlaylistId: Long, deleteRemote: Boolean): PlaylistRemoval =
@@ -556,6 +568,14 @@ internal class SyncController(
         }
         dao.releasePlaylistHold(auth.accountScope, localPlaylistId)
         dao.clearPlaylistHoldMark(auth.accountScope, localPlaylistId)
+        // A conflict mark whose reference is gone is a question nobody can answer any more:
+        // nothing releases it — it is not a hold, every cancel path keeps it on purpose, and the
+        // screen offers only the dialog — so the banner stayed and the dialog opened with all three
+        // answers disabled. A normal pass is the way out: it re-reads and asks again if the account
+        // still disagrees. A mark with a reference behind it is a real question and stays.
+        if (dao.playlistSyncValue(auth.accountScope, localPlaylistId) == null) {
+            dao.clearPlaylistConflictMark(auth.accountScope, localPlaylistId)
+        }
         if (enqueuePlaylistSyncLocked(auth, link, null)) PlaylistRetryResult.QUEUED
         else PlaylistRetryResult.UNAVAILABLE
     }
@@ -677,11 +697,15 @@ internal class SyncController(
                     processMutex.withLock {
                         // The same binding as the other two answers. "Keep both" acts on the account
                         // too, and an answer to a question that already went by is not an answer.
-                        if (askedReference != null &&
-                            askedReference != dao.playlistSyncValue(auth.accountScope, localPlaylistId)
-                        ) return@withLock
+                        // Accepting a missing reference as agreement is what let it run against a
+                        // question nobody had asked: it released holds that were not there and
+                        // duplicated a playlist the account was never in conflict about.
+                        val stored = dao.playlistSyncValue(auth.accountScope, localPlaylistId)
+                        val heldBack = dao.hasSafetyHold(auth.accountScope, localPlaylistId, "")
+                        if ((!heldBack && stored == null) || askedReference != stored) return@withLock
                         dao.releasePlaylistHold(auth.accountScope, localPlaylistId)
                         dao.clearPlaylistHoldMark(auth.accountScope, localPlaylistId)
+                        dao.clearPlaylistConflictMark(auth.accountScope, localPlaylistId)
                         if (recoverAbandonedClaimsLocked(auth) && !dao.hasSafetyHold(auth.accountScope, localPlaylistId, "")) {
                             keepBoth(localPlaylistId, link, auth)
                         }
@@ -725,6 +749,10 @@ internal class SyncController(
                 dao.releasePlaylistHold(auth.accountScope, localPlaylistId)
                 dao.clearPlaylistHoldMark(auth.accountScope, localPlaylistId)
                 dao.deleteConflictReference(auth.accountScope, localPlaylistId)
+                // The question is answered, so the mark that put the banner on screen goes with it.
+                // Left behind, the screen kept offering to resolve a conflict whose reference had
+                // just been deleted — and the dialog opened with every answer disabled.
+                dao.clearPlaylistConflictMark(auth.accountScope, localPlaylistId)
                 enqueuePlaylistSyncLocked(
                     auth, link,
                     choice.takeIf { reference != null }?.let { encodeChoice(it, reference) }
@@ -893,11 +921,17 @@ internal class SyncController(
     }
 
     private suspend fun suspendClaim(row: SyncOutboxRow, inflight: SyncOutboxRow, mutationStarted: Boolean) {
+        // The account already answered with exactly what this attempt wrote. That is not an
+        // unanswered write: the row has done its job and goes away. Restoring it asked for the
+        // write again — and a playlist delete has already dropped the link by then, so the retry
+        // failed permanently with "ownership unverified" on work that had just been completed.
+        if (accountConfirmed.get()) {
+            dao.deleteOutbox(inflight.id)
+            return
+        }
         // A read alone cannot have applied a mutation. Once mutation dispatch starts, preserve
-        // evidence and never replay it automatically or via bulk retry after authorization loss —
-        // unless the account already answered with exactly what this attempt wrote, which is the
-        // opposite of an unanswered write.
-        if (mutationStarted && !accountConfirmed.get()) holdClaim(inflight, SYNC_AUTHORIZATION_INTERRUPTED)
+        // evidence and never replay it automatically or via bulk retry after authorization loss.
+        if (mutationStarted) holdClaim(inflight, SYNC_AUTHORIZATION_INTERRUPTED)
         // Nothing was written, but the decision's authorization has been spent all the same: it was
         // made about a playlist this attempt never managed to read, and any amount of time has
         // passed in between. Restoring it verbatim is how a suspension turned into a silent delete.
@@ -1067,12 +1101,15 @@ internal class SyncController(
         // would empty the account copy — unless the account copy held our tracks before, which is
         // the case where the person deleted the last one and expects it gone remotely too.
         val hadSyncedTracks = SyncSnapshots.decodeLocal(link.baseLocal).isNotEmpty()
-        if (localSnaps.isEmpty() && localEntries.isNotEmpty() && !hadSyncedTracks) return
+        val nothingToPush = localSnaps.isEmpty() && localEntries.isNotEmpty() && !hadSyncedTracks
         if (!link.syncEnabled) return
 
         var remoteId = link.remotePlaylistId
         var updatedLink = link
         var createdNow = false
+        // An account copy that never held our tracks is not a copy at all: creating one here would
+        // put an empty playlist in the account for a playlist that is only local files.
+        if (remoteId == null && nothingToPush) return
         if (remoteId == null) {
             // A title does not prove identity or ownership. An earlier create without a durable
             // returned id requires reconciliation, not a second create or title-based adoption.
@@ -1123,7 +1160,13 @@ internal class SyncController(
         // Equal contents need no merge and no dialog, even when the base is gone and both sides
         // therefore look changed. Asking here is what turned a lost baseline into a conflict.
         val action = if (sameContents) PlaylistSyncAction.NOTHING
-        else playlistSyncAction(force, localChanged, remoteChanged)
+        else if (nothingToPush && playlistSyncAction(force, localChanged, remoteChanged) == PlaylistSyncAction.PUSH) {
+            // The push would send an empty playlist. It is still worth reading the account: this
+            // used to return before the read, so another client's additions were never pulled for
+            // as long as the playlist happened to hold only local files. A change on the account is
+            // imported; otherwise there is nothing to do on either side.
+            if (remoteChanged) PlaylistSyncAction.PULL else PlaylistSyncAction.NOTHING
+        } else playlistSyncAction(force, localChanged, remoteChanged)
 
         when (action) {
             PlaylistSyncAction.CONFLICT -> throw SyncConflict(ChoiceReference(current.title, currentPairs))
@@ -1190,8 +1233,11 @@ internal class SyncController(
         val baselineEntries = baseline.entries.map { PlaylistMerge.RemoteEntry(it.videoId, it.setVideoId) }
         val currentEntries = current.entries.map { PlaylistMerge.RemoteEntry(it.videoId, it.setVideoId) }
         // A rename is an edit too: comparing rows alone let a rename made in another client be
-        // overwritten by a push that only meant to add a track.
-        val renamed = current.title != null && current.title != baseline.title
+        // overwritten by a push that only meant to add a track. A baseline read that carried no
+        // header says nothing about the name, so it cannot disagree with one — comparing against it
+        // made every push abort while the account simply had a title to show, and the same guard was
+        // already in `accountMovedBeyondOurWrite` without arriving here.
+        val renamed = current.title != null && baseline.title != null && current.title != baseline.title
         if (renamed || remoteChangedSince(baselineEntries, currentEntries)) throw SyncRemoteMovedDuringPush()
         val links = dao.entryLinks(localId)
         val mapping = links.associate { it.entryId to it.remoteSetVideoId }.toMutableMap()

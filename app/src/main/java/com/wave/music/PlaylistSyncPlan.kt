@@ -208,7 +208,14 @@ internal enum class PlaylistMutation {
     HELD,
 
     /** A saved or read-only copy, which the app keeps in step and the person cannot edit. */
-    READ_ONLY
+    READ_ONLY,
+
+    /**
+     * The edit was applied locally and could not be recorded. Not a refusal by the engine: the
+     * write failed here. Reported apart because a screen that says "not now" over a failed save is
+     * telling the person the opposite of what happened.
+     */
+    FAILED
 }
 
 internal enum class PlaylistEntryAddition {

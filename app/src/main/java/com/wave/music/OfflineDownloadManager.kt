@@ -29,6 +29,14 @@ internal data class OfflineTrackRecord(
     val formatName: String? = null,
     val qualityName: String? = null,
     val providerId: String? = null,
+    /**
+     * Who asked for this file: `likes_offline` when the collection batch produced it, null when the
+     * person did. Persisted, because the decision it feeds — removing the file when the account
+     * refuses the like — outlives the process that downloaded it. Held only in memory, the record
+     * was empty after a restart, so a refused like kept its file, and a like the batch queued and
+     * never downloaded could take a manual download with it.
+     */
+    val origin: String? = null,
     val recordingId: String? = null,
     val bitrateKbps: Int = 0,
     val downloadAllowed: Boolean = true,
@@ -98,11 +106,6 @@ internal class OfflineDownloadManager(context: Context) {
     val progress = _progress.asStateFlow()
 
     private val control = DownloadControl()
-    /**
-     * Checked between chunks, not only between tracks: a 512 KB chunk is small enough to stop at, and
-     * the whole track used to be fetched over whatever connection replaced the Wi-Fi mid-flight.
-     */
-    @Volatile private var chunkGate: () -> Boolean = { true }
     private val activeCalls = java.util.concurrent.ConcurrentHashMap<String, okhttp3.Call>()
     @Volatile private var running = 0
 
@@ -185,7 +188,7 @@ internal class OfflineDownloadManager(context: Context) {
     fun isDownloaded(trackId: String): Boolean = localUri(trackId) != null
 
     suspend fun download(track: Track, resolveStreamUrl: suspend (Track) -> String?): Boolean =
-        downloadInternal(track) { candidate ->
+        downloadInternal(track, { true }, null) { candidate ->
             resolveStreamUrl(candidate)?.takeIf(String::isNotBlank)?.let { url ->
                 ResolvedAudioSource(
                     trackId = candidate.id,
@@ -197,10 +200,27 @@ internal class OfflineDownloadManager(context: Context) {
             }
         }
 
-    suspend fun downloadResolved(track: Track, resolveSource: suspend (Track) -> ResolvedAudioSource?): Boolean =
-        downloadInternal(track, resolveSource)
+    suspend fun downloadResolved(
+        track: Track,
+        gate: () -> Boolean = { true },
+        origin: String? = null,
+        resolveSource: suspend (Track) -> ResolvedAudioSource?
+    ): Boolean = downloadInternal(track, gate, origin, resolveSource)
 
-    private suspend fun downloadInternal(track: Track, resolveSource: suspend (Track) -> ResolvedAudioSource?): Boolean {
+    /**
+     * [gate] is checked between chunks, not only between tracks: a 512 KB chunk is small enough to
+     * stop at, and the whole track used to be fetched over whatever connection replaced the Wi-Fi
+     * mid-flight. It travels with the call — one download, one connection policy. Held as a field of
+     * the singleton instead, two calls running at once overwrote each other's rule: a liked-collection
+     * batch on Wi-Fi switched to mobile data the moment a manual download started, and a manual
+     * download was aborted by a rule that was never about it.
+     */
+    private suspend fun downloadInternal(
+        track: Track,
+        gate: () -> Boolean,
+        origin: String?,
+        resolveSource: suspend (Track) -> ResolvedAudioSource?
+    ): Boolean {
         ensureLoaded()
         if (isDownloaded(track.id)) return true
         if (track.id in _downloading.value) return false
@@ -245,9 +265,9 @@ internal class OfflineDownloadManager(context: Context) {
                             // Pause waits here, between chunks: the next chunk continues with a Range from [offset].
                             while (control.paused && !control.isCancelled(track.id)) delay(200L)
                             if (control.isCancelled(track.id)) break
-                            // The connection this batch was allowed to spend has changed. Stop here;
-                            // the batch loop reports the rest of the queue back to its owner.
-                            if (!chunkGate()) { break }
+                            // The connection this download was allowed to spend has changed. Stop
+                            // here and let the caller tell an interrupted track from a refused one.
+                            if (!gate()) { break }
                             val rangeEnd = if (totalBytesExpected > 0L) {
                                 minOf(offset + chunkBytes - 1L, totalBytesExpected - 1L)
                             } else {
@@ -327,6 +347,7 @@ internal class OfflineDownloadManager(context: Context) {
                         formatName = source.format?.name,
                         qualityName = AudioQualityVerifier.classify(source).name,
                         providerId = source.provider.key,
+                    origin = origin,
                         recordingId = source.recordingId ?: runCatching {
                             "${recordingTitleKey(track)}|${recordingArtistKey(track)}|${recordingVersionKey(track)}"
                         }.getOrNull(),
@@ -363,7 +384,7 @@ internal class OfflineDownloadManager(context: Context) {
      * Downloads all missing tracks in [tracks] sequentially, returning the number of newly downloaded tracks.
      */
     suspend fun downloadAll(tracks: List<Track>, resolveStreamUrl: suspend (Track) -> String?): Int =
-        downloadAllInternal(tracks, { true }, {}) { candidate ->
+        downloadAllInternal(tracks, { true }, {}) { candidate, _ ->
             download(candidate, resolveStreamUrl)
         }
 
@@ -371,23 +392,23 @@ internal class OfflineDownloadManager(context: Context) {
         tracks: List<Track>,
         canContinue: () -> Boolean = { true },
         onDeferred: (List<Track>) -> Unit = {},
+        origin: String? = null,
         resolveSource: suspend (Track) -> ResolvedAudioSource?
-    ): Int = downloadAllInternal(tracks, canContinue, onDeferred) { candidate ->
-        downloadResolved(candidate, resolveSource)
+    ): Int = downloadAllInternal(tracks, canContinue, onDeferred) { candidate, gate ->
+        downloadResolved(candidate, gate, origin, resolveSource)
     }
 
     private suspend fun downloadAllInternal(
         tracks: List<Track>,
         canContinue: () -> Boolean,
         onDeferred: (List<Track>) -> Unit,
-        downloadOne: suspend (Track) -> Boolean
+        downloadOne: suspend (Track, () -> Boolean) -> Boolean
     ): Int {
         ensureLoaded()
         var count = 0
         var skipped = 0
         var refused = 0
         running++
-        chunkGate = canContinue
         try {
             val ordered = tracks.distinctBy(Track::id)
             for ((index, track) in ordered.withIndex()) {
@@ -408,10 +429,21 @@ internal class OfflineDownloadManager(context: Context) {
                 }
                 if (isDownloaded(track.id)) continue
                 if (control.consumeCancel(track.id)) continue
-                if (downloadOne(track)) count++ else refused++
+                if (downloadOne(track, canContinue)) {
+                    count++
+                } else if (!canContinue()) {
+                    // The connection changed in the middle of this track: it was interrupted, not
+                    // refused. Reporting only the rest of the queue dropped it — and for the last
+                    // one there was no rest, so nobody ever came back for it and the batch looked
+                    // finished while a track was missing.
+                    onDeferred(ordered.drop(index))
+                    debugLog { "download batch interrupted network changed at=${track.id.hashCode()}" }
+                    break
+                } else {
+                    refused++
+                }
             }
         } finally {
-            chunkGate = { true }
             control.clear(tracks.map(Track::id))
             endRun()
         }
@@ -478,6 +510,8 @@ internal class OfflineDownloadManager(context: Context) {
     }
 
     internal companion object {
+        /** The origin recorded for a file that the liked-collection batch produced. */
+        const val ORIGIN_LIKES_OFFLINE = "likes_offline"
         // Same safe name contract as the owner; read-only callers never clean .part files.
         private val SAFE_FILE_NAME = Regex("^dl_[0-9a-f]{24}\\.(m4a|webm|flac|mp3|ogg|wav|mp4)$")
         private val manifestJson = Json { ignoreUnknownKeys = true }

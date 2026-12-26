@@ -353,6 +353,17 @@ internal fun SyncConflictDialog(playlistId: Long, model: MusicModel, onDismiss: 
                     enabled = canAnswer,
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) { Text(stringResource(R.string.sync_conflict_both)) }
+                // The question can be gone while the mark that raised it stays: an answer taken
+                // while the network was down, or a process death between deleting the reference and
+                // clearing the mark. Three disabled answers and a Cancel was a dead end — the
+                // playlist stayed marked and the dialog came back forever. Retrying re-evaluates the
+                // account and asks again if it still disagrees.
+                if (referenceLoaded && !canAnswer) {
+                    TextButton(
+                        onClick = { model.retryPlaylistSync(playlistId); onDismiss() },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) { Text(stringResource(R.string.sync_retry)) }
+                }
             }
         },
         confirmButton = {},
