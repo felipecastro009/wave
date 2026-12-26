@@ -601,6 +601,7 @@
     <string name="audio_sources_fast_start">高速起動を優先する</string>
     <string name="audio_sources_show_quality">オーディオ品質を表示する</string>
     <string name="audio_sources_export_diagnostics">診断情報を書き出す</string>
+    <string name="audio_sources_diagnostics_share_failed">診断情報を共有できませんでした</string>
     <string name="audio_sources_no_sources">少なくとも 1 つのオーディオ ソースを有効にしておきます。</string>
     <string name="audio_sources_offline_note">オフライン モードでは、ローカル ファイルとダウンロードのみが使用されます。</string>
     <string name="audio_info_source">ソース</string>

@@ -372,7 +372,11 @@ internal fun LocalPlaylistScreen(
     fun removalFor(mutation: PlaylistMutation): PlaylistRemoval = when (mutation) {
         PlaylistMutation.READ_ONLY, PlaylistMutation.NOT_LINKED -> {
             val link = syncLink
-            val signed = model.ytmSession?.cacheScope
+            // Signed out is not "another account". With no session the scope is `anonymous`, which
+            // matches no link at all, so a link made in an account that is now signed out was
+            // reported as belonging to someone else — sending the person to look for a session
+            // switch they never made. Only a signed-in scope can differ from the link's.
+            val signed = model.ytmSession?.takeIf { it.signedIn.value }?.cacheScope
             if (link != null && signed != null && link.accountScope != signed) PlaylistRemoval.OTHER_ACCOUNT
             else PlaylistRemoval.SYNC_UNAVAILABLE
         }

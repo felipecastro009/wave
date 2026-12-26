@@ -156,7 +156,14 @@ internal class WavePlaybackRuntime private constructor(
                 ui?.onCurrentAudioOperation(track, uri, operation, resolved)
             }
             e.onUriRejected = { track, uri -> resolver.onUriRejected(track, uri) }
-            e.onExplicitRetry = { resolver.retryFailedResolution(lastTrack) }
+            e.onExplicitRetry = {
+                // The track that failed, not the last one that played. `lastTrack` is written by
+                // `onCurrentAudioOperation`, so a first play that never started leaves it null —
+                // "try again" forgot every verdict there was — and a failure right after a track
+                // change leaves it pointing at the previous track, so "try again" forgot the
+                // lookups of a track nobody was looking at.
+                resolver.retryFailedResolution(lastResolutionTrack ?: engine.playback.value.track)
+            }
         }
         transport.onNormalizationChanged = { operation, requested, gain ->
             lastNormalization = NormalizationSnapshot(operation, requested, gain)

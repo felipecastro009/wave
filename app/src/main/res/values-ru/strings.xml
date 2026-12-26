@@ -619,6 +619,7 @@
     <string name="audio_sources_fast_start">Отдавайте предпочтение быстрому старту</string>
     <string name="audio_sources_show_quality">Показать качество звука</string>
     <string name="audio_sources_export_diagnostics">Экспорт диагностики</string>
+    <string name="audio_sources_diagnostics_share_failed">Не удалось поделиться диагностикой.</string>
     <string name="audio_sources_no_sources">Оставьте хотя бы один источник звука включенным.</string>
     <string name="audio_sources_offline_note">Автономный режим использует только локальные файлы и загрузки.</string>
     <string name="audio_info_source">Источник</string>

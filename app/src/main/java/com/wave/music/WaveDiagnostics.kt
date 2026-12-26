@@ -41,24 +41,52 @@ internal object WaveDiagnostics {
     private val ipv4Pattern = Regex("""\b\d{1,3}(?:\.\d{1,3}){3}(?::\d{1,5})?\b""")
     /** A bracketed IPv6 literal, the form both a URL and a socket message carry. */
     private val ipv6Pattern = Regex("""\[[0-9A-Fa-f:]{2,}\]""")
-    /** `HSID=…`, `SAPISID=…`, `visitor_data=…`: a value that identifies the session by itself. */
+    /**
+     * A run that could be an IPv6 literal — hex digits and colons, four characters or more.
+     *
+     * This only narrows the candidates; [isIpv6Literal] decides. Keeping the decision in code is
+     * what makes it readable: a single regex expressive enough to tell `fe80::1` from `std::move`
+     * and from the ring's own `14:53:04` is a line nobody can check.
+     */
+    private val ipv6CandidatePattern = Regex("""(?<![0-9A-Fa-f:])[0-9A-Fa-f:]{4,}(?![0-9A-Fa-f:])""")
+    /**
+     * `HSID=…`, `SAPISID=…`, `visitor_data=…`: a value that identifies the session by itself.
+     *
+     * The prefix is part of the name. Google scopes its session cookies with `__Secure-` and
+     * `__Host-` and numbers them (`__Secure-3PSID`, `__Secure-1PSIDTS`, `__Secure-3PAPISID`),
+     * and a rule anchored at the bare name missed every one of them — the very cookies the WebView
+     * login leaves behind.
+     */
     private val cookiePattern = Regex(
-        """(?i)\b(?:hsid|ssid|apisid|sapisid|sid|psid|lsid|sidts|consent|visitor_data|visitor_id)""" +
+        """(?i)\b(?:__secure-|__host-)?(?:\d?p)?""" +
+            """(?:hsid|ssid|apisid|sapisid|sidts|sid|psid|lsid|consent|visitor_data|visitor_id|gaps)""" +
             """\s*[=:]\s*[A-Za-z0-9_\-./+%=]{6,}"""
     )
     /** An authorization header, which is a token by definition. */
     private val bearerPattern = Regex("""(?i)\bbearer\s+\S+""")
-    /** A JWT: three base64url segments. */
-    private val jwtPattern = Regex("""[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}""")
+    /**
+     * A JWT: three base64url segments, the first one the encoded header.
+     *
+     * The header is JSON, so a JWT always begins with `{"` and therefore with `ey`. Requiring that
+     * prefix is the whole difference between a rule that protects the log and one that chews it: at
+     * `[A-Za-z0-9_-]{8,}` per segment, `SomeClass.someMethod.someOtherName` in a stack trace is
+     * three segments of eight and was replaced by `<token>`, leaving a frame nobody could read.
+     */
+    private val jwtPattern = Regex(
+        """(?<![A-Za-z0-9_-])ey[A-Za-z0-9_-]{6,}(?:\.[A-Za-z0-9_-]{1,})+"""
+    )
     /**
      * A long random-looking run — a signature, a media id, a base64 blob.
      *
      * The threshold is what keeps this from eating the log it is meant to protect. At 24 characters
-     * it replaced `ERROR_CODE_IO_BAD_HTTP_STATUS`, `IllegalArgumentException` and every frame name in
-     * a stack trace, so the trail that was supposed to explain a failure explained nothing. Nothing
-     * an exception prints is that long and also random: class and method names stop well below it.
+     * it replaced `ERROR_CODE_IO_BAD_HTTP_STATUS` and every frame name in a stack trace, so the
+     * trail that was supposed to explain a failure explained nothing. At 40 it went the other way
+     * and let a whole band of real material through: an MD5 digest is 32, a SHA-1 40, and a 24-byte
+     * base64 key 32. Two things make 32 safe where it looks close to the old limit — a class or
+     * method name that long is rare, and a fully qualified one is split by its own dots and `$`
+     * before this rule ever sees it, so each piece is far below the threshold.
      */
-    private val longTokenPattern = Regex("""[A-Za-z0-9_\-]{40,}""")
+    private val longTokenPattern = Regex("""[A-Za-z0-9_\-]{32,}""")
     /**
      * An eleven-character YouTube id: mixed case and at least one digit.
      *
@@ -87,7 +115,26 @@ internal object WaveDiagnostics {
         out = mediaIdPattern.replace(out, "<token>")
         out = ipv4Pattern.replace(out, "<ip>")
         out = ipv6Pattern.replace(out, "<ip>")
+        out = ipv6CandidatePattern.replace(out) { match ->
+            if (isIpv6Literal(match.value)) "<ip>" else match.value
+        }
         return out.take(MAX_LINE_CHARS)
+    }
+
+    /**
+     * Whether a candidate run is an IPv6 literal, and not the clock, a C++ scope or a hex word.
+     *
+     * An IPv6 group is sixteen bits, so no group is longer than four digits. Compression is the only
+     * way a literal carries as few as two colons — `fe80::1` — and that form has to bring at least
+     * three hex digits, which keeps `a::b` out. Without compression it takes four groups or more,
+     * which keeps the `14:53:04` that opens every line of the ring out. The bare loopback `::1`
+     * does not qualify, and identifies nobody.
+     */
+    private fun isIpv6Literal(candidate: String): Boolean {
+        val groups = candidate.split(':')
+        if (groups.any { it.length > 4 }) return false
+        val hex = candidate.count { it != ':' }
+        return if (candidate.contains("::")) hex >= 3 else groups.size >= 4
     }
 
     @Synchronized
@@ -115,22 +162,33 @@ internal object WaveDiagnostics {
             runCatching {
                 record("crash thread=${thread.name} ${error.javaClass.name}: ${error.message}")
                 error.stackTrace.take(40).forEach { frame -> record("  at $frame") }
-                val file = crashFileFor(app)
-                // The earlier crash may not have reached the ring yet — restoring runs on its own
-                // thread from `onCreate`. Reading it here, with the process already dying, is the
-                // last chance to keep both, and writing the ring alone threw the earlier one away.
-                val earlier = runCatching { if (file.isFile) file.readLines() else emptyList() }
-                    .getOrDefault(emptyList())
-                val current = snapshot()
-                val alreadyRestored = earlier.isNotEmpty() && run {
-                    val seen = earlier.toHashSet()
-                    current.any { it in seen }
-                }
-                val trail = if (earlier.isEmpty() || alreadyRestored) current else earlier + current
-                file.writeText(trail.takeLast(MAX_LINES).joinToString("\n"))
+                persistCrashTrail(crashFileFor(app), snapshot())
             }
             previous?.uncaughtException(thread, error)
         }
+    }
+
+    /**
+     * Merges the crash that is ending this run into the file.
+     *
+     * Under the same lock [restoreFromDisk] holds while it reads and deletes: the restore runs on its
+     * own thread from `onCreate`, and a run that dies during start-up used to have two threads on one
+     * file — the handler writing what it had just seen while the restore deleted the file under it,
+     * or the other way round.
+     */
+    @Synchronized
+    private fun persistCrashTrail(file: File, current: List<String>) {
+        // The earlier crash may not have reached the ring yet — restoring runs on its own thread
+        // from `onCreate`. Reading it here, with the process already dying, is the last chance to
+        // keep both, and writing the ring alone threw the earlier one away.
+        val earlier = runCatching { if (file.isFile) file.readLines() else emptyList() }
+            .getOrDefault(emptyList())
+        val alreadyRestored = earlier.isNotEmpty() && run {
+            val seen = earlier.toHashSet()
+            current.any { it in seen }
+        }
+        val trail = if (earlier.isEmpty() || alreadyRestored) current else earlier + current
+        file.writeText(trail.takeLast(MAX_LINES).joinToString("\n"))
     }
 
     /**
@@ -144,19 +202,24 @@ internal object WaveDiagnostics {
         Thread {
             runCatching {
                 val file = crashFileFor(app)
-                if (!file.isFile) return@runCatching
-                val previous = file.readLines().takeLast(MAX_LINES)
-                // Consumed. Kept, it came back on every later run, describing a crash from a week
-                // ago as if it had just happened.
-                file.delete()
-                if (previous.isEmpty()) return@runCatching
                 synchronized(this) {
-                    // The crash happened before anything already in the ring, so it goes in front.
-                    // Prepending replaced an `isEmpty` guard that assumed this read finished before
-                    // any `record` — with the read on its own thread, one start-up line was enough
-                    // to make it false and drop the whole crash.
-                    previous.asReversed().forEach(lines::addFirst)
-                    while (lines.size > MAX_LINES) lines.removeLast()
+                    if (!file.isFile) return@synchronized
+                    val previous = runCatching { file.readLines().takeLast(MAX_LINES) }
+                        .getOrDefault(emptyList())
+                    // Consumed under the same lock that reads it: the crash handler writes this file
+                    // from another thread while the process dies, and a delete racing that write
+                    // either threw away the crash it had just written or left the old one behind.
+                    // Kept, it came back on every later run, describing a week-old crash as current.
+                    file.delete()
+                    if (previous.isEmpty()) return@synchronized
+                    // The crash happened before anything already in the ring, so the restored
+                    // trail goes in front and the ring stays chronological. Prepending replaced an
+                    // `isEmpty` guard that assumed this read finished before any `record` — with
+                    // the read on its own thread, one start-up line was enough to make it false and
+                    // drop the whole crash.
+                    val merged = restoredTrail(previous, lines.toList(), MAX_LINES)
+                    lines.clear()
+                    lines.addAll(merged)
                 }
             }
         }.apply {
@@ -212,3 +275,15 @@ internal object WaveDiagnostics {
         return file
     }
 }
+
+/**
+ * The ring after a restored trail is put in front of it, capped at [maxLines].
+ *
+ * The ring is chronological, so a restored crash is *older* than everything this run has recorded,
+ * and the cap therefore drops from the front. The eviction used to come from the back, which threw
+ * away the newest lines — this run's, the ones the restore exists to protect — and left the ring
+ * describing a crash from a week ago as if nothing had happened since. It is a function of its
+ * arguments so the rule can be tested without a ring, a thread or a file.
+ */
+internal fun restoredTrail(previous: List<String>, current: List<String>, maxLines: Int): List<String> =
+    (previous + current).takeLast(maxLines)

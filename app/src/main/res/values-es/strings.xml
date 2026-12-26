@@ -613,6 +613,7 @@
     <string name="audio_sources_fast_start">Priorizar el inicio rápido</string>
     <string name="audio_sources_show_quality">Mostrar calidad de audio</string>
     <string name="audio_sources_export_diagnostics">Exportar diagnóstico</string>
+    <string name="audio_sources_diagnostics_share_failed">No se pudo compartir el diagnóstico.</string>
     <string name="audio_sources_no_sources">Mantenga al menos una fuente de audio habilitada.</string>
     <string name="audio_sources_offline_note">El modo sin conexión utiliza solo archivos y descargas locales.</string>
     <string name="audio_info_source">Fuente</string>

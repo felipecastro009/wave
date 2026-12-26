@@ -3198,3 +3198,71 @@ no meio do lote não é reproduzível no emulador, e o que está provado é o co
 E há um remanescente apontado pelo revisor: o `SyncDrainWorker` instancia `SyncController` sem
 `onLikeRejected`, que cai no default vazio. Quando é o worker em segundo plano que descobre a recusa,
 o `origin` continua sem ser marcado. Fica declarado, não corrigido nesta etapa.
+
+### Etapa 7 executada: os seis pontuais que não dependem de modelo (2026-12-26, `main`)
+
+Nenhum destes é consequência dos dois modelos; todos são correções locais com a mesma forma —
+uma regra que decidia com a metade errada da informação.
+
+**ALTO 3 — a restauração do diagnóstico apagava o presente.** `restoreFromDisk` lia o crash da
+execução anterior, prepunha na fila e, ao estourar o teto, removia do **fim**. O fim é o mais novo:
+a restauração existia para preservar as linhas desta execução e era delas que ela abria mão, deixando
+na fila o crash de uma semana atrás como se nada tivesse acontecido depois. A regra virou
+`restoredTrail(previous, current, maxLines)`, função de topo pura — `(previous + current).takeLast`.
+O `delete` do arquivo, que ficava fora do lock, passou para dentro dele, junto com a leitura; e o
+handler de crash, que escreve o mesmo arquivo de outra thread enquanto o processo morre, entrou no
+mesmo lock. Eram duas threads sobre um arquivo só, no pior momento possível.
+
+**MÉDIO 4 — a redação vazava justamente os cookies que o app deixa.** Quatro furos, um por regra:
+o nome do cookie era ancorado no nome nu, então `__Secure-3PSID`, `__Secure-1PSIDTS`,
+`__Secure-3PAPISID` e `__Host-GAPS` passavam inteiros — os cookies de sessão do login pela WebView.
+O limiar do token em 40 caracteres deixava passar a faixa 32–39, onde mora um digest MD5 (32) e uma
+chave base64 de 24 bytes (32); o limiar agora é 32, e o que o mantém seguro é que um nome
+qualificado é partido pelos próprios pontos e `$` antes de a regra olhar. O `jwtPattern` exigia três
+segmentos de oito e comia `MediaSessionManager.dispatchOnTaskRemoved.handleOnTaskRemoved`; um JWT
+começa sempre com `ey` porque o cabeçalho é JSON, e é isso que a regra passou a exigir. E o IPv6
+sem colchetes — o que `Inet6Address.toString()` e um erro de socket imprimem — não era redigido; a
+decisão saiu do regex e virou `isIpv6Literal`, porque uma expressão capaz de distinguir `fe80::1` de
+`std::move` e do `14:53:04` que abre cada linha do diário é uma expressão que ninguém consegue
+conferir. Grupo de no máximo quatro dígitos, três dígitos hex quando há compressão, quatro grupos
+quando não há.
+
+**MÉDIO 1 — a semente renovava o próprio prazo.** O cache das curtidas só devia ser reescrito depois
+de uma leitura de rede, e `ensureAccountLibraryLoaded` escrevia sempre que a coleção estava
+completa. Com a semente do disco já aplicada, `loadFirstPage` responde `true` sem fazer requisição
+nenhuma — e o arquivo era reescrito com o carimbo de agora. O TTL de 24 h se renovava sozinho e uma
+curtida feita em outro cliente não aparecia nunca. A escrita passou a exigir
+`pagesReadFromNetwork > before`, que é o mesmo guarda que os outros dois chamadores já usavam.
+
+**MÉDIO 2 — "tentar de novo" esquecia a faixa errada.** `onExplicitRetry` passava `lastTrack`, que é
+escrito por `onCurrentAudioOperation` — a última faixa que **tocou**. No primeiro play que nem
+chegou a começar, é nulo, e o retry esquecia todos os veredictos; numa falha logo depois de trocar
+de faixa, apontava para a anterior, e esquecia os veredictos de uma faixa que ninguém estava
+olhando. Passou a usar `lastResolutionTrack ?: engine.playback.value.track`: a faixa que falhou e,
+na falta dela, a da fila.
+
+**BAIXO 1 — deslogado virava "outra conta".** `removalFor` comparava o escopo do vínculo com
+`ytmSession?.cacheScope` sem perguntar se havia sessão. Sem sessão o escopo é `anonymous`, que não
+casa com vínculo nenhum, então toda playlist vinculada a uma conta agora deslogada era anunciada
+como pertencente a outra pessoa — e o aviso mandava procurar uma troca de conta que não aconteceu.
+Só uma sessão assinada pode divergir do vínculo.
+
+**BAIXO 2 — o botão que não dizia nada.** `WaveDiagnostics.share` devolve se a folha abriu, e o
+chamador descartava a resposta: uma falha de escrita, um `FileProvider` mal configurado ou uma
+Activity ausente ficavam idênticos a um toque que não registrou. Agora um `Toast` com
+`audio_sources_diagnostics_share_failed`, acrescentada nos 32 locales.
+
+**Prova.** L1: **1143 testes, 0 falhas** (eram 1132; 11 novos). Lint: **0 erros** (402 avisos, 3
+dicas), sem `MissingTranslation`. Instrumentados: **34** do motor de sync, verdes. O APK de debug foi
+instalado e aberto no `wave_api34_qa`: fica em `MainActivity`, sem `FATAL EXCEPTION`.
+
+Os testes novos: `WaveDiagnosticsTrailTest` prova a ordem cronológica e que o que não cabe é sempre a
+linha mais antiga; `WaveDiagnosticsRedactTest` ganhou seis casos, um por furo (cookie com prefixo,
+IPv6 nu, o relógio preservado, a faixa 32–39, o quadro de pilha com pontos, o JWT); e
+`aSeededCollectionIsNotANetworkRead` prova o contador em que a escrita do cache se apoia.
+
+**O que esta etapa não prova.** `removalFor` e `onExplicitRetry` não têm teste automatizado — um é
+composable, o outro vive no runtime de playback — e o que existe é compilação, lint e leitura.
+Do MÉDIO 1 está provado o contador, não o `if` em `MusicModel` que passou a consultá-lo. Do ALTO 3
+está provada a regra, não a exclusão mútua entre a restauração e o handler. Do BAIXO 2, só o
+caminho de sucesso: o `Toast` não foi visto falhar em execução.

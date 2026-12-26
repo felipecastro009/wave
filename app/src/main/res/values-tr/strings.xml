@@ -607,6 +607,7 @@
     <string name="audio_sources_fast_start">Hızlı başlatmaya öncelik verin</string>
     <string name="audio_sources_show_quality">Ses kalitesini göster</string>
     <string name="audio_sources_export_diagnostics">Tanılamayı dışa aktar</string>
+    <string name="audio_sources_diagnostics_share_failed">Tanılama paylaşılamadı.</string>
     <string name="audio_sources_no_sources">En az bir ses kaynağını etkin tutun.</string>
     <string name="audio_sources_offline_note">Çevrimdışı mod yalnızca yerel dosyaları ve indirmeleri kullanır.</string>
     <string name="audio_info_source">Kaynak</string>

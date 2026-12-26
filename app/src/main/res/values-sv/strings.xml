@@ -607,6 +607,7 @@
     <string name="audio_sources_fast_start">Prioritera snabb start</string>
     <string name="audio_sources_show_quality">Visa ljudkvalitet</string>
     <string name="audio_sources_export_diagnostics">Exportera diagnostik</string>
+    <string name="audio_sources_diagnostics_share_failed">Det gick inte att dela diagnostiken.</string>
     <string name="audio_sources_no_sources">Håll minst en ljudkälla aktiverad.</string>
     <string name="audio_sources_offline_note">Offlineläget använder endast lokala filer och nedladdningar.</string>
     <string name="audio_info_source">Källa</string>

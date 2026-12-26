@@ -31,6 +31,64 @@ class WaveDiagnosticsRedactTest {
     }
 
     @Test
+    fun aPrefixedSessionCookieIsStillACookie() {
+        // The names Google actually uses: a rule anchored at the bare name missed every one of them.
+        listOf(
+            "Cookie: __Secure-3PSID=g.a000qwerty1234567890",
+            "Cookie: __Secure-1PSIDTS=sidts-AbCdEf123456",
+            "Cookie: __Secure-3PAPISID=Kq7rT2nLm4Xz9Bv1",
+            "Cookie: __Host-GAPS=CAEScG7abcdefghijkl"
+        ).forEach { line ->
+            val redacted = WaveDiagnostics.redact(line)
+            assertFalse(line, redacted.contains("a000qwerty1234567890"))
+            assertTrue(line, redacted.contains("<cookie>"))
+        }
+    }
+
+    @Test
+    fun anAddressWithoutBracketsIsReplaced() {
+        // `Inet6Address.toString()` and a socket error print the literal with no brackets at all.
+        listOf("fe80::1", "2001:db8::1", "2606:4700:4700::1111").forEach { address ->
+            val redacted = WaveDiagnostics.redact("connect to $address port 443 refused")
+            assertFalse(address, redacted.contains(address))
+            assertTrue(address, redacted.contains("<ip>"))
+        }
+    }
+
+    @Test
+    fun theClockAndACxxScopeAreNotAddresses() {
+        // Two colons is not an address: the ring's own timestamp and a C++ scope both have two, and
+        // a rule that took them would rewrite every line of the file it is written to protect.
+        val line = "12-26 14:53:04.123 std::move failed"
+        assertEquals(line, WaveDiagnostics.redact(line))
+    }
+
+    @Test
+    fun aKeyBetweenThirtyTwoAndThirtyNineIsAToken() {
+        // The band the old threshold let through: an MD5 digest is 32, a 24-byte base64 key is 32.
+        val digest = "3f9a1c4e7b2d8f6a0e5c9b3d1f7a2e48"
+        val base64 = "q1w2e3r4t5y6u7i8o9p0a1s2d3f4g5h6"
+        assertFalse(WaveDiagnostics.redact("checksum $digest").contains(digest))
+        assertFalse(WaveDiagnostics.redact("key $base64").contains(base64))
+    }
+
+    @Test
+    fun aStackFrameFullOfDotsSurvives() {
+        // Three dotted segments of eight or more are what the JWT rule used to eat. A real JWT always
+        // starts with `ey`, so requiring that prefix is the whole difference.
+        val frame = "  at MediaSessionManager.dispatchOnTaskRemoved.handleOnTaskRemoved(MediaSessionManager.java:1)"
+        assertTrue(frame, WaveDiagnostics.redact(frame).contains("handleOnTaskRemoved"))
+        assertTrue(frame, WaveDiagnostics.redact(frame).contains("dispatchOnTaskRemoved"))
+    }
+
+    @Test
+    fun aJwtIsStillReplaced() {
+        val jwt = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0." +
+            "dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U"
+        assertFalse(WaveDiagnostics.redact("Authorization: $jwt").contains(jwt))
+    }
+
+    @Test
     fun anAddressIsReplaced() {
         assertTrue(WaveDiagnostics.redact("connect to /192.168.1.42:443 failed").contains("<ip>"))
         assertFalse(WaveDiagnostics.redact("connect to /192.168.1.42:443 failed").contains("192.168.1.42"))

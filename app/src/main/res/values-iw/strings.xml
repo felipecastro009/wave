@@ -613,6 +613,7 @@
     <string name="audio_sources_fast_start">תעדוף התחלה מהירה</string>
     <string name="audio_sources_show_quality">הצג איכות שמע</string>
     <string name="audio_sources_export_diagnostics">ייצוא אבחון</string>
+    <string name="audio_sources_diagnostics_share_failed">לא ניתן היה לשתף את האבחון.</string>
     <string name="audio_sources_no_sources">השאר לפחות מקור שמע אחד מופעל.</string>
     <string name="audio_sources_offline_note">מצב לא מקוון משתמש רק בקבצים ובהורדות מקומיות.</string>
     <string name="audio_info_source">מָקוֹר</string>

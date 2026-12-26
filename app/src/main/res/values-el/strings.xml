@@ -607,6 +607,7 @@
     <string name="audio_sources_fast_start">Δώστε προτεραιότητα στη γρήγορη εκκίνηση</string>
     <string name="audio_sources_show_quality">Εμφάνιση ποιότητας ήχου</string>
     <string name="audio_sources_export_diagnostics">Εξαγωγή διαγνωστικών</string>
+    <string name="audio_sources_diagnostics_share_failed">Δεν ήταν δυνατή η κοινή χρήση των διαγνωστικών.</string>
     <string name="audio_sources_no_sources">Διατηρήστε τουλάχιστον μία πηγή ήχου ενεργοποιημένη.</string>
     <string name="audio_sources_offline_note">Η λειτουργία εκτός σύνδεσης χρησιμοποιεί μόνο τοπικά αρχεία και λήψεις.</string>
     <string name="audio_info_source">Πηγή</string>

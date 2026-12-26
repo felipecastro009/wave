@@ -607,6 +607,7 @@
     <string name="audio_sources_fast_start">Unahin ang mabilis na pagsisimula</string>
     <string name="audio_sources_show_quality">Ipakita ang kalidad ng audio</string>
     <string name="audio_sources_export_diagnostics">I-export ang diagnostic</string>
+    <string name="audio_sources_diagnostics_share_failed">Hindi maibahagi ang diagnostic.</string>
     <string name="audio_sources_no_sources">Panatilihing naka-enable ang kahit isang audio source.</string>
     <string name="audio_sources_offline_note">Ang offline mode ay gumagamit lamang ng mga lokal na file at pag-download.</string>
     <string name="audio_info_source">Pinagmulan</string>

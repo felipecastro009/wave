@@ -737,6 +737,13 @@ class MusicModel @JvmOverloads constructor(
                                     apply(section, result, _accountPlaylists, previous)
                                 }
                                 AccountLibrarySection.LikedSongs -> {
+                                    // Only a network page may renew the cache's freshness. With
+                                    // `remoteLoadedOnce` already set by the disk seed,
+                                    // `loadFirstPage` answers true without a single request, and
+                                    // writing the file then stamped it as read just now — the 24 h
+                                    // TTL renewed itself and a like made in another client could
+                                    // never appear.
+                                    val before = likedManager.pagesReadFromNetwork
                                     val loaded = likedManager.loadFirstPage(forceRefresh)
                                     if (generation == remoteGeneration && loaded) {
                                         accountLibraryStatus.complete(section)
@@ -745,7 +752,9 @@ class MusicModel @JvmOverloads constructor(
                                         // later find nothing new to read and write nothing. Without
                                         // this the file was only ever written by the screen, so the
                                         // account library was read from the network on every launch.
-                                        if (likedManager.complete.value) persistLikedTracksCache()
+                                        if (likedManager.complete.value &&
+                                            likedManager.pagesReadFromNetwork > before
+                                        ) persistLikedTracksCache()
                                     }
                                 }
                                 AccountLibrarySection.Albums -> {

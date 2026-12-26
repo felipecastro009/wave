@@ -601,6 +601,7 @@
     <string name="audio_sources_fast_start">Utamakan permulaan yang cepat</string>
     <string name="audio_sources_show_quality">Tunjukkan kualiti audio</string>
     <string name="audio_sources_export_diagnostics">Eksport diagnostik</string>
+    <string name="audio_sources_diagnostics_share_failed">Tidak dapat berkongsi diagnostik.</string>
     <string name="audio_sources_no_sources">Pastikan sekurang-kurangnya satu sumber audio didayakan.</string>
     <string name="audio_sources_offline_note">Mod luar talian hanya menggunakan fail dan muat turun tempatan.</string>
     <string name="audio_info_source">Sumber</string>

@@ -54,8 +54,27 @@ class TrackLikesManagerTest {
         manager.loadFirstPage()
     }
 
-    @Test fun remoteOnlyFirstTapSendsOneRemovalWithoutCreatingALocalFavorite() {
+    /**
+     * The counter the cache write is gated on.
+     *
+     * A seed from disk fills the list and marks it complete without a single request, so a caller
+     * that writes the cache whenever the collection is complete renews the TTL on every cold start
+     * without ever asking the account — a like made in another client could never show up here.
+     */
+    @Test fun aSeededCollectionIsNotANetworkRead() {
         val h = Harness()
+        val seeded = track("seed")
+        assertTrue(h.manager.seedFromCache(listOf(seeded), complete = true))
+        assertTrue(runBlocking { h.manager.loadFirstPage() })
+        assertEquals(0, h.manager.pagesReadFromNetwork)
+
+        h.page = { CatalogResult.Success(listOf(seeded, track("real")), null) }
+        assertTrue(runBlocking { h.manager.loadFirstPage(forceRefresh = true) })
+        assertEquals(1, h.manager.pagesReadFromNetwork)
+        h.close()
+    }
+
+    @Test fun remoteOnlyFirstTapSendsOneRemovalWithoutCreatingALocalFavorite() {        val h = Harness()
         val t = track("a")
         h.rate = { _, _ -> true }
         h.load(listOf(CatalogResult.Success(listOf(t), null)))

@@ -607,6 +607,7 @@
     <string name="audio_sources_fast_start">تیز شروعات کو ترجیح دیں۔</string>
     <string name="audio_sources_show_quality">آڈیو کوالٹی دکھائیں۔</string>
     <string name="audio_sources_export_diagnostics">تشخیصی معلومات برآمد کریں</string>
+    <string name="audio_sources_diagnostics_share_failed">تشخیصی معلومات کا اشتراک نہیں ہو سکا۔</string>
     <string name="audio_sources_no_sources">کم از کم ایک آڈیو سورس کو فعال رکھیں۔</string>
     <string name="audio_sources_offline_note">آف لائن موڈ صرف مقامی فائلیں اور ڈاؤن لوڈ استعمال کرتا ہے۔</string>
     <string name="audio_info_source">ماخذ</string>

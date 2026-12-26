@@ -601,6 +601,7 @@
     <string name="audio_sources_fast_start">优先考虑快速启动</string>
     <string name="audio_sources_show_quality">显示音频质量</string>
     <string name="audio_sources_export_diagnostics">导出诊断信息</string>
+    <string name="audio_sources_diagnostics_share_failed">无法分享诊断信息</string>
     <string name="audio_sources_no_sources">至少启用一个音频源。</string>
     <string name="audio_sources_offline_note">离线模式仅使用本地文件和下载。</string>
     <string name="audio_info_source">来源</string>

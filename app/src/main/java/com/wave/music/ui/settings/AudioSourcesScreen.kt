@@ -3,6 +3,7 @@ package com.wave.music
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
+import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -533,7 +534,19 @@ internal fun AudioSourcesScreen(
                         )
                         SettingsDivider()
                         AudioActionRow(stringResource(R.string.audio_sources_export_diagnostics)) {
-                            scope.launch { WaveDiagnostics.share(context) }
+                            // The chooser failing to open used to leave the button doing nothing at
+                            // all: `share` reports whether the sheet actually opened and the caller
+                            // dropped the answer, so a missing activity or a failed write looked
+                            // exactly like a tap that did not register.
+                            scope.launch {
+                                if (!WaveDiagnostics.share(context)) {
+                                    Toast.makeText(
+                                        context,
+                                        R.string.audio_sources_diagnostics_share_failed,
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            }
                         }
                     }
                 }

@@ -607,6 +607,7 @@
     <string name="audio_sources_fast_start">দ্রুত শুরুকে অগ্রাধিকার দিন</string>
     <string name="audio_sources_show_quality">অডিও গুণমান দেখান</string>
     <string name="audio_sources_export_diagnostics">ডায়াগনস্টিক রপ্তানি করুন</string>
+    <string name="audio_sources_diagnostics_share_failed">ডায়াগনস্টিক শেয়ার করা যায়নি।</string>
     <string name="audio_sources_no_sources">অন্তত একটি অডিও উৎস সক্রিয় রাখুন.</string>
     <string name="audio_sources_offline_note">অফলাইন মোড শুধুমাত্র স্থানীয় ফাইল এবং ডাউনলোড ব্যবহার করে।</string>
     <string name="audio_info_source">উৎস</string>

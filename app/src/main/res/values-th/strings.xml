@@ -601,6 +601,7 @@
     <string name="audio_sources_fast_start">จัดลำดับความสำคัญการเริ่มต้นอย่างรวดเร็ว</string>
     <string name="audio_sources_show_quality">แสดงคุณภาพเสียง</string>
     <string name="audio_sources_export_diagnostics">ส่งออกข้อมูลวินิจฉัย</string>
+    <string name="audio_sources_diagnostics_share_failed">แชร์ข้อมูลวินิจฉัยไม่ได้</string>
     <string name="audio_sources_no_sources">เปิดใช้งานแหล่งเสียงอย่างน้อยหนึ่งแหล่ง</string>
     <string name="audio_sources_offline_note">โหมดออฟไลน์ใช้เฉพาะไฟล์ในเครื่องและการดาวน์โหลด</string>
     <string name="audio_info_source">แหล่งที่มา</string>

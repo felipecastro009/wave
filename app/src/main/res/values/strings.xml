@@ -606,6 +606,7 @@
     <string name="audio_sources_fast_start">Prioritize fast start</string>
     <string name="audio_sources_show_quality">Show audio quality</string>
     <string name="audio_sources_export_diagnostics">Export diagnostics</string>
+    <string name="audio_sources_diagnostics_share_failed">Could not share the diagnostics.</string>
     <string name="audio_sources_no_sources">Keep at least one audio source enabled.</string>
     <string name="audio_sources_offline_note">Offline mode uses only local files and downloads.</string>
     <string name="audio_info_source">Source</string>
