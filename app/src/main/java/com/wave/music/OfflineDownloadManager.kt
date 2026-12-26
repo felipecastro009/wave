@@ -2,8 +2,10 @@ package com.wave.music
 
 import android.content.Context
 import android.net.Uri
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -399,6 +401,13 @@ internal class OfflineDownloadManager(context: Context) {
                     if (!promoted) partFile.delete()
                 }
             }
+        } catch (e: CancellationException) {
+            // Cancelling is not failing. Swallowed here — and it was, because `CancellationException`
+            // is an `Exception` — the coroutine kept going after its own cancellation: it returned a
+            // plain `false`, the batch took it for a refused track and went on to the next one, and
+            // the drain loop resumed with no idea it had been cancelled. Nothing downstream can
+            // trust `isActive` while this catch exists.
+            throw e
         } catch (e: Exception) {
             // Class name only: an OkHttp message carries the URL, and the log must never hold one.
             debugLog { "download failed id=${track.id.hashCode()} ${e.javaClass.simpleName}" }
@@ -450,6 +459,10 @@ internal class OfflineDownloadManager(context: Context) {
         try {
             val ordered = tracks.distinctBy(Track::id)
             for ((index, track) in ordered.withIndex()) {
+                // Cancelled between tracks, not only inside one. The loop had no point of its own
+                // where cancellation was noticed, so a cancelled batch went on asking the next
+                // track for a source and reporting it refused.
+                kotlinx.coroutines.currentCoroutineContext().ensureActive()
                 // Checked per track, not once when the batch was decided. Wi-Fi that turns into
                 // mobile data half way through used to leave the rest of the collection downloading
                 // over it — a whole liked collection is gigabytes of somebody's data plan.

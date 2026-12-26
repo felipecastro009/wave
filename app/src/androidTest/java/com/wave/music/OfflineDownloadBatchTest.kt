@@ -1,8 +1,17 @@
 package com.wave.music
 
 import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -52,8 +61,7 @@ class OfflineDownloadBatchTest {
     }
 
     @Test
-    fun aTrackThatWasNotCancelledComesBack() = runBlocking {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
+    fun aTrackThatWasNotCancelledComesBack() = runBlocking {        val context = InstrumentationRegistry.getInstrumentation().targetContext
         val manager = OfflineDownloadManager(context)
         val a = track("a")
         val b = track("b")
@@ -73,5 +81,34 @@ class OfflineDownloadBatchTest {
         // the one after it. Without this, the test above would pass on a loop that never defers.
         assertEquals(0, count)
         assertEquals(listOf(a.id, b.id), deferred.map { it.id })
+    }
+
+    @Test
+    fun aCancelledBatchDoesNotFinishAsIfItHadEnded() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val manager = OfflineDownloadManager(context)
+        val a = track("a")
+        val b = track("b")
+        var returned = false
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        lateinit var job: Job
+        job = scope.launch {
+            manager.downloadAllResolved(listOf(a, b)) { candidate ->
+                if (candidate.id == a.id) {
+                    job.cancel()
+                    awaitCancellation()
+                }
+                null
+            }
+            returned = true
+        }
+        job.join()
+
+        // `CancellationException` is an `Exception`, so the download's own catch swallowed it: the
+        // batch took the cancellation for a refused track, went on to the next one, and the drain
+        // loop carried on believing it was alive. The call returning at all is the symptom.
+        assertTrue(job.isCancelled)
+        assertFalse("o lote cancelado não pode terminar como se tivesse acabado", returned)
+        scope.cancel()
     }
 }
