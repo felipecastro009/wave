@@ -301,8 +301,8 @@ class PlaylistSyncPlanTest {
         // the next one still wrote first and told the engine after. This keeps them on one path.
         val model = MainSource.read("MusicModel.kt")
         listOf(
-            "viewModelScope.launch { localEdit(playlistId) { library.reorderEntries(playlistId, ordered) } }",
-            "viewModelScope.launch { localEdit(playlistId) { library.removeEntry(playlistId, entryId) } }",
+            "viewModelScope.launch { onDone(localEdit(playlistId) { library.reorderEntries(playlistId, ordered) }) }",
+            "viewModelScope.launch { onDone(localEdit(playlistId) { library.removeEntry(playlistId, entryId) }) }",
             "viewModelScope.launch { localEdit(entry.playlistId) { library.restoreEntry(entry) } }",
             "viewModelScope.launch { addToLinkedPlaylist(id, track) }"
         ).forEach { call -> assertTrue("faltando: $call", model.contains(call)) }

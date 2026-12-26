@@ -443,8 +443,18 @@ internal fun LocalPlaylistScreen(
                                     var dragIndex = 0
                                     detectVerticalDragGestures(
                                         onDragStart = { dragIndex = currentIndex; distance = 0f; raised = true },
-                                        onDragCancel = { raised = false; distance = 0f; pendingOrder?.let { model.reorderPlaylist(id, it) } },
-                                        onDragEnd = { raised = false; distance = 0f; pendingOrder?.let { model.reorderPlaylist(id, it) } }
+                                        onDragCancel = {
+                                            raised = false; distance = 0f
+                                            pendingOrder?.let { order ->
+                                                model.reorderPlaylist(id, order) { ran -> if (!ran) pendingOrder = null }
+                                            }
+                                        },
+                                        onDragEnd = {
+                                            raised = false; distance = 0f
+                                            pendingOrder?.let { order ->
+                                                model.reorderPlaylist(id, order) { ran -> if (!ran) pendingOrder = null }
+                                            }
+                                        }
                                     ) { change, amount ->
                                         change.consume()
                                         val step = dragReorderStep(distance + amount, rowHeight, dragIndex, 0, lastIndex)
@@ -467,16 +477,20 @@ internal fun LocalPlaylistScreen(
                     TrackMenu(entry.track, model, saved, colors, open, onRemoveFromPlaylist = if (readOnly) null else ({
                         val removedEntry = shown.getOrNull(index) ?: return@TrackMenu
                         val removedTrack = entry.track
-                        model.removePlaylistEntry(id, removedEntry.id)
-                        scope.launch {
-                            snackbarHostState.currentSnackbarData?.dismiss()
-                            val res = snackbarHostState.showSnackbar(
-                                message = "$removedMsg · ${removedTrack.title}",
-                                actionLabel = undoLabel,
-                                duration = SnackbarDuration.Short
-                            )
-                            if (res == SnackbarResult.ActionPerformed) {
-                                model.restorePlaylistEntry(removedEntry)
+                        model.removePlaylistEntry(id, removedEntry.id) { ran ->
+                            // A held or read-only playlist refuses the edit. Offering "undo" for a
+                            // removal that never happened is worse than saying nothing happened.
+                            if (!ran) { reportBlockedRemoval(PlaylistRemoval.SYNC_UNAVAILABLE); return@removePlaylistEntry }
+                            scope.launch {
+                                snackbarHostState.currentSnackbarData?.dismiss()
+                                val res = snackbarHostState.showSnackbar(
+                                    message = "$removedMsg · ${removedTrack.title}",
+                                    actionLabel = undoLabel,
+                                    duration = SnackbarDuration.Short
+                                )
+                                if (res == SnackbarResult.ActionPerformed) {
+                                    model.restorePlaylistEntry(removedEntry)
+                                }
                             }
                         }
                     }))

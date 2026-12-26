@@ -2251,7 +2251,7 @@ class MusicModel @JvmOverloads constructor(
      * the screen still showing the edit. A failed engine call is treated as "the edit did not run
      * there": it is applied locally and queued, never applied twice.
      */
-    private suspend fun localEdit(playlistId: Long, edit: suspend () -> Unit) {
+    private suspend fun localEdit(playlistId: Long, edit: suspend () -> Unit): Boolean {
         val outcome = try {
             syncController.mutateLinkedPlaylist(playlistId, edit)
         } catch (e: CancellationException) {
@@ -2261,27 +2261,30 @@ class MusicModel @JvmOverloads constructor(
             // the local write would apply it a second time.
             PlaylistMutation.RAN
         }
-        if (outcome == PlaylistMutation.RAN) return
+        if (outcome == PlaylistMutation.RAN) return true
         // These two are refusals, not "no link": a held playlist accepts nothing and a saved copy is
         // the app's, not the person's. Applying the edit here anyway was the old behaviour and it
         // contradicted both screens: the button worked while the playlist said it was not writing.
-        if (outcome == PlaylistMutation.HELD || outcome == PlaylistMutation.READ_ONLY) return
-        try {
+        // The caller has to hear about it: the row stayed on screen while the screen offered to undo
+        // a removal that never happened, or kept the dragged order in a list that never changed.
+        if (outcome == PlaylistMutation.HELD || outcome == PlaylistMutation.READ_ONLY) return false
+        return try {
             edit()
+            queueLocalPlaylistChange(playlistId)
+            true
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            return
+            false
         }
-        queueLocalPlaylistChange(playlistId)
     }
 
-    internal fun reorderPlaylist(playlistId: Long, ordered: List<LocalPlaylistEntry>) {
-        viewModelScope.launch { localEdit(playlistId) { library.reorderEntries(playlistId, ordered) } }
+    internal fun reorderPlaylist(playlistId: Long, ordered: List<LocalPlaylistEntry>, onDone: (Boolean) -> Unit = {}) {
+        viewModelScope.launch { onDone(localEdit(playlistId) { library.reorderEntries(playlistId, ordered) }) }
     }
 
-    fun removePlaylistEntry(playlistId: Long, entryId: Long) {
-        viewModelScope.launch { localEdit(playlistId) { library.removeEntry(playlistId, entryId) } }
+    fun removePlaylistEntry(playlistId: Long, entryId: Long, onDone: (Boolean) -> Unit = {}) {
+        viewModelScope.launch { onDone(localEdit(playlistId) { library.removeEntry(playlistId, entryId) }) }
     }
 
     /**
