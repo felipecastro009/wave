@@ -39,16 +39,57 @@ internal object WaveDiagnostics {
     @Synchronized
     fun snapshot(): List<String> = lines.toList()
 
-    /** Records the crash that is about to kill the run, then lets the default handler do its job. */
-    fun installCrashHandler(previous: Thread.UncaughtExceptionHandler?) {
+    /**
+     * Records the crash that is about to kill the run, writes it out, then lets the default handler
+     * do its job.
+     *
+     * The write is synchronous and happens before delegating: the ring lives in memory and dies with
+     * the process, so recording a crash without persisting it produced a file with everything except
+     * the reason the run ended.
+     */
+    fun installCrashHandler(context: Context, previous: Thread.UncaughtExceptionHandler?) {
         if (!enabled) return
+        val app = context.applicationContext
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             runCatching {
                 record("crash thread=${thread.name} ${error.javaClass.name}: ${error.message}")
                 error.stackTrace.take(40).forEach { frame -> record("  at $frame") }
+                writeTo(app)
             }
             previous?.uncaughtException(thread, error)
         }
+    }
+
+    /**
+     * Brings the previous run's trail back into the ring. A hang or a kill that never reached the
+     * handler leaves its file behind, and starting empty would throw away the only record of it.
+     */
+    fun restoreFromDisk(context: Context) {
+        if (!enabled) return
+        runCatching {
+            val file = fileFor(context)
+            if (!file.isFile) return
+            val previous = file.readLines().takeLast(MAX_LINES)
+            synchronized(this) {
+                if (lines.isEmpty()) previous.forEach(lines::addLast)
+            }
+        }
+    }
+
+    private fun fileFor(context: Context): File =
+        File(File(context.cacheDir, "diagnostics").apply { mkdirs() }, FILE_NAME)
+
+    /** Writes the trail to the file the share sheet hands over, and to the one the crash handler fills. */
+    fun writeTo(context: Context): File {
+        val file = fileFor(context)
+        val header = buildString {
+            appendLine("Wave ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+            appendLine("${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} · Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})")
+            appendLine("linhas: ${snapshot().size}")
+            appendLine()
+        }
+        file.writeText(header + snapshot().joinToString("\n"))
+        return file
     }
 
     /**
@@ -58,15 +99,7 @@ internal object WaveDiagnostics {
      * support channel that needs one would be a bigger promise than this feature makes.
      */
     fun share(context: Context) {
-        val dir = File(context.cacheDir, "diagnostics").apply { mkdirs() }
-        val file = File(dir, FILE_NAME)
-        val header = buildString {
-            appendLine("Wave ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
-            appendLine("${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} · Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})")
-            appendLine("linhas: ${snapshot().size}")
-            appendLine()
-        }
-        file.writeText(header + snapshot().joinToString("\n"))
+        val file = writeTo(context)
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
         val send = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"

@@ -441,16 +441,16 @@ internal class QobuzAddonAudioSource(
             val streamStartedMs = now()
             val stream = fetchStream(candidate, params)
             if (stream == null) {
-                debugLog { "qobuz candidate id=${candidate.id} no stream ms=${now() - streamStartedMs}" }
+                debugLog { "qobuz candidate id=${candidate.id.hashCode()} no stream ms=${now() - streamStartedMs}" }
                 continue
             }
             val url = stream.url.trim()
             if (url.isBlank() || url == request.excludeUri || isUriRejected(url, nowMs)) {
-                debugLog { "qobuz candidate id=${candidate.id} url refused by us" }
+                debugLog { "qobuz candidate id=${candidate.id.hashCode()} url refused by us" }
                 continue
             }
             if (isMalformedAddonStreamUrl(url) || stream.isEncrypted || stream.isDolbyAtmos) {
-                debugLog { "qobuz candidate id=${candidate.id} malformed/encrypted/atmos" }
+                debugLog { "qobuz candidate id=${candidate.id.hashCode()} malformed/encrypted/atmos" }
                 continue
             }
 
@@ -461,7 +461,7 @@ internal class QobuzAddonAudioSource(
             // plays the wrong recording — so it is not accepted here at all.
             val declaredLossless = format.lossless || AudioHeaderInspector.isLosslessCodec(codec)
             debugLog {
-                "qobuz candidate id=${candidate.id} dur=${candidate.durationSec} format=$format codec=$codec " +
+                "qobuz candidate id=${candidate.id.hashCode()} dur=${candidate.durationSec} format=$format codec=$codec " +
                     "manifest=$manifestMime declaredLossless=$declaredLossless streamMs=${now() - streamStartedMs}"
             }
             if (!declaredLossless) continue
@@ -475,7 +475,7 @@ internal class QobuzAddonAudioSource(
             }
             if (measured != null) {
                 debugLog {
-                    "qobuz probe id=${candidate.id} verdict=${measured.verdict} codec=${measured.codec} " +
+                    "qobuz probe id=${candidate.id.hashCode()} verdict=${measured.verdict} codec=${measured.codec} " +
                         "fileMs=${measured.durationMs} expectedMs=$expectedDurationMs probeMs=${now() - probeStartedMs}"
                 }
             }
@@ -488,7 +488,7 @@ internal class QobuzAddonAudioSource(
             }
             val resolvedFormat = measured?.codec?.let(::formatForMeasuredCodec)
                 ?: format.takeIf { it != AudioFileFormat.UNKNOWN }
-            debugLog { "qobuz resolved id=${candidate.id} format=$resolvedFormat totalMs=${now() - startedMs}" }
+            debugLog { "qobuz resolved id=${candidate.id.hashCode()} format=$resolvedFormat totalMs=${now() - startedMs}" }
             return@coroutineScope ResolvedAudioSource(
                 trackId = request.track.id,
                 uri = url,
@@ -527,7 +527,7 @@ internal class QobuzAddonAudioSource(
 
     private fun debugBlockedMatch(candidate: QobuzAddonTrack, probe: CatalogProbe) {
         debugLog {
-            "qobuz candidate rejected id=${candidate.id} verdict=${probe.verdict} " +
+            "qobuz candidate rejected id=${candidate.id.hashCode()} verdict=${probe.verdict} " +
                 "codec=${probe.codec} expected=${candidate.durationSec}s measuredMs=${probe.durationMs}"
         }
     }
@@ -682,7 +682,7 @@ internal class QobuzAddonAudioSource(
         candidate: QobuzAddonTrack,
         params: Map<String, String>
     ): QobuzAddonStream? {
-        val cacheKey = "${candidate.id}|${params[QUALITY_KEY]}"
+        val cacheKey = "${candidate.id.hashCode()}|${params[QUALITY_KEY]}"
         val nowMs = now()
         synchronized(streamCache) {
             streamCache[cacheKey]?.takeIf { it.expiresAtMs > nowMs }?.let { return it.value }
