@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -146,6 +147,11 @@ internal fun ListScrubber(
             Box(
                 Modifier
                     .align(Alignment.TopEnd)
+                    // The track column is 28 dp wide and this bubble is measured inside it. With its
+                    // own 28 dp of horizontal padding that left zero for the letter or position the
+                    // bubble exists to show. Unbounded lets it take the width the text needs; the
+                    // offset still places it to the left of the thumb.
+                    .wrapContentWidth(align = Alignment.End, unbounded = true)
                     .offset { IntOffset((-72).dp.roundToPx(), (thumbTravel * fraction).roundToInt() + 4.dp.roundToPx()) }
                     .clip(RoundedCornerShape(RadiusTokens.thumb))
                     .background(Neutral.container)
