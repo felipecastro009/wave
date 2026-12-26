@@ -203,7 +203,7 @@ internal abstract class SyncDao {
     @Query("DELETE FROM sync_outbox WHERE accountScope = :scope AND kind = :kind AND state IN ('PENDING','RETRY','WAITING_CONNECTION')")
     abstract suspend fun cancelPendingKind(scope: String, kind: String)
 
-    @Query("DELETE FROM sync_outbox WHERE accountScope = :scope AND kind = :kind AND state != 'INFLIGHT' AND (lastError IS NULL OR lastError NOT IN ('SYNC_RESULT_UNKNOWN','AUTHORIZATION_INTERRUPTED'))")
+    @Query("DELETE FROM sync_outbox WHERE accountScope = :scope AND kind = :kind AND state NOT IN ('INFLIGHT','HELD')")
     abstract suspend fun cancelKind(scope: String, kind: String)
 
     // A conflict waiting for an answer counts as queued: the automatic pass must leave it alone
@@ -264,11 +264,22 @@ internal abstract class SyncDao {
     abstract suspend fun hasPlaylistSyncHold(scope: String, localId: Long): Boolean
 
     /**
-     * Links held by a row written before the hold started marking the link. Upgrading must not leave
-     * a playlist wedged and silent: the screen reads the link, and the mark is what it shows.
+     * Links whose mark may disagree with the rows, whatever the disagreement is.
+     *
+     * Every version of this check asked a narrower question and each one missed a case: a hold
+     * written by an older build left the link unmarked, and a death in the middle of `holdClaim` on
+     * a link that was already marked left it saying `CONFLICT` while the row said `HELD`. The mark
+     * is derived from the rows (A3), so the recovery does not need to know which way they disagree:
+     * it recomputes all the links that have something to say and writes the answer. Recomputing is
+     * idempotent, and the list is the links with a mark plus the links with a row — not the account.
      */
-    @Query("SELECT localPlaylistId FROM playlist_sync WHERE accountScope = :scope AND lastError IS NULL AND EXISTS (SELECT 1 FROM sync_outbox AS o WHERE o.accountScope = :scope AND o.localPlaylistId = playlist_sync.localPlaylistId AND o.kind IN ('playlist_sync','playlist_delete') AND o.state = 'HELD')")
-    abstract suspend fun unmarkedHolds(scope: String): List<Long>
+    @Query(
+        "SELECT localPlaylistId FROM playlist_sync WHERE accountScope = :scope AND (lastError IS NOT NULL " +
+            "OR EXISTS (SELECT 1 FROM sync_outbox AS o WHERE o.accountScope = :scope " +
+            "AND o.localPlaylistId = playlist_sync.localPlaylistId " +
+            "AND o.kind IN ('playlist_sync','playlist_delete') AND o.state IN ('CONFLICT','HELD')))"
+    )
+    abstract suspend fun marksToRestate(scope: String): List<Long>
 
     /**
      * Unlinks a playlist: stores the disabled tombstone, drops its hold and clears its queue, all in
@@ -380,6 +391,49 @@ internal abstract class SyncDao {
     }
 
     /**
+     * Records a hold: the row, the mark it implies and the account's last error, as one write.
+     *
+     * Split, a death in between left a row that holds a playlist the screen still shows as healthy —
+     * and a link already marked `CONFLICT` was never re-marked, because the recovery only looked for
+     * links with no mark at all.
+     */
+    @Transaction
+    open suspend fun claimHold(row: SyncOutboxRow, meta: SyncMetaRow) {
+        updateOutbox(row)
+        if (row.localPlaylistId > 0 && row.kind != SyncKind.HISTORY) {
+            restateMark(row.accountScope, row.localPlaylistId)
+        }
+        putMeta(meta)
+    }
+
+    /** Releases a hold and recomputes the mark as one write: the mark is derived from these rows. */
+    @Transaction
+    open suspend fun releaseHoldAndRestate(scope: String, localId: Long) {
+        releasePlaylistHold(scope, localId)
+        restateMark(scope, localId)
+    }
+
+    /**
+     * The answer to a question, as one write: the hold goes, the question's row goes, the mark
+     * follows both. Split, a death in the middle left a link marked `CONFLICT` with no row behind it
+     * — a banner the screen cannot open and the engine will never answer.
+     */
+    @Transaction
+    open suspend fun consumeQuestion(scope: String, localId: Long) {
+        releasePlaylistHold(scope, localId)
+        deleteConflictReference(scope, localId)
+        restateMark(scope, localId)
+    }
+
+    /** Drops this playlist's queue rows, its hold and its mark, as one write. */
+    @Transaction
+    open suspend fun dropRowsAndRelease(scope: String, localId: Long) {
+        dropPlaylistSyncRows(localId)
+        releasePlaylistHold(scope, localId)
+        restateMark(scope, localId)
+    }
+
+    /**
      * Records a failure: the row, the mark the playlist screen reads and the account's last error,
      * as one write.
      *
@@ -397,16 +451,6 @@ internal abstract class SyncDao {
         restateMark(row.accountScope, row.localPlaylistId)
         putMeta(meta)
     }
-
-    /**
-     * Links with a conflict waiting for an answer but no mark on the link.
-     *
-     * A process death between the two writes leaves the reference without the mark the screen reads:
-     * the row is not scheduled, the hold recovery ignores it, and the playlist stays parked with
-     * nothing on screen to resolve.
-     */
-    @Query("SELECT localPlaylistId FROM playlist_sync WHERE accountScope = :scope AND lastError IS NULL AND EXISTS (SELECT 1 FROM sync_outbox AS o WHERE o.accountScope = :scope AND o.localPlaylistId = playlist_sync.localPlaylistId AND o.kind = 'playlist_sync' AND o.state = 'CONFLICT' AND o.value IS NOT NULL)")
-    abstract suspend fun unmarkedConflicts(scope: String): List<Long>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract suspend fun putLink(row: PlaylistSyncRow)

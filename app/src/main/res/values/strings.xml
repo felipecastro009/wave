@@ -939,4 +939,5 @@
     <string name="likes_offline_auto_hint">Wi-Fi only · app open</string>
     <string name="likes_offline_progress">%1$d of %2$d</string>
     <string name="likes_offline_waiting_wifi">Waiting for Wi-Fi</string>
+    <string name="likes_offline_waiting_list">Waiting for the liked list</string>
 </resources>

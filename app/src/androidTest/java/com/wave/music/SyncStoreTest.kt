@@ -235,8 +235,8 @@ class SyncStoreTest {
             assertEquals(SYNC_RESULT_UNKNOWN, dao.link(42)?.lastError)
             // A row held by an older build never wrote the mark; the recovery has to find it.
             dao.putLink(dao.link(42)!!.copy(lastError = null))
-            assertEquals(listOf(42L), dao.unmarkedHolds("scope-a"))
-            assertTrue(dao.unmarkedHolds("scope-b").isEmpty())
+            assertEquals(listOf(42L), dao.marksToRestate("scope-a"))
+            assertTrue(dao.marksToRestate("scope-b").isEmpty())
 
             // A question is weaker than a hold: while the hold exists the mark names the hold.
             dao.insertOutbox(SyncOutboxRow(accountScope = "scope-a", kind = SyncKind.PLAYLIST_SYNC,
@@ -365,9 +365,10 @@ class SyncStoreTest {
                 listOf("B" to "s-b"),
                 conflictReference(dao.playlistSyncValue("scope-fixture", 43))?.entries
             )
-            // The recovery pass re-marks an unmarked question and must never promote a hold into
-            // one: the hold has its own state now, and looking for a conflict cannot find it.
-            assertEquals(listOf(43L), dao.unmarkedConflicts("scope-fixture"))
+            // The recovery pass recomputes every link with anything to say, and the recomputation
+            // reads the rows: it re-marks the unmarked question and keeps the hold as a hold,
+            // because a hold is not a conflict and looking for one cannot find it.
+            assertEquals(setOf(42L, 43L), dao.marksToRestate("scope-fixture").toSet())
             // And the two release paths stay inside their own state.
             assertEquals(1, dao.releasePlaylistHold("scope-fixture", 42))
             assertEquals("soltar o hold não pode apagar a pergunta", question, dao.outboxById(question)?.id)

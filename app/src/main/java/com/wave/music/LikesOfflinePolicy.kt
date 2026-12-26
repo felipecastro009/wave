@@ -151,3 +151,18 @@ internal object LikesOfflinePreferences {
         prefs.edit { putBoolean(KEY, enabled) }
     }
 }
+
+/**
+ * What an empty queue means for a request that may still be outstanding.
+ *
+ * The request is served only when the collection was what drained. A request made while the liked
+ * list was still loading, or one that a single new like drained first, leaves the queue empty with
+ * the collection still owed — and reading that emptiness as "delivered" cancelled the request in
+ * silence, with the card showing nothing at all.
+ */
+internal fun phaseForEmptyQueue(
+    collectionRequested: Boolean,
+    collectionEnqueued: Boolean
+): LikesOfflinePhase =
+    if (collectionRequested && !collectionEnqueued) LikesOfflinePhase.WAITING_LIST
+    else LikesOfflinePhase.IDLE

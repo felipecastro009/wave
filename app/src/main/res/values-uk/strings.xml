@@ -954,4 +954,5 @@
     <string name="likes_offline_auto_hint">Лише Wi-Fi · застосунок відкрито</string>
     <string name="likes_offline_progress">%1$d з %2$d</string>
     <string name="likes_offline_waiting_wifi">Очікування Wi-Fi</string>
+    <string name="likes_offline_waiting_list">Очікування списку вподобаних</string>
 </resources>

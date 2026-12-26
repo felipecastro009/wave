@@ -33,14 +33,18 @@ class WaveDiagnosticsRedactTest {
     @Test
     fun aPrefixedSessionCookieIsStillACookie() {
         // The names Google actually uses: a rule anchored at the bare name missed every one of them.
+        // Each secret is checked against its own line. Checking one value for all four lines was
+        // how the other three went unverified: the test was green and covered a quarter of what it
+        // said it covered.
         listOf(
-            "Cookie: __Secure-3PSID=g.a000qwerty1234567890",
-            "Cookie: __Secure-1PSIDTS=sidts-AbCdEf123456",
-            "Cookie: __Secure-3PAPISID=Kq7rT2nLm4Xz9Bv1",
-            "Cookie: __Host-GAPS=CAEScG7abcdefghijkl"
-        ).forEach { line ->
+            "Cookie: __Secure-3PSID" to "g.a000qwerty1234567890",
+            "Cookie: __Secure-1PSIDTS" to "sidts-AbCdEf123456",
+            "Cookie: __Secure-3PAPISID" to "Kq7rT2nLm4Xz9Bv1",
+            "Cookie: __Host-GAPS" to "CAEScG7abcdefghijkl"
+        ).forEach { (name, secret) ->
+            val line = "$name=$secret"
             val redacted = WaveDiagnostics.redact(line)
-            assertFalse(line, redacted.contains("a000qwerty1234567890"))
+            assertFalse(line, redacted.contains(secret))
             assertTrue(line, redacted.contains("<cookie>"))
         }
     }

@@ -574,6 +574,14 @@ class MusicModel @JvmOverloads constructor(
      * whole collection on the next Wi-Fi.
      */
     private var collectionRequested = false
+    /**
+     * Whether the whole collection was put in the queue.
+     *
+     * A request is served when this is true and the queue drained. Without the distinction, a like
+     * that arrived while the list was still incomplete drained alone and emptied the queue — and the
+     * loop read "empty queue" as "the request was delivered", cancelling a batch nobody had served.
+     */
+    private var collectionEnqueued = false
 
     /**
      * A "download everything now" still waiting for Wi-Fi. Not the switch: pressing the button is
@@ -1210,6 +1218,7 @@ class MusicModel @JvmOverloads constructor(
         // reads whoever is signed in now, and it used to start downloading that collection — gigabytes
         // of somebody's data and storage — without anyone having asked for it in this account.
         collectionRequested = false
+        collectionEnqueued = false
         setPhase(LikesOfflinePhase.IDLE)
         _likesLoadFailed.value = false
         // Cancelling the coroutine is not enough: the transfer is a blocking call inside the manager
@@ -1464,6 +1473,10 @@ class MusicModel @JvmOverloads constructor(
             viewModelScope.launch {
                 val id = "$YTM_PREFIX$videoId"
                 likesOfflineQueue.remove(id)
+                // The queue is what decides the phase. Removing the last queued track used to leave
+                // the card on "waiting for Wi-Fi" with nothing left to wait for, and the request it
+                // was waiting on could never be considered served.
+                pump()
                 offlineDownloads.cancel(listOf(id))
                 // Read from the record, not from the in-memory set: the decision outlives the run
                 // that made it, and a like queued but never downloaded has no record at all — which
@@ -1526,6 +1539,7 @@ class MusicModel @JvmOverloads constructor(
                 // The queue alone was not enough: the batch had already been handed over as a copy,
                 // so unliking a track that was still waiting its turn downloaded it anyway.
                 likesOfflineQueue.remove(track.id)
+                pump()
                 offlineDownloads.cancel(listOf(track.id))
             }
         }
@@ -2626,7 +2640,7 @@ class MusicModel @JvmOverloads constructor(
         when (start) {
             LikesOfflineStart.NotOnWifi -> armWaitingForNetwork()
             LikesOfflineStart.IncompleteList -> setPhase(LikesOfflinePhase.WAITING_LIST)
-            LikesOfflineStart.NothingToDo -> { collectionRequested = false; pump() }
+            LikesOfflineStart.NothingToDo -> { collectionRequested = false; collectionEnqueued = false; pump() }
             // Started already queued and pumped; Disabled cannot happen for the manual path.
             else -> Unit
         }
@@ -2639,6 +2653,7 @@ class MusicModel @JvmOverloads constructor(
      */
     internal fun cancelLikesOfflineBatch() {
         collectionRequested = false
+        collectionEnqueued = false
         // The job belongs to the batch. Cancelling the files and leaving the loop running is how
         // every track that had just been cancelled came back in the next deferred batch — and the
         // queue those tracks went into could not be cancelled again, because it was already empty
@@ -2654,6 +2669,7 @@ class MusicModel @JvmOverloads constructor(
     /** Drops a request that is still waiting for Wi-Fi, together with what it had queued. */
     internal fun cancelLikesOfflineRequest() {
         collectionRequested = false
+        collectionEnqueued = false
         likesOfflineJob?.cancel()
         likesOfflineJob = null
         likesOfflineQueue.clear()
@@ -2674,6 +2690,8 @@ class MusicModel @JvmOverloads constructor(
         val missing = LikesOfflinePolicy.missingLikes(liked, downloaded.value)
         if (missing.isEmpty()) return LikesOfflineStart.NothingToDo
         enqueueLikesOffline(missing, requireMode = false)
+        // The collection is in the queue now, so a drained queue will mean it was served.
+        if (collectionRequested) collectionEnqueued = true
         return LikesOfflineStart.Started
     }
 
@@ -2701,6 +2719,23 @@ class MusicModel @JvmOverloads constructor(
      * not touch, and `requested` was set and cleared by four callers, each with its own idea of when
      * the person was still waiting.
      */
+    /**
+     * An empty queue means the request was served, or that it never got that far.
+     *
+     * It was served when the whole collection was enqueued and the queue drained; then the request
+     * is spent and the card goes quiet. If it was not — the person asked while the liked list was
+     * still incomplete, or a single like drained alone — the request stands, and the card says it is
+     * waiting for the list instead of showing nothing at all.
+     */
+    private fun settleEmptyQueue() {
+        val phase = phaseForEmptyQueue(collectionRequested, collectionEnqueued)
+        if (phase == LikesOfflinePhase.IDLE) {
+            collectionRequested = false
+            collectionEnqueued = false
+        }
+        setPhase(phase)
+    }
+
     private fun setPhase(phase: LikesOfflinePhase) {
         _likesOfflinePhase.value = phase
         _likesOfflineRunning.value = phase == LikesOfflinePhase.DRAINING
@@ -2728,7 +2763,7 @@ class MusicModel @JvmOverloads constructor(
     private fun pump() {
         if (likesOfflineJob?.isActive == true) return
         if (likesOfflineQueue.size() == 0) {
-            setPhase(if (collectionRequested) LikesOfflinePhase.WAITING_LIST else LikesOfflinePhase.IDLE)
+            settleEmptyQueue()
             return
         }
         if (!onLocalNetwork()) {
@@ -2781,11 +2816,10 @@ class MusicModel @JvmOverloads constructor(
                 }
                 if (count > 0) audioResolutionChanged()
             }
-            // The queue drained to the end with the connection still local: a collection that was
-            // asked for has been delivered, and saying so stops a later Wi-Fi return from asking
-            // for it again.
-            collectionRequested = false
-            setPhase(LikesOfflinePhase.IDLE)
+            // The queue drained to the end with the connection still local. Saying so stops a later
+            // Wi-Fi return from asking for the collection again — but only when the collection was
+            // what drained; a single like must not spend a request nobody served.
+            settleEmptyQueue()
         } finally {
             // A cancelled drain leaves the phase to whoever cancelled it; a normal exit has already
             // set it, and this only makes sure DRAINING never outlives its job.

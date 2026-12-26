@@ -103,4 +103,28 @@ class LikesOfflineBatchTest {
         assertNull(LikesOfflinePolicy.batchBlocker(true, LikesOfflineNetwork.Local, listComplete = true))
         assertEquals(0, LikesOfflinePolicy.missingLikes(emptyList(), emptySet()).size)
     }
+
+    @Test
+    fun anEmptyQueueOnlyServesTheRequestItDrained() {
+        // The collection was asked for and put in the queue: draining it is the delivery.
+        assertEquals(
+            LikesOfflinePhase.IDLE,
+            phaseForEmptyQueue(collectionRequested = true, collectionEnqueued = true)
+        )
+        // Asked for while the liked list was still loading: nothing was enqueued for the collection,
+        // so an empty queue is not a delivery. Reading it as one cancelled the request silently.
+        assertEquals(
+            LikesOfflinePhase.WAITING_LIST,
+            phaseForEmptyQueue(collectionRequested = true, collectionEnqueued = false)
+        )
+        // Nothing was asked for: an empty queue is just an empty queue.
+        assertEquals(
+            LikesOfflinePhase.IDLE,
+            phaseForEmptyQueue(collectionRequested = false, collectionEnqueued = true)
+        )
+        assertEquals(
+            LikesOfflinePhase.IDLE,
+            phaseForEmptyQueue(collectionRequested = false, collectionEnqueued = false)
+        )
+    }
 }

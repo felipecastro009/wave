@@ -77,14 +77,30 @@ internal fun encodeChoice(kind: String, reference: ChoiceReference?): String {
     if (reference == null) return kind
     // An id that collides with the separators cannot be encoded honestly; dropping the reference
     // makes the decision stale, which asks again, which is the answer that cannot lose a track.
-    val encodable = reference.entries.none { (video, set) ->
+    // The title is part of the format too. Left unchecked, a title carrying the separator made the
+    // row four parts long, which `decodeChoice` rejects — so the question was written with a
+    // yardstick nobody could read back, and the dialog opened with every answer dead.
+    val encodable = reference.title?.none { it == CHOICE_SEPARATOR } ?: true
+    val entriesOk = reference.entries.none { (video, set) ->
         video.isEmpty() || set.isEmpty() || video.any { it in ",:" || it == CHOICE_SEPARATOR } ||
             set.any { it == ',' || it == CHOICE_SEPARATOR }
     }
+    if (!encodable || !entriesOk) return kind
     if (!encodable) return kind
     val body = reference.entries.joinToString(",") { (video, set) -> "$video:$set" }
     return listOf(kind, reference.title.orEmpty(), body).joinToString(CHOICE_SEPARATOR.toString())
 }
+
+/**
+ * The reference a question may be written with, or null when it cannot be written honestly.
+ *
+ * The dialog reads the reference back out of the row, so the test is a round trip: a reference the
+ * encoder has to drop becomes a `CONFLICT` row with no readable yardstick, and the dialog then opens
+ * with every button disabled. Callers that raise a question use this instead of trusting the
+ * reference they happened to have.
+ */
+internal fun encodableReference(reference: ChoiceReference): ChoiceReference? =
+    decodeChoice(encodeChoice(CHOICE_PENDING, reference))?.reference
 
 /**
  * Reads a stored choice. Returns null for anything this build cannot read exactly as written, which

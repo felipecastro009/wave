@@ -13,9 +13,10 @@ class LikesOfflineCardTest {
         loading: Boolean = false,
         total: Int = 1629,
         pendingWifi: Boolean = false,
+        pendingList: Boolean = false,
         failed: Boolean = false,
         allDone: Boolean = false
-    ) = likesOfflineLineRes(loading, total, pendingWifi, failed, allDone)
+    ) = likesOfflineLineRes(loading, total, pendingWifi, pendingList, failed, allDone)
 
     @Test fun aCollectionWithTracksMissingCountsThem() {
         assertEquals(R.string.likes_offline_progress, line(total = 1629, allDone = false))
@@ -35,6 +36,16 @@ class LikesOfflineCardTest {
         assertEquals(R.string.likes_offline_waiting_wifi, line(pendingWifi = true))
         // A request that failed to start says that, not the count: the count did not change.
         assertEquals(R.string.ai_error_generic, line(failed = true))
+    }
+
+    @Test fun aRequestWaitingForTheLikedListSaysSo() {
+        // The state that went silent: asked on Wi-Fi while the liked list was still loading, the card
+        // showed neither the count's failure nor any wait — the button looked untouched and the tap
+        // opened nothing. The request stands until it is served, and this is the sentence for it.
+        assertEquals(R.string.likes_offline_waiting_list, line(pendingList = true))
+        assertEquals(R.string.likes_offline_waiting_list, line(pendingList = true, failed = true))
+        // And it does not hijack the Wi-Fi sentence: they are different waits.
+        assertEquals(R.string.likes_offline_waiting_wifi, line(pendingWifi = true, pendingList = false))
     }
 
     @Test fun theWaitingSentenceOutranksAFailureFromThePreviousAttempt() {

@@ -928,4 +928,5 @@
     <string name="likes_offline_auto_hint">فقط Wi-Fi · برنامه باز است</string>
     <string name="likes_offline_progress">%1$d از %2$d</string>
     <string name="likes_offline_waiting_wifi">در انتظار Wi-Fi</string>
+    <string name="likes_offline_waiting_list">در انتظار فهرست پسندها</string>
 </resources>

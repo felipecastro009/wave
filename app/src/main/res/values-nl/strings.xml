@@ -928,4 +928,5 @@
     <string name="likes_offline_auto_hint">Alleen wifi · app open</string>
     <string name="likes_offline_progress">%1$d van %2$d</string>
     <string name="likes_offline_waiting_wifi">Wachten op wifi</string>
+    <string name="likes_offline_waiting_list">Wacht op de lijst met favorieten</string>
 </resources>

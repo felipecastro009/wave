@@ -6,18 +6,26 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * What a batch is allowed to do when the connection changes under it.
+ * Structural guards. **Not** behaviour — and the distinction is the lesson of the tenth review.
  *
- * Both rules here were regressions from a fix, and both were caught by reading the code, so the
- * contract is what keeps them: the connection policy belongs to one call, and a track interrupted
- * halfway is not the same as a track that refused.
+ * These assertions read the source and check that a fix is still shaped the way it was written: one
+ * gate per download, one writer of the phase, the loop asking the filter. A previous version of this
+ * file also claimed to prove that an interrupted track goes back to the queue, and it was green
+ * while the behaviour was wrong — the download's own `finally` cleared the cancellation mark before
+ * the filter read it, and the cancelled track came back anyway. Source text cannot fail where the
+ * behaviour would.
+ *
+ * So: what the batch hands back is proved in `OfflineDownloadBatchTest`, which runs the loop and
+ * cancels a track from inside its own resolution; what the card says is proved in
+ * `LikesOfflineCardTest`; and what the phase does is proved where it can be, in those two. This file
+ * keeps the shape that stops the next edit from undoing them, and says so instead of pretending.
  */
 class OfflineBatchGateTest {
     private val manager = MainSource.read("OfflineDownloadManager.kt")
     private val model = MainSource.read("MusicModel.kt")
 
     @Test
-    fun theConnectionPolicyBelongsToOneDownload() {
+    fun theConnectionPolicyIsAParameterAndNotStateOfTheSingleton() {
         // Held in a field of the singleton, two concurrent batches overwrote each other's rule: a
         // liked-collection batch on Wi-Fi started spending mobile data the moment a manual download
         // ran, and a manual download was aborted by a rule that was never about it.
@@ -33,17 +41,22 @@ class OfflineBatchGateTest {
     }
 
     @Test
-    fun aTrackInterruptedHalfwayGoesBackToTheQueue() {
-        // Reporting only the rest of the queue dropped it — and for the last track there was no
-        // rest, so nobody ever came back for it and the batch looked finished with a track missing.
+    fun theLoopAsksTheFilterInsteadOfDecidingWhatItOwes() {
+        // The behaviour — a cancelled track is not work left over — is
+        // `OfflineDownloadBatchTest.aTrackCancelledWhileItDownloadsDoesNotComeBackInTheBatch`. What
+        // is checked here is that the loop still goes through the filter, because the two were made
+        // to disagree once: the filter was right and the loop had already wiped its input.
         assertTrue(
             "a faixa interrompida tem de voltar para a fila",
             manager.contains("} else if (!canContinue()) {") &&
                 manager.contains("onDeferred(remaining(ordered, index))")
         )
-        // And only the ones still worth attempting: a cancelled or already-downloaded track handed
-        // back is how a cancelled batch returned by itself at the next Wi-Fi.
         assertTrue(manager.contains("leftoverAfterBatch("))
+        // And the batch, not the single download, owns the cancellation mark until it has read it.
+        assertTrue(
+            "o lote não pode deixar o download limpar a marca de cancelamento",
+            manager.contains("clearCancellationOnExit = false")
+        )
     }
 
     @Test
@@ -61,6 +74,10 @@ class OfflineBatchGateTest {
             "a fila é o que decide",
             model.contains("likesOfflineQueue.size() == 0")
         )
+        // The request and the queue are two facts: a drained queue only serves the collection when
+        // the collection was what drained.
+        assertTrue(model.contains("collectionEnqueued"))
+        assertTrue(model.contains("private fun settleEmptyQueue()"))
     }
 
     @Test

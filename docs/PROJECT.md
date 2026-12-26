@@ -3527,3 +3527,63 @@ espera o encerramento e só então limpa fila, consentimento e fase. É uma corr
 O que este desenho **não** resolve: a ordem em que os arquivos baixados e as curtidas chegam ao
 disco (é do manifesto, não do dreno), e o `SyncDrainWorker` sem `onLikeRejected`, que continua sendo
 um caminho em segundo plano sem a mesma informação.
+
+### Etapa 10 executada: os médios e os baixos da décima rodada (2026-12-26, `main`)
+
+**MÉDIO 1 — o pedido da coleção tinha duas metades e o código conhecia uma.** `collectionRequested`
+significava ao mesmo tempo "a pessoa pediu a coleção" e "a coleção foi entregue", e o fim do dreno
+zerava as duas coisas juntas. Entraram `collectionEnqueued` (a coleção inteira está na fila) e
+`settleEmptyQueue()`: fila vazia só serve o pedido quando foi a coleção que drenou. Era isso que
+fazia um lote de uma faixa só — uma curtida nova, drenada sozinha — apagar em silêncio o pedido da
+coleção inteira. O cartão ganhou o estado que faltava: `pendingList` tem sentença própria
+("Aguardando a lista de curtidas"), desabilita o botão e oferece Cancelar, e o toque deixou de
+reportar `IncompleteList` como falha quando o pedido apenas ficou em espera. Remover a última faixa
+da fila agora passa pelo `pump()`, então a fase acompanha a fila em vez de congelar em
+"aguardando Wi-Fi" com zero pendentes.
+
+**MÉDIO 2 — a marca do vínculo era derivada, mas nem todo escritor derivava.** Quatro correções:
+`deleteLocalPlaylistLocked` não recalculava a marca ao apagar as linhas, então uma playlist excluída
+continuava contando em "Conflito · 1" e abria um diálogo sem nada a responder; e `holdClaim`,
+`retryPlaylist` e a resposta `"local"`/`"remote"` escreviam linha e marca em transações separadas.
+Entraram `claimHold` (linha + marca + erro da conta), `releaseHoldAndRestate`, `consumeQuestion`
+(solta o hold, apaga a pergunta e recalcula a marca) e `dropRowsAndRelease`. E a recuperação deixou
+de perguntar *de que jeito* a marca discorda das linhas: `unmarkedHolds` e `unmarkedConflicts` foram
+substituídas por `marksToRestate`, que devolve todo vínculo com marca ou com linha e deixa o
+`restateMark` — idempotente — escrever a resposta. Cada versão anterior da recuperação perguntava
+mais estreito e perdia um caso; a que faltava era a morte no meio de um hold sobre um vínculo que já
+estava marcado `CONFLICT`.
+
+**MÉDIO 3 — o TOCTOU que eu mesmo introduzi na etapa 7.** `persistCrashTrail` recebia `snapshot()`
+como argumento: o lock era tomado e solto antes de o método pegá-lo de novo, e o restore podia ler e
+apagar o arquivo nesse intervalo — a escrita então via um arquivo vazio e sobrescrevia o crash que a
+restauração tinha acabado de tirar do disco. A leitura da fila passou para dentro do método
+sincronizado.
+
+**MÉDIO 4 — quatro testes que passavam por acidente.** `aPrefixedSessionCookieIsStillACookie`
+conferia um segredo contra as quatro linhas: cobria um quarto do que dizia. `OfflineBatchGateTest`
+foi reescrito e o cabeçalho diz o que ele é — guarda **estrutural**, não comportamento —, com a
+nota de que foi justamente ele que ficou verde enquanto a faixa cancelada voltava para a fila.
+`keepBoth` ganhou o caso com `HELD`, que faltava. E o teste de exclusão de playlist com pergunta
+aberta entrou junto do MÉDIO 2.
+
+**BAIXO 1 — a conta não era confirmada no ramo `NOTHING`.** Uma playlist vazia recém-criada era lida
+de volta, registrada e ainda assim podia ser retida pela próxima perda de autorização, porque
+`accountConfirmed` só era marcado no caminho do push. Passou a ser marcado depois do `persistSynced`.
+
+**BAIXO 2 — uma referência que não sobrevive à codificação virava pergunta.** `encodeChoice` não
+checava o separador no título, e `recordFailure` tratava qualquer `SyncConflict` com referência como
+pergunta, sem perguntar se ela podia ser lida de volta. Entrou `encodableReference`, que testa o
+ida-e-volta — o mesmo que o outro lado faz —, e a pergunta que não sobrevive vira passe a refazer.
+
+**BAIXO 3 — `cancelKind` fora da padronização.** Filtrava por `lastError`, não por `state`; agora
+`state NOT IN ('INFLIGHT','HELD')`, como as demais.
+
+**Prova.** L1: **1149 testes, 0 falhas**. Instrumentados: **42**, verdes (eram 40). Lint: **0 erros**
+(402 avisos, 3 dicas), sem `MissingTranslation`. APK instalado e aberto no `wave_api34_qa`:
+`MainActivity`, sem `FATAL EXCEPTION`. Os dois testes que cobrem as correções novas — o da exclusão
+sem marca órfã e o do cookie com prefixo — foram medidos contra o código anterior e **falham** nele.
+
+**O que continua aberto.** O alto 4 do Modelo B segue desenhado e não implementado (Modelo C). A
+atomicidade do MÉDIO 2 é por transação: a resposta a uma pergunta e o enfileiramento que vem depois
+são duas, e uma morte entre elas deixa a decisão consumida e o passe por vir — estado do qual a
+recuperação sai, mas não é atômico. E `SyncDrainWorker` continua sem `onLikeRejected`.

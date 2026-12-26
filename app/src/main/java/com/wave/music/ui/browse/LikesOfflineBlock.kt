@@ -92,6 +92,12 @@ internal fun LikesOfflineBlock(
     val complete = !loading && allDone && !running && !requested
     val waitingForWifi = network != LikesOfflineNetwork.Local
     val pendingWifi = requested && waitingForWifi && !running
+    // A request waiting for the liked list to finish loading is as pending as one waiting for Wi-Fi,
+    // and it used to be neither: `requested` fed only the Wi-Fi sentence, so on Wi-Fi the button went
+    // on looking idle, the tap opened nothing and no Cancelar appeared. The request stands until it
+    // is served or cancelled, and the card has to say so.
+    val pendingList = requested && !waitingForWifi && !running
+    val pending = pendingWifi || pendingList
     val actionLabel = stringResource(R.string.offline_download_all)
 
     // The honest fraction, without the 3% floor the playlist batch uses to look alive: a bar that
@@ -104,7 +110,7 @@ internal fun LikesOfflineBlock(
     LaunchedEffect(running, requested, network) { if (running || requested) failed = false }
 
     val secondary = stringResource(
-        likesOfflineLineRes(loading, total, pendingWifi, failed, allDone),
+        likesOfflineLineRes(loading, total, pendingWifi, pendingList, failed, allDone),
         done,
         total
     )
@@ -183,13 +189,19 @@ internal fun LikesOfflineBlock(
                         Modifier
                             .size(SpacingTokens.x48)
                             .clip(CircleShape)
-                            .background(if (pendingWifi) Neutral.ink.copy(alpha = .05f) else Neutral.accentSoft)
+                            .background(if (pending) Neutral.ink.copy(alpha = .05f) else Neutral.accentSoft)
                             .then(
-                                if (!pendingWifi) {
+                                if (!pending) {
                                     Modifier.clickable(role = Role.Button) {
                                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                         scope.launch {
-                                            failed = model.requestLikesOfflineBatch() == LikesOfflineStart.IncompleteList
+                                            // Only a refusal is a failure. A list still loading is
+                                            // a request that stands, and reporting it as an error
+                                            // made the card say "try again" about a batch that was
+                                            // going to start on its own.
+                                            val start = model.requestLikesOfflineBatch()
+                                            failed = start == LikesOfflineStart.IncompleteList &&
+                                                !model.likesOfflineRequested.value
                                         }
                                     }
                                 } else {
@@ -203,7 +215,7 @@ internal fun LikesOfflineBlock(
                             StrokeIcons.Download,
                             null,
                             Modifier.size(20.dp),
-                            tint = if (pendingWifi) NeutralMuted else Neutral.accent
+                            tint = if (pending) NeutralMuted else Neutral.accent
                         )
                     }
                 }
@@ -258,7 +270,7 @@ internal fun LikesOfflineBlock(
                         }
                     }
                 }
-            } else if (pendingWifi) {
+            } else if (pending) {
                 // Waiting is not a dead end: the request starts on its own when Wi-Fi arrives, and
                 // this is how it is undone before that.
                 Row(
@@ -358,6 +370,7 @@ internal fun likesOfflineLineRes(
     loading: Boolean,
     total: Int,
     pendingWifi: Boolean,
+    pendingList: Boolean,
     failed: Boolean,
     allDone: Boolean
 ): Int = when {
@@ -366,6 +379,9 @@ internal fun likesOfflineLineRes(
     // Before the failure: a batch held back by mobile data is waiting, not broken, and "try again"
     // would be advice that cannot work while the connection is what it is.
     pendingWifi -> R.string.likes_offline_waiting_wifi
+    // A request waiting for the liked list is also waiting, and it is the state that used to look
+    // like nothing had happened at all.
+    pendingList -> R.string.likes_offline_waiting_list
     failed -> R.string.ai_error_generic
     allDone -> R.string.offline_all_downloaded
     else -> R.string.likes_offline_progress

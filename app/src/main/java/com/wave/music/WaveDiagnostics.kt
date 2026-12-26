@@ -162,7 +162,7 @@ internal object WaveDiagnostics {
             runCatching {
                 record("crash thread=${thread.name} ${error.javaClass.name}: ${error.message}")
                 error.stackTrace.take(40).forEach { frame -> record("  at $frame") }
-                persistCrashTrail(crashFileFor(app), snapshot())
+                persistCrashTrail(crashFileFor(app))
             }
             previous?.uncaughtException(thread, error)
         }
@@ -177,7 +177,12 @@ internal object WaveDiagnostics {
      * or the other way round.
      */
     @Synchronized
-    private fun persistCrashTrail(file: File, current: List<String>) {
+    private fun persistCrashTrail(file: File) {
+        // Read under the same lock that guards the file. Taking the snapshot at the call site let
+        // the lock go in between: the restore thread could read and delete the file in that window,
+        // and this write then saw no earlier trail and overwrote it with this run's alone — losing
+        // the crash the restore had just taken off disk.
+        val current = lines.toList()
         // The earlier crash may not have reached the ring yet — restoring runs on its own thread
         // from `onCreate`. Reading it here, with the process already dying, is the last chance to
         // keep both, and writing the ring alone threw the earlier one away.

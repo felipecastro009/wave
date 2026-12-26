@@ -777,7 +777,7 @@ class SyncSequenceTest {
             assertNull("a marca é derivada das linhas", db.syncDao().link(id)?.lastError)
             assertTrue(
                 "nada sobra para a recuperação re-marcar",
-                db.syncDao().unmarkedConflicts(account).isEmpty()
+                db.syncDao().marksToRestate(account).isEmpty()
             )
         } finally {
             scope?.cancel()
@@ -821,6 +821,68 @@ class SyncSequenceTest {
             )
             assertNull("o vínculo original se desfaz", db.syncDao().link(id))
             assertTrue("a playlist original continua existindo", db.syncDao().playlist(id) != null)
+        } finally {
+            scope?.cancel()
+            db.close()
+        }
+    }
+
+    @Test fun deletingAPlaylistThatHadAQuestionLeavesNoMarkBehind() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = Room.inMemoryDatabaseBuilder(context, LocalLibrary::class.java).build()
+        try {
+            val fake = FakeAccount(account)
+            val sync = controller(db, fake)
+            val id = linked(db, listOf("A"))
+            fake.titles["PL1"] = "Mix"
+            fake.entries["PL1"] = mutableListOf(entry("B", "s-b"))
+            sync.syncPlaylist(id)
+            sync.drainDue()
+            assertEquals(SyncState.CONFLICT, db.syncDao().link(id)?.lastError)
+
+            sync.deleteLocalPlaylist(id, deleteRemote = true)
+
+            // The link survives as the ownership proof the remote delete needs. The mark does not:
+            // it is derived from the rows, the rows are gone with the playlist, and kept it outlived
+            // what it described — the screen counted a conflict over a playlist that no longer
+            // existed and opened a dialog with nothing to answer.
+            assertNull(db.syncDao().link(id)?.lastError)
+            assertFalse(db.syncDao().marksToRestate(account).contains(id))
+        } finally {
+            scope?.cancel()
+            db.close()
+        }
+    }
+
+    @Test fun keepBothDuplicatesTheAccountCopyWhileTheWriteIsHeld() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = Room.inMemoryDatabaseBuilder(context, LocalLibrary::class.java).build()
+        try {
+            val fake = FakeAccount(account)
+            val sync = controller(db, fake)
+            val id = linkedSynced(db, listOf("A"))
+            fake.entries["PL1"] = mutableListOf(entry("A", "s-0"), entry("B", "s-1"))
+            fake.titles["PL1"] = "Mix"
+            // A hold, not a question: nobody is choosing between versions. "Keep both" answers the
+            // uncertainty without guessing which side won, and the answer needs no yardstick.
+            db.syncDao().insertOutbox(
+                SyncOutboxRow(
+                    accountScope = account, kind = SyncKind.PLAYLIST_SYNC, targetId = id.toString(),
+                    localPlaylistId = id, createdAtMs = 1, state = SyncState.HELD,
+                    lastError = SYNC_RESULT_UNKNOWN
+                )
+            )
+            db.syncDao().putLink(db.syncDao().link(id)!!.copy(lastError = SYNC_RESULT_UNKNOWN))
+            val before = db.dao().playlists().first().size
+
+            sync.resolveConflict(id, "both", null)
+
+            assertEquals(
+                "manter ambas tem de criar a cópia com a escrita retida",
+                before + 1,
+                db.dao().playlists().first().size
+            )
+            assertNull("o vínculo original se desfaz", db.syncDao().link(id))
         } finally {
             scope?.cancel()
             db.close()

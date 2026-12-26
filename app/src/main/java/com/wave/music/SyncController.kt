@@ -507,13 +507,18 @@ internal class SyncController(
         // deletion was an orphan: it counted in the queue forever and the recovery pass looked up a
         // link that no longer existed. The remote-delete row inserted above is a different kind and
         // stays, which is the whole reason this is not a blanket delete by playlist.
-        dao.dropPlaylistSyncRows(localPlaylistId)
         // The hold is released last, and that ordering is the whole point. Releasing it first meant
         // a death right after left an enabled link with no remote id and no hold, and the next
         // reconciliation created the playlist a second time in the account. Released last, the same
         // death leaves the hold in place, which blocks every write: the worst outcome is a playlist
         // that still asks to be retried, not a duplicate in someone's account.
-        (link?.accountScope ?: auth?.accountScope)?.let { dao.releasePlaylistHold(it, localPlaylistId) }
+        //
+        // The mark is recomputed in the same write. The link survives as the ownership proof for the
+        // remote delete, so a mark kept past the rows it described outlived the playlist itself: the
+        // screen counted it in "Conflito · 1" and opened a dialog over a playlist that was gone.
+        val scope = link?.accountScope ?: auth?.accountScope
+        if (scope != null) dao.dropRowsAndRelease(scope, localPlaylistId)
+        else dao.dropPlaylistSyncRows(localPlaylistId)
         wake()
         return PlaylistRemoval.REMOVED
     }
@@ -566,11 +571,11 @@ internal class SyncController(
         if (link.remotePlaylistId == null && dao.hasPlaylistSyncHold(auth.accountScope, localPlaylistId)) {
             return@withLock PlaylistRetryResult.UNCERTAIN_CREATE
         }
-        dao.releasePlaylistHold(auth.accountScope, localPlaylistId)
         // The mark follows the rows: with the hold gone it is a question again if one is still open,
         // and nothing at all otherwise. A question nobody can answer any more is a question with no
-        // row, so it cannot keep the banner up — which is what the manual clear was for.
-        dao.restateMark(auth.accountScope, localPlaylistId)
+        // row, so it cannot keep the banner up — which is what the manual clear was for. One write,
+        // so a death in between cannot leave the hold gone with the banner still up.
+        dao.releaseHoldAndRestate(auth.accountScope, localPlaylistId)
         if (enqueuePlaylistSyncLocked(auth, link, null)) PlaylistRetryResult.QUEUED
         else PlaylistRetryResult.UNAVAILABLE
     }
@@ -761,12 +766,10 @@ internal class SyncController(
                 // the queued sync, so a stale second answer erased the valid first one still waiting
                 // in line. A stale answer does nothing at all: the question on screen is still open.
                 if (!answeredTheOpenQuestion) return
-                dao.releasePlaylistHold(auth.accountScope, localPlaylistId)
                 // The question is answered, and answering it deletes its row. The mark is derived
-                // from that row, so it goes with it — no separate clear to forget, and none that a
-                // recovery pass can undo a line later.
-                dao.deleteConflictReference(auth.accountScope, localPlaylistId)
-                dao.restateMark(auth.accountScope, localPlaylistId)
+                // from that row, so it goes with it — and the three writes are one, so a death in
+                // the middle cannot leave the hold released and the question's row still there.
+                dao.consumeQuestion(auth.accountScope, localPlaylistId)
                 enqueuePlaylistSyncLocked(
                     auth, link,
                     choice.takeIf { reference != null }?.let { encodeChoice(it, reference) }
@@ -866,14 +869,13 @@ internal class SyncController(
         }
         // A build older than this one held the row without marking the link, and the playlist screen
         // reads the link. Without this pass the update would inherit a playlist that is wedged exactly
-        // as before, with no banner and no retry on it.
-        for (localId in dao.unmarkedHolds(auth.accountScope)) {
-            if (!valid(auth)) return false
-            dao.restateMark(auth.accountScope, localId)
-        }
-        // The same gap on the conflict side: a death between recording the question and marking the
-        // link leaves a reference nobody was asked about, and no screen offering to answer it.
-        for (localId in dao.unmarkedConflicts(auth.accountScope)) {
+        // as before, with no banner and no retry on it. The same goes the other way, and for the
+        // wrong reason: a death in the middle of writing a hold on a link that was already marked
+        // `CONFLICT` left the mark saying `CONFLICT` while the row said `HELD` — and a death between
+        // recording the question and marking the link left a reference nobody was asked about.
+        // Asking which way the two disagree is how each earlier version of this pass missed a case;
+        // recomputing is idempotent, so it recomputes every link that has anything to say.
+        for (localId in dao.marksToRestate(auth.accountScope)) {
             if (!valid(auth)) return false
             dao.restateMark(auth.accountScope, localId)
         }
@@ -978,15 +980,13 @@ internal class SyncController(
         // HELD, not CONFLICT: nobody is being asked to choose between two versions, and the screen
         // that reads this row offers delete, unlink or retry. Written as a conflict, a hold and a
         // question were the same state, and every query had to separate them by inspecting `value`.
-        dao.updateOutbox(row.copy(state = SyncState.HELD, lastError = reason))
-        // The playlist screen reads the link, not the outbox. Without this mark a held playlist
-        // looks healthy while every write to it is refused, and the banner that offers the retry
-        // never appears at all.
-        if (row.localPlaylistId > 0 && row.kind != SyncKind.HISTORY) {
-            dao.restateMark(row.accountScope, row.localPlaylistId)
-        }
+        //
+        // One transaction for the row, the mark and the account's last error. The mark is what the
+        // playlist screen reads — without it a held playlist looks healthy while every write to it
+        // is refused — and a death between the two writes left the row holding a playlist nobody
+        // could see was held.
         val meta = dao.meta(row.accountScope) ?: SyncMetaRow(row.accountScope)
-        dao.putMeta(meta.copy(lastError = reason))
+        dao.claimHold(row.copy(state = SyncState.HELD, lastError = reason), meta.copy(lastError = reason))
         if (grant()?.accountScope == row.accountScope) _lastError.value = reason
     }
 
@@ -1005,7 +1005,9 @@ internal class SyncController(
         // and opens with every button disabled. That state was reachable because the row was written
         // as CONFLICT anyway; now it is not a question at all, it is a pass to redo.
         val conflictFailure = failure is SyncConflict || failure.message == "conflict"
-        val reference = (failure as? SyncConflict)?.reference
+        // Round-tripped, not trusted: a reference the encoder has to drop would be written as a
+        // question with no readable yardstick — the dialog opens and every answer is refused.
+        val reference = (failure as? SyncConflict)?.reference?.let(::encodableReference)
         val conflict = conflictFailure && reference != null
         val reReference = conflictFailure && reference == null
         val permanent = failure is SyncPermanent || (failure is SyncHttpException && failure.statusCode in 400..499 &&
@@ -1039,7 +1041,7 @@ internal class SyncController(
         // The reference a conflict was raised with is not a decision — it is the yardstick the
         // question carries, and it has to survive until the question is answered. A decision is
         // spent; a reference is not.
-        val pending = if (conflict) (failure as? SyncConflict)?.reference?.let { encodeChoice(CHOICE_PENDING, it) } else null
+        val pending = if (conflict) reference?.let { encodeChoice(CHOICE_PENDING, it) } else null
         val kept = withoutSpentChoice(row)
         val updated = (if (pending != null) kept.copy(value = pending) else kept).copy(
             state = state,
@@ -1230,6 +1232,11 @@ internal class SyncController(
                     remoteId,
                     dao.entryLinks(localId)
                 )
+                // The account answered with exactly what was just written down, so a failure after
+                // this point is not an unanswered write. Left unconfirmed, a create that finished in
+                // this branch — an empty playlist, answered by an empty page — was turned into a hold
+                // by the next authorization loss, and the playlist wedged for good.
+                accountConfirmed.set(true)
             }
             PlaylistSyncAction.PULL -> {
                 var pull = current
