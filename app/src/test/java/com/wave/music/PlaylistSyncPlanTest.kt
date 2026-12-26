@@ -309,5 +309,11 @@ class PlaylistSyncPlanTest {
         val controller = MainSource.read("SyncController.kt")
         assertTrue(controller.contains("suspend fun mutateLinkedPlaylist("))
         assertTrue(controller.contains("dao.cancelChosenPlaylistSync(localPlaylistId)"))
+        // Renaming is a local edit too. Written straight to the DAO it raced the worker: the pull
+        // read the old name, the person renamed, and the pull wrote the remote title over it.
+        assertTrue(
+            "renomear precisa passar pela porta única",
+            controller.contains("mutateLinkedPlaylist(localPlaylistId) { dao.renamePlaylist(localPlaylistId, trimmed) }")
+        )
     }
 }

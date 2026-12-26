@@ -411,10 +411,31 @@ internal class SyncController(
         PlaylistMutation.RAN
     }
 
-    suspend fun renameLocalPlaylist(localPlaylistId: Long, name: String) {
-        if (name.isBlank()) return
-        dao.renamePlaylist(localPlaylistId, name.trim())
+    /**
+     * Renames a linked playlist under the engine's lock, like every other local edit of one.
+     *
+     * Written straight to the DAO before, it raced the worker: the pull read the old name, the
+     * person renamed, and the pull then wrote the remote title over the new one and persisted a
+     * baseline that agreed with it — so the rename was simply gone. The plain local path still runs
+     * for a playlist the engine does not mirror, and renaming twice is harmless, which is why the
+     * fallback below is safe here where an insert would not be.
+     */
+    suspend fun renameLocalPlaylist(localPlaylistId: Long, name: String): Boolean {
+        if (name.isBlank()) return false
+        val trimmed = name.trim()
+        val outcome = try {
+            mutateLinkedPlaylist(localPlaylistId) { dao.renamePlaylist(localPlaylistId, trimmed) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // The engine may have renamed and failed after it. Same value, so repeating is free.
+            PlaylistMutation.NOT_LINKED
+        }
+        if (outcome == PlaylistMutation.RAN) return true
+        if (outcome == PlaylistMutation.HELD || outcome == PlaylistMutation.READ_ONLY) return false
+        dao.renamePlaylist(localPlaylistId, trimmed)
         localPlaylistChanged(localPlaylistId)
+        return true
     }
 
     suspend fun deleteLocalPlaylist(localPlaylistId: Long, deleteRemote: Boolean): PlaylistRemoval =
