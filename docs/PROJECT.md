@@ -3321,3 +3321,72 @@ confirmados: não foram reproduzidos.
 O que o desenho **não** resolve, e segue como decisão de produto, não como dívida técnica escondida:
 "manter ambas" republica a cópia local; o hold órfão de uma exclusão remota interrompida; o escopo de
 sessão novo a cada login. E a prova física no OPPO continua não feita — nada aqui substitui isso.
+
+## Décima rodada de revisão: cinco altos, e um é meu teste que não testava (2026-12-26, `main`)
+
+Revisão independente em provedor diferente do que escreveu (Gemini Neon, `xhigh`), sobre
+`1590826..baf2b18`. Veredito **NO-GO**. Cinco altos, quatro médios, três baixos. Os cinco altos foram
+lidos e confirmados por mim no código antes deste registro; os médios e baixos, não todos.
+
+**O worktree da revisão veio no commit errado.** O `isolation: worktree` nasceu do commit da thread
+(`69d59b6`, da branch do picker) e não de `baf2b18`. O revisor percebeu e conferiu tudo por
+`git show`/`git diff` contra a árvore commitada. A conferência que fiz depois confirma os altos, mas
+o defeito de fixture fica registrado: a próxima revisão precisa declarar o commit que está lendo, e
+eu preciso conferir que ele é o que eu quis mandar.
+
+### Os cinco altos, confirmados
+
+**1. A migração 5→6 não converte todos os holds.** Na v5, `holdClaim` fazia
+`row.copy(state = CONFLICT, lastError = reason)` e **preservava `row.value`** — um hold de
+`playlist_sync` com escolha forçada em voo, ou de `history` com o id da faixa. A migração exige
+`value IS NULL AND kind IN ('playlist_sync','playlist_delete')`, então esses ficam em `CONFLICT`. Na
+v6 `hasSafetyHold`, `hasPlaylistSyncHold`, `releasePlaylistHold`, `unmarkedHolds` e `syncMarkFor`
+filtram `state = 'HELD'`: o hold some em silêncio e uma escrita de resultado remoto desconhecido
+passa a ser sincronizada livremente. Um hold de `history` órfão nunca é liberado e infla a contagem.
+O segundo `UPDATE` também rebaixa `CONFLICT` para `RETRY` sem limpar `playlist_sync.lastError`, o que
+viola A3 no instante seguinte ao upgrade.
+
+**2. A etapa 8 adiou a inversão em um passe, e no passe seguinte ela acontece.** No ramo `NOTHING`
+o `persistSynced` grava `baseName` com o **nome local**. Numa playlist só de arquivos locais
+renomeada, com a conta ainda com o nome antigo e faixas: a escolha "manter a minha" vira `NOTHING`,
+grava `baseName = "Férias"` e `baseRemote = [A]`; na reconciliação seguinte `remoteChanged` é
+`true` porque o título da conta continua `"Mix"`, `localChanged` é `false`, e o plano devolve
+`PULL` — importa a faixa que a pessoa recusou e reverte o nome. O mesmo vale sem conflito, só
+renomeando. É a mesma inversão que a etapa 8 dizia ter fechado.
+
+**3. O filtro da etapa 6 é neutralizado pelo `finally` de `downloadInternal`.** `control.clear(
+listOf(track.id))` roda no `finally` e faz `cancelled -= ids`. Quando o lote interrompe por rede e
+chama `remaining(ordered, index)`, a faixa que estava em andamento **já não está mais marcada como
+cancelada** — e volta para a fila. É exatamente o cenário do ALTO 4, e ele segue aberto.
+
+**4. A troca de conta e o cancelamento ainda correm com o dreno antigo.** `downloadInternal` captura
+`Exception`, que inclui `CancellationException`, e retorna `false` sem relançar; `cancel()` é chamado
+sem `join()`; e `drainOfflineLikes` só verifica `isActive` e a geração **dentro** de
+`if (deferred.isNotEmpty())`, nunca no topo do laço e nunca antes de `collectionRequested = false;
+setPhase(IDLE)`. Com o Wi-Fi bom, o job cancelado da conta A percorre o laço sem ponto de suspensão,
+drena a fila da conta B — ou apaga a fase do lote que está rodando —, e o `finally` sobrescreve
+`DRAINING` sem conferir se ainda é o job atual.
+
+**5. "Manter ambas" apaga o hold antes da rede.** `answerConflictLocked` chama
+`releasePlaylistHold` e só então `keepBoth`, que faz `currentRemote` e `client.read`. Se a rede
+falhar, `resolveConflict` engole a exceção: nada foi criado, o hold de segurança foi apagado, e a
+marca do vínculo não é recalculada.
+
+### O que a rodada diz sobre o processo
+
+O ALTO 3 é a lição mais cara. A etapa 6 introduziu `leftoverAfterBatch` como função pura testada
+diretamente, e o teste passou a olhar **o texto do fonte** para provar que o laço a chamava. As duas
+coisas estavam certas e o comportamento errado: ninguém perguntou se o estado que o filtro consulta
+ainda existe quando ele consulta. Teste de contrato puro e teste de fonte não substituem um teste do
+laço.
+
+### O que fica para a etapa 9
+
+Os três primeiros altos são correções pequenas e locais (SQL da migração, o nome passado ao
+`persistSynced`, um parâmetro de `clear`). O quarto não é: exige decidir quem é o dono da fase e da
+fila quando dois drenos se cruzam — desenho, não remendo. O quinto é local, mas mexe na ordem de uma
+transação. Os médios e baixos vão junto: `WAITING_LIST` sem feedback e apagado por uma curtida,
+`restateMark` ausente em `deleteLocalPlaylistLocked`, janelas não transacionais, o TOCTOU que eu
+mesmo introduzi no `persistCrashTrail`, e quatro testes que passam por acidente — inclusive
+`aPrefixedSessionCookieIsStillACookie`, que só confere o primeiro dos quatro segredos que afirma
+cobrir.
