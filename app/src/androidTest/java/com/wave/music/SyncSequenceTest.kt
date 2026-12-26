@@ -121,6 +121,15 @@ class SyncSequenceTest {
         artwork = null
     ).librarySnapshot()
 
+    /** A track that lives only on this device: an id the account has never seen. */
+    private fun fileSnapshot(name: String) = Track(
+        id = "local:$name",
+        title = name,
+        record = Record(name, name, "", "", ArtKey.Night),
+        seconds = 0,
+        artwork = null
+    ).librarySnapshot()
+
     private fun linked(db: LocalLibrary, tracks: List<String>): Long = runBlocking {
         val id = db.dao().insertPlaylist(LocalPlaylist(name = "Mix"))
         tracks.forEachIndexed { index, video ->
@@ -223,6 +232,35 @@ class SyncSequenceTest {
             assertTrue(
                 "C não pode ter sido apagado por uma resposta velha",
                 fake.entries["PL1"]!!.any { it.videoId == "C" }
+            )
+        } finally {
+            scope?.cancel()
+            db.close()
+        }
+    }
+
+    @Test fun oneLocalFileDoesNotStopTheWholePlaylistFromSyncing() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = Room.inMemoryDatabaseBuilder(context, LocalLibrary::class.java).build()
+        try {
+            val fake = FakeAccount(account)
+            val sync = controller(db, fake)
+            val id = linkedSynced(db, listOf("A"))
+            fake.entries["PL1"] = mutableListOf(entry("A", "s-0"))
+            fake.titles["PL1"] = "Mix"
+            // A file that exists only on this device, sitting in a playlist the engine mirrors.
+            db.dao().insertEntry(LocalPlaylistEntry(playlistId = id, snapshot = fileSnapshot("ferias"), position = 1))
+            db.dao().insertEntry(LocalPlaylistEntry(playlistId = id, snapshot = snapshot("B"), position = 2))
+
+            sync.syncPlaylist(id)
+            sync.drainDue()
+
+            // The account gets the track it can hold; the file is not sent, not an error, and not
+            // deleted. Rejecting the whole playlist for it made every later edit fail as well.
+            assertEquals(listOf("A", "B"), fake.entries["PL1"]?.map { it.videoId })
+            assertTrue(
+                "o arquivo local continua na playlist",
+                db.dao().readEntries(id).any { it.snapshot.contains("ferias") }
             )
         } finally {
             scope?.cancel()

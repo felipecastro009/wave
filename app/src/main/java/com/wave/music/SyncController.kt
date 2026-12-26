@@ -1000,12 +1000,18 @@ internal class SyncController(
         remote.requireActive()
         val localPlaylist = dao.playlist(localId) ?: return
         val localEntries = dao.readEntries(localId)
-        val localSnaps = localEntries.map { entry ->
+        val localSnaps = localEntries.mapNotNull { entry ->
             val track = runCatching { libraryTrack(entry.snapshot) }.getOrNull()
                 ?: throw SyncPermanent("Invalid local track")
-            if (!track.id.startsWith(YTM_PREFIX)) throw SyncPermanent("Local files cannot be sent to YouTube Music")
+            // A file on the device has no counterpart in the account. It is out of scope, not an
+            // error: rejecting the whole playlist for one of them made every later edit fail too,
+            // for as long as the file stayed in it.
+            if (!track.id.startsWith(YTM_PREFIX)) return@mapNotNull null
             SyncLocalSnapshot(entry.id, track.id.removePrefix(YTM_PREFIX), entry.position)
         }
+        // Nothing here can be sent: every entry is a file on this device. There is no merge to do,
+        // and a push with no tracks would empty the account copy.
+        if (localSnaps.isEmpty() && localEntries.isNotEmpty()) return
         if (!link.syncEnabled) return
 
         var remoteId = link.remotePlaylistId
@@ -1100,6 +1106,15 @@ internal class SyncController(
             }
         }
     }
+
+    /**
+     * A playlist entry that lives only on this device: the account has nothing to match it against,
+     * so the merge must neither send it, delete it, nor count it when deciding the account copy is
+     * about to be wiped. An unreadable snapshot counts as local: keeping an entry is safer than
+     * deleting one.
+     */
+    private fun isLocalFileEntry(entry: LocalPlaylistEntry): Boolean =
+        runCatching { libraryTrack(entry.snapshot) }.getOrNull()?.id?.startsWith(YTM_PREFIX) != true
 
     private suspend fun pushPlaylist(
         localId: Long,
@@ -1232,7 +1247,9 @@ internal class SyncController(
         link: PlaylistSyncRow,
         authoritative: Boolean = false
     ) {
-        if (!SyncAntiWipeGuard.shouldAllowPlaylistReplacement(localEntries.size, remote.entries.size, authoritative = authoritative)) {
+        if (!SyncAntiWipeGuard.shouldAllowPlaylistReplacement(
+                localEntries.count { !isLocalFileEntry(it) }, remote.entries.size, authoritative = authoritative
+            )) {
             dao.putLink(link.copy(lastError = CONFLICT))
             throw SyncConflict(ChoiceReference(remote.title, remote.entries.map { it.videoId to it.setVideoId }))
         }
@@ -1257,6 +1274,9 @@ internal class SyncController(
             newLinks += PlaylistEntrySyncRow(entryId, localId, entry.setVideoId, entry.videoId, index, SyncState.DONE)
         }
         localEntries.filter { it.id !in used }.forEach { old ->
+            // A file on the device is not in the account and never will be. Replacing the local copy
+            // with the account's used to delete it along with the tracks the account really removed.
+            if (isLocalFileEntry(old)) return@forEach
             dao.deleteEntry(old.id, localId)
             dao.deleteEntryLink(old.id)
         }
