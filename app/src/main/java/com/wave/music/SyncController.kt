@@ -690,13 +690,17 @@ internal class SyncController(
                 // "use my version" came to delete a track another client had just added. With no
                 // stored reference, the answer is not applied: a plain pass re-evaluates and asks
                 // again, which costs one dialog and cannot lose a track.
-                val reference = conflictReference(dao.playlistSyncValue(auth.accountScope, localPlaylistId))
+                val stored = dao.playlistSyncValue(auth.accountScope, localPlaylistId)
+                val reference = conflictReference(stored)
                 // The answer belongs to the question that was on screen. Asked twice — the dialog
                 // reopens while the first answer waits for the network — the second one would
                 // otherwise be measured against what the first one just produced, and "use my
                 // version" picked about [A] went on to erase a track added in between.
-                val answeredTheOpenQuestion = askedReference == null ||
-                    askedReference == dao.playlistSyncValue(auth.accountScope, localPlaylistId)
+                //
+                // No reference from the screen is not "the screen agrees": it means the question it
+                // was answering had already been consumed. Accepting null made the check pass by
+                // default exactly in the race it exists to refuse.
+                val answeredTheOpenQuestion = askedReference != null && askedReference == stored
                 dao.deleteConflictReference(auth.accountScope, localPlaylistId)
                 enqueuePlaylistSyncLocked(
                     auth, link,
@@ -1207,7 +1211,9 @@ internal class SyncController(
             val known = working.mapTo(HashSet()) { it.setVideoId }
             var sid = remote.edit(remoteId, "add", video = add.videoId)
             if (sid.isBlank()) {
-                val after = remote.read(remoteId)
+                // Same read-after-write as the confirmation steps: one flaky read here turned a
+                // confirmed add into an unanswered one and put the playlist on hold.
+                val after = readWithGrace(remote, remoteId)
                 val fresh = after.entries.filter { it.setVideoId !in known && it.videoId == add.videoId }
                 if (fresh.size != 1) {
                     // The service refuses a duplicate inside the same playlist, and it answers that

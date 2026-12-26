@@ -235,6 +235,16 @@ class SyncSequenceTest {
                 "C não pode ter sido apagado por uma resposta velha",
                 fake.entries["PL1"]!!.any { it.videoId == "C" }
             )
+
+            // And an answer that arrives with no reference at all — the dialog read the question
+            // after the first answer had already consumed it — is not an answer either. Treating
+            // null as agreement made the check pass by default in exactly that race.
+            sync.resolveConflict(id, PLAYLIST_FORCE_LOCAL, null)
+            sync.drainDue()
+            assertTrue(
+                "uma resposta sem referência também não pode ser aplicada",
+                fake.entries["PL1"]!!.any { it.videoId == "C" }
+            )
         } finally {
             scope?.cancel()
             db.close()
@@ -443,7 +453,10 @@ class SyncSequenceTest {
 
             sync.syncPlaylist(id)
             sync.drainDue()
-            sync.resolveConflict(id, PLAYLIST_FORCE_LOCAL)
+            // The screen answers with the question it showed; without it the engine cannot tell an
+            // answer to this question from an answer to one that already went by.
+            val asked = db.syncDao().playlistSyncValue(account, id)!!
+            sync.resolveConflict(id, PLAYLIST_FORCE_LOCAL, asked)
             sync.drainDue()
 
             // Same path, account unchanged: the decision runs and the account ends up with A.
