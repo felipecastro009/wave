@@ -97,4 +97,34 @@ class OfflineBatchGateTest {
         )
         assertTrue(model.contains("private fun setPhase(phase: LikesOfflinePhase)"))
     }
+
+    @Test
+    fun everyCancelPathStopsTheDrainThroughOneDoor() {
+        // Three paths stopped the drain, each with its own order: the card, the waiting request, and
+        // a session change. They drifted, and only one of them revoked the ownership first. One door
+        // is what keeps the order below true for all three.
+        assertEquals(
+            "a posse só se revoga num lugar",
+            1,
+            Regex("""drainOwnership\.revoke\(\)""").findAll(model).count()
+        )
+        assertEquals(
+            "a fila só se limpa num lugar",
+            1,
+            Regex("""likesOfflineQueue\.clear\(\)""").findAll(model).count()
+        )
+        assertEquals(
+            "três caminhos e a declaração",
+            4,
+            Regex("""stopDrain\(\)""").findAll(model).count()
+        )
+        // The order inside the door: ownership, then the job, then the transfers, then the state.
+        val revoke = model.indexOf("drainOwnership.revoke()")
+        val cancel = model.indexOf("likesOfflineJob?.cancel()", revoke)
+        val transfers = model.indexOf("offlineDownloads.cancel(", revoke)
+        val clear = model.indexOf("likesOfflineQueue.clear()", revoke)
+        assertTrue("a posse vem antes de tudo", revoke in 0 until cancel)
+        assertTrue("o job antes das transferências", cancel in 0 until transfers)
+        assertTrue("e o estado por último", transfers in 0 until clear)
+    }
 }

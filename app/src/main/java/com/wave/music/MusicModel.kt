@@ -1217,19 +1217,11 @@ class MusicModel @JvmOverloads constructor(
         // A request about one account's liked collection is not consent for another's. The resume
         // reads whoever is signed in now, and it used to start downloading that collection — gigabytes
         // of somebody's data and storage — without anyone having asked for it in this account.
-        drainOwnership.revoke()
-        collectionRequested = false
-        collectionEnqueued = false
-        setPhase(LikesOfflinePhase.IDLE)
-        _likesLoadFailed.value = false
-        // Cancelling the coroutine is not enough: the transfer is a blocking call inside the manager
-        // and only its own cancellation flag stops the chunk loop. Without this the track finished
-        // and was written after the account it belonged to was already gone.
-        offlineDownloads.cancel(likesOfflineQueue.ids() + likesOfflineOriginated.toList())
-        likesOfflineQueue.clear()
+        // The drain belongs to the account it started for. Stopping it through the one door is what
+        // keeps the old account's batch from being written after the account is gone.
+        stopDrain()
         likesOfflineOriginated.clear()
-        likesOfflineJob?.cancel()
-        likesOfflineJob = null
+        _likesLoadFailed.value = false
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             homeFeedCache.clear()
         }
@@ -2667,31 +2659,40 @@ class MusicModel @JvmOverloads constructor(
      * the drain loop picked it straight up again on its next turn.
      */
     internal fun cancelLikesOfflineBatch() {
-        // Ownership first, synchronously: from this line the drain that is still unwinding cannot
-        // write the phase, the queue or the request — including the batch it holds in its own stack.
-        drainOwnership.revoke()
-        collectionRequested = false
-        collectionEnqueued = false
-        // The job belongs to the batch. Cancelling the files and leaving the loop running is how
-        // every track that had just been cancelled came back in the next deferred batch — and the
-        // queue those tracks went into could not be cancelled again, because it was already empty
-        // when the button was pressed.
-        likesOfflineJob?.cancel()
-        likesOfflineJob = null
-        offlineDownloads.cancel(likesOfflineQueue.ids() + likesOfflineOriginated.toList())
-        likesOfflineQueue.clear()
+        stopDrain()
+        // The files this batch produced stop being the batch's to remove. A manual download is not.
         likesOfflineOriginated.clear()
-        setPhase(LikesOfflinePhase.IDLE)
     }
 
     /** Drops a request that is still waiting for Wi-Fi, together with what it had queued. */
     internal fun cancelLikesOfflineRequest() {
+        stopDrain()
+    }
+
+    /**
+     * Stops the drain and leaves nothing of it behind. One door, because three of them drifted.
+     *
+     * The order is the rule. **Ownership goes first and synchronously** — from that line the drain
+     * that is still unwinding cannot write the phase, the queue or the request, including the batch
+     * it is holding in its own stack. **The job is cancelled next**, which with the download
+     * rethrowing cancellation is what actually stops it. **Then the transfers**, because a blocking
+     * read stops on its own flag and on nothing else. **The state is cleared last, in this same
+     * synchronous call**: clearing it after an awaited shutdown would leave the card saying
+     * "downloading" through the whole unwind, and would let a track that had already left the queue
+     * come back into it.
+     *
+     * The awaiting that the design called for lives on the other side: a new drain joins whatever is
+     * still running before it starts (`handOver`), so cancel never blocks the caller and a handover
+     * still cannot run two drains at once.
+     */
+    private fun stopDrain() {
         drainOwnership.revoke()
-        collectionRequested = false
-        collectionEnqueued = false
         likesOfflineJob?.cancel()
         likesOfflineJob = null
+        offlineDownloads.cancel(likesOfflineQueue.ids() + likesOfflineOriginated.toList())
         likesOfflineQueue.clear()
+        collectionRequested = false
+        collectionEnqueued = false
         setPhase(LikesOfflinePhase.IDLE)
     }
 
