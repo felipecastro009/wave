@@ -206,45 +206,56 @@ internal class SyncRemote(
  * ones that decide whether the engine sees a full playlist or a truncated one, and a truncated one
  * gets applied over the local copy. Fixtures prove them; the network cannot.
  *
- * The page decides the context, not a wrapping shelf: a page with any occurrence id is a membership
- * page, where a row without one is an incomplete answer and fails the read. A page with no occurrence
- * id at all is offered music and contributes nothing.
+ * The browse decides the context, not one page and not a wrapping shelf: the whole answer carries
+ * membership when any page does, and from then on a row without an occurrence id is an incomplete
+ * answer and fails the read. A browse with no occurrence id anywhere is offered music and
+ * contributes nothing.
+ *
+ * The context used to be decided per page, and a continuation whose rows lost their ids carried no
+ * shelf of its own — so an eleven-track playlist read as ten, and the engine deleted the eleventh
+ * from the local copy. Selecting the context by page is what let one page look like a short answer.
  */
-internal fun readPlaylistEntries(pages: List<JsonObject>): List<ManagedPlaylistEntry> = pages.flatMap { page ->
-    val rows = page.findAll("musicResponsiveListItemRenderer")
+internal fun readPlaylistEntries(pages: List<JsonObject>): List<ManagedPlaylistEntry> {
     fun occurrenceId(row: JsonObject): String? =
         row.str("playlistItemData", "playlistSetVideoId")?.takeIf { it.isNotBlank() }
             ?: row.findFirst("setVideoId")?.str()?.takeIf { it.isNotBlank() }
     // A titled shelf is offered music, and its rows are the only ones allowed to have no occurrence
-    // id on a page that also carries members. Only the shelf's own title counts: titles are nested,
-    // and looking for one anywhere inside threw away shelves that were membership.
-    val offered = page.findAll("musicShelfRenderer")
+    // id on a browse that also carries members. Only the shelf's own title counts: titles are
+    // nested, and looking for one anywhere inside threw away shelves that were membership.
+    fun offeredRows(page: JsonObject): Set<JsonObject> = page.findAll("musicShelfRenderer")
         .filter { shelf -> (shelf as? JsonObject)?.get("title") != null }
         .flatMap { it.findAll("musicResponsiveListItemRenderer") }
         .toHashSet()
-    val candidates = rows.filter { it !in offered }
-    val pageHoldsMembership = page.findFirst("musicPlaylistShelfRenderer") != null ||
-        candidates.any { occurrenceId(it) != null }
-    rows.mapNotNull { row ->
-        val sid = occurrenceId(row)
-        if (sid == null) {
-            if (row in offered) {
-                // Offered music appended to the playlist: never a member.
-                null
-            } else if (pageHoldsMembership) {
-                // The page is this playlist's membership and this row lost its occurrence id: an
-                // incomplete answer, not a shorter playlist. Failing keeps the local copy.
-                throw IOException("Missing playlist entry id")
+    val browseHoldsMembership = pages.any { page ->
+        page.findFirst("musicPlaylistShelfRenderer") != null ||
+            page.findAll("musicResponsiveListItemRenderer")
+                .filter { it !in offeredRows(page) }
+                .any { occurrenceId(it) != null }
+    }
+    return pages.flatMap { page ->
+        val rows = page.findAll("musicResponsiveListItemRenderer")
+        val offered = offeredRows(page)
+        rows.mapNotNull { row ->
+            val sid = occurrenceId(row)
+            if (sid == null) {
+                if (row in offered) {
+                    // Offered music appended to the playlist: never a member.
+                    null
+                } else if (browseHoldsMembership) {
+                    // This browse is this playlist's membership and this row lost its occurrence id:
+                    // an incomplete answer, not a shorter playlist. Failing keeps the local copy.
+                    throw IOException("Missing playlist entry id")
+                } else {
+                    null
+                }
             } else {
-                null
+                // A member that cannot be parsed is not an absent track. Dropping it made the page
+                // look like a shorter playlist, and the engine then deleted the local copy of a
+                // track nobody removed. Failing the read keeps the local copy and retries.
+                val song = InnerTubeParser.parseSong(row)
+                    ?: throw IOException("Unreadable playlist entry")
+                ManagedPlaylistEntry(song.videoId, sid, song)
             }
-        } else {
-            // A member that cannot be parsed is not an absent track. Dropping it made the page look
-            // like a shorter playlist, and the engine then deleted the local copy of a track nobody
-            // removed. Failing the read keeps the local copy and retries.
-            val song = InnerTubeParser.parseSong(row)
-                ?: throw IOException("Unreadable playlist entry")
-            ManagedPlaylistEntry(song.videoId, sid, song)
         }
     }
 }

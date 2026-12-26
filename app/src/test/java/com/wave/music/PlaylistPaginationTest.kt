@@ -65,6 +65,37 @@ class PlaylistPaginationTest {
     }
 
     @Test
+    fun aTruncatedContinuationIsNotAShortPlaylist() {
+        // The case the review found: eleven tracks read as ten. The first page is complete and the
+        // continuation carries the last member without its occurrence id, in a page with no shelf
+        // of its own — so the page could not recognise itself as membership and the row was dropped
+        // in silence. The engine then saw ten where the account has eleven and deleted the eleventh
+        // from the local copy. A browse that is membership anywhere is membership everywhere.
+        val broken = runCatching {
+            readPlaylistEntries(
+                listOf(
+                    memberPage(*(1..10).map { row("a$it", "A$it", "set-a$it") }.toTypedArray()),
+                    continuationPage(row("b", "B", null))
+                )
+            )
+        }
+        assertTrue("a continuação truncada precisa falhar a leitura", broken.exceptionOrNull() is IOException)
+    }
+
+    @Test
+    fun aBrowseOfOfferedMusicAloneIsStillNotMembership() {
+        // The other side of the rule: with no occurrence id anywhere, the rows are offered music and
+        // the read is empty rather than a failure. Deciding the context over the whole browse must
+        // not turn a suggestions-only answer into an exception.
+        val entries = readPlaylistEntries(
+            listOf(
+                continuationPage(row("s1", "Sugestão 1", null), row("s2", "Sugestão 2", null))
+            )
+        )
+        assertEquals(emptyList<String>(), entries.map { it.videoId })
+    }
+
+    @Test
     fun anOfferedTrackPageContributesNothing() {
         // A playlist whose continuation is the "Suggestions" shelf alone: no occurrence ids, no
         // membership. Selecting this page by title used to throw; selecting it at all used to make
