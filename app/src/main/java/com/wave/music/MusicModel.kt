@@ -508,9 +508,13 @@ class MusicModel @JvmOverloads constructor(
     internal fun ensureLikedSongsComplete() {
         if (!realPlayback || ytmSession?.signedIn?.value != true) return
         viewModelScope.launch {
+            val before = likedManager.pagesReadFromNetwork
             val complete = likedManager.ensureRemoteComplete()
             _likesLoadFailed.value = !complete
-            if (complete) persistLikedTracksCache()
+            // Writing the cache stamps it as fresh. Doing that after a seed that came from the cache
+            // itself renewed the 24 h TTL without ever asking the account, so a like made in another
+            // client could never appear.
+            if (complete && likedManager.pagesReadFromNetwork > before) persistLikedTracksCache()
         }
     }
 
@@ -2489,8 +2493,9 @@ class MusicModel @JvmOverloads constructor(
      * while those pages are still loading or failed. Only a complete list may promise a size.
      */
     internal suspend fun completeLikedTracks(): List<Track>? {
+        val before = likedManager.pagesReadFromNetwork
         if (realPlayback && ytmSession?.signedIn?.value == true && !likedManager.ensureRemoteComplete()) return null
-        persistLikedTracksCache()
+        if (likedManager.pagesReadFromNetwork > before) persistLikedTracksCache()
         return (savedTracks.value + likedManager.remoteTracks.value).distinctBy(Track::id)
     }
 

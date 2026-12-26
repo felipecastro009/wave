@@ -304,6 +304,14 @@ internal class TrackLikesManager(
         return true
     }
 
+    /**
+     * Pages this manager actually read from the account. A seed from the on-disk cache is not a
+     * read, and the difference is what stops the cache's TTL from being renewed by its own seed.
+     */
+    @Volatile
+    private var pageReads = 0
+    val pagesReadFromNetwork: Int get() = pageReads
+
     private suspend fun ensureRemoteCompleteLocked(): Boolean {
         if (!accountActive()) return true
         val generation = accountGeneration()
@@ -325,6 +333,7 @@ internal class TrackLikesManager(
             if (generation != accountGeneration()) return false
             when (result) {
                 is CatalogResult.Success -> {
+                    pageReads++
                     var finished = false
                     synchronized(stateLock) {
                         seenTokens += token
