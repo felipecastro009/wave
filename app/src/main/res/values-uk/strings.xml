@@ -618,6 +618,7 @@
     <string name="audio_sources_allow_fallback">Дозволити альтернативне джерело</string>
     <string name="audio_sources_fast_start">Надайте пріоритет швидкому запуску</string>
     <string name="audio_sources_show_quality">Показати якість звуку</string>
+    <string name="audio_sources_export_diagnostics">Експорт діагностики</string>
     <string name="audio_sources_no_sources">Тримайте принаймні одне джерело звуку ввімкненим.</string>
     <string name="audio_sources_offline_note">В автономному режимі використовуються лише локальні файли та завантаження.</string>
     <string name="audio_info_source">Джерело</string>

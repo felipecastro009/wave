@@ -122,7 +122,7 @@ internal object YouTubeStreamResolver {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            debugLog { "stream resolve InnerTubeX failed video=$videoId ${e.javaClass.simpleName}" }
+            debugLog { "stream resolve InnerTubeX failed video=${videoId.hashCode()} ${e.javaClass.simpleName}" }
             null
         }
         if (innerTube != null) return innerTube
@@ -131,7 +131,7 @@ internal object YouTubeStreamResolver {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            debugLog { "stream resolve visionOS failed video=$videoId ${e.javaClass.simpleName}" }
+            debugLog { "stream resolve visionOS failed video=${videoId.hashCode()} ${e.javaClass.simpleName}" }
             null
         }
     }

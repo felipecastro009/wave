@@ -30,9 +30,11 @@ android {
         buildConfigField("boolean", "QA_BLOCK_MUZO", "false")
         buildConfigField("boolean", "QA_BLOCK_GEMINI", "false")
         buildConfigField("boolean", "QA_AUDIT", "false")
-        // Diagnostic lines under the WaveAudio tag for a build that is not `debug`. Off unless the
-        // build asks for it, so a side-by-side release-shaped build can still explain its timing.
-        buildConfigField("boolean", "DIAG_LOG", "false")
+        // Diagnostic lines under the WaveAudio tag for a build that is not `debug`. On in release:
+        // the changelog promises the shipped build records a download, and the only way that is true
+        // is to compile it in. The lines carry no URL, IP, token, cookie or raw media id, and they
+        // leave the phone only when the person shares them.
+        buildConfigField("boolean", "DIAG_LOG", "true")
         buildConfigField("boolean", "RC_PRIVATE", "false")
         buildConfigField("boolean", "QA_FAULTS", "false")
         buildConfigField("boolean", "IN_APP_UPDATER_ENABLED", "false")

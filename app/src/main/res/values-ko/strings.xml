@@ -600,6 +600,7 @@
     <string name="audio_sources_allow_fallback">대체 소스 허용</string>
     <string name="audio_sources_fast_start">빠른 시작 우선순위</string>
     <string name="audio_sources_show_quality">오디오 품질 표시</string>
+    <string name="audio_sources_export_diagnostics">진단 정보 내보내기</string>
     <string name="audio_sources_no_sources">하나 이상의 오디오 소스를 활성화된 상태로 유지하세요.</string>
     <string name="audio_sources_offline_note">오프라인 모드에서는 로컬 파일과 다운로드만 사용합니다.</string>
     <string name="audio_info_source">원천</string>

@@ -618,6 +618,7 @@
     <string name="audio_sources_allow_fallback">Povolit alternativní zdroj</string>
     <string name="audio_sources_fast_start">Upřednostněte rychlý start</string>
     <string name="audio_sources_show_quality">Zobrazit kvalitu zvuku</string>
+    <string name="audio_sources_export_diagnostics">Exportovat diagnostiku</string>
     <string name="audio_sources_no_sources">Nechte zapnutý alespoň jeden zdroj zvuku.</string>
     <string name="audio_sources_offline_note">Režim offline používá pouze místní soubory a stažené soubory.</string>
     <string name="audio_info_source">Zdroj</string>

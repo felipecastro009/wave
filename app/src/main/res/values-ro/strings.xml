@@ -612,6 +612,7 @@
     <string name="audio_sources_allow_fallback">Permite sursa alternativă</string>
     <string name="audio_sources_fast_start">Prioritizează pornirea rapidă</string>
     <string name="audio_sources_show_quality">Afișați calitatea audio</string>
+    <string name="audio_sources_export_diagnostics">Exportă diagnosticul</string>
     <string name="audio_sources_no_sources">Păstrați cel puțin o sursă audio activată.</string>
     <string name="audio_sources_offline_note">Modul offline utilizează numai fișiere și descărcări locale.</string>
     <string name="audio_info_source">Sursă</string>

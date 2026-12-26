@@ -618,6 +618,7 @@
     <string name="audio_sources_allow_fallback">Zezwól na alternatywne źródło</string>
     <string name="audio_sources_fast_start">Priorytetem jest szybki start</string>
     <string name="audio_sources_show_quality">Pokaż jakość dźwięku</string>
+    <string name="audio_sources_export_diagnostics">Eksportuj diagnostykę</string>
     <string name="audio_sources_no_sources">Pozostaw co najmniej jedno źródło dźwięku włączone.</string>
     <string name="audio_sources_offline_note">W trybie offline wykorzystywane są wyłącznie pliki lokalne i pobrane.</string>
     <string name="audio_info_source">Źródło</string>

@@ -600,6 +600,7 @@
     <string name="audio_sources_allow_fallback">Izinkan sumber alternatif</string>
     <string name="audio_sources_fast_start">Prioritaskan mulai cepat</string>
     <string name="audio_sources_show_quality">Tampilkan kualitas audio</string>
+    <string name="audio_sources_export_diagnostics">Ekspor diagnostik</string>
     <string name="audio_sources_no_sources">Aktifkan setidaknya satu sumber audio.</string>
     <string name="audio_sources_offline_note">Mode offline hanya menggunakan file dan unduhan lokal.</string>
     <string name="audio_info_source">Sumber</string>

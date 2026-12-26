@@ -47,7 +47,11 @@ internal fun streamUrlIpFamily(url: String): String = ipFamily(url.toHttpUrlOrNu
 internal fun debugLog(message: () -> String) {
     // `debug` builds always log; a release-shaped build can opt in with -PwaveDiagLog=true, which is
     // how the side-by-side RC explains a timing that only happens on the device.
-    if (BuildConfig.DEBUG || BuildConfig.DIAG_LOG) runCatching { android.util.Log.i("WaveAudio", message()) } // never throws (plain JVM unit tests)
+    if (BuildConfig.DEBUG || BuildConfig.DIAG_LOG) runCatching {
+        val line = message()
+        android.util.Log.i("WaveAudio", line)
+        WaveDiagnostics.record(line)
+    } // never throws (plain JVM unit tests)
 }
 
 /** No-op placeholder kept for call-site compatibility after removing temporary region/googlevideo debug logging. */

@@ -630,6 +630,7 @@
     <string name="audio_sources_allow_fallback">السماح بمصدر بديل</string>
     <string name="audio_sources_fast_start">إعطاء الأولوية للبدء السريع</string>
     <string name="audio_sources_show_quality">إظهار جودة الصوت</string>
+    <string name="audio_sources_export_diagnostics">تصدير التشخيص</string>
     <string name="audio_sources_no_sources">حافظ على تمكين مصدر صوت واحد على الأقل.</string>
     <string name="audio_sources_offline_note">يستخدم وضع عدم الاتصال الملفات والتنزيلات المحلية فقط.</string>
     <string name="audio_info_source">مصدر</string>

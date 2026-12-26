@@ -606,6 +606,7 @@
     <string name="audio_sources_allow_fallback">منبع جایگزین را مجاز کنید</string>
     <string name="audio_sources_fast_start">شروع سریع را در اولویت قرار دهید</string>
     <string name="audio_sources_show_quality">نمایش کیفیت صدا</string>
+    <string name="audio_sources_export_diagnostics">برون‌بری تشخیص</string>
     <string name="audio_sources_no_sources">حداقل یک منبع صوتی را فعال نگه دارید.</string>
     <string name="audio_sources_offline_note">حالت آفلاین فقط از فایل‌ها و بارگیری‌های محلی استفاده می‌کند.</string>
     <string name="audio_info_source">منبع</string>

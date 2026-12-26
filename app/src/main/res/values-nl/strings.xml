@@ -606,6 +606,7 @@
     <string name="audio_sources_allow_fallback">Alternatieve bron toestaan</string>
     <string name="audio_sources_fast_start">Geef prioriteit aan een snelle start</string>
     <string name="audio_sources_show_quality">Toon audiokwaliteit</string>
+    <string name="audio_sources_export_diagnostics">Diagnose exporteren</string>
     <string name="audio_sources_no_sources">Houd ten minste één audiobron ingeschakeld.</string>
     <string name="audio_sources_offline_note">De offlinemodus gebruikt alleen lokale bestanden en downloads.</string>
     <string name="audio_info_source">Bron</string>

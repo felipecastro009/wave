@@ -600,6 +600,7 @@
     <string name="audio_sources_allow_fallback">允許替代來源</string>
     <string name="audio_sources_fast_start">優先考慮快速啟動</string>
     <string name="audio_sources_show_quality">顯示音訊品質</string>
+    <string name="audio_sources_export_diagnostics">匯出診斷資訊</string>
     <string name="audio_sources_no_sources">至少啟用一個音訊來源。</string>
     <string name="audio_sources_offline_note">離線模式僅使用本機檔案和下載。</string>
     <string name="audio_info_source">來源</string>

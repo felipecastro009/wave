@@ -606,6 +606,7 @@
     <string name="audio_sources_allow_fallback">Alternatív forrás engedélyezése</string>
     <string name="audio_sources_fast_start">A gyors indítás előnyben részesítése</string>
     <string name="audio_sources_show_quality">Hangminőség megjelenítése</string>
+    <string name="audio_sources_export_diagnostics">Diagnosztika exportálása</string>
     <string name="audio_sources_no_sources">Legalább egy hangforrás legyen engedélyezve.</string>
     <string name="audio_sources_offline_note">Az offline mód csak helyi fájlokat és letöltéseket használ.</string>
     <string name="audio_info_source">Forrás</string>

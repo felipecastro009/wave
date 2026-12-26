@@ -46,6 +46,9 @@ class WaveApplication : Application(), SingletonImageLoader.Factory {
             .getBoolean("offline_only_mode", false)
         WaveAudioCache.init(this)
         InnerTubeXResolver.init(this)
+        // The crash is the last thing the trail has to hold: without it the file ends at the last
+        // line before the process died and says nothing about why.
+        WaveDiagnostics.installCrashHandler(Thread.getDefaultUncaughtExceptionHandler())
     }
 
     override fun newImageLoader(context: Context): ImageLoader {

@@ -530,6 +530,10 @@ internal fun AudioSourcesScreen(
                             checked = settings.showQualityInfo,
                             onCheckedChange = model::setShowAudioQuality
                         )
+                        SettingsDivider()
+                        AudioActionRow(stringResource(R.string.audio_sources_export_diagnostics)) {
+                            WaveDiagnostics.share(context)
+                        }
                     }
                 }
             }
@@ -720,6 +724,17 @@ private fun titleForSource(id: AudioSourceId): String = when (id) {
     AudioSourceId.Qobuz -> stringResource(R.string.audio_sources_qobuz)
     AudioSourceId.MuzoData -> stringResource(R.string.muzo_title)
     else -> id.key
+}
+
+@Composable
+private fun AudioActionRow(title: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(title, color = Neutral.ink, style = MaterialTheme.typography.bodyLarge)
+    }
 }
 
 @Composable

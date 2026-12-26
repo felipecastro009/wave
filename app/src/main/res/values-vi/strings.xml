@@ -600,6 +600,7 @@
     <string name="audio_sources_allow_fallback">Cho phép nguồn thay thế</string>
     <string name="audio_sources_fast_start">Ưu tiên khởi động nhanh</string>
     <string name="audio_sources_show_quality">Hiển thị chất lượng âm thanh</string>
+    <string name="audio_sources_export_diagnostics">Xuất chẩn đoán</string>
     <string name="audio_sources_no_sources">Luôn bật ít nhất một nguồn âm thanh.</string>
     <string name="audio_sources_offline_note">Chế độ ngoại tuyến chỉ sử dụng các tệp cục bộ và nội dung tải xuống.</string>
     <string name="audio_info_source">Nguồn</string>

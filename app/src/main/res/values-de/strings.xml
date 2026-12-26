@@ -606,6 +606,7 @@
     <string name="audio_sources_allow_fallback">Alternative Quelle zulassen</string>
     <string name="audio_sources_fast_start">Priorisieren Sie den Schnellstart</string>
     <string name="audio_sources_show_quality">Audioqualität anzeigen</string>
+    <string name="audio_sources_export_diagnostics">Diagnose exportieren</string>
     <string name="audio_sources_no_sources">Lassen Sie mindestens eine Audioquelle aktiviert.</string>
     <string name="audio_sources_offline_note">Der Offline-Modus verwendet nur lokale Dateien und Downloads.</string>
     <string name="audio_info_source">Quelle</string>

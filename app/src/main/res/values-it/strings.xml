@@ -612,6 +612,7 @@
     <string name="audio_sources_allow_fallback">Consenti fonte alternativa</string>
     <string name="audio_sources_fast_start">Dai priorità all\'avvio rapido</string>
     <string name="audio_sources_show_quality">Mostra la qualità audio</string>
+    <string name="audio_sources_export_diagnostics">Esporta diagnostica</string>
     <string name="audio_sources_no_sources">Mantieni abilitata almeno una sorgente audio.</string>
     <string name="audio_sources_offline_note">La modalità offline utilizza solo file e download locali.</string>
     <string name="audio_info_source">Fonte</string>

@@ -606,6 +606,7 @@
     <string name="audio_sources_allow_fallback">वैकल्पिक स्रोत की अनुमति दें</string>
     <string name="audio_sources_fast_start">तेज शुरुआत को प्राथमिकता दें</string>
     <string name="audio_sources_show_quality">ऑडियो गुणवत्ता दिखाएँ</string>
+    <string name="audio_sources_export_diagnostics">डायग्नोस्टिक निर्यात करें</string>
     <string name="audio_sources_no_sources">कम से कम एक ऑडियो स्रोत सक्षम रखें.</string>
     <string name="audio_sources_offline_note">ऑफ़लाइन मोड केवल स्थानीय फ़ाइलों और डाउनलोड का उपयोग करता है।</string>
     <string name="audio_info_source">स्रोत</string>

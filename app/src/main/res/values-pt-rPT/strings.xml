@@ -617,6 +617,7 @@
     <string name="audio_sources_allow_fallback">Permitir fonte alternativa</string>
     <string name="audio_sources_fast_start">Dê prioridade ao início rápido</string>
     <string name="audio_sources_show_quality">Mostrar qualidade de áudio</string>
+    <string name="audio_sources_export_diagnostics">Exportar diagnóstico</string>
     <string name="audio_sources_no_sources">Mantenha pelo menos uma fonte de áudio ativada.</string>
     <string name="audio_sources_offline_note">O modo offline utiliza apenas ficheiros e downloads locais.</string>
     <string name="audio_info_source">Fonte</string>

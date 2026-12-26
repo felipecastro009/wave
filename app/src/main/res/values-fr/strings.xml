@@ -612,6 +612,7 @@
     <string name="audio_sources_allow_fallback">Autoriser une source alternative</string>
     <string name="audio_sources_fast_start">Privilégiez un démarrage rapide</string>
     <string name="audio_sources_show_quality">Afficher la qualité audio</string>
+    <string name="audio_sources_export_diagnostics">Exporter le diagnostic</string>
     <string name="audio_sources_no_sources">Gardez au moins une source audio activée.</string>
     <string name="audio_sources_offline_note">Le mode hors ligne utilise uniquement les fichiers et téléchargements locaux.</string>
     <string name="audio_info_source">Source</string>
