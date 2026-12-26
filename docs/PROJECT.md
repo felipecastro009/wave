@@ -2497,3 +2497,40 @@ sessão, referência que sobrevive ao desvincular, paginação truncada).
   `B16` (largura do balão do rolador), `B18` (rodapé pode ficar visível sobre teclado alheio).
 - As três pendências de produto seguem como estavam.
 - Nada foi empurrado: os commits são locais em `main`.
+
+## Os dez restantes, fechados (2026-12-26, `main`)
+
+Segunda metade da auditoria. Nenhum dos dez abaixo tocou o motor de sync; o `A6` sim.
+
+- **Retenção** (`5f927c0`, `A6` parcial): o motor marca quando a conta confirmou o resultado do
+  passo, e daí em diante a falha é local e o retry é automático. A retenção fica com o que de fato
+  ficou sem resposta — inclusive a exclusão remota, que é idempotente e por isso também é marcada.
+- **Faixa recém-baixada** (`c237eef`, `B6`): "baixado" entra na chave do cache de resolução. Uma
+  resolução remota guardada enquanto a faixa baixava era servida depois que o arquivo chegou.
+- **Prazo do cache de curtidas** (`953c10d`, `B7`): o gerenciador conta as páginas lidas da conta e
+  só uma leitura real regrava o cache. Sem isso, cada abertura renovava o TTL de 24 h sem consultar.
+- **Descurtir durante o lote** (`ffd0ca6`, `B8`): além de sair da fila, a faixa é cancelada no
+  gerenciador — a fila já tinha sido entregue como cópia.
+- **Home contra refresh manual** (`52c9e19`, `B10`): a carga de retomada descarta o resultado se um
+  refresh manual começou depois. A época do provedor já protegia o cache dele, não a tela.
+- **Prefetch e o próximo item** (`4998b39`, `B12`): invalidar o prefetch limpa `pendingUpcoming` e
+  tira do player a URI remota já entregue.
+- **Arquivo baixado sem fonte** (`df96c31`, `B13`): `fileAnswers` exige uma fonte local presente na
+  ordem habilitada; antes bastava o arquivo existir.
+- **Faixa pausada e descurtida** (`0bc21dc`, `B14`): o cartão pergunta ao lote se ele está rodando,
+  não à lista de curtidas.
+- **Paginação que falha** (`f15ebe2`, `B15`): a falha é estado observável e o cartão mostra
+  "Tentar novamente", reaproveitando a string já traduzida.
+- **Balão do rolador** (`251531c`, `B16`): mede sem o limite de 28 dp da coluna.
+- **Rodapé segurando teclado alheio** (`46ca15e`, `B18`): a bandeira é limpa no descarte do player.
+
+Gate L1 depois dos dez: **1120 testes, 0 falhas**; lint **0 erros**, 402 avisos, 3 dicas.
+Instrumentados do sync no `wave_api34_qa`: **27 testes, 0 falhas**.
+
+A suíte instrumentada inteira — incluindo laboratório HTTPS de seek, fila local real e navegação por
+screenshot — foi executada uma vez e tem 34 falhas fora deste escopo. **Não verifiquei** se elas
+existem antes destes commits, então fica registrado como não confirmado, não como preexistente.
+
+Com isso os 30 achados das duas revisões estão corrigidos, exceto o que a revisão declarou como
+pendência de produto e continua em aberto: "manter ambas" republicando a cópia local, hold órfão de
+exclusão remota interrompida e o escopo de sessão após relogar. Nada foi empurrado.
