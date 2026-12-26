@@ -179,40 +179,28 @@ internal class SyncRemote(
             // the engine deleted the rest of the local copy. Without a shelf, the page is the
             // playlist: read every row of it.
             //
-            // A *titled* shelf is not membership. YouTube Music answers a playlist's continuation
-            // with the titled "Suggestions" shelf alone, and those rows carry no occurrence id of
-            // their own, so reading them failed the whole sync with "Missing playlist entry id".
-            // The catalog parser already draws this line; this reader has to draw it too.
-            //
-            // Only the shelf's own title counts: looking for a title anywhere inside it found one
-            // nested in a descendant and threw away a shelf that was membership. And a page that
-            // carries its rows beside a titled shelf keeps them — dropping the whole page because a
-            // suggestion shelf shares it is how 20 entries of a long playlist went missing.
-            val owned = page.findFirst("musicPlaylistShelfRenderer")
-                ?: page.findAll("musicShelfRenderer").firstOrNull { shelf -> (shelf as? JsonObject)?.get("title") == null }
-            val suggestions = page.findAll("musicShelfRenderer")
-                .filter { shelf -> (shelf as? JsonObject)?.get("title") != null }
-                .flatMap { it.findAll("musicResponsiveListItemRenderer") }
-            val rows = if (owned != null) {
-                owned.findAll("musicResponsiveListItemRenderer")
-            } else if (suggestions.isEmpty()) {
-                page.findAll("musicResponsiveListItemRenderer")
-            } else {
-                page.findAll("musicResponsiveListItemRenderer").filter { it !in suggestions }
-            }
-            rows
-                .filter { it.obj("playlistItemData") != null }
-                .map { row ->
-                    // A row that cannot be parsed is not an absent track. Dropping it made the page
-                    // look like a shorter playlist, and the engine then deleted the local copy of a
-                    // track nobody removed. Failing the read keeps the local copy and retries.
+            // What separates a member from a suggestion is the occurrence id, not the shelf it sits
+            // in. Picking shelves by title got this wrong in both directions: titles are nested, so
+            // a shelf inherited a title from a descendant and was thrown away whole; and a page that
+            // carried its members beside a titled shelf was dropped entirely, which is how twenty
+            // entries of a long playlist went missing. Every responsive row on the page is a
+            // candidate; the ones without an occurrence id were never members.
+            page.findAll("musicResponsiveListItemRenderer").mapNotNull { row ->
+                val sid = row.str("playlistItemData", "playlistSetVideoId")?.takeIf { it.isNotBlank() }
+                    ?: row.findFirst("setVideoId")?.str()?.takeIf { it.isNotBlank() }
+                if (sid == null) {
+                    // Offered music, an ad, a header. Skipping it cannot lose a track, because it
+                    // was never one — and it is exactly the row that used to abort the whole read.
+                    null
+                } else {
+                    // A member that cannot be parsed is not an absent track. Dropping it made the
+                    // page look like a shorter playlist, and the engine then deleted the local copy
+                    // of a track nobody removed. Failing the read keeps the local copy and retries.
                     val song = InnerTubeParser.parseSong(row)
                         ?: throw IOException("Unreadable playlist entry")
-                    val sid = row.str("playlistItemData", "playlistSetVideoId")
-                        ?: row.findFirst("setVideoId")?.str()?.takeIf { it.isNotBlank() }
-                        ?: throw IOException("Missing playlist entry id")
                     ManagedPlaylistEntry(song.videoId, sid, song)
                 }
+            }
         }
         ManagedPlaylist(title, entries)
     }

@@ -275,7 +275,8 @@ class SyncStoreTest {
             dao.insertOutbox(SyncOutboxRow(accountScope = "scope-fixture", kind = SyncKind.PLAYLIST_SYNC,
                 localPlaylistId = 42, createdAtMs = 1, state = SyncState.CONFLICT, lastError = SYNC_RESULT_UNKNOWN))
             dao.insertOutbox(SyncOutboxRow(accountScope = "scope-fixture", kind = SyncKind.PLAYLIST_SYNC,
-                localPlaylistId = 42, value = PLAYLIST_FORCE_LOCAL, createdAtMs = 2, state = SyncState.RETRY))
+                targetId = "42", localPlaylistId = 42, value = PLAYLIST_FORCE_LOCAL, createdAtMs = 2,
+                state = SyncState.RETRY))
             // Unlinking used to be three writes. A death between releasing the hold and disabling the
             // link left it enabled, with no remote id and no hold, and the next reconciliation queued
             // the create again — a second copy of a playlist the account already had.
@@ -288,6 +289,10 @@ class SyncStoreTest {
             assertFalse(dao.hasSafetyHold("scope-fixture", 42, ""))
             assertFalse(dao.hasPlaylistSyncHold("scope-fixture", 42))
             assertNull(dao.pendingFor("scope-fixture", SyncKind.PLAYLIST_SYNC, "42"))
+            // The queue is empty, not merely unreadable by that one lookup: a leftover row would come
+            // back as soon as its delay expired, which is how a disabled link could sync again.
+            assertEquals(0, dao.pendingCount("scope-fixture").first())
+            assertNull(dao.playlistSyncValue("scope-fixture", 42))
         } finally {
             db.close()
         }

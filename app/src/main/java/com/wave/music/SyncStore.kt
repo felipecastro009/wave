@@ -253,6 +253,13 @@ internal abstract class SyncDao {
         clearEntryLinks(tombstone.localPlaylistId)
     }
 
+    /**
+     * The stored value of the newest playlist sync row, which is where a conflict keeps the account
+     * state it was raised about. Read when the person answers it.
+     */
+    @Query("SELECT value FROM sync_outbox WHERE accountScope = :scope AND localPlaylistId = :localId AND kind = 'playlist_sync' AND state != 'INFLIGHT' ORDER BY id DESC LIMIT 1")
+    abstract suspend fun playlistSyncValue(scope: String, localId: Long): String?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract suspend fun putLink(row: PlaylistSyncRow)
 

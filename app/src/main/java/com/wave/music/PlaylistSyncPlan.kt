@@ -38,40 +38,83 @@ internal const val PLAYLIST_FORCE_LOCAL = "local"
  * what had been added since. A bare choice is kept for rows written by a version that did not record
  * one; it is treated as stale as soon as an attempt starts, which costs a dialog and never a track.
  */
+/** The account as it stood when a decision was taken: what the person was deciding about. */
+internal data class ChoiceReference(
+    val title: String?,
+    val entries: List<Pair<String, String>>
+)
+
 internal data class PlaylistChoice(
     val kind: String,
-    val reference: List<Pair<String, String>>?
+    val reference: ChoiceReference?
 ) {
-    /** True when the account no longer matches the state this decision was made about. */
-    fun isStale(current: List<Pair<String, String>>): Boolean = reference != null && reference != current
+    /**
+     * True when the account no longer matches the state this decision was made about.
+     *
+     * No reference means unknown, and unknown is stale: a missing read must never be read as "the
+     * account has not changed". Treating it that way let a decision survive a failed read and delete
+     * whatever had been added in the meantime.
+     */
+    fun isStale(currentTitle: String?, current: List<Pair<String, String>>): Boolean {
+        val seen = reference ?: return true
+        if (seen.entries != current) return true
+        return seen.title != null && currentTitle != null && seen.title != currentTitle
+    }
 }
 
 // The separator is a unit separator: no video id or occurrence id can contain it, so a malformed
 // row fails to parse instead of splitting into something that looks valid.
 private const val CHOICE_SEPARATOR = '\u001F'
 
-internal fun encodeChoice(kind: String, reference: List<Pair<String, String>>?): String =
-    if (reference == null) kind
-    else kind + CHOICE_SEPARATOR + reference.joinToString(",") { (video, set) -> "$video:$set" }
+/**
+ * Marks a row that carries the account state of a conflict that is waiting for an answer. It is not
+ * a decision, so nothing acts on it; it exists so the answer is measured against the same state the
+ * question was asked about, instead of a fresh read taken after the person clicked.
+ */
+internal const val CHOICE_PENDING = "pending"
+
+internal fun encodeChoice(kind: String, reference: ChoiceReference?): String {
+    if (reference == null) return kind
+    // An id that collides with the separators cannot be encoded honestly; dropping the reference
+    // makes the decision stale, which asks again, which is the answer that cannot lose a track.
+    val encodable = reference.entries.none { (video, set) ->
+        video.isEmpty() || set.isEmpty() || video.any { it in ",:" || it == CHOICE_SEPARATOR } ||
+            set.any { it == ',' || it == CHOICE_SEPARATOR }
+    }
+    if (!encodable) return kind
+    val body = reference.entries.joinToString(",") { (video, set) -> "$video:$set" }
+    return listOf(kind, reference.title.orEmpty(), body).joinToString(CHOICE_SEPARATOR.toString())
+}
 
 /**
- * Reads a stored choice. Returns null for anything that is not a choice this build understands,
- * which sends the playlist back to the merge — asking again is the safe answer.
+ * Reads a stored choice. Returns null for anything this build cannot read exactly as written, which
+ * sends the playlist back to the merge — asking again is the safe answer.
  */
 internal fun decodeChoice(raw: String?): PlaylistChoice? {
     if (raw == null) return null
     val parts = raw.split(CHOICE_SEPARATOR)
-    val kind = parts.first()
-    if (kind != PLAYLIST_FORCE_LOCAL && kind != PLAYLIST_FORCE_REMOTE) return null
+    val kind = parts[0]
+    if (kind != PLAYLIST_FORCE_LOCAL && kind != PLAYLIST_FORCE_REMOTE && kind != CHOICE_PENDING) return null
     if (parts.size == 1) return PlaylistChoice(kind, null)
-    val body = parts[1]
-    val reference = if (body.isEmpty()) emptyList() else body.split(",").map { entry ->
-        val pair = entry.split(":")
-        if (pair.size != 2 || pair[0].isEmpty() || pair[1].isEmpty()) return null
-        pair[0] to pair[1]
+    // Anything other than the exact shape this build writes is not trusted: a row from a future or
+    // corrupted build must not be read as a decision worth acting on.
+    if (parts.size != 3) return null
+    val title = parts[1].takeIf { it.isNotBlank() }
+    val body = parts[2]
+    val entries = if (body.isEmpty()) emptyList() else body.split(",").map { entry ->
+        val colon = entry.indexOf(':')
+        if (colon <= 0 || colon == entry.lastIndex) return null
+        val video = entry.substring(0, colon)
+        val set = entry.substring(colon + 1)
+        if (video.isBlank() || set.isBlank()) return null
+        video to set
     }
-    return PlaylistChoice(kind, reference)
+    return PlaylistChoice(kind, ChoiceReference(title, entries))
 }
+
+/** The reference a conflict stored when it was raised, if the row still carries one. */
+internal fun conflictReference(raw: String?): ChoiceReference? =
+    decodeChoice(raw)?.takeIf { it.kind == CHOICE_PENDING }?.reference
 
 internal fun playlistSyncAction(
     force: String?,

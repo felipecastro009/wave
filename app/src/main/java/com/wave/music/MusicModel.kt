@@ -2262,6 +2262,10 @@ class MusicModel @JvmOverloads constructor(
             PlaylistMutation.RAN
         }
         if (outcome == PlaylistMutation.RAN) return
+        // These two are refusals, not "no link": a held playlist accepts nothing and a saved copy is
+        // the app's, not the person's. Applying the edit here anyway was the old behaviour and it
+        // contradicted both screens: the button worked while the playlist said it was not writing.
+        if (outcome == PlaylistMutation.HELD || outcome == PlaylistMutation.READ_ONLY) return
         try {
             edit()
         } catch (e: CancellationException) {

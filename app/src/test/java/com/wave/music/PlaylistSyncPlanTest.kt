@@ -189,31 +189,40 @@ class PlaylistSyncPlanTest {
         assertFalse(playlistContentsMatch(emptyList(), listOf("a"), "Mix", "Mix"))
     }
 
-    private val account = listOf("a" to "s1", "b" to "s2")
+    private val account = ChoiceReference("Mix", listOf("a" to "s1", "b" to "s2"))
+    private val accountRows = account.entries
 
     @Test
     fun aDecisionRemembersTheAccountItWasMadeAbout() {
         assertEquals(PlaylistChoice("local", account), decodeChoice(encodeChoice("local", account)))
-        assertEquals(PlaylistChoice("remote", emptyList()), decodeChoice(encodeChoice("remote", emptyList())))
+        assertEquals(
+            PlaylistChoice("remote", ChoiceReference(null, emptyList())),
+            decodeChoice(encodeChoice("remote", ChoiceReference(null, emptyList())))
+        )
     }
 
     @Test
     fun aDecisionIsStaleWhenTheAccountMoved() {
         val choice = decodeChoice(encodeChoice("local", account))!!
-        assertFalse(choice.isStale(account))
+        assertFalse(choice.isStale("Mix", accountRows))
         // The track someone else added while the app was not looking. Applying "use my version" to
         // this account is what deletes it.
-        assertTrue(choice.isStale(account + ("c" to "s3")))
-        assertTrue(choice.isStale(listOf("a" to "s1")))
+        assertTrue(choice.isStale("Mix", accountRows + ("c" to "s3")))
+        assertTrue(choice.isStale("Mix", listOf("a" to "s1")))
+        // A rename is a change too, and the push would otherwise write the old name back.
+        assertTrue(choice.isStale("Mix 2", accountRows))
+        // An account page without a header says nothing about the name, so it is not a change.
+        assertFalse(choice.isStale(null, accountRows))
     }
 
     @Test
-    fun aDecisionWithNoRecordedAccountApplies() {
-        // Rows written by a build that did not record a reference still work on the attempt that
-        // follows; they are consumed if that attempt fails.
+    fun aDecisionWithNoRecordedAccountIsStale() {
+        // This is the case that deleted tracks: the read that would have recorded the reference
+        // failed, the choice was stored bare, and "unknown" was read as "unchanged" forever.
         val choice = decodeChoice(encodeChoice("local", null))!!
         assertNull(choice.reference)
-        assertFalse(choice.isStale(account))
+        assertTrue(choice.isStale("Mix", accountRows))
+        assertTrue(choice.isStale(null, emptyList()))
     }
 
     @Test
@@ -223,12 +232,26 @@ class PlaylistSyncPlanTest {
         assertNull(decodeChoice(""))
         assertNull(decodeChoice("local\u001Fa:"))
         assertNull(decodeChoice("local\u001Fa:s1,garbage"))
+        assertNull(decodeChoice("local\u001FMix\u001Fa:s1\u001Fextra"))
+        assertNull(decodeChoice("local\u001FMix\u001F: s1"))
     }
 
     @Test
-    fun theSeparatorKeepsIdsThatLookLikeOurPunctuation() {
-        val odd = listOf("a:b" to "s1,s2")
-        assertEquals("local\u001Fa:b:s1,s2", encodeChoice("local", odd))
+    fun anOccurrenceIdThatBreaksTheFormatDropsTheReference() {
+        // Encoding something that cannot be read back honestly is worse than not encoding it: the
+        // decision becomes stale, and stale asks again.
+        val odd = ChoiceReference("Mix", listOf("a" to "s1,s2"))
+        assertEquals("local", encodeChoice("local", odd))
+        assertTrue(decodeChoice(encodeChoice("local", odd))!!.isStale("Mix", listOf("a" to "s1,s2")))
+    }
+
+    @Test
+    fun aConflictReferenceIsNotADecision() {
+        val pending = encodeChoice(CHOICE_PENDING, account)
+        assertEquals(account, conflictReference(pending))
+        // A decision is not a reference: the worker reads it as an answer, not as a yardstick.
+        assertNull(conflictReference(encodeChoice("local", account)))
+        assertNull(conflictReference(null))
     }
 
     @Test

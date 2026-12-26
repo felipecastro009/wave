@@ -33,7 +33,12 @@ internal data class SyncStatus(
 )
 
 private class SyncPermanent(message: String) : IOException(message)
-private class SyncConflict : IOException("conflict")
+/**
+ * The two sides disagree and nobody has answered yet. It carries the account state the question was
+ * asked about, so the answer is measured against what the person was shown rather than against
+ * whatever the account looks like when they click.
+ */
+private class SyncConflict(val reference: ChoiceReference? = null) : IOException("conflict")
 private class SyncTemporary(message: String) : IOException(message)
 private class SyncUnknownResult : IOException(SYNC_RESULT_UNKNOWN)
 
@@ -600,14 +605,12 @@ internal class SyncController(
             !link.syncEnabled || link.ownership != PlaylistOwnership.OWNED) return
         // Picking a version is exactly the decision an interrupted-write hold is waiting for;
         // returning here made the one screen that offers the choice unable to use it.
-        processMutex.withLock {
-            dao.releasePlaylistHold(auth.accountScope, localPlaylistId)
-            dao.clearPlaylistHoldMark(auth.accountScope, localPlaylistId)
-        }
         when (choice) {
             "both" -> {
                 try {
                     processMutex.withLock {
+                        dao.releasePlaylistHold(auth.accountScope, localPlaylistId)
+                        dao.clearPlaylistHoldMark(auth.accountScope, localPlaylistId)
                         if (recoverAbandonedClaimsLocked(auth) && !dao.hasSafetyHold(auth.accountScope, localPlaylistId, "")) {
                             keepBoth(localPlaylistId, link, auth)
                         }
@@ -621,28 +624,34 @@ internal class SyncController(
                     // connection. None of them is a reason to take the screen down with nothing done.
                 }
             }
-            "local", "remote" -> {
-                // The decision carries the account state it was made about, read now: without it a
-                // later attempt cannot tell whether it is applying the decision to the playlist the
-                // person saw, or to one that changed while the app was not looking.
-                enqueuePlaylistSync(auth, link, encodeChoice(choice, decisionReference(auth, link)))
+            "local", "remote" -> processMutex.withLock {
+                // One critical section from releasing the hold, through reading the yardstick, to
+                // queueing the decision. Split in two, a local edit could release and re-queue in
+                // the gap: this decision then cancelled that edit's sync and replaced it, applying
+                // "use the account's version" to a playlist the person had just added a track to.
+                dao.releasePlaylistHold(auth.accountScope, localPlaylistId)
+                dao.clearPlaylistHoldMark(auth.accountScope, localPlaylistId)
+                val reference = conflictReference(dao.playlistSyncValue(auth.accountScope, localPlaylistId))
+                    ?: readReferenceLocked(auth, link)
+                enqueuePlaylistSyncLocked(auth, link, encodeChoice(choice, reference))
             }
         }
     }
 
     /**
-     * The account's rows as they stand when the decision is taken — the yardstick a later attempt
-     * measures itself against. Null when it cannot be read: the decision is still queued, and the
-     * worker will ask again rather than apply it blind.
+     * The account as it stands right now, for a conflict whose stored reference is gone.
+     *
+     * Called with the lock held. Null when it cannot be read, and null means stale: the worker asks
+     * again instead of applying a decision to a state it never saw.
      */
-    private suspend fun decisionReference(
+    private suspend fun readReferenceLocked(
         auth: SyncSessionGrant,
         link: PlaylistSyncRow
-    ): List<Pair<String, String>>? {
-        val remoteId = link.remotePlaylistId ?: return emptyList()
+    ): ChoiceReference? {
+        val remoteId = link.remotePlaylistId ?: return ChoiceReference(link.baseName, emptyList())
         return try {
-            processMutex.withLock { currentRemote(auth, explicit = true).read(remoteId) }
-                .entries.map { it.videoId to it.setVideoId }
+            val remote = currentRemote(auth, explicit = true).read(remoteId)
+            ChoiceReference(remote.title, remote.entries.map { it.videoId to it.setVideoId })
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -795,8 +804,11 @@ internal class SyncController(
     }
 
     /** A queued choice authorizes one attempt. Getting here again means asking again. */
-    private fun withoutSpentChoice(row: SyncOutboxRow): SyncOutboxRow =
-        if (row.kind == SyncKind.PLAYLIST_SYNC && row.value != null) row.copy(value = null) else row
+    private fun withoutSpentChoice(row: SyncOutboxRow): SyncOutboxRow {
+        if (row.kind != SyncKind.PLAYLIST_SYNC || row.value == null) return row
+        // A pending reference is the question, not the answer: it stays until someone answers it.
+        return if (decodeChoice(row.value)?.kind == CHOICE_PENDING) row else row.copy(value = null)
+    }
 
     private suspend fun holdClaim(row: SyncOutboxRow, reason: String) {
         dao.updateOutbox(row.copy(state = SyncState.CONFLICT, lastError = reason))
@@ -850,7 +862,12 @@ internal class SyncController(
         // it through a failure is how a decision someone made about [A,B] went on to delete a track
         // another client added while the app was retrying. The next pass asks again — a dialog is
         // cheap, an erased track is not.
-        val updated = withoutSpentChoice(row).copy(
+        // The reference a conflict was raised with is not a decision — it is the yardstick the
+        // question carries, and it has to survive until the question is answered. A decision is
+        // spent; a reference is not.
+        val pending = if (conflict) (failure as? SyncConflict)?.reference?.let { encodeChoice(CHOICE_PENDING, it) } else null
+        val kept = withoutSpentChoice(row)
+        val updated = (if (pending != null) kept.copy(value = pending) else kept).copy(
             state = state,
             nextAttemptAtMs = now() + delay,
             lastError = event
@@ -966,7 +983,11 @@ internal class SyncController(
         // is exactly when an old "use my version" went on to delete a track someone else had added.
         val choice = decodeChoice(row.value)
         val currentPairs = current.entries.map { it.videoId to it.setVideoId }
-        if (choice != null && choice.isStale(currentPairs)) throw SyncConflict()
+        // A conflict is raised with the account state it was raised about, so the answer can be
+        // measured against the same thing the question was asked about.
+        if (choice != null && choice.kind != CHOICE_PENDING && choice.isStale(current.title, currentPairs)) {
+            throw SyncConflict(ChoiceReference(current.title, currentPairs))
+        }
         val force = choice?.kind
         // A page without a header says nothing about the name, so it must not read as agreement
         // either: the account still carries whatever the base recorded, and comparing against that
@@ -984,7 +1005,7 @@ internal class SyncController(
         else playlistSyncAction(force, localChanged, remoteChanged)
 
         when (action) {
-            PlaylistSyncAction.CONFLICT -> throw SyncConflict()
+            PlaylistSyncAction.CONFLICT -> throw SyncConflict(ChoiceReference(current.title, currentPairs))
             PlaylistSyncAction.PUSH ->
                 pushPlaylist(localId, localPlaylist.name, localSnaps, updatedLink, remoteId, remote, current)
             PlaylistSyncAction.NOTHING -> {
@@ -1107,7 +1128,7 @@ internal class SyncController(
     ) {
         if (!SyncAntiWipeGuard.shouldAllowPlaylistReplacement(localEntries.size, remote.entries.size, authoritative = authoritative)) {
             dao.putLink(link.copy(lastError = CONFLICT))
-            throw SyncConflict()
+            throw SyncConflict(ChoiceReference(remote.title, remote.entries.map { it.videoId to it.setVideoId }))
         }
         val oldLinks = dao.entryLinks(localId)
             .filter { it.remoteSetVideoId != null }

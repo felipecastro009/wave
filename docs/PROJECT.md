@@ -2249,3 +2249,43 @@ coberto são as regras puras e as sequências de persistência. A corrida entre 
 **Pendências de produto, inalteradas:** "Manter ambas" republicando a cópia local, hold órfão de
 exclusão remota interrompida, e o escopo de sessão que muda a cada login (defeito preexistente que
 torna excluir/desvincular impossível após um novo login na mesma conta).
+
+## Quarta rodada: a referência ausente era a porta aberta (2026-12-25, `main`)
+
+A quarta revisão reprovou `3103386` e apontou que a correção anterior tinha o defeito invertido: uma
+referência **ausente** (leitura que falhou ao gravar a decisão) era lida como "a conta não mudou", e
+o teste que eu escrevi **exigia** esse comportamento. Era exatamente o caso que apaga faixa: escolha
+gravada sem referência, outro cliente adiciona C, o push remove C.
+
+**O que mudou nesta rodada.**
+
+- **A referência é sempre obrigatória para agir.** `isStale` devolve verdadeiro quando não há
+  referência: desconhecido é obsoleto. O teste foi invertido para afirmar isso.
+- **A pergunta carrega a própria referência.** `SyncConflict` agora leva o estado da conta em que foi
+  levantado, e `recordFailure` grava esse estado como `pending` na linha; `resolveConflict` usa essa
+  referência em vez de fazer uma leitura nova depois do clique — que podia incluir a faixa que a
+  decisão ia apagar. Só quando ela não existe mais é que se lê na hora, e aí a decisão nasce da
+  mesma seção crítica.
+- **`resolveConflict` virou uma seção crítica só.** Liberar o hold, ler a referência e enfileirar a
+  decisão acontecem sob o mesmo `processMutex`; antes, uma edição local podia entrar no meio, ter sua
+  própria sincronização cancelada e ser substituída por uma decisão anterior a ela.
+- **A referência inclui o título.** Renomeação feita na conta depois da decisão deixou de passar
+  despercebida.
+- **O título da shelf saiu da conta.** A presença do id de ocorrência é o único critério de
+  membresia: sem id, a linha não é membro e é ignorada; com id, é membro e falha de parse derruba a
+  leitura. Isso resolve os quatro formatos de página mista que a revisão listou (duas shelves de
+  membros, membros diretos ao lado de shelf titulada, shelf titulada com membros válidos).
+- **`localEdit` respeita a recusa.** Playlist retida ou cópia somente leitura não aplica mais a
+  edição local: a tela e o estado pararam de se contradizer.
+- **Teste corrigido.** `unlinkingLandsTombstoneHoldAndQueueTogether` consultava `targetId` `"42"`
+  numa linha que nasce com `targetId` vazio e passava por isso; agora conta a fila inteira e confere
+  o valor guardado.
+
+**Prova de execução:** suíte JVM verde e **12 instrumentados, 0 falhas** no emulador `wave_api34_qa`
+(API 34, `-PwaveSyncTest=true`, serial explícito), incluindo o teste corrigido do desvincular.
+
+**O que continua sem prova, e é o limite real:** as corridas do controlador com transporte falso.
+`SyncController` constrói o cliente InnerTube internamente e `SyncRemote` não é interface, então não
+existe hoje como injetar rede falsa e exercitar as sequências de concorrência de ponta a ponta. O que
+está coberto é regra pura e sequência de persistência. Fechar isso exige um *seam* de transporte no
+controlador — trabalho próprio, com risco próprio, não um patch.
