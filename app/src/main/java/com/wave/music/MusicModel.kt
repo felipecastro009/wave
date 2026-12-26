@@ -1881,11 +1881,17 @@ class MusicModel @JvmOverloads constructor(
                 }
             }
         }
+    /**
+     * Multi-select and every other caller that adds to a playlist by id come through here.
+     *
+     * It used to insert and then notify the engine, which is the same gap the picker had: a queued
+     * "use the account's version" could read the new entry between the two steps, replace the
+     * playlist and delete it, and the caller still believed the track was added. Delegating keeps
+     * one implementation of "add to a playlist": the engine's lock for a playlist it mirrors, the
+     * plain local path otherwise.
+     */
     fun addToPlaylist(id: Long, track: Track) {
-        viewModelScope.launch {
-            library.addEntry(LocalPlaylistEntry(playlistId = id, snapshot = track.librarySnapshot()))
-            syncController.localPlaylistChanged(id)
-        }
+        viewModelScope.launch { addToLinkedPlaylist(id, track) }
     }
 
     /**
@@ -2274,7 +2280,19 @@ class MusicModel @JvmOverloads constructor(
                 // read the new entry, replace the playlist and delete it, while the sheet reported
                 // "added". The controller decides: a held playlist refuses before writing, a
                 // read-only copy refuses, and a missing link is a failure, not a local insert.
-                when (syncController.addEntryToLinkedPlaylist(outcome.localPlaylistId, track.librarySnapshot())) {
+                // Two separate acquisitions of the engine's lock: this lookup took one, and the
+                // insert takes another. A deletion in between keeps the link as the ownership
+                // proof and removes the playlist row, so the insert fails its foreign key. That
+                // exception used to escape the sheet and take the app down; a failed write is a
+                // failed write, and the sheet already knows how to say so.
+                val added = try {
+                    syncController.addEntryToLinkedPlaylist(outcome.localPlaylistId, track.librarySnapshot())
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    PlaylistEntryAddition.FAILED
+                }
+                when (added) {
                     PlaylistEntryAddition.ADDED -> RemoteTrackAddition.Added
                     PlaylistEntryAddition.HELD,
                     PlaylistEntryAddition.READ_ONLY,

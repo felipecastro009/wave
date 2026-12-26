@@ -2155,3 +2155,52 @@ beta.17) e uma única seção `## [v1.0.0-beta.18]` não vazia no CHANGELOG.
 **Estado na hora do commit.** Candidata preparada e gates locais verdes; o push, a tag e a publicação
 dependem do CI assinar o APK. O resultado — hash do APK assinado, certificado e o desfecho do
 workflow — entra no registro em commit próprio depois de observado, não antes.
+
+## Segunda rodada de revisão da beta.18: sete achados, sete correções (2026-12-25)
+
+A revisão independente (Codex, provedor diferente) reprovou a candidata **duas vezes**. A primeira
+rodada achou sete problemas em `c23b942`; a segunda, outros sete na revisão corrigida. Todos os que
+revisei se confirmaram no código. Dois eram **regressões minhas**, e um deles restaurava um crash.
+
+**O que estava errado e como ficou:**
+
+- **Paginação (regressão minha, rodada 6).** Ao restringir a leitura ao shelf, as páginas de
+  continuação — que não têm shelf, as linhas vêm direto de `continuationContents` — passaram a ler
+  zero entradas. Playlist longa lida como primeira página, e o motor apagava o resto da cópia local.
+  Agora, sem shelf, a página inteira é lida.
+- **Shelf titulada não é membro.** A continuação de uma playlist vem como shelf titulada
+  "Suggestions", com `playlistItemData` e sem id de ocorrência: a leitura lançava
+  `Missing playlist entry id` e travava a sincronização daquela playlist para sempre. O parser do
+  catálogo já distinguia isso (`membershipOnly`); o leitor do motor agora distingue também. **Era
+  anterior a este trabalho** — está no caminho que a beta.17 já usava.
+- **A escolha guardada sobrevivia à falha (novo).** A proteção contra adição de outro cliente
+  interrompia uma vez; a tentativa seguinte relia a conta já com a adição e a proteção passava,
+  apagando o que ela existia para proteger. Uma escolha destrutiva agora vale para **uma tentativa**:
+  qualquer falha a consome e a próxima passada pergunta de novo.
+- **Remoção feita em outro cliente era desfeita.** O guard olhava só para entradas ganhas; uma
+  remoção lia como faixa local faltando e o push a recolocava. Qualquer diferença entre a leitura que
+  decidiu e a leitura que age devolve a vez ao merge.
+- **Renomeação feita em outro cliente era sobrescrita.** O mesmo guard comparava só linhas. Agora
+  compara o título também.
+- **Crash restaurado por mim.** O caminho da linha remota que descobre um vínculo voltou a chamar o
+  motor sem `try/catch`: a descoberta pega o mutex, solta, e o insert pega de novo — uma exclusão no
+  meio mantém o vínculo como prova de propriedade e apaga a playlist, e o insert falha a chave
+  estrangeira. A exceção escapava da coroutine da folha. Voltou a ser `Failed`.
+- **Seleção múltipla com a mesma corrida.** `addToPlaylist` inseria e só depois avisava o motor, então
+  uma escolha `"remote"` enfileirada podia ler a faixa nova e apagá-la. Agora delega para o caminho
+  único, que usa o mutex do motor quando a playlist é espelhada.
+- **Excluir uma criação incerta podia duplicar a playlist.** A exclusão soltava o hold **antes** de
+  remover vínculo e playlist; morte no meio deixava vínculo habilitado, sem id remoto e sem hold, e a
+  reconciliação criava outra cópia. O hold agora é solto **por último** — a mesma morte passa a deixar
+  só uma playlist pedindo retry, que é o modo de falha não destrutivo.
+
+**O que continua aberto, e é decisão de produto, não bug de código:** "Manter ambas" apaga o vínculo e
+a reconciliação seguinte republica a cópia local, e uma exclusão remota interrompida deixa um hold
+órfão sem tela própria. Os dois já estavam registrados como pendentes antes desta rodada.
+
+**O sinal que fica.** Duas rodadas seguidas acharam caminhos novos de perda de dado no mesmo motor, e
+nenhum deles é alcançável pelos testes que existem: as funções puras estão cobertas, as **sequências**
+do controlador — paginação, escolha forçada, mudança da conta entre leituras, morte entre duas
+escrituras — não estão. É o próximo trabalho com mais retorno, antes de qualquer release nova.
+
+Gates desta revisão: `:app:testDebugUnitTest` verde; lint e `assembleRelease` no gate do CI local.

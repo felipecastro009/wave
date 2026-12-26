@@ -178,9 +178,19 @@ internal class SyncRemote(
             // every page after the first look empty, so a long playlist read as its first page and
             // the engine deleted the rest of the local copy. Without a shelf, the page is the
             // playlist: read every row of it.
-            val shelf = page.findFirst("musicPlaylistShelfRenderer") ?: page.findFirst("musicShelfRenderer")
-            val rows = shelf?.findAll("musicResponsiveListItemRenderer")
-                ?: page.findAll("musicResponsiveListItemRenderer")
+            //
+            // A *titled* shelf is not membership. YouTube Music answers a playlist's continuation
+            // with the titled "Suggestions" shelf alone, and those rows carry no occurrence id of
+            // their own, so reading them failed the whole sync with "Missing playlist entry id".
+            // The catalog parser already draws this line; this reader has to draw it too.
+            val anyShelf = page.findFirst("musicPlaylistShelfRenderer") ?: page.findFirst("musicShelfRenderer")
+            val membership = page.findFirst("musicPlaylistShelfRenderer")
+                ?: page.findAll("musicShelfRenderer").firstOrNull { it.findFirst("title") == null }
+            val rows = when {
+                membership != null -> membership.findAll("musicResponsiveListItemRenderer")
+                anyShelf != null -> emptyList()
+                else -> page.findAll("musicResponsiveListItemRenderer")
+            }
             rows
                 .filter { it.obj("playlistItemData") != null }
                 .map { row ->

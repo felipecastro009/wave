@@ -399,8 +399,6 @@ internal class SyncController(
             deleteRemote = deleteRemote
         )
         if (plan is PlaylistRemovalPlan.Blocked) return plan.outcome
-        // Deleting the playlist is the decision the hold was waiting for, so it releases it.
-        (link?.accountScope ?: auth?.accountScope)?.let { dao.releasePlaylistHold(it, localPlaylistId) }
         if (plan is PlaylistRemovalPlan.Remove && plan.queueRemoteDelete && auth != null && link != null) {
             dao.cancelPlaylistSync(auth.accountScope, localPlaylistId)
             if (!owns(auth, link)) return PlaylistRemoval.SYNC_UNAVAILABLE
@@ -418,6 +416,12 @@ internal class SyncController(
         }
         dao.clearEntryLinks(localPlaylistId)
         dao.deletePlaylist(localPlaylistId)
+        // The hold is released last, and that ordering is the whole point. Releasing it first meant
+        // a death right after left an enabled link with no remote id and no hold, and the next
+        // reconciliation created the playlist a second time in the account. Released last, the same
+        // death leaves the hold in place, which blocks every write: the worst outcome is a playlist
+        // that still asks to be retried, not a duplicate in someone's account.
+        (link?.accountScope ?: auth?.accountScope)?.let { dao.releasePlaylistHold(it, localPlaylistId) }
         wake()
         return PlaylistRemoval.REMOVED
     }
@@ -719,15 +723,6 @@ internal class SyncController(
             }
             throw e
         } catch (e: Exception) {
-            if (e is SyncRemoteMovedDuringPush) {
-                // The queued choice was made against a playlist the account has changed since.
-                // Carrying it into the retry would apply a deliberate, destructive decision to
-                // tracks that did not exist when it was made — the retry reads the account again
-                // and would find nothing new to stop it. Dropping it hands the next pass to the
-                // merge, which asks if both sides moved.
-                recordFailure(inflight.copy(value = null), account, e)
-                return true
-            }
             if (e is SyncAuthorizationChanged || !permits(auth, history)) {
                 suspendClaim(row, inflight, mutationStarted.get())
                 return false
@@ -799,7 +794,13 @@ internal class SyncController(
             retry -> SyncBackoff.delayMs(attempt, retryAfter)
             else -> 0L
         }
-        val updated = row.copy(
+        // A queued choice is an authorization for one attempt, not a standing instruction. It was
+        // made against the playlist as it stood then, and nothing here records that state; keeping
+        // it through a failure is how a decision someone made about [A,B] went on to delete a track
+        // another client added while the app was retrying. The next pass asks again — a dialog is
+        // cheap, an erased track is not.
+        val spent = if (row.kind == SyncKind.PLAYLIST_SYNC && row.value != null) row.copy(value = null) else row
+        val updated = spent.copy(
             state = state,
             nextAttemptAtMs = now() + delay,
             lastError = event
@@ -972,7 +973,10 @@ internal class SyncController(
         // would be deleted, and a removal reads as a missing local track and would be put back.
         val baselineEntries = baseline.entries.map { PlaylistMerge.RemoteEntry(it.videoId, it.setVideoId) }
         val currentEntries = current.entries.map { PlaylistMerge.RemoteEntry(it.videoId, it.setVideoId) }
-        if (remoteChangedSince(baselineEntries, currentEntries)) throw SyncRemoteMovedDuringPush()
+        // A rename is an edit too: comparing rows alone let a rename made in another client be
+        // overwritten by a push that only meant to add a track.
+        val renamed = current.title != null && current.title != baseline.title
+        if (renamed || remoteChangedSince(baselineEntries, currentEntries)) throw SyncRemoteMovedDuringPush()
         val links = dao.entryLinks(localId)
         val mapping = links.associate { it.entryId to it.remoteSetVideoId }.toMutableMap()
         val usedSetIds = HashSet<String>()
