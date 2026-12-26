@@ -209,7 +209,11 @@ internal abstract class SyncDao {
      * yardstick was gone, and the answer was then measured against a fresh read that already
      * included whatever another client had added.
      */
-    @Query("DELETE FROM sync_outbox WHERE accountScope = :scope AND localPlaylistId = :localId AND kind = 'playlist_sync' AND state != 'INFLIGHT' AND (lastError IS NULL OR lastError NOT IN ('SYNC_RESULT_UNKNOWN','AUTHORIZATION_INTERRUPTED')) AND NOT (lastError = 'CONFLICT' AND value IS NOT NULL)")
+    // Written as a positive condition, not as the negation of one. `NOT (lastError = 'CONFLICT'
+    // AND value IS NOT NULL)` is NULL when lastError is NULL — and a queued choice has a NULL
+    // lastError — so the DELETE skipped every decision it was supposed to drop, leaving two
+    // opposite answers queued and the oldest one to run first.
+    @Query("DELETE FROM sync_outbox WHERE accountScope = :scope AND localPlaylistId = :localId AND kind = 'playlist_sync' AND state != 'INFLIGHT' AND (lastError IS NULL OR lastError NOT IN ('SYNC_RESULT_UNKNOWN','AUTHORIZATION_INTERRUPTED')) AND (lastError IS NULL OR lastError <> 'CONFLICT' OR value IS NULL)")
     abstract suspend fun cancelPlaylistSync(scope: String, localId: Long)
 
     /** Drops the reference of a conflict that has just been answered. */
@@ -274,6 +278,28 @@ internal abstract class SyncDao {
      */
     @Query("SELECT value FROM sync_outbox WHERE accountScope = :scope AND localPlaylistId = :localId AND kind = 'playlist_sync' AND state != 'INFLIGHT' ORDER BY id DESC LIMIT 1")
     abstract suspend fun playlistSyncValue(scope: String, localId: Long): String?
+
+    /**
+     * Records a failure: the row, the mark the playlist screen reads and the account's last error,
+     * as one write.
+     *
+     * A conflict written without its mark left a reference nobody was asked about: the row is not
+     * scheduled, the hold recovery ignores it, and the screen offers nothing to resolve, so the
+     * playlist stayed parked forever if the process died in between.
+     */
+    @Transaction
+    open suspend fun recordFailureRow(
+        row: SyncOutboxRow,
+        markLinkWith: String?,
+        meta: SyncMetaRow
+    ) {
+        updateOutbox(row)
+        if (markLinkWith != null && row.localPlaylistId > 0) {
+            link(row.localPlaylistId)?.takeIf { it.accountScope == row.accountScope }
+                ?.let { putLink(it.copy(lastError = markLinkWith)) }
+        }
+        putMeta(meta)
+    }
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract suspend fun putLink(row: PlaylistSyncRow)

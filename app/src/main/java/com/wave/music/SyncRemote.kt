@@ -206,18 +206,25 @@ internal class SyncRemote(
             // carried its members beside a titled shelf was dropped entirely, which is how twenty
             // entries of a long playlist went missing. Every responsive row on the page is a
             // candidate; the ones without an occurrence id were never members.
-            // Rows inside the playlist's own shelf are membership by construction. There, a row
-            // without an occurrence id is a broken answer, not an offered track: skipping it made
-            // the playlist read as shorter and the engine deleted the local copy of a track nobody
-            // removed. Outside that shelf the row may simply be offered music.
-            val fromMemberShelf = page.findAll("musicPlaylistShelfRenderer")
-                .flatMap { it.findAll("musicResponsiveListItemRenderer") }
-                .toHashSet()
-            page.findAll("musicResponsiveListItemRenderer").mapNotNull { row ->
-                val sid = row.str("playlistItemData", "playlistSetVideoId")?.takeIf { it.isNotBlank() }
+            // Which page is this? A page that carries member rows is a membership page, and there a
+            // row without an occurrence id is an incomplete answer — skipping it made the playlist
+            // read as shorter and the engine deleted the local copy of a track nobody removed. A
+            // page whose rows carry no occurrence id at all is offered music (YouTube Music answers
+            // a playlist's continuation with a "Suggestions" shelf alone); those rows were never
+            // members, so skipping them cannot lose anything.
+            //
+            // The context has to come from the page, not from wrapping shelves: continuation pages
+            // deliver their rows straight from `continuationContents`, with no shelf around them.
+            val rows = page.findAll("musicResponsiveListItemRenderer")
+            fun occurrenceId(row: JsonObject): String? =
+                row.str("playlistItemData", "playlistSetVideoId")?.takeIf { it.isNotBlank() }
                     ?: row.findFirst("setVideoId")?.str()?.takeIf { it.isNotBlank() }
+            val pageHoldsMembership = page.findFirst("musicPlaylistShelfRenderer") != null ||
+                rows.any { occurrenceId(it) != null }
+            rows.mapNotNull { row ->
+                val sid = occurrenceId(row)
                 if (sid == null) {
-                    if (row in fromMemberShelf) throw IOException("Missing playlist entry id")
+                    if (pageHoldsMembership) throw IOException("Missing playlist entry id")
                     // Offered music, an ad, a header: never a member, so skipping cannot lose one.
                     null
                 } else {

@@ -638,33 +638,18 @@ internal class SyncController(
                 // "use the account's version" to a playlist the person had just added a track to.
                 dao.releasePlaylistHold(auth.accountScope, localPlaylistId)
                 dao.clearPlaylistHoldMark(auth.accountScope, localPlaylistId)
+                // The reference has to be the one the question was asked about. A read taken now
+                // would include whatever changed after the person clicked, and a decision measured
+                // against its own consequences is no decision at all — that is exactly how an old
+                // "use my version" came to delete a track another client had just added. With no
+                // stored reference, the answer is not applied: a plain pass re-evaluates and asks
+                // again, which costs one dialog and cannot lose a track.
                 val reference = conflictReference(dao.playlistSyncValue(auth.accountScope, localPlaylistId))
-                    ?: readReferenceLocked(auth, link)
-                // The question is spent the moment it is answered; only the answer stays queued.
                 dao.deleteConflictReference(auth.accountScope, localPlaylistId)
-                enqueuePlaylistSyncLocked(auth, link, encodeChoice(choice, reference))
+                enqueuePlaylistSyncLocked(
+                    auth, link, choice.takeIf { reference != null }?.let { encodeChoice(it, reference) }
+                )
             }
-        }
-    }
-
-    /**
-     * The account as it stands right now, for a conflict whose stored reference is gone.
-     *
-     * Called with the lock held. Null when it cannot be read, and null means stale: the worker asks
-     * again instead of applying a decision to a state it never saw.
-     */
-    private suspend fun readReferenceLocked(
-        auth: SyncSessionGrant,
-        link: PlaylistSyncRow
-    ): ChoiceReference? {
-        val remoteId = link.remotePlaylistId ?: return ChoiceReference(link.baseName, emptyList())
-        return try {
-            val remote = currentRemote(auth, explicit = true).read(remoteId)
-            ChoiceReference(remote.title, remote.entries.map { it.videoId to it.setVideoId })
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            null
         }
     }
 
@@ -882,12 +867,13 @@ internal class SyncController(
             nextAttemptAtMs = now() + delay,
             lastError = event
         )
-        dao.updateOutbox(updated)
-        if (conflict && row.localPlaylistId > 0) {
-            dao.link(row.localPlaylistId)?.takeIf { it.accountScope == account }?.let { link -> dao.putLink(link.copy(lastError = CONFLICT)) }
-        }
+        // One transaction: a conflict row without its mark leaves a reference nobody can answer.
         val meta = dao.meta(account) ?: SyncMetaRow(account)
-        dao.putMeta(meta.copy(lastError = if (conflict) CONFLICT else event))
+        dao.recordFailureRow(
+            row = updated,
+            markLinkWith = CONFLICT.takeIf { conflict },
+            meta = meta.copy(lastError = if (conflict) CONFLICT else event)
+        )
         if (grant()?.accountScope == account) _lastError.value = event
     }
 

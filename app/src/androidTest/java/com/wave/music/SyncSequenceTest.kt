@@ -174,16 +174,76 @@ class SyncSequenceTest {
         }
     }
 
+    @Test fun aDecisionAboutAnAccountThatDidNotMoveIsApplied() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = Room.inMemoryDatabaseBuilder(context, LocalLibrary::class.java).build()
+        try {
+            val fake = FakeAccount(account)
+            val sync = controller(db, fake)
+            val id = linked(db, listOf("A"))
+            fake.titles["PL1"] = "Mix"
+            fake.entries["PL1"] = mutableListOf(entry("B", "s-b"))
+            db.syncDao().insertOutbox(decision(id, PLAYLIST_FORCE_LOCAL, listOf("B" to "s-b")))
+
+            sync.drainDue()
+
+            // The control for the stale case: same decision, same account it was made about. It has
+            // to run, or "nothing happened" would be indistinguishable from "the guard worked".
+            assertEquals(listOf("A"), fake.entries["PL1"]?.map { it.videoId })
+            assertNull(db.syncDao().link(id)?.lastError)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test fun choosingTheAccountImportsIt() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = Room.inMemoryDatabaseBuilder(context, LocalLibrary::class.java).build()
+        try {
+            val fake = FakeAccount(account)
+            val sync = controller(db, fake)
+            val id = linked(db, listOf("A"))
+            fake.titles["PL1"] = "Mix"
+            fake.entries["PL1"] = mutableListOf(entry("B", "s-b"))
+            db.syncDao().insertOutbox(decision(id, PLAYLIST_FORCE_REMOTE, listOf("B" to "s-b")))
+
+            sync.drainDue()
+
+            val entries = db.dao().readEntries(id)
+            assertEquals(1, entries.size)
+            assertEquals("$YTM_PREFIX" + "B", libraryTrack(entries.single().snapshot).id)
+        } finally {
+            db.close()
+        }
+    }
+
+    private fun decision(id: Long, choice: String, reference: List<Pair<String, String>>) = SyncOutboxRow(
+        accountScope = account, kind = SyncKind.PLAYLIST_SYNC, targetId = id.toString(),
+        localPlaylistId = id, createdAtMs = 1,
+        value = encodeChoice(choice, ChoiceReference("Mix", reference))
+    )
+
     @Test fun anUnstableReadReplacesNothing() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val db = Room.inMemoryDatabaseBuilder(context, LocalLibrary::class.java).build()
         try {
             val fake = FakeAccount(account)
             val sync = controller(db, fake)
-            val id = linked(db, listOf("L1", "L2", "L3", "L4", "L5", "L6"))
+            val ten = (1..10).map { "L$it" }
+            val id = linked(db, ten)
             fake.titles["PL1"] = "Mix"
-            // First read is small enough to look destructive; the confirmation read answers
-            // something else entirely. Neither answer was agreed on, so nothing may be replaced.
+            // Synchronised bases, so the plan is a pull and the anti-wipe guard is what decides —
+            // with empty bases the engine would ask instead of pulling and this test would pass
+            // without ever reaching the two-read confirmation.
+            val synced = ten.mapIndexed { index, video -> entry(video, "set-$index") }
+            db.syncDao().putLink(
+                db.syncDao().link(id)!!.copy(
+                    baseLocal = SyncSnapshots.encodeLocal(db.dao().readEntries(id)),
+                    baseRemote = SyncSnapshots.encodeRemote(synced.map { PlaylistMerge.RemoteEntry(it.videoId, it.setVideoId) })
+                )
+            )
+            // The account answers two tracks — small enough to look destructive, so the guard asks
+            // for a second read — and then answers four different ones. Neither was agreed on.
             fake.entries["PL1"] = mutableListOf(entry("B", "s-b"), entry("C", "s-c"))
             fake.secondReadAnswers = listOf(
                 entry("D", "s-d"), entry("E", "s-e"), entry("F", "s-f"), entry("G", "s-g")
@@ -192,7 +252,11 @@ class SyncSequenceTest {
             sync.syncPlaylist(id)
             sync.drainDue()
 
-            assertEquals(6, db.dao().readEntries(id).size)
+            // Ten local tracks, two reads that disagree, and nothing replaced.
+            assertEquals(10, db.dao().readEntries(id).size)
+            assertTrue("a confirmação precisa ter acontecido", fake.reads >= 2)
+            // The bases still describe the ten tracks: no pull was persisted.
+            assertEquals(10, SyncSnapshots.decodeRemote(db.syncDao().link(id)!!.baseRemote).size)
         } finally {
             db.close()
         }

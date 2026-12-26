@@ -298,6 +298,31 @@ class SyncStoreTest {
         }
     }
 
+    @Test fun aQueuedDecisionIsDroppedAndAConflictReferenceIsKept() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = Room.inMemoryDatabaseBuilder(context, LocalLibrary::class.java).build()
+        try {
+            val dao = db.syncDao()
+            // A queued decision has lastError NULL. Written as the negation of a condition, the
+            // delete predicate became NULL for exactly these rows and kept every decision it was
+            // meant to drop — so two opposite answers stayed queued and the oldest one ran first.
+            val decision = dao.insertOutbox(SyncOutboxRow(accountScope = "scope-fixture",
+                kind = SyncKind.PLAYLIST_SYNC, targetId = "42", localPlaylistId = 42,
+                value = PLAYLIST_FORCE_LOCAL, createdAtMs = 1, state = SyncState.RETRY))
+            val reference = dao.insertOutbox(SyncOutboxRow(accountScope = "scope-fixture",
+                kind = SyncKind.PLAYLIST_SYNC, targetId = "42", localPlaylistId = 42, createdAtMs = 2,
+                state = SyncState.CONFLICT, lastError = SyncState.CONFLICT,
+                value = encodeChoice(CHOICE_PENDING, ChoiceReference("Mix", listOf("B" to "s-b")))))
+
+            dao.cancelPlaylistSync("scope-fixture", 42)
+
+            assertNull("a decisão precisa sair", dao.outboxById(decision))
+            assertEquals("a referência do conflito precisa ficar", reference, dao.outboxById(reference)?.id)
+        } finally {
+            db.close()
+        }
+    }
+
     @Test fun anInterruptedCreateIsTheOnlyHoldThatStopsTheRetry() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val db = Room.inMemoryDatabaseBuilder(context, LocalLibrary::class.java).build()

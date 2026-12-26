@@ -2323,3 +2323,36 @@ nenhum teste anterior alcançava.
 
 **Estado:** continua **sem tag e sem release**. A `main` no GitHub está em `74d1f68`; o trabalho desta
 rodada ainda não foi enviado.
+
+## Sexta rodada: um bug de lógica ternária no SQL e três portas fechadas (2026-12-25, `main`)
+
+A sexta revisão reprovou `5b0444d` com quatro achados e, pela primeira vez, **critérios objetivos de
+saída**. O mais grave era meu e de uma linha só.
+
+- **`NOT (lastError = 'CONFLICT' AND value IS NOT NULL)` não funciona.** Com `lastError` nulo — que é
+  justamente o caso de uma escolha enfileirada — a expressão vale NULL, e o `DELETE` preserva a
+  linha. Resultado: duas decisões opostas ficavam na fila e a mais antiga rodava primeiro. O
+  predicado virou positivo (`lastError IS NULL OR lastError <> 'CONFLICT' OR value IS NULL`) e tem
+  teste próprio, `aQueuedDecisionIsDroppedAndAConflictReferenceIsKept`.
+- **Uma leitura depois do clique não autoriza mais nada.** Quando a referência guardada não existe,
+  `resolveConflict` não aplica a escolha: enfileira uma passada comum, que reavalia e pergunta de
+  novo. Custou remover `readReferenceLocked` — a função existia exatamente para reconstruir a
+  autorização que o desenho dizia não poder ser reconstruída.
+- **Membro sem id em página de continuação.** A distinção agora vem do conteúdo da página, não de
+  shelf que a envolve: se a página tem qualquer linha com id de ocorrência, ela é de membros e uma
+  linha sem id **falha** a leitura; se nenhuma linha tem id, é página de sugestões e é ignorada.
+- **Conflito e marca do vínculo numa transação.** `recordFailureRow` grava a linha, a marca que a tela
+  lê e o erro da conta juntos; morrer entre eles deixava uma referência que ninguém foi perguntado.
+
+**Testes, e o que o revisor apontou neles.** Os dois mais fracos foram refeitos: o de leitura
+instável não chegava no guard (28 ms, com bases vazias o plano virava conflito) e agora usa dez
+faixas com bases sincronizadas — leva **1,55 s** e passa pela confirmação de duas leituras de
+verdade; e o da decisão obsoleta ganhou o **controle positivo** (`aDecisionAboutAnAccountThatDidNotMoveIsApplied`,
+`choosingTheAccountImportsIt`), sem o qual "nada aconteceu" seria indistinguível de "o guard pegou".
+**19 testes instrumentados, 0 falhas** no emulador `wave_api34_qa` (12 do store, 7 de sequência).
+
+**Das sete sequências exigidas, cobertas:** decisão obsoleta com controle positivo, escolha pela conta,
+leitura instável real, referência sobrevivendo à reconciliação e decisão única por playlist no
+cancelamento. **Faltam:** o ciclo completo conflito → `resolveConflict` → dreno (hoje a decisão é
+injetada na fila em vez de vir da tela), paginação com fixture de continuação, e recuperação de
+conflito persistido sem marca. Estão declaradas como pendentes, não como aprovadas.
