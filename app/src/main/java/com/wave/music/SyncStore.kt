@@ -24,7 +24,21 @@ internal object SyncState {
     const val PENDING = "PENDING"
     const val INFLIGHT = "INFLIGHT"
     const val RETRY = "RETRY"
+    /**
+     * A question waiting for an answer. It always carries the account state it was asked about in
+     * `value`; a conflict without one is not a question and is never written as this state.
+     */
     const val CONFLICT = "CONFLICT"
+    /**
+     * A write that may have reached the account and never came back. Not a question: nobody is
+     * being asked anything, and the screen offers a decision (delete, unlink, retry) rather than a
+     * choice between versions.
+     *
+     * It used to be written as `CONFLICT`, which made a hold and a question the same row state. Every
+     * query then had to tell them apart by looking at `value` and `lastError` at once, and the places
+     * that did it disagreed with each other.
+     */
+    const val HELD = "HELD"
     const val FAILED = "FAILED"
     const val DONE = "DONE"
     const val CANCELLED = "CANCELLED"
@@ -162,7 +176,7 @@ internal abstract class SyncDao {
     @Update
     abstract suspend fun updateOutbox(row: SyncOutboxRow)
 
-    @Query("SELECT EXISTS(SELECT 1 FROM sync_outbox WHERE accountScope = :scope AND lastError IN ('SYNC_RESULT_UNKNOWN','AUTHORIZATION_INTERRUPTED') AND ((:localId > 0 AND localPlaylistId = :localId AND kind IN ('playlist_sync','playlist_delete')) OR (:localId = 0 AND kind = 'history' AND targetId = :target)))")
+    @Query("SELECT EXISTS(SELECT 1 FROM sync_outbox WHERE accountScope = :scope AND state = 'HELD' AND ((:localId > 0 AND localPlaylistId = :localId AND kind IN ('playlist_sync','playlist_delete')) OR (:localId = 0 AND kind = 'history' AND targetId = :target)))")
     abstract suspend fun hasSafetyHold(scope: String, localId: Long, target: String): Boolean
 
     @Query("SELECT * FROM sync_outbox WHERE id = :id")
@@ -197,7 +211,7 @@ internal abstract class SyncDao {
     @Query("SELECT * FROM sync_outbox WHERE accountScope = :scope AND kind = :kind AND targetId = :target AND (state IN ('PENDING','RETRY','WAITING_CONNECTION') OR (kind = 'playlist_sync' AND state = 'CONFLICT' AND value IS NOT NULL)) LIMIT 1")
     abstract suspend fun pendingFor(scope: String, kind: String, target: String): SyncOutboxRow?
 
-    @Query("DELETE FROM sync_outbox WHERE accountScope = :scope AND localPlaylistId = :localId AND kind = 'playlist_sync' AND (lastError IS NULL OR lastError NOT IN ('SYNC_RESULT_UNKNOWN','AUTHORIZATION_INTERRUPTED'))")
+    @Query("DELETE FROM sync_outbox WHERE accountScope = :scope AND localPlaylistId = :localId AND kind = 'playlist_sync' AND state NOT IN ('INFLIGHT','HELD','CONFLICT')")
     abstract suspend fun clearPlaylistSync(scope: String, localId: Long)
 
     /**
@@ -213,11 +227,11 @@ internal abstract class SyncDao {
     // AND value IS NOT NULL)` is NULL when lastError is NULL — and a queued choice has a NULL
     // lastError — so the DELETE skipped every decision it was supposed to drop, leaving two
     // opposite answers queued and the oldest one to run first.
-    @Query("DELETE FROM sync_outbox WHERE accountScope = :scope AND localPlaylistId = :localId AND kind = 'playlist_sync' AND state != 'INFLIGHT' AND (lastError IS NULL OR lastError NOT IN ('SYNC_RESULT_UNKNOWN','AUTHORIZATION_INTERRUPTED')) AND (lastError IS NULL OR lastError <> 'CONFLICT' OR value IS NULL)")
+    @Query("DELETE FROM sync_outbox WHERE accountScope = :scope AND localPlaylistId = :localId AND kind = 'playlist_sync' AND state NOT IN ('INFLIGHT','HELD','CONFLICT')")
     abstract suspend fun cancelPlaylistSync(scope: String, localId: Long)
 
     /** Drops the reference of a conflict that has just been answered. */
-    @Query("DELETE FROM sync_outbox WHERE accountScope = :scope AND localPlaylistId = :localId AND kind = 'playlist_sync' AND lastError = 'CONFLICT' AND value IS NOT NULL AND state != 'INFLIGHT'")
+    @Query("DELETE FROM sync_outbox WHERE accountScope = :scope AND localPlaylistId = :localId AND kind = 'playlist_sync' AND state = 'CONFLICT' AND value IS NOT NULL")
     abstract suspend fun deleteConflictReference(scope: String, localId: Long)
 
     /**
@@ -226,7 +240,7 @@ internal abstract class SyncDao {
      * row, `retryAll` only touches failed rows, and every cancel path skips held rows — so one
      * process death during a sync used to wedge that playlist for good, in silence.
      */
-    @Query("DELETE FROM sync_outbox WHERE accountScope = :scope AND localPlaylistId = :localId AND kind IN ('playlist_sync','playlist_delete') AND lastError IN ('SYNC_RESULT_UNKNOWN','AUTHORIZATION_INTERRUPTED')")
+    @Query("DELETE FROM sync_outbox WHERE accountScope = :scope AND localPlaylistId = :localId AND kind IN ('playlist_sync','playlist_delete') AND state = 'HELD'")
     abstract suspend fun releasePlaylistHold(scope: String, localId: Long): Int
 
     /**
@@ -239,7 +253,7 @@ internal abstract class SyncDao {
      * the banner stayed on the screen, and the dialog opened with every answer disabled and nothing
      * to click.
      */
-    @Query("DELETE FROM sync_outbox WHERE localPlaylistId = :localId AND kind = 'playlist_sync' AND value IS NOT NULL AND state != 'INFLIGHT' AND (lastError IS NULL OR lastError NOT IN ('SYNC_RESULT_UNKNOWN','AUTHORIZATION_INTERRUPTED','CONFLICT'))")
+    @Query("DELETE FROM sync_outbox WHERE localPlaylistId = :localId AND kind = 'playlist_sync' AND value IS NOT NULL AND state NOT IN ('INFLIGHT','HELD','CONFLICT')")
     abstract suspend fun cancelChosenPlaylistSync(localId: Long): Int
 
     /** Clears the mark a hold leaves on the link, so the playlist stops asking to be retried. */
@@ -260,14 +274,14 @@ internal abstract class SyncDao {
      * Whether this account holds a sync row for the playlist back because a create was interrupted.
      * A create leaves no remote id to reconcile against, so repeating it could make a second playlist.
      */
-    @Query("SELECT EXISTS(SELECT 1 FROM sync_outbox WHERE accountScope = :scope AND localPlaylistId = :localId AND kind = 'playlist_sync' AND lastError IN ('SYNC_RESULT_UNKNOWN','AUTHORIZATION_INTERRUPTED'))")
+    @Query("SELECT EXISTS(SELECT 1 FROM sync_outbox WHERE accountScope = :scope AND localPlaylistId = :localId AND kind = 'playlist_sync' AND state = 'HELD')")
     abstract suspend fun hasPlaylistSyncHold(scope: String, localId: Long): Boolean
 
     /**
      * Links held by a row written before the hold started marking the link. Upgrading must not leave
      * a playlist wedged and silent: the screen reads the link, and the mark is what it shows.
      */
-    @Query("SELECT localPlaylistId FROM playlist_sync WHERE accountScope = :scope AND lastError IS NULL AND EXISTS (SELECT 1 FROM sync_outbox AS o WHERE o.accountScope = :scope AND o.localPlaylistId = playlist_sync.localPlaylistId AND o.kind IN ('playlist_sync','playlist_delete') AND o.lastError IN ('SYNC_RESULT_UNKNOWN','AUTHORIZATION_INTERRUPTED'))")
+    @Query("SELECT localPlaylistId FROM playlist_sync WHERE accountScope = :scope AND lastError IS NULL AND EXISTS (SELECT 1 FROM sync_outbox AS o WHERE o.accountScope = :scope AND o.localPlaylistId = playlist_sync.localPlaylistId AND o.kind IN ('playlist_sync','playlist_delete') AND o.state = 'HELD')")
     abstract suspend fun unmarkedHolds(scope: String): List<Long>
 
     /**

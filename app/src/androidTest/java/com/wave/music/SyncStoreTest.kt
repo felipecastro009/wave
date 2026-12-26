@@ -173,7 +173,7 @@ class SyncStoreTest {
             assertEquals(1, dao.countPending(owner.cacheScope))
             resumed.drainDue()
             resumed.retryFailed()
-            assertEquals(SyncState.CONFLICT, dao.outboxById(orphan)?.state)
+            assertEquals(SyncState.HELD, dao.outboxById(orphan)?.state)
             assertEquals(SYNC_RESULT_UNKNOWN, dao.outboxById(orphan)?.lastError)
             assertTrue(dao.hasSafetyHold(owner.cacheScope, local, ""))
             // The hold marks the link as well: the playlist screen reads the link, and without the
@@ -192,15 +192,15 @@ class SyncStoreTest {
         try {
             val dao = db.syncDao()
             val playlist = dao.insertOutbox(SyncOutboxRow(accountScope = "scope-fixture", kind = SyncKind.PLAYLIST_SYNC,
-                localPlaylistId = 42, createdAtMs = 1, state = SyncState.CONFLICT, lastError = SYNC_RESULT_UNKNOWN))
+                localPlaylistId = 42, createdAtMs = 1, state = SyncState.HELD, lastError = SYNC_RESULT_UNKNOWN))
             val history = dao.insertOutbox(SyncOutboxRow(accountScope = "scope-fixture", kind = SyncKind.HISTORY,
-                targetId = "event-fixture", createdAtMs = 2, state = SyncState.CONFLICT, lastError = SYNC_AUTHORIZATION_INTERRUPTED))
+                targetId = "event-fixture", createdAtMs = 2, state = SyncState.HELD, lastError = SYNC_AUTHORIZATION_INTERRUPTED))
             dao.retryAll("scope-fixture", 99)
             dao.cancelPlaylistSync("scope-fixture", 42)
             dao.clearPlaylistSync("scope-fixture", 42)
             dao.cancelKind("scope-fixture", SyncKind.HISTORY)
-            assertEquals(SyncState.CONFLICT, dao.outboxById(playlist)?.state)
-            assertEquals(SyncState.CONFLICT, dao.outboxById(history)?.state)
+            assertEquals(SyncState.HELD, dao.outboxById(playlist)?.state)
+            assertEquals(SyncState.HELD, dao.outboxById(history)?.state)
             assertTrue(dao.hasSafetyHold("scope-fixture", 42, ""))
             assertTrue(dao.hasSafetyHold("scope-fixture", 0, "event-fixture"))
             assertFalse(dao.hasSafetyHold("other-scope", 42, ""))
@@ -217,7 +217,7 @@ class SyncStoreTest {
             val dao = db.syncDao()
             dao.putLink(PlaylistSyncRow(localPlaylistId = 42, accountScope = "scope-a", lastError = SYNC_RESULT_UNKNOWN))
             dao.insertOutbox(SyncOutboxRow(accountScope = "scope-a", kind = SyncKind.PLAYLIST_SYNC,
-                localPlaylistId = 42, createdAtMs = 1, state = SyncState.CONFLICT, lastError = SYNC_RESULT_UNKNOWN))
+                localPlaylistId = 42, createdAtMs = 1, state = SyncState.HELD, lastError = SYNC_RESULT_UNKNOWN))
             // The same local playlist seen from another account must not clear the other one's notice:
             // that used to hide the hold from the account that actually had it.
             assertEquals(0, dao.clearPlaylistHoldMark("scope-b", 42))
@@ -237,6 +237,86 @@ class SyncStoreTest {
         }
     }
 
+    @Test fun theVersionFiveQueueIsSeparatedIntoHoldsAndQuestions() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = Room.inMemoryDatabaseBuilder(context, LocalLibrary::class.java).build()
+        try {
+            val dao = db.syncDao()
+            // Rows as version 5 wrote them: a hold and a question both in state CONFLICT, and a
+            // question with no yardstick — the state that opened the dialog with every answer dead.
+            val hold = dao.insertOutbox(SyncOutboxRow(accountScope = "scope-fixture",
+                kind = SyncKind.PLAYLIST_SYNC, localPlaylistId = 42, createdAtMs = 1,
+                state = SyncState.CONFLICT, lastError = SYNC_RESULT_UNKNOWN))
+            val withoutReference = dao.insertOutbox(SyncOutboxRow(accountScope = "scope-fixture",
+                kind = SyncKind.PLAYLIST_SYNC, localPlaylistId = 43, createdAtMs = 2,
+                state = SyncState.CONFLICT, lastError = SyncState.CONFLICT))
+            val question = dao.insertOutbox(SyncOutboxRow(accountScope = "scope-fixture",
+                kind = SyncKind.PLAYLIST_SYNC, localPlaylistId = 44, createdAtMs = 3,
+                state = SyncState.CONFLICT, lastError = SyncState.CONFLICT,
+                value = encodeChoice(CHOICE_PENDING, ChoiceReference("Mix", listOf("B" to "s-b")))))
+
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                LocalLibrary.MIGRATION_5_6.migrate(db.openHelper.writableDatabase)
+            }
+
+            assertEquals("o hold ganha estado próprio", SyncState.HELD, dao.outboxById(hold)?.state)
+            assertEquals(
+                "conflito sem régua vira passada a refazer, não pergunta",
+                SyncState.RETRY, dao.outboxById(withoutReference)?.state
+            )
+            assertEquals(
+                "a pergunta com régua não é tocada",
+                SyncState.CONFLICT, dao.outboxById(question)?.state
+            )
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test fun aHoldAndAQuestionAreDifferentStates() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = Room.inMemoryDatabaseBuilder(context, LocalLibrary::class.java).build()
+        try {
+            val dao = db.syncDao()
+            dao.putLink(PlaylistSyncRow(localPlaylistId = 42, accountScope = "scope-fixture",
+                remotePlaylistId = "PL1", ownership = PlaylistOwnership.OWNED, baseName = "Mix"))
+            dao.putLink(PlaylistSyncRow(localPlaylistId = 43, accountScope = "scope-fixture",
+                remotePlaylistId = "PL2", ownership = PlaylistOwnership.OWNED, baseName = "Outra"))
+            // An interrupted write: nobody is being asked anything.
+            val hold = dao.insertOutbox(SyncOutboxRow(accountScope = "scope-fixture",
+                kind = SyncKind.PLAYLIST_SYNC, localPlaylistId = 42, createdAtMs = 1,
+                state = SyncState.HELD, lastError = SYNC_RESULT_UNKNOWN))
+            // A question: it carries the account state it was asked about.
+            val question = dao.insertOutbox(SyncOutboxRow(accountScope = "scope-fixture",
+                kind = SyncKind.PLAYLIST_SYNC, localPlaylistId = 43, createdAtMs = 2,
+                state = SyncState.CONFLICT, lastError = SyncState.CONFLICT,
+                value = encodeChoice(CHOICE_PENDING, ChoiceReference("Outra", listOf("B" to "s-b")))))
+
+            // Written as the same state, the two rows were indistinguishable to every query that
+            // read `state`, and each caller that needed to tell them apart did it differently.
+            assertEquals("o hold não é uma pergunta", null, dao.playlistSyncValue("scope-fixture", 42))
+            assertEquals(
+                "a pergunta continua legível",
+                listOf("B" to "s-b"),
+                conflictReference(dao.playlistSyncValue("scope-fixture", 43))?.entries
+            )
+            // The recovery pass re-marks an unmarked question and must never promote a hold into
+            // one: the hold has its own state now, and looking for a conflict cannot find it.
+            assertEquals(listOf(43L), dao.unmarkedConflicts("scope-fixture"))
+            // And the two release paths stay inside their own state.
+            assertEquals(1, dao.releasePlaylistHold("scope-fixture", 42))
+            assertEquals("soltar o hold não pode apagar a pergunta", question, dao.outboxById(question)?.id)
+            dao.deleteConflictReference("scope-fixture", 42)
+            assertEquals("apagar a pergunta de 42 não pode tocar a de 43",
+                SyncState.CONFLICT, dao.outboxById(question)?.state)
+            dao.deleteConflictReference("scope-fixture", 43)
+            assertNull(dao.outboxById(question))
+            assertNull(dao.outboxById(hold))
+        } finally {
+            db.close()
+        }
+    }
+
     @Test fun aLocalEditDropsTheQueuedChoiceAndLeavesTheHoldAlone() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val db = Room.inMemoryDatabaseBuilder(context, LocalLibrary::class.java).build()
@@ -248,11 +328,11 @@ class SyncStoreTest {
             // in it. It is an interrupted write, not a queued decision, and must survive the edit.
             val heldWithChoice = dao.insertOutbox(SyncOutboxRow(accountScope = "scope-fixture",
                 kind = SyncKind.PLAYLIST_SYNC, localPlaylistId = 43, value = PLAYLIST_FORCE_LOCAL,
-                createdAtMs = 2, state = SyncState.CONFLICT, lastError = SYNC_RESULT_UNKNOWN))
+                createdAtMs = 2, state = SyncState.HELD, lastError = SYNC_RESULT_UNKNOWN))
             // An edit after the choice replaces it; a hold is not a choice and stays.
             assertEquals(1, dao.cancelChosenPlaylistSync(42))
             assertNull(dao.outboxById(chosen))
-            assertEquals(SyncState.CONFLICT, dao.outboxById(heldWithChoice)?.state)
+            assertEquals(SyncState.HELD, dao.outboxById(heldWithChoice)?.state)
             assertEquals(0, dao.cancelChosenPlaylistSync(43))
             // No account filter: the row belongs to this playlist, which has one owner, and the edit
             // may arrive before the session is restored.
@@ -273,7 +353,7 @@ class SyncStoreTest {
             dao.putLink(PlaylistSyncRow(localPlaylistId = 42, accountScope = "scope-fixture",
                 ownership = PlaylistOwnership.OWNED))
             dao.insertOutbox(SyncOutboxRow(accountScope = "scope-fixture", kind = SyncKind.PLAYLIST_SYNC,
-                localPlaylistId = 42, createdAtMs = 1, state = SyncState.CONFLICT, lastError = SYNC_RESULT_UNKNOWN))
+                localPlaylistId = 42, createdAtMs = 1, state = SyncState.HELD, lastError = SYNC_RESULT_UNKNOWN))
             dao.insertOutbox(SyncOutboxRow(accountScope = "scope-fixture", kind = SyncKind.PLAYLIST_SYNC,
                 targetId = "42", localPlaylistId = 42, value = PLAYLIST_FORCE_LOCAL, createdAtMs = 2,
                 state = SyncState.RETRY))
@@ -354,13 +434,13 @@ class SyncStoreTest {
         try {
             val dao = db.syncDao()
             dao.insertOutbox(SyncOutboxRow(accountScope = "scope-fixture", kind = SyncKind.PLAYLIST_SYNC,
-                localPlaylistId = 42, createdAtMs = 1, state = SyncState.CONFLICT, lastError = SYNC_RESULT_UNKNOWN))
+                localPlaylistId = 42, createdAtMs = 1, state = SyncState.HELD, lastError = SYNC_RESULT_UNKNOWN))
             // A create leaves no remote id to reconcile against, so the sync hold blocks the retry.
             assertTrue(dao.hasPlaylistSyncHold("scope-fixture", 42))
             // A held delete on another playlist is a different decision and must not block this one.
             dao.insertOutbox(SyncOutboxRow(accountScope = "scope-fixture", kind = SyncKind.PLAYLIST_DELETE,
                 localPlaylistId = 43, remotePlaylistId = "PLremote", createdAtMs = 2,
-                state = SyncState.CONFLICT, lastError = SYNC_RESULT_UNKNOWN))
+                state = SyncState.HELD, lastError = SYNC_RESULT_UNKNOWN))
             assertFalse(dao.hasPlaylistSyncHold("scope-fixture", 43))
             assertFalse(dao.hasPlaylistSyncHold("other-scope", 42))
         } finally {

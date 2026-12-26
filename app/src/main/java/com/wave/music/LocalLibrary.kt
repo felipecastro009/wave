@@ -216,7 +216,7 @@ internal abstract class LibraryDao {
         PlaylistFolderRow::class,
         PlaylistFolderItemRow::class
     ],
-    version = 5, exportSchema = false
+    version = 6, exportSchema = false
 )
 internal abstract class LocalLibrary : RoomDatabase() {
     abstract fun dao(): LibraryDao
@@ -390,9 +390,35 @@ internal abstract class LocalLibrary : RoomDatabase() {
             }
         }
 
+        /**
+         * Separates a hold from a question in the queue.
+         *
+         * Both were written as `CONFLICT`, and every query had to tell them apart by inspecting
+         * `value` and `lastError` together — which is where most of the sync defects came from.
+         * The first statement moves the holds to their own state; the second demotes a conflict
+         * that was written without the account state it was raised about, which is a question that
+         * cannot be answered and therefore is not one. It becomes a pass to redo: the next read
+         * rebuilds the reference and asks with it.
+         */
+        internal val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "UPDATE sync_outbox SET state = 'HELD' " +
+                        "WHERE state = 'CONFLICT' AND value IS NULL " +
+                        "AND kind IN ('playlist_sync','playlist_delete') " +
+                        "AND lastError IN ('SYNC_RESULT_UNKNOWN','AUTHORIZATION_INTERRUPTED')"
+                )
+                db.execSQL(
+                    "UPDATE sync_outbox SET state = 'RETRY', lastError = 'CONFLICT_REREFERENCE', nextAttemptAtMs = 0 " +
+                        "WHERE state = 'CONFLICT' AND value IS NULL AND lastError = 'CONFLICT' " +
+                        "AND kind = 'playlist_sync'"
+                )
+            }
+        }
+
         @Synchronized fun get(context: Context, legacyFavorites: Set<String>): LocalLibrary =
             instance ?: Room.databaseBuilder(context.applicationContext, LocalLibrary::class.java, "wave-library.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                 .addCallback(object : Callback() {
                     override fun onCreate(db: SupportSQLiteDatabase) {
                         for (id in legacyFavorites) db.execSQL("INSERT INTO favorites (id) VALUES (?)", arrayOf(id))

@@ -2995,3 +2995,36 @@ verde — porque A2 e A4 mudam o que os testes de A1 esperam.
 
 O que este desenho **não** resolve, e continua sendo decisão de produto: "manter ambas" republica a
 cópia local; o hold órfão de exclusão remota interrompida; escopo de sessão novo a cada login.
+
+### Etapa 1 executada: hold e pergunta deixam de ser o mesmo estado (2026-12-26, `main`)
+
+`SyncState.HELD` existe. `holdClaim` grava `HELD`; conflito grava `CONFLICT` e **só** quando carrega a
+régua — um conflito que chega sem referência vira `RETRY` com `CONFLICT_REREFERENCE`, e a passada
+seguinte reconstrói a referência lendo a conta. O estado "pergunta sem resposta possível", que abria
+o diálogo com os três botões desabilitados, deixa de ser representável.
+
+Com isso as queries deixaram de precisar distinguir as duas linhas por `value` e `lastError` juntos,
+e cada uma passou a falar de um estado só:
+
+| Query | Antes | Agora |
+|---|---|---|
+| `releasePlaylistHold` | `lastError IN (holds)` | `state = 'HELD'` |
+| `hasSafetyHold` / `hasPlaylistSyncHold` / `unmarkedHolds` | `lastError IN (holds)` | `state = 'HELD'` |
+| `cancelPlaylistSync` | três condições sobre `lastError` e `value` | `state NOT IN ('INFLIGHT','HELD','CONFLICT')` |
+| `cancelChosenPlaylistSync` | idem | `value IS NOT NULL AND state NOT IN ('INFLIGHT','HELD','CONFLICT')` |
+| `deleteConflictReference` | `lastError = 'CONFLICT' AND value IS NOT NULL` | `state = 'CONFLICT'` (o `value` fica como defesa) |
+| `clearPlaylistSync` | preservava hold e conflito por `lastError` | preserva por `state` |
+| `playlistSyncValue` | `state = 'CONFLICT' AND value IS NOT NULL` | inalterada — agora a garantia vem da escrita |
+
+`keepBoth` passou a chamar `dropPlaylistSyncRows` em vez de `clearPlaylistSync`: ali o vínculo
+original deixa de existir, e uma pergunta ou um hold mantido depois dele sobreviveria à playlist.
+
+**Migração 5→6**, sem mudança de schema (`state` já é `TEXT`): holds antigos saem de `CONFLICT` para
+`HELD`, e conflitos gravados sem régua são rebaixados a `RETRY`. O SQL foi exercitado no emulador
+contra linhas no formato antigo (`theVersionFiveQueueIsSeparatedIntoHoldsAndQuestions`), porque o
+projeto não exporta schema e não há `MigrationTestHelper`.
+
+**Prova.** L1: **1130 testes, 0 falhas**; lint 0 erros. Instrumentados: 16 do `SyncStoreTest` (dois
+novos) e 15 do `SyncSequenceTest`, todos verdes. Nenhuma mudança de comportamento visível: a etapa
+foi estrutural de propósito — se os testes antigos tivessem ficado vermelhos aqui, o desenho estaria
+errado e era melhor descobrir antes das etapas que mexem em comportamento.

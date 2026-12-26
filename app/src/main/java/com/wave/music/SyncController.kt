@@ -790,7 +790,9 @@ internal class SyncController(
         // The original local playlist keeps the user's local edits and becomes a local-only copy.
         dao.deleteOwnedLink(localPlaylistId, auth.accountScope)
         dao.clearEntryLinks(localPlaylistId)
-        dao.clearPlaylistSync(auth.accountScope, localPlaylistId)
+        // Everything, not only what cancellation leaves: the original link stops existing here, and
+        // a question or a hold kept past it would outlive the playlist it was about.
+        dao.dropPlaylistSyncRows(localPlaylistId)
         wake()
     }
 
@@ -946,7 +948,10 @@ internal class SyncController(
     }
 
     private suspend fun holdClaim(row: SyncOutboxRow, reason: String) {
-        dao.updateOutbox(row.copy(state = SyncState.CONFLICT, lastError = reason))
+        // HELD, not CONFLICT: nobody is being asked to choose between two versions, and the screen
+        // that reads this row offers delete, unlink or retry. Written as a conflict, a hold and a
+        // question were the same state, and every query had to separate them by inspecting `value`.
+        dao.updateOutbox(row.copy(state = SyncState.HELD, lastError = reason))
         // The playlist screen reads the link, not the outbox. Without this mark a held playlist
         // looks healthy while every write to it is refused, and the banner that offers the retry
         // never appears at all.
@@ -969,13 +974,21 @@ internal class SyncController(
     }
 
     private suspend fun recordFailure(row: SyncOutboxRow, account: String, failure: Exception) {
-        val conflict = failure is SyncConflict || failure.message == "conflict"
+        // A question only exists with its yardstick. A conflict that arrives without the account
+        // state it was raised about cannot be answered: the dialog reads a reference, finds none,
+        // and opens with every button disabled. That state was reachable because the row was written
+        // as CONFLICT anyway; now it is not a question at all, it is a pass to redo.
+        val conflictFailure = failure is SyncConflict || failure.message == "conflict"
+        val reference = (failure as? SyncConflict)?.reference
+        val conflict = conflictFailure && reference != null
+        val reReference = conflictFailure && reference == null
         val permanent = failure is SyncPermanent || (failure is SyncHttpException && failure.statusCode in 400..499 &&
             failure.statusCode != 408 && failure.statusCode != 429)
         val expired = failure is SyncExpired || (failure is SyncHttpException && failure.statusCode == 401)
         val event = when {
             expired -> "SESSION_EXPIRED"
             conflict -> CONFLICT
+            reReference -> CONFLICT_REREFERENCE
             else -> failure.message ?: failure.javaClass.simpleName
         }
         val retry = !permanent && !conflict && !expired
@@ -1441,6 +1454,12 @@ internal class SyncController(
     companion object {
         private val processMutex = Mutex()
         private const val CONFLICT = "CONFLICT"
+
+        /**
+         * A conflict that arrived without the account state it was raised about. It is a pass to
+         * redo, not a question: the next read rebuilds the reference and asks with it.
+         */
+        private const val CONFLICT_REREFERENCE = "CONFLICT_REREFERENCE"
         private const val OWNERSHIP_UNVERIFIED = "PLAYLIST_OWNERSHIP_UNVERIFIED"
         private const val MAX_ATTEMPTS = 10
         private val SAFE_VIDEO_ID = Regex("^[A-Za-z0-9_-]{6,32}$")
