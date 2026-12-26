@@ -1217,6 +1217,7 @@ class MusicModel @JvmOverloads constructor(
         // A request about one account's liked collection is not consent for another's. The resume
         // reads whoever is signed in now, and it used to start downloading that collection — gigabytes
         // of somebody's data and storage — without anyone having asked for it in this account.
+        drainOwnership.revoke()
         collectionRequested = false
         collectionEnqueued = false
         setPhase(LikesOfflinePhase.IDLE)
@@ -2600,6 +2601,11 @@ class MusicModel @JvmOverloads constructor(
 
     private val likesOfflineQueue = LikesOfflineQueue()
     private var likesOfflineJob: Job? = null
+    /**
+     * Who may write the drain's state. See [DrainOwnership] — the queue belongs to a token, not to
+     * whatever `Job.isActive` happens to say.
+     */
+    private val drainOwnership = DrainOwnership()
 
     /**
      * The whole liked collection — the local favorites plus the account's liked pages — or null
@@ -2652,6 +2658,9 @@ class MusicModel @JvmOverloads constructor(
      * the drain loop picked it straight up again on its next turn.
      */
     internal fun cancelLikesOfflineBatch() {
+        // Ownership first, synchronously: from this line the drain that is still unwinding cannot
+        // write the phase, the queue or the request — including the batch it holds in its own stack.
+        drainOwnership.revoke()
         collectionRequested = false
         collectionEnqueued = false
         // The job belongs to the batch. Cancelling the files and leaving the loop running is how
@@ -2668,6 +2677,7 @@ class MusicModel @JvmOverloads constructor(
 
     /** Drops a request that is still waiting for Wi-Fi, together with what it had queued. */
     internal fun cancelLikesOfflineRequest() {
+        drainOwnership.revoke()
         collectionRequested = false
         collectionEnqueued = false
         likesOfflineJob?.cancel()
@@ -2713,13 +2723,6 @@ class MusicModel @JvmOverloads constructor(
     }
 
     /**
-     * The only writer of the phase and of the two flags the card reads.
-     *
-     * They are mirrors of one value on purpose: `running` used to mirror a field the cancel path did
-     * not touch, and `requested` was set and cleared by four callers, each with its own idea of when
-     * the person was still waiting.
-     */
-    /**
      * An empty queue means the request was served, or that it never got that far.
      *
      * It was served when the whole collection was enqueued and the queue drained; then the request
@@ -2727,16 +2730,34 @@ class MusicModel @JvmOverloads constructor(
      * still incomplete, or a single like drained alone — the request stands, and the card says it is
      * waiting for the list instead of showing nothing at all.
      */
-    private fun settleEmptyQueue() {
+    private fun settleEmptyQueue(token: DrainToken? = null) {
+        if (token != null && !drainOwnership.isOwner(token)) return
         val phase = phaseForEmptyQueue(collectionRequested, collectionEnqueued)
         if (phase == LikesOfflinePhase.IDLE) {
             collectionRequested = false
             collectionEnqueued = false
         }
-        setPhase(phase)
+        writePhase(token, phase)
     }
 
-    private fun setPhase(phase: LikesOfflinePhase) {
+    /** A caller that is not a drain: the pump, the cancel path, a session change. */
+    private fun setPhase(phase: LikesOfflinePhase) = writePhase(null, phase)
+
+    private fun setPhase(token: DrainToken, phase: LikesOfflinePhase) = writePhase(token, phase)
+
+    /**
+     * The only writer of the phase and of the two flags the card reads.
+     *
+     * They are mirrors of one value on purpose: `running` used to mirror a field the cancel path did
+     * not touch, and `requested` was set and cleared by four callers, each with its own idea of when
+     * the person was still waiting.
+     *
+     * [token] is the drain's ownership. A drain that lost it says nothing about the phase — that is
+     * how a cancelled drain stopped overwriting a newer one's `DRAINING` with `IDLE`. Null is the
+     * callers that are not drains, each of which settled who owns the state before getting here.
+     */
+    private fun writePhase(token: DrainToken?, phase: LikesOfflinePhase) {
+        if (token != null && !drainOwnership.isOwner(token)) return
         _likesOfflinePhase.value = phase
         _likesOfflineRunning.value = phase == LikesOfflinePhase.DRAINING
         _likesOfflineRequested.value = collectionRequested &&
@@ -2744,10 +2765,11 @@ class MusicModel @JvmOverloads constructor(
     }
 
     /** Arms the watcher and records that the queue is waiting for a local connection. */
-    private fun armWaitingForNetwork() {
+    private fun armWaitingForNetwork(token: DrainToken? = null) {
+        if (token != null && !drainOwnership.isOwner(token)) return
         startLikesOfflineNetworkWatch()
         _likesOfflineNetwork.value = LikesOfflineNetworks.classify(getApplication())
-        setPhase(LikesOfflinePhase.WAITING_NETWORK)
+        writePhase(token, LikesOfflinePhase.WAITING_NETWORK)
     }
 
     /**
@@ -2770,25 +2792,30 @@ class MusicModel @JvmOverloads constructor(
             armWaitingForNetwork()
             return
         }
-        setPhase(LikesOfflinePhase.QUEUED)
-        likesOfflineJob = viewModelScope.launch { drainOfflineLikes() }
+        val token = drainOwnership.start()
+        setPhase(token, LikesOfflinePhase.QUEUED)
+        likesOfflineJob = viewModelScope.launch { drainOfflineLikes(token) }
     }
 
     /**
      * Drains the queue in sequence. A like added while a batch runs lands in the queue and is picked
      * up by the loop after it, instead of starting a second batch on top of the running one.
      */
-    private suspend fun drainOfflineLikes() {
+    private suspend fun drainOfflineLikes(token: DrainToken) {
         // The drain belongs to the account it started for. A session change bumps the generation and
         // cancels this coroutine; anything that still tries to come back is from the account that
         // left, and putting it in the queue would download one account's liked collection for
         // another.
         val generation = remoteGeneration
-        setPhase(LikesOfflinePhase.DRAINING)
+        setPhase(token, LikesOfflinePhase.DRAINING)
         try {
             while (true) {
+                // The queue belongs to the token. A cancelled drain keeps running until its next
+                // suspension point, and `LikesOfflineQueue.drain()` has none: without this line the
+                // old drain takes the new account's queue in the middle of the handover.
+                if (!drainOwnership.isOwner(token)) return
                 if (!onLocalNetwork()) {
-                    armWaitingForNetwork()
+                    armWaitingForNetwork(token)
                     return
                 }
                 val batch = likesOfflineQueue.drain()
@@ -2804,14 +2831,14 @@ class MusicModel @JvmOverloads constructor(
                     // A cancelled drain is not a deferred one. The batch was taken back — the card,
                     // a refused like, or a session change — and putting its tracks back is how a
                     // cancelled batch came back on its own at the next Wi-Fi.
-                    if (!kotlinx.coroutines.currentCoroutineContext().isActive) return
+                    if (!drainOwnership.isOwner(token)) return
                     if (generation != remoteGeneration) {
                         debugLog { "likes batch dropped after account change queued=${deferred.size}" }
                         return
                     }
                     likesOfflineQueue.offer(deferred)
                     if (count > 0) audioResolutionChanged()
-                    armWaitingForNetwork()
+                    armWaitingForNetwork(token)
                     return
                 }
                 if (count > 0) audioResolutionChanged()
@@ -2819,11 +2846,16 @@ class MusicModel @JvmOverloads constructor(
             // The queue drained to the end with the connection still local. Saying so stops a later
             // Wi-Fi return from asking for the collection again — but only when the collection was
             // what drained; a single like must not spend a request nobody served.
-            settleEmptyQueue()
+            settleEmptyQueue(token)
         } finally {
-            // A cancelled drain leaves the phase to whoever cancelled it; a normal exit has already
-            // set it, and this only makes sure DRAINING never outlives its job.
-            if (_likesOfflinePhase.value == LikesOfflinePhase.DRAINING) setPhase(LikesOfflinePhase.IDLE)
+            // A drain that lost the token leaves the phase to whoever took it — that is the point:
+            // an old drain finishing used to overwrite the new one's DRAINING with IDLE.
+            if (drainOwnership.isOwner(token)) {
+                if (_likesOfflinePhase.value == LikesOfflinePhase.DRAINING) {
+                    setPhase(token, LikesOfflinePhase.IDLE)
+                }
+                drainOwnership.release(token)
+            }
         }
     }
 

@@ -77,7 +77,7 @@ class OfflineBatchGateTest {
         // The request and the queue are two facts: a drained queue only serves the collection when
         // the collection was what drained.
         assertTrue(model.contains("collectionEnqueued"))
-        assertTrue(model.contains("private fun settleEmptyQueue()"))
+        assertTrue(model.contains("private fun settleEmptyQueue(token: DrainToken? = null)"))
     }
 
     @Test
