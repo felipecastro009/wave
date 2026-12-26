@@ -999,7 +999,10 @@ internal class SyncController(
             remoteId = remote.create(localPlaylist.name)
             updatedLink = updatedLink.copy(
                 remotePlaylistId = remoteId,
-                baseName = updatedLink.baseName ?: localPlaylist.name,
+                // The account now holds this name because this create just gave it to it. Keeping a
+                // base name recorded before a rename made the brand-new, empty playlist read as a
+                // change made by someone else, and the first push after it stopped to ask.
+                baseName = localPlaylist.name,
                 ownership = if (updatedLink.ownership == PlaylistOwnership.LOCAL) PlaylistOwnership.OWNED else updatedLink.ownership
             )
             remote.requireActive()
