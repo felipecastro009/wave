@@ -3714,3 +3714,48 @@ com dispatcher de teste, como já foi feito com `DrainOwnership`, `leftoverAfter
 `phaseForEmptyQueue`. Enquanto ela morar em métodos privados de um `ViewModel`, o que existe como
 prova são contagens de regex sobre o fonte — que foi exatamente o tipo de prova que passou verde com
 a C2 morta.
+
+### Etapa 12 executada: os três altos, os quatro médios e os dois baixos da décima primeira (2026-12-26, `main`)
+
+**ALTO 1 — a C2 era código morto.** `stopDrain()` anulava a referência que o `handOver` esperava.
+Entrou `DrainRoster`, que guarda as drenagens até elas **realmente** terminarem e as remove pelo
+próprio término — um job cancelado antes de começar nunca roda o corpo, e sua entrada travaria toda
+entrega seguinte. O `stopDrain` cancela todas, não só a última: uma que espera a anterior também é
+uma drenagem. Os testes medem a propriedade que faltava — com `earlier()` filtrando por `isActive`
+em vez de `isCompleted`, os dois falham.
+
+**ALTO 2 — o pedido sobrevivia a quem o fez.** Ler a coleção é uma suspensão de rede, e tudo o que
+foi decidido antes dela pode ter mudado. Entrou `drainEpoch`, incrementado por `stopDrain` e
+conferido na volta de `runLikesOfflineBatch` e de `requestLikesOfflineBatch`; `completeLikedTracks`
+passa a recusar páginas lidas para outra conta; e `collectionEnqueued` é gravado **antes** do
+enfileiramento, porque enfileirar chama `pump()`, que roda em `Main.immediate`.
+
+**ALTO 3 — "Baixar tudo" travava.** O re-pedido era condicionado a fila vazia, e uma curtida avulsa
+na fila fazia o dreno esvaziá-la e concluir que a coleção tinha sido servida. A condição passou a ser
+`collectionNeedsAsking(requested, enqueued)` — pura e testada —, e a mesma regra substituiu o teste
+de fase em `ensureLikedSongsComplete`, que era falso justamente quando um dreno estava em
+`DRAINING`.
+
+**Os médios.** `onCleared()` e `clearOfflineDownloads()` passam por `stopDrain()`, e o laço de chunks
+do download confere cancelamento entre chunks e antes de renomear o arquivo — a faixa em andamento
+continuava baixando e era promovida depois do modelo destruído. O ramo `NOTHING` volta a gravar o
+nome da conta quando a página vem sem cabeçalho. A marca de cancelamento de uma faixa recusada é
+limpa ali mesmo, em vez de sobreviver até o fim do lote. E a string "aguardando a lista" passou a vir
+antes de `loading` — a tela passa `loading = !likesComplete`, então ela nunca aparecia no estado para
+o qual foi escrita.
+
+**Os baixos.** A heurística de IPv6 exige que não haja identificador colado nas pontas e só aceita
+compressão uma vez e não de um lado só; `std::bad_alloc` deixou de virar `st<ip>_alloc`, e isso agora
+está no teste. A guarda estrutural deixou de congelar a contagem de `stopDrain()` e passou a exigir
+os caminhos que precisam chamá-lo.
+
+**Prova.** L1: **1162 testes, 0 falhas**. Instrumentados: **43**, verdes. Lint: **0 erros**. APK
+aberto no `wave_api34_qa`: `MainActivity`, sem `FATAL EXCEPTION`. Medido contra o código anterior: a
+redação falha sem a correção nova, e o `DrainRoster` falha com `isActive`.
+
+**O que ficou de fora, e é o achado mais importante da rodada.** A coordenação do dreno — `pump`,
+`stopDrain`, `settleEmptyQueue`, `requestLikesOfflineBatch` — continua privada no `MusicModel`. O que
+pôde ser extraído para peça pura foi (`DrainRoster`, `handOver`, `collectionNeedsAsking`,
+`phaseForEmptyQueue`), mas o encadeamento entre elas ainda é guardado por asserção sobre o fonte, e
+foi exatamente esse tipo de prova que ficou verde com a C2 morta. Enquanto a coordenação morar num
+`ViewModel`, o ALTO 1 e o ALTO 3 voltam a ser invisíveis para os testes se alguém os desfizer.
