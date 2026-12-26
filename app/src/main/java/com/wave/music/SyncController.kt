@@ -679,7 +679,38 @@ internal class SyncController(
         return dao.playlistSyncValue(auth.accountScope, localPlaylistId)
     }
 
+    /**
+     * Answers the question the person was shown about one playlist.
+     *
+     * The whole answer runs under the engine's lock — the session, the link and the decision. Read
+     * outside it, the answer was measured against a link this same call then rewrote, and "keep both"
+     * compared that stale copy with the new row and gave up in silence, after releasing the hold it
+     * was supposed to resolve.
+     */
     suspend fun resolveConflict(localPlaylistId: Long, choice: String, askedReference: String? = null) {
+        if (choice == "both") {
+            // Reading and writing the account fail many ways — an expired session, a dropped
+            // connection — and none of them is a reason to take the screen down with nothing done.
+            try {
+                processMutex.withLock { answerConflictLocked(localPlaylistId, choice, askedReference) }
+            } catch (_: SyncAuthorizationChanged) {
+                // An account or its permission changed. Keep the original local and remote link.
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Same as above: the original link stays as it is.
+            }
+        } else {
+            processMutex.withLock { answerConflictLocked(localPlaylistId, choice, askedReference) }
+        }
+    }
+
+    /** Runs with [processMutex] held. Nothing it reads can change under it. */
+    private suspend fun answerConflictLocked(
+        localPlaylistId: Long,
+        choice: String,
+        askedReference: String?
+    ) {
         val auth = grant() ?: return
         val link = dao.link(localPlaylistId) ?: return
         if (!owns(auth, link) || !autoSyncEnabled(auth.accountScope) ||
@@ -688,31 +719,20 @@ internal class SyncController(
         // returning here made the one screen that offers the choice unable to use it.
         when (choice) {
             "both" -> {
-                try {
-                    processMutex.withLock {
-                        // The same binding as the other two answers. "Keep both" acts on the account
-                        // too, and an answer to a question that already went by is not an answer.
-                        // Accepting a missing reference as agreement is what let it run against a
-                        // question nobody had asked: it released holds that were not there and
-                        // duplicated a playlist the account was never in conflict about.
-                        val stored = dao.playlistSyncValue(auth.accountScope, localPlaylistId)
-                        val heldBack = dao.hasSafetyHold(auth.accountScope, localPlaylistId, "")
-                        if ((!heldBack && stored == null) || askedReference != stored) return@withLock
-                        dao.releasePlaylistHold(auth.accountScope, localPlaylistId)
-                        if (recoverAbandonedClaimsLocked(auth) && !dao.hasSafetyHold(auth.accountScope, localPlaylistId, "")) {
-                            keepBoth(localPlaylistId, link, auth)
-                        }
-                    }
-                } catch (_: SyncAuthorizationChanged) {
-                    // An account or its permission changed. Keep the original local and remote link.
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    // Reading the account fails other ways too — an expired session, a dropped
-                    // connection. None of them is a reason to take the screen down with nothing done.
+                // The same binding as the other two answers. "Keep both" acts on the account too, and
+                // an answer to a question that already went by is not an answer. Accepting a missing
+                // reference as agreement is what let it run against a question nobody had asked: it
+                // released holds that were not there and duplicated a playlist the account was never
+                // in conflict about.
+                val stored = dao.playlistSyncValue(auth.accountScope, localPlaylistId)
+                val heldBack = dao.hasSafetyHold(auth.accountScope, localPlaylistId, "")
+                if ((!heldBack && stored == null) || askedReference != stored) return
+                dao.releasePlaylistHold(auth.accountScope, localPlaylistId)
+                if (recoverAbandonedClaimsLocked(auth) && !dao.hasSafetyHold(auth.accountScope, localPlaylistId, "")) {
+                    keepBoth(localPlaylistId, auth)
                 }
             }
-            "local", "remote" -> processMutex.withLock {
+            "local", "remote" -> {
                 // One critical section from releasing the hold, through reading the yardstick, to
                 // queueing the decision. Split in two, a local edit could release and re-queue in
                 // the gap: this decision then cancelled that edit's sync and replaced it, applying
@@ -738,7 +758,7 @@ internal class SyncController(
                 // reference and enqueue a plain pass whatever the answer was — and that pass cancels
                 // the queued sync, so a stale second answer erased the valid first one still waiting
                 // in line. A stale answer does nothing at all: the question on screen is still open.
-                if (!answeredTheOpenQuestion) return@withLock
+                if (!answeredTheOpenQuestion) return
                 dao.releasePlaylistHold(auth.accountScope, localPlaylistId)
                 // The question is answered, and answering it deletes its row. The mark is derived
                 // from that row, so it goes with it — no separate clear to forget, and none that a
@@ -753,9 +773,18 @@ internal class SyncController(
         }
     }
 
-    private suspend fun keepBoth(localPlaylistId: Long, link: PlaylistSyncRow, auth: SyncSessionGrant) {
-        val confirmed = dao.link(localPlaylistId) ?: return
-        if (confirmed != link || !owns(auth, link)) return
+    /**
+     * Duplicates the account's copy under a new local playlist and detaches the original.
+     *
+     * Runs with [processMutex] held. The old guard compared the whole link row — `lastError`
+     * included, which the caller had just rewritten when it released the hold — so the comparison
+     * always differed and every "keep both" gave up in silence, with the hold already gone and
+     * nothing on screen to say so. What matters is that the link is still this account's mirror.
+     */
+    private suspend fun keepBoth(localPlaylistId: Long, auth: SyncSessionGrant) {
+        val link = dao.link(localPlaylistId) ?: return
+        if (!owns(auth, link) || !link.syncEnabled ||
+            link.ownership != PlaylistOwnership.OWNED) return
         val client = currentRemote(auth)
         val remote = link.remotePlaylistId?.let { id -> client.read(id) } ?: return
         val oldName = dao.playlist(localPlaylistId)?.name ?: link.baseName.orEmpty()

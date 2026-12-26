@@ -673,6 +673,48 @@ class SyncSequenceTest {
         }
     }
 
+    /**
+     * "Keep both" keeps both.
+     *
+     * It used to abort in silence: the caller released the hold, which rewrote `lastError` on the
+     * link, and `keepBoth` then compared the whole row against the copy it had read a moment earlier.
+     * The two never matched, so the duplicate was never made — and the hold was already gone.
+     */
+    @Test fun keepBothDuplicatesTheAccountCopyWhileTheQuestionIsOpen() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = Room.inMemoryDatabaseBuilder(context, LocalLibrary::class.java).build()
+        try {
+            val fake = FakeAccount(account)
+            val sync = controller(db, fake)
+            val id = linkedSynced(db, listOf("A"))
+            fake.entries["PL1"] = mutableListOf(entry("A", "s-0"), entry("B", "s-1"))
+            fake.titles["PL1"] = "Mix"
+            val reference = encodeChoice(CHOICE_PENDING, ChoiceReference("Mix", listOf("A" to "s-0")))
+            db.syncDao().insertOutbox(
+                SyncOutboxRow(
+                    accountScope = account, kind = SyncKind.PLAYLIST_SYNC, targetId = id.toString(),
+                    localPlaylistId = id, createdAtMs = 1, state = SyncState.CONFLICT,
+                    lastError = SyncState.CONFLICT, value = reference
+                )
+            )
+            db.syncDao().putLink(db.syncDao().link(id)!!.copy(lastError = SyncState.CONFLICT))
+            val before = db.dao().playlists().first().size
+
+            sync.resolveConflict(id, "both", reference)
+
+            assertEquals(
+                "manter ambas tem de criar a cópia",
+                before + 1,
+                db.dao().playlists().first().size
+            )
+            assertNull("o vínculo original se desfaz", db.syncDao().link(id))
+            assertTrue("a playlist original continua existindo", db.syncDao().playlist(id) != null)
+        } finally {
+            scope?.cancel()
+            db.close()
+        }
+    }
+
     @Test fun keepBothNeedsAQuestionThatIsStillOpen() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val db = Room.inMemoryDatabaseBuilder(context, LocalLibrary::class.java).build()

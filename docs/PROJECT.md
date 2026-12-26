@@ -3094,3 +3094,27 @@ e `unmarkedConflicts` tenham ficado vazios.
 gravação local exigiria um seam no meio de `execute`, que o código não tem. A correção está na ordem
 das duas linhas e foi verificada por leitura; o teste que a prova ainda não existe, e isso fica
 declarado em vez de contado como coberto.
+
+### Etapa 4 executada: a resposta ao conflito inteira sob o mutex (2026-12-26, `main`)
+
+Fecha o ALTO 6 da nona rodada.
+
+`resolveConflict` lia `auth` e `link` **fora** de `processMutex` e só depois entrava no lock. Pior: em
+`"both"`, o próprio método reescrevia o `lastError` do vínculo ao soltar o hold, e então entregava
+para `keepBoth` a cópia lida antes — que comparava o data class inteiro com a linha nova
+(`if (confirmed != link || !owns(auth, link))`). As duas nunca coincidiam, todo "Manter ambas" abortava
+em silêncio, e o hold já tinha sido destruído. O usuário via o diálogo fechar e nada acontecer.
+
+Agora a leitura da sessão e do vínculo acontece dentro do lock (`answerConflictLocked`), e `keepBoth`
+recebe só o id: relê o vínculo e confere o que de fato importa — que continua sendo o espelho desta
+conta, com sync ligado e propriedade `OWNED`. Comparar a linha inteira era comparar também o campo
+que o chamador acabara de mudar.
+
+O tratamento de exceção do `"both"` ficou onde estava, envolvendo só aquele ramo: `"local"`/`"remote"`
+continuam propagando uma falha de enfileiramento em vez de engoli-la.
+
+**Prova.** L1: **1130 testes, 0 falhas**; lint 0 erros. Instrumentados: 18 do `SyncSequenceTest` e 16
+do `SyncStoreTest`, verdes, incluindo os dois novos: `keepBothDuplicatesTheAccountCopyWhileTheQuestionIsOpen`,
+que monta um conflito aberto de verdade e exige a playlist duplicada, o vínculo original desfeito e a
+playlist original preservada como cópia local; e
+`aCompletedPassEndsTheQuestionItStartedWith`, da etapa anterior.
