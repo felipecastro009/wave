@@ -142,4 +142,35 @@ class PlaylistSyncPlanTest {
             playlistSyncAction(null, localChanged = false, remoteChanged = false)
         )
     }
+
+    @Test
+    fun theSameTracksAndTheSameNameHaveNothingToMerge() {
+        // The state that followed an unconfirmed create: the base was never written, so both sides
+        // read as changed while carrying the very same track.
+        assertTrue(playlistContentsMatch(listOf("a", "b"), listOf("a", "b"), "Mix", "Mix"))
+    }
+
+    @Test
+    fun anUnknownAccountTitleStillCountsAsTheSamePlaylist() {
+        // A page without a header says nothing about the name; it does not disagree with it.
+        assertTrue(playlistContentsMatch(listOf("a"), listOf("a"), "Mix", null))
+    }
+
+    @Test
+    fun aDifferentOrderIsADifference() {
+        // Order is part of the playlist, and the push exists to apply it.
+        assertFalse(playlistContentsMatch(listOf("a", "b"), listOf("b", "a"), "Mix", "Mix"))
+    }
+
+    @Test
+    fun aDifferentNameIsADifference() {
+        assertFalse(playlistContentsMatch(listOf("a"), listOf("a"), "Mix", "Mix 2"))
+        assertFalse(playlistContentsMatch(listOf("a"), listOf("a"), "Mix", "Mix "))
+    }
+
+    @Test
+    fun aDifferentSetOfTracksIsADifference() {
+        assertFalse(playlistContentsMatch(listOf("a", "b"), listOf("a"), "Mix", "Mix"))
+        assertFalse(playlistContentsMatch(emptyList(), listOf("a"), "Mix", "Mix"))
+    }
 }

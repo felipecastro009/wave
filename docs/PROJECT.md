@@ -2054,3 +2054,77 @@ O scaffolding temporário que esta rodada exigiu — `version = 6` + `MIGRATION_
 Evidências privadas da rodada (fora do Git): `48-zzz-antes.png` a `60-busca-wave-teste-conta.png` em `$WAVE_LOOP_DIR/evidence/playlist-picker/`, com os passos no `NOTES.md` da mesma pasta.
 
 Gates nesta árvore: `:app:lintDebug testDebugUnitTest :app:compileDebugAndroidTestKotlin` com **1060 testes, 0 falhas**, lint **0 erros, 403 avisos** (linha de base da `main` nesta árvore) e os testes instrumentados compilando.
+
+## A playlist criada pelo picker nascia retida (2026-12-25, `main`)
+
+Rodada no OPPO do build da `main` em `f39754a` (`rcIntegrated`, versionCode 27, sha256 `93f82575…`),
+instalado por cima do RC anterior às 20:45:53 com dados e sessão preservados (`firstInstallTime`
+mantido). Felipe autorizou dirigir o aparelho ("faça você", "pode ir"); os toques foram por `input
+tap` com coordenadas lidas do `uiautomator dump`, e a tela precisou ser desbloqueada por ele duas
+vezes — `wm dismiss-keyguard` não derruba trava segura.
+
+**O que passou nessa rodada.** O picker lista as playlists da conta e marca as linhas locais sem o
+rótulo "YouTube Music"; o teclado não derruba mais a folha (correção de `69d59b6`, que só tinha teste
+de unidade, ganhou prova física); adicionar faixa a uma playlist gerenciada já sincronizada funciona
+e confirma — `wave-motor-1225` foi de 1 para 2 faixas sem aviso e o app oficial do YouTube Music
+mostrou `Felipe Castro • 2 itens`; a escrita chega à conta (`15-ytm-playlist-confirmada.png`); zero
+crash em toda a rodada.
+
+**O defeito, dois em dois.** Criar playlist pelo picker deixava a playlist retida no mesmo instante:
+a conta recebia a playlist **com a faixa**, e a tela da playlist já abria com "A sincronização desta
+playlist parou no meio. O Wave não escreve nela…". Adicionar faixa nela era recusado (`HELD`) e
+**Tentar novamente não saía do lugar**: liberava o hold em ~0,5 s, o motor rodava e caía em conflito
+— espúrio, porque as bases nunca tinham sido gravadas e os dois lados carregavam a mesma faixa.
+
+**A causa, medida com um build instrumentado (temporário, `-PwaveDiagLog=true`).** Não era o leitor
+estrito da rodada 6, e não era uma falha de escrita. O log do motor, em 21:18:
+
+```
+create title=wave-diag-2 id=PLYpyRIanubJc
+read begin id=PLYpyRIanubJc
+worker error IOException: Unknown page format  mutation=true authChanged=false permits=true
+HOLD reason=SYNC_RESULT_UNKNOWN
+```
+
+A primeira leitura depois da criação recebe uma página **sem shelf nenhum** — nem `contents`, nem
+`continuationContents` — e `AccountPages` a rejeita como `Unknown page format`. Como a mutação já
+tinha começado, o worker transformava a falha de leitura em hold, do lado conservador: a conta ficava
+com a escrita e o Wave parava de escrever naquela playlist. É intermitente — na playlist anterior uma
+das tentativas conseguiu ler e o add passou, o que explica a conta ter 1 item enquanto o Wave dizia
+que nada tinha sido confirmado.
+
+**A correção, em duas partes.**
+
+- **`readWithGrace`** (SyncController): leitura de playlist recém-escrita tenta de novo, 3 vezes com
+  1,2 s entre elas, antes de desistir — sem repetir `SyncExpired` nem `SyncAuthorizationChanged`.
+  Usada na leitura logo após a criação e na confirmação final do push, que é o mesmo problema visto
+  de outro ângulo (escreveu, releu cedo). Custa no máximo 2,4 s, e só quando uma leitura falha.
+- **`playlistContentsMatch`** (puro, em `PlaylistSyncPlan.kt`): dois lados com as mesmas faixas, na
+  mesma ordem, sob o mesmo nome não são conflito, por mais que a base — que pode faltar — diga que
+  ambos mudaram. Era essa a saída errada do retry: escolher um lado numa discordância inexistente.
+
+**Verificado no aparelho depois da correção.** No build instrumentado, o log mostra a sequência
+inteira: a primeira leitura falha, a segunda passa (`entries=0`), o `add` volta
+`STATUS_SUCCEEDED` com `setVideoId`, a confirmação final bate (`after=[Gw6Sn1ojLYM]
+expected=[Gw6Sn1ojLYM]`) e o passe seguinte dá `action=NOTHING` com as bases gravadas — sem hold. Uma
+segunda faixa na mesma playlist entrou limpa (2 nos dois lados). No **binário limpo** (sem
+instrumentação, `f2bf9120…`, 21:33), sem log de diagnóstico: playlist criada abre **sem banner**,
+aceita uma segunda faixa (2 faixas) e é excluída normalmente. Prints `40`–`54` em
+`$WAVE_LOOP_DIR/evidence/2026-12-25-motor-sync-oppo/`, com o passo a passo no `NOTES.md` da pasta.
+
+**Limpeza.** `wave-motor-1225`, `wave-motor-b`, `wave-diag-1`, `wave-diag-2`, `wave-fix-1` e
+`wave-final-1` foram excluídas pelo próprio Wave e conferidas no app oficial: a lista de playlists da
+conta (ordenada por "salvos recentemente") começa em `wave-teste`, sem nenhuma delas. `wave-teste`,
+TikTok (97), jesus my lover (458), Favorite Songs (32) e Lofi Nordestino (97) intactas. `wave-teste`
+continua sendo o artefato publicado pela rodada anterior, e removê-la segue exigindo decisão de
+Felipe.
+
+**O que continua sem prova.** O hold sobre uma leitura que falha **depois** de uma criação já
+confirmada e gravada no link: se ela falhar nas três tentativas, o hold volta, e o retry então leva a
+um conflito que dessa vez é real (conta vazia, local com faixas). Não é perda de dado e não foi
+medido — `NOT_RUN`. Adição feita em outro aparelho e playlist remota com faixa ilegível continuam
+`NOT_RUN`, pelas mesmas razões de antes.
+
+Gates nesta árvore: `:app:lintDebug testDebugUnitTest :app:compileDebugAndroidTestKotlin` com
+**1100 testes, 0 falhas** (cinco novos em `PlaylistSyncPlanTest`, cobrindo `playlistContentsMatch`),
+lint **0 erros, 402 avisos** (a linha de base) e os instrumentados compilando.

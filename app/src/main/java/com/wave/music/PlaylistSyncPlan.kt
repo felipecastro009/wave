@@ -45,6 +45,25 @@ internal fun playlistSyncAction(
 }
 
 /**
+ * Whether the two sides already hold the same playlist.
+ *
+ * The base is what says which side moved, and a base can be missing: the row that held it is
+ * deleted the moment a sync succeeds, and a create that was written but not confirmed leaves both
+ * bases empty while both sides already carry the same tracks. Reading that as "both changed" asked
+ * the person to resolve a disagreement that does not exist — and the only way out was to pick a side
+ * in it. Equal contents are not a conflict, whatever the base remembers.
+ */
+internal fun playlistContentsMatch(
+    localVideoIds: List<String>,
+    remoteVideoIds: List<String>,
+    localName: String?,
+    remoteName: String?
+): Boolean {
+    if (localVideoIds != remoteVideoIds) return false
+    return remoteName == null || localName == null || remoteName == localName
+}
+
+/**
  * Why a retry did or did not start.
  *
  * A single boolean made every refusal read as the interrupted create — the one case where "delete

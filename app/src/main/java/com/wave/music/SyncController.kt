@@ -822,6 +822,38 @@ internal class SyncController(
         }
     }
 
+    /**
+     * Reads a playlist that was written to a moment ago.
+     *
+     * The service sometimes answers a browse for a playlist it has just been asked to create with a
+     * page that carries no shelf at all, and the library reader rejects that page as "Unknown page
+     * format". The write itself had succeeded — the create returned the id and the id is stored on
+     * the link before this read — so failing here marked as interrupted a playlist nobody had
+     * touched: the account kept the write and Wave refused every later write to it. Reading is
+     * idempotent, so asking again costs time only, and it is paid once per write.
+     */
+    private suspend fun readWithGrace(
+        remote: SyncRemote,
+        remoteId: String,
+        attempts: Int = 3,
+        pauseMs: Long = 1_200L
+    ): ManagedPlaylist {
+        var lastError: IOException? = null
+        for (attempt in 1..attempts) {
+            try {
+                return remote.read(remoteId)
+            } catch (e: SyncExpired) {
+                throw e
+            } catch (e: SyncAuthorizationChanged) {
+                throw e
+            } catch (e: IOException) {
+                lastError = e
+                if (attempt < attempts) delay(pauseMs)
+            }
+        }
+        throw lastError ?: IOException("Playlist unreadable")
+    }
+
     private suspend fun syncPlaylistNow(row: SyncOutboxRow, remote: SyncRemote) {
         val localId = row.localPlaylistId
         val link = dao.link(localId) ?: throw SyncPermanent("Playlist link missing")
@@ -839,6 +871,7 @@ internal class SyncController(
 
         var remoteId = link.remotePlaylistId
         var updatedLink = link
+        var createdNow = false
         if (remoteId == null) {
             // A title does not prove identity or ownership. An earlier create without a durable
             // returned id requires reconciliation, not a second create or title-based adoption.
@@ -851,9 +884,10 @@ internal class SyncController(
             )
             remote.requireActive()
             dao.putLink(updatedLink)
+            createdNow = true
         }
 
-        val current = remote.read(remoteId)
+        val current = if (createdNow) readWithGrace(remote, remoteId) else remote.read(remoteId)
         val baseLocal = SyncSnapshots.decodeLocal(updatedLink.baseLocal)
         val baseRemote = SyncSnapshots.decodeRemote(updatedLink.baseRemote)
         val localChanged = localSnaps.map { it.entryId to it.videoId } != baseLocal.map { it.entryId to it.videoId } ||
@@ -861,8 +895,15 @@ internal class SyncController(
         val remoteChanged = current.entries.map { it.videoId to it.setVideoId } != baseRemote.map { it.videoId to it.setVideoId } ||
             (current.title != null && current.title != updatedLink.baseName)
         val force = row.value
+        val sameContents = playlistContentsMatch(
+            localSnaps.map { it.videoId }, current.entries.map { it.videoId }, localPlaylist.name, current.title
+        )
+        // Equal contents need no merge and no dialog, even when the base is gone and both sides
+        // therefore look changed. Asking here is what turned a lost baseline into a conflict.
+        val action = if (sameContents) PlaylistSyncAction.NOTHING
+        else playlistSyncAction(force, localChanged, remoteChanged)
 
-        when (playlistSyncAction(force, localChanged, remoteChanged)) {
+        when (action) {
             PlaylistSyncAction.CONFLICT -> throw SyncConflict()
             PlaylistSyncAction.PUSH ->
                 pushPlaylist(localId, localPlaylist.name, localSnaps, updatedLink, remoteId, remote, current)
@@ -960,7 +1001,7 @@ internal class SyncController(
         if (current.title != name && (current.title != null || link.baseName != name)) {
             remote.edit(remoteId, "rename", video = name)
         }
-        val after = remote.read(remoteId)
+        val after = readWithGrace(remote, remoteId)
         val expectedVideos = localSnaps.map { it.videoId }
         if (after.entries.map { it.videoId } != expectedVideos) throw SyncTemporary("Playlist not confirmed")
         val finalLinks = localSnaps.mapIndexedNotNull { index, snap ->
