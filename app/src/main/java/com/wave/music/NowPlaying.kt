@@ -431,6 +431,11 @@ internal fun Player(
     // The player's sheets are hosted here, inside the floating footer: tell the root to keep the
     // footer composed while one of them is open, or the keyboard would take the sheet down with it.
     LaunchedEffect(menu, choosePlaylistFor) { onModalOpen(menu || choosePlaylistFor != null) }
+    // The root holds the footer composed while a sheet here owns the keyboard, and it only learns
+    // that a sheet closed from this effect. Leaving composition — the queue ending, the player being
+    // replaced — never emits a last value, so the flag stayed true and the footer kept covering the
+    // keyboard of a search field that has nothing to do with the player.
+    DisposableEffect(Unit) { onDispose { onModalOpen(false) } }
     val headerHaptics = LocalHapticFeedback.current
     val collapsed by remember(progress) { derivedStateOf { progress.value < .25f } }
     LaunchedEffect(collapsed) {
