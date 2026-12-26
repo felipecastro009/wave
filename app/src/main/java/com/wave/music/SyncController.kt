@@ -1043,9 +1043,12 @@ internal class SyncController(
                     if (e.statusCode != 404 && e.statusCode != 410) throw e
                 }
                 remote.requireActive()
-                // A delete is idempotent and a 404/410 is already tolerated: repeating it is free.
-                accountConfirmed.set(true)
                 dao.deleteOwnedLink(row.localPlaylistId, row.accountScope)
+                // A delete is idempotent and a 404/410 is already tolerated: repeating it is free —
+                // and that is only true once the link is gone. Confirmed before it, a suspension in
+                // the gap dropped the row and left the retry with no link to prove ownership, so it
+                // failed for good on a deletion that had already happened.
+                accountConfirmed.set(true)
             }
             SyncKind.PLAYLIST_SYNC -> syncPlaylistNow(row, remote)
             else -> throw SyncPermanent("Unknown sync kind")
@@ -1320,10 +1323,6 @@ internal class SyncController(
         val after = readWithGrace(remote, remoteId)
         val expectedVideos = localSnaps.map { it.videoId }
         if (after.entries.map { it.videoId } != expectedVideos) throw SyncTemporary("Playlist not confirmed")
-        // The account answered with exactly these tracks, in this order: every write of this attempt
-        // is confirmed. Whatever fails from here on is local, and a local failure is not a reason to
-        // stop the playlist until somebody decides about it.
-        accountConfirmed.set(true)
         val finalLinks = localSnaps.mapIndexedNotNull { index, snap ->
             mapping[snap.entryId]?.let { sid ->
                 PlaylistEntrySyncRow(snap.entryId, localId, sid, snap.videoId, index, SyncState.DONE)
@@ -1332,6 +1331,10 @@ internal class SyncController(
         if (finalLinks.size != localSnaps.size) throw SyncTemporary("Playlist mapping incomplete")
         remote.requireActive()
         persistSynced(localId, name, after, localSnaps, link, remoteId, finalLinks)
+        // The account answered with exactly these tracks, in this order — and now the app has written
+        // that down. Set before the local record existed, it made `suspendClaim` drop the queue for a
+        // pass whose base never landed: the app forgot that the account was ahead of it.
+        accountConfirmed.set(true)
     }
 
     /**
@@ -1419,18 +1422,22 @@ internal class SyncController(
                 SyncLocalSnapshot(entry.id, snap.videoId, index)
             }
         }
-        dao.clearEntryLinks(localId)
-        dao.putEntryLinks(entryLinks)
-        dao.putLink(link.copy(
-            remotePlaylistId = remoteId,
-            baseName = name,
-            baseLocal = SyncSnapshots.encodeLocalPairs(snaps),
-            baseRemote = SyncSnapshots.encodeRemote(remote.entries.map { PlaylistMerge.RemoteEntry(it.videoId, it.setVideoId) }),
-            lastSyncedAtMs = now()
-        ))
-        // Step 4 of the design makes this the write that also ends the question. Until then the mark
-        // is derived from whatever rows exist, which is at least never wrong about what they say.
-        dao.restateMark(link.accountScope, localId)
+        // One act: the base is rewritten and every question asked before it ends with it. Rewriting
+        // the base without ending the question left an orphan reference that the recovery pass read
+        // as an open question — the banner came back on a playlist that was already synchronised, and
+        // answering it re-opened a conflict between two identical playlists.
+        dao.settlePlaylist(
+            link.accountScope,
+            localId,
+            link.copy(
+                remotePlaylistId = remoteId,
+                baseName = name,
+                baseLocal = SyncSnapshots.encodeLocalPairs(snaps),
+                baseRemote = SyncSnapshots.encodeRemote(remote.entries.map { PlaylistMerge.RemoteEntry(it.videoId, it.setVideoId) }),
+                lastSyncedAtMs = now()
+            ),
+            entryLinks
+        )
     }
 
     private fun ytmSongToTrack(song: YtmSong): Track {

@@ -334,6 +334,40 @@ internal abstract class SyncDao {
     abstract suspend fun syncMarkFor(scope: String, localId: Long): String?
 
     /**
+     * Ends every question and hold this playlist still had.
+     *
+     * A pass that reaches the base rewrite has read the account, merged it and written the result:
+     * any question asked before it is about a state that no longer exists, and keeping the row meant
+     * the recovery pass re-marked a playlist that was already synchronised — a banner nobody could
+     * dismiss because there was nothing left to answer.
+     *
+     * `playlist_delete` is not touched: a hold on a pending deletion is about a different promise.
+     */
+    @Query("DELETE FROM sync_outbox WHERE accountScope = :scope AND localPlaylistId = :localId AND kind = 'playlist_sync' AND state IN ('CONFLICT','HELD')")
+    abstract suspend fun endPlaylistQuestions(scope: String, localId: Long): Int
+
+    /**
+     * The write that ends a pass: links, entries, the base and the mark, as one transaction.
+     *
+     * Split apart, a process death between rewriting the base and ending the question left the two
+     * disagreeing — the design's whole point is that there is one moment where the playlist becomes
+     * synchronised, and it either happened or it did not.
+     */
+    @Transaction
+    open suspend fun settlePlaylist(
+        scope: String,
+        localId: Long,
+        link: PlaylistSyncRow,
+        entryLinks: List<PlaylistEntrySyncRow>
+    ) {
+        clearEntryLinks(localId)
+        putEntryLinks(entryLinks)
+        putLink(link)
+        endPlaylistQuestions(scope, localId)
+        restateMark(scope, localId)
+    }
+
+    /**
      * Rewrites the mark from the rows. The only writer of `playlist_sync.lastError` outside the
      * tombstone, which ends the link's participation and clears it by construction.
      */

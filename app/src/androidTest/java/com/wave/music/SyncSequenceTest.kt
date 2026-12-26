@@ -627,6 +627,52 @@ class SyncSequenceTest {
      * missing reference let it run with nothing open: it released holds that were not there and
      * duplicated a playlist nobody was in conflict about.
      */
+    /**
+     * A pass that rewrites the base ends the question it started with.
+     *
+     * The reference used to outlive the pass: the recovery loop found an unmarked question in the
+     * queue and put the banner back — on a playlist that was already synchronised, with a dialog
+     * that re-opened a conflict between two identical playlists.
+     */
+    @Test fun aCompletedPassEndsTheQuestionItStartedWith() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = Room.inMemoryDatabaseBuilder(context, LocalLibrary::class.java).build()
+        try {
+            val fake = FakeAccount(account)
+            val sync = controller(db, fake)
+            val id = linkedSynced(db, listOf("A"))
+            fake.entries["PL1"] = mutableListOf(entry("A", "s-0"))
+            fake.titles["PL1"] = "Mix"
+            // A reference left behind by an answer that never landed, with the mark the screen reads.
+            db.syncDao().insertOutbox(
+                SyncOutboxRow(
+                    accountScope = account, kind = SyncKind.PLAYLIST_SYNC, targetId = id.toString(),
+                    localPlaylistId = id, createdAtMs = 1, state = SyncState.CONFLICT,
+                    lastError = SyncState.CONFLICT,
+                    value = encodeChoice(CHOICE_PENDING, ChoiceReference("Mix", listOf("A" to "s-0")))
+                )
+            )
+            db.syncDao().putLink(db.syncDao().link(id)!!.copy(lastError = SyncState.CONFLICT))
+            assertEquals(
+                "a pergunta tem de existir antes do passe, ou o teste não prova nada",
+                SyncState.CONFLICT, db.syncDao().link(id)?.lastError
+            )
+
+            sync.syncPlaylist(id)
+            sync.drainDue()
+
+            assertNull("a pergunta não pode sobreviver ao passe", db.syncDao().playlistSyncValue(account, id))
+            assertNull("a marca é derivada das linhas", db.syncDao().link(id)?.lastError)
+            assertTrue(
+                "nada sobra para a recuperação re-marcar",
+                db.syncDao().unmarkedConflicts(account).isEmpty()
+            )
+        } finally {
+            scope?.cancel()
+            db.close()
+        }
+    }
+
     @Test fun keepBothNeedsAQuestionThatIsStillOpen() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val db = Room.inMemoryDatabaseBuilder(context, LocalLibrary::class.java).build()

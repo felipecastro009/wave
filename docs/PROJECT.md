@@ -3062,3 +3062,35 @@ revela a pergunta que restou, e apagar a pergunta não deixa nada.
 
 `SleepTimerTest` falhou uma vez quando rodou junto com o lint no mesmo Gradle — é teste de relógio,
 sem relação com o sync, e passa isolado e na suíte completa depois disso.
+
+### Etapa 3 executada: o passe que reescreve a base encerra a pergunta (2026-12-26, `main`)
+
+Duas mudanças de comportamento, e a primeira é a que fecha o ALTO 1 da nona rodada.
+
+**A pergunta morre com a resposta.** `persistSynced` deixou de ser "grava a base e zera a marca" e
+passou a ser uma transação única (`settlePlaylist`) que grava vínculo, entradas e base, **apaga as
+linhas `CONFLICT` e `HELD` daquela playlist** e recalcula a marca. Um passe que chega até ali leu a
+conta, mesclou e escreveu o resultado: qualquer pergunta anterior é sobre um estado que não existe
+mais. Sem isso, a linha órfã sobrevivia à base nova e `recoverAbandonedClaimsLocked` a encontrava na
+passada seguinte — o banner voltava numa playlist sincronizada, e responder reabria conflito entre
+duas playlists idênticas.
+
+`playlist_delete` ficou de fora de propósito: um hold numa exclusão pendente é sobre outra promessa.
+
+**A confirmação da conta vem depois do registro local.** `accountConfirmed` significava "a conta já
+tem o que pedimos", mas `suspendClaim` o lia como "o app já sabe disso" e apagava a linha da fila. No
+push, ele era setado antes de `persistSynced` gravar a base; no delete, antes de `deleteOwnedLink`
+apagar o vínculo. Uma suspensão nessa janela descartava o trabalho com o estado local desatualizado —
+no delete, o retry seguinte não tinha vínculo para provar propriedade e falhava para sempre com
+`PLAYLIST_OWNERSHIP_UNVERIFIED` numa exclusão já concluída. Agora ele é o último passo de `execute`,
+depois da gravação.
+
+**Prova.** L1: **1130 testes, 0 falhas**; lint 0 erros. Instrumentados: **33 testes** do motor de
+sync, verdes, incluindo `aCompletedPassEndsTheQuestionItStartedWith`, que monta a pergunta órfã com a
+marca correspondente, confere que ela existe antes do passe, roda o passe e exige que pergunta, marca
+e `unmarkedConflicts` tenham ficado vazios.
+
+**O que este teste não prova:** a janela do A6. Provocar uma falha entre a escrita remota e a
+gravação local exigiria um seam no meio de `execute`, que o código não tem. A correção está na ordem
+das duas linhas e foi verificada por leitura; o teste que a prova ainda não existe, e isso fica
+declarado em vez de contado como coberto.
