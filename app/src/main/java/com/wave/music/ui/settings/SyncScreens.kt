@@ -309,6 +309,10 @@ internal fun SyncConflictDialog(playlistId: Long, model: MusicModel, onDismiss: 
     // "this playlist" without ever naming it, and the entry point picks the first conflict.
     val playlists by model.playlists.collectAsStateWithLifecycle()
     val name = playlists.firstOrNull { it.id == playlistId }?.name
+    // The yardstick of the question as it was shown. Handed back with the answer, so an answer that
+    // arrives after the account moved is recognised as an answer to a question nobody is asking.
+    var askedReference by remember(playlistId) { mutableStateOf<String?>(null) }
+    LaunchedEffect(playlistId) { askedReference = model.pendingConflictReference(playlistId) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.sync_status_conflict)) },
@@ -327,15 +331,15 @@ internal fun SyncConflictDialog(playlistId: Long, model: MusicModel, onDismiss: 
                 }
                 Text(stringResource(R.string.sync_conflict_desc))
                 TextButton(
-                    onClick = { model.resolvePlaylistConflict(playlistId, "local"); onDismiss() },
+                    onClick = { model.resolvePlaylistConflict(playlistId, "local", askedReference); onDismiss() },
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) { Text(stringResource(R.string.sync_conflict_local)) }
                 TextButton(
-                    onClick = { model.resolvePlaylistConflict(playlistId, "remote"); onDismiss() },
+                    onClick = { model.resolvePlaylistConflict(playlistId, "remote", askedReference); onDismiss() },
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) { Text(stringResource(R.string.sync_conflict_remote)) }
                 TextButton(
-                    onClick = { model.resolvePlaylistConflict(playlistId, "both"); onDismiss() },
+                    onClick = { model.resolvePlaylistConflict(playlistId, "both", askedReference); onDismiss() },
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) { Text(stringResource(R.string.sync_conflict_both)) }
             }

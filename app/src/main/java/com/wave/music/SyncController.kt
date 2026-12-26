@@ -631,7 +631,18 @@ internal class SyncController(
         }
     }
 
-    suspend fun resolveConflict(localPlaylistId: Long, choice: String) {
+    /**
+     * The account state the open question about this playlist was asked about, so the screen can
+     * hand the answer back bound to the question it answered.
+     */
+    suspend fun pendingConflictReference(localPlaylistId: Long): String? {
+        val auth = grant() ?: return null
+        val link = dao.link(localPlaylistId) ?: return null
+        if (!owns(auth, link)) return null
+        return dao.playlistSyncValue(auth.accountScope, localPlaylistId)
+    }
+
+    suspend fun resolveConflict(localPlaylistId: Long, choice: String, askedReference: String? = null) {
         val auth = grant() ?: return
         val link = dao.link(localPlaylistId) ?: return
         if (!owns(auth, link) || !autoSyncEnabled(auth.accountScope) ||
@@ -671,9 +682,17 @@ internal class SyncController(
                 // stored reference, the answer is not applied: a plain pass re-evaluates and asks
                 // again, which costs one dialog and cannot lose a track.
                 val reference = conflictReference(dao.playlistSyncValue(auth.accountScope, localPlaylistId))
+                // The answer belongs to the question that was on screen. Asked twice — the dialog
+                // reopens while the first answer waits for the network — the second one would
+                // otherwise be measured against what the first one just produced, and "use my
+                // version" picked about [A] went on to erase a track added in between.
+                val answeredTheOpenQuestion = askedReference == null ||
+                    askedReference == dao.playlistSyncValue(auth.accountScope, localPlaylistId)
                 dao.deleteConflictReference(auth.accountScope, localPlaylistId)
                 enqueuePlaylistSyncLocked(
-                    auth, link, choice.takeIf { reference != null }?.let { encodeChoice(it, reference) }
+                    auth, link,
+                    choice.takeIf { reference != null && answeredTheOpenQuestion }
+                        ?.let { encodeChoice(it, reference) }
                 )
             }
         }

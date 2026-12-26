@@ -188,6 +188,48 @@ class SyncSequenceTest {
         }
     }
 
+    @Test fun anAnswerBoundToAQuestionNobodyAskedAnyMoreIsNotApplied() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = Room.inMemoryDatabaseBuilder(context, LocalLibrary::class.java).build()
+        try {
+            val fake = FakeAccount(account)
+            val sync = controller(db, fake)
+            val id = linked(db, listOf("A"))
+            fake.entries["PL1"] = mutableListOf(entry("B", "s-b"))
+            fake.titles["PL1"] = "Mix"
+            sync.syncPlaylist(id)
+            sync.drainDue()
+            val asked = db.syncDao().playlistSyncValue(account, id)!!
+
+            // The person answers the first question.
+            sync.resolveConflict(id, PLAYLIST_FORCE_LOCAL, asked)
+            sync.drainDue()
+            assertEquals(listOf("A"), fake.entries["PL1"]?.map { it.videoId })
+
+            // The account moves again and so does the local copy, so a new question is raised with
+            // its own yardstick. The dialog was reopened while the first answer was in flight; the
+            // second answer was still carrying the old question's reference.
+            fake.entries["PL1"]!!.add(entry("C", "s-c"))
+            db.dao().insertEntry(LocalPlaylistEntry(playlistId = id, snapshot = snapshot("D"), position = 1))
+            sync.syncPlaylist(id)
+            sync.drainDue()
+            assertTrue("uma pergunta nova precisa ter sido levantada", db.syncDao().playlistSyncValue(account, id) != asked)
+
+            sync.resolveConflict(id, PLAYLIST_FORCE_LOCAL, asked)
+            sync.drainDue()
+
+            // Measured against the question it answered, the second answer is stale and applies
+            // nothing. Measured against the newest reference, it would have deleted C.
+            assertTrue(
+                "C não pode ter sido apagado por uma resposta velha",
+                fake.entries["PL1"]!!.any { it.videoId == "C" }
+            )
+        } finally {
+            scope?.cancel()
+            db.close()
+        }
+    }
+
     @Test fun aConflictIsRaisedWithTheAccountItSaw() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val db = Room.inMemoryDatabaseBuilder(context, LocalLibrary::class.java).build()

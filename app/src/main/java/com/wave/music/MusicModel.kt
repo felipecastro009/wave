@@ -2378,9 +2378,13 @@ class MusicModel @JvmOverloads constructor(
         viewModelScope.launch { onResult(syncController.retryPlaylist(playlistId)) }
     }
 
-    internal fun resolvePlaylistConflict(playlistId: Long, choice: String) {
-        viewModelScope.launch { syncController.resolveConflict(playlistId, choice) }
+    internal fun resolvePlaylistConflict(playlistId: Long, choice: String, askedReference: String? = null) {
+        viewModelScope.launch { syncController.resolveConflict(playlistId, choice, askedReference) }
     }
+
+    /** The account state the open question carries, so the answer can be bound to that question. */
+    internal suspend fun pendingConflictReference(playlistId: Long): String? =
+        syncController.pendingConflictReference(playlistId)
 
     fun toggleSimulatedDownload(id: String) {
         _downloaded.update { if (id in it) it - id else it + id }
