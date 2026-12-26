@@ -422,8 +422,14 @@ internal object YouTubeStreamResolver {
      * Forgets what the network said about tracks: refused URLs and "permanently unplayable"
      * verdicts. An explicit retry by the person is entitled to ask YouTube again instead of being
      * answered by a ten-minute-old refusal.
+     *
+     * [videoId] scopes the cancellation to the track being retried. Cancelling every lookup in
+     * flight took the downloads and prefetches of other tracks with it: their `await()` threw where
+     * the download manager reads an exception as a refusal, so a retry on one track silently dropped
+     * unrelated ones from a batch. Without a track — a session change, for instance — cancelling
+     * everything is still the right answer.
      */
-    fun forgetVerdicts() {
+    fun forgetVerdicts(videoId: String? = null) {
         forgetResolved()
         refusedUrls.clear()
         unplayable.clear()
@@ -432,8 +438,10 @@ internal object YouTubeStreamResolver {
         // person asks again precisely because the last one failed; handing them the hung lookup
         // makes "try again" a second timeout. Cancelled, not just forgotten: left running, the old
         // lookup can still write a refusal into the caches the new attempt is about to read.
-        inFlight.values.forEach { it.cancel() }
-        inFlight.clear()
+        // Flight keys start with the video id (`"$videoId|$maxKbps|$scopeKey|…"`).
+        val scope = videoId?.let { "$it|" }
+        val doomed = inFlight.keys.filter { scope == null || it.startsWith(scope) }
+        doomed.forEach { key -> inFlight.remove(key)?.cancel() }
     }
 
     fun onSessionChanged() {

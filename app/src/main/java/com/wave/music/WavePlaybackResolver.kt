@@ -377,9 +377,11 @@ internal class WavePlaybackResolver(
      * per-source cooldowns and the network's refusal verdicts. Positive answers are kept; they are
      * not what failed.
      */
-    fun retryFailedResolution() {
+    fun retryFailedResolution(track: Track? = null) {
         audioSourceResolver.forgetFailures()
-        YouTubeStreamResolver.forgetVerdicts()
+        // Scoped to the track the person asked about: the lookups of other tracks in flight belong
+        // to downloads and prefetches that never failed.
+        YouTubeStreamResolver.forgetVerdicts(track?.id?.removePrefix(YTM_PREFIX))
     }
 
     fun audioResolutionChanged() {
