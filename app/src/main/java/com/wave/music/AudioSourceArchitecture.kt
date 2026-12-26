@@ -1187,6 +1187,11 @@ internal class AudioSourceResolver(
 
     private fun cacheKey(track: Track, context: AudioSourceResolveContext): String =
         "${context.cacheScope}|${track.id}|${track.seconds}|${context.settings.cacheIdentity()}|" +
+            // Whether the file exists is part of the question, not a detail of the answer: a remote
+            // resolution cached while the track was still a download in progress was served straight
+            // from here after the file landed, and the track kept playing from the network until the
+            // whole batch ended and something invalidated the cache.
+            "downloaded=${context.isDownloaded}|" +
             "${context.offlineOnly}|${context.networkAvailable}|${context.onWifi}|${context.allowPaidSources}|${context.allowPaidNetworkCalls}|" +
             "${context.allowPaidCredits}|${context.allowPaidLosslessPromotion}|${context.allowNewPipeFallback}|" +
             "skipLossless=${context.skipLossless}"
