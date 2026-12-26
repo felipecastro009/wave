@@ -1906,7 +1906,10 @@ class MusicModel @JvmOverloads constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            PlaylistEntryAddition.NOT_LINKED
+            // The insert and the enqueue after it are not one transaction, so this can fail having
+            // already written the entry. Falling through to the plain local insert — which is what
+            // "no link" means here — added the same track a second time from a single tap.
+            return PlaylistEntryAddition.FAILED
         }
         if (linked != PlaylistEntryAddition.NOT_LINKED) return linked
         val inserted = try {
@@ -2265,36 +2268,19 @@ class MusicModel @JvmOverloads constructor(
         if (!track.id.startsWith(YTM_PREFIX)) return RemoteTrackAddition.Rejected
         return when (val outcome = syncController.addRemoteTrack(remotePlaylistId, track.id.removePrefix(YTM_PREFIX))) {
             is RemoteTrackAddition.ManagedLocally -> {
-                // A held playlist queues nothing, so adding here would leave a local occurrence that
-                // the next tap adds again. Refuse before writing when the hold is already known.
-                if (syncController.playlistHeldByInterruptedSync(outcome.localPlaylistId) != false) {
-                    return RemoteTrackAddition.Failed
+                // This write belongs in the local playlist, and inside the engine's own lock. Doing
+                // it out here — after the lookup that found the twin had released the lock — left
+                // the window the other row had already been fixed for: a queued decision could
+                // read the new entry, replace the playlist and delete it, while the sheet reported
+                // "added". The controller decides: a held playlist refuses before writing, a
+                // read-only copy refuses, and a missing link is a failure, not a local insert.
+                when (syncController.addEntryToLinkedPlaylist(outcome.localPlaylistId, track.librarySnapshot())) {
+                    PlaylistEntryAddition.ADDED -> RemoteTrackAddition.Added
+                    PlaylistEntryAddition.HELD,
+                    PlaylistEntryAddition.READ_ONLY,
+                    PlaylistEntryAddition.FAILED,
+                    PlaylistEntryAddition.NOT_LINKED -> RemoteTrackAddition.Failed
                 }
-                // The engine finds the local twin under the mutex and this write happens after it is
-                // released: by now the playlist can be gone — a remote delete keeps the link as an
-                // ownership proof — and inserting into a missing playlist fails the foreign key.
-                // That used to escape the sheet, so a stale row could crash the app.
-                val added = try {
-                    library.addEntry(
-                        LocalPlaylistEntry(
-                            playlistId = outcome.localPlaylistId,
-                            snapshot = track.librarySnapshot()
-                        )
-                    )
-                    true
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    false
-                }
-                if (!added) return RemoteTrackAddition.Failed
-                queueLocalPlaylistChange(outcome.localPlaylistId)
-                // A held playlist accepts the local edit and queues nothing: saying "added" here
-                // would promise a write to the account that no one will make.
-                if (syncController.playlistHeldByInterruptedSync(outcome.localPlaylistId) != false) {
-                    return RemoteTrackAddition.Failed
-                }
-                RemoteTrackAddition.Added
             }
             else -> outcome
         }

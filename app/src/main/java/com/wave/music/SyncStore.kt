@@ -236,6 +236,23 @@ internal abstract class SyncDao {
     @Query("SELECT localPlaylistId FROM playlist_sync WHERE accountScope = :scope AND lastError IS NULL AND EXISTS (SELECT 1 FROM sync_outbox AS o WHERE o.accountScope = :scope AND o.localPlaylistId = playlist_sync.localPlaylistId AND o.kind IN ('playlist_sync','playlist_delete') AND o.lastError IN ('SYNC_RESULT_UNKNOWN','AUTHORIZATION_INTERRUPTED'))")
     abstract suspend fun unmarkedHolds(scope: String): List<Long>
 
+    /**
+     * Unlinks a playlist: stores the disabled tombstone, drops its hold and clears its queue, all in
+     * one transaction.
+     *
+     * Unlinking used to be three separate writes. A process death after the first one — the hold
+     * released — left a link that was still enabled, had no remote id and had no hold, and the next
+     * reconciliation queued the create again: a second copy of a playlist the account already had.
+     * The tombstone says sync is off, so the queue can never be rebuilt after this commit.
+     */
+    @Transaction
+    open suspend fun disablePlaylistSync(scope: String, tombstone: PlaylistSyncRow) {
+        putLink(tombstone.copy(syncEnabled = false, remotePlaylistId = null, lastError = null))
+        releasePlaylistHold(scope, tombstone.localPlaylistId)
+        cancelPlaylistSync(scope, tombstone.localPlaylistId)
+        clearEntryLinks(tombstone.localPlaylistId)
+    }
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract suspend fun putLink(row: PlaylistSyncRow)
 

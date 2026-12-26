@@ -37,6 +37,14 @@ private class SyncConflict : IOException("conflict")
 private class SyncTemporary(message: String) : IOException(message)
 private class SyncUnknownResult : IOException(SYNC_RESULT_UNKNOWN)
 
+/**
+ * The account changed the playlist between the decision to push and the push itself.
+ *
+ * It is not a failure of the write and not an unconfirmed one: nothing was written. What has to
+ * happen is a new decision, made against what the account holds now.
+ */
+private class SyncRemoteMovedDuringPush : IOException("Playlist changed while syncing")
+
 /** Outcome of an explicit, user-approved removal of one track from a remote playlist. */
 internal sealed interface RemoteTrackRemoval {
     data object Removed : RemoteTrackRemoval
@@ -423,22 +431,20 @@ internal class SyncController(
         val link = dao.link(localPlaylistId) ?: return PlaylistRemoval.UNLINKED
         val plan = PlaylistRemovalPolicy.unlink(link, auth?.accountScope)
         if (plan is PlaylistRemovalPlan.Blocked) return plan.outcome
-        // Unlinking is an explicit decision too: it releases the hold it was waiting on.
-        dao.releasePlaylistHold(link.accountScope, localPlaylistId)
         val name = dao.playlist(localPlaylistId)?.name ?: link.baseName
-        dao.cancelPlaylistSync(link.accountScope, localPlaylistId)
         if (auth == null || !owns(auth, link)) return PlaylistRemoval.SYNC_UNAVAILABLE
-        // Keep a disabled, owned tombstone so auto-sync cannot republish this playlist.
-        dao.putLink(link.copy(
-            remotePlaylistId = null,
-            ownership = PlaylistOwnership.LOCAL,
-            baseName = name,
-            baseLocal = "[]",
-            baseRemote = "[]",
-            syncEnabled = false,
-            lastError = null
-        ))
-        dao.clearEntryLinks(localPlaylistId)
+        // One transaction: the tombstone, the released hold and the cleared queue land together.
+        // Doing them apart left a window where a death produced an enabled link with no remote id
+        // and no hold, and the next reconciliation created the playlist a second time.
+        dao.disablePlaylistSync(
+            link.accountScope,
+            link.copy(
+                ownership = PlaylistOwnership.LOCAL,
+                baseName = name,
+                baseLocal = "[]",
+                baseRemote = "[]"
+            )
+        )
         wake()
         return PlaylistRemoval.UNLINKED
     }
@@ -713,6 +719,15 @@ internal class SyncController(
             }
             throw e
         } catch (e: Exception) {
+            if (e is SyncRemoteMovedDuringPush) {
+                // The queued choice was made against a playlist the account has changed since.
+                // Carrying it into the retry would apply a deliberate, destructive decision to
+                // tracks that did not exist when it was made — the retry reads the account again
+                // and would find nothing new to stop it. Dropping it hands the next pass to the
+                // merge, which asks if both sides moved.
+                recordFailure(inflight.copy(value = null), account, e)
+                return true
+            }
             if (e is SyncAuthorizationChanged || !permits(auth, history)) {
                 suspendClaim(row, inflight, mutationStarted.get())
                 return false
@@ -895,8 +910,15 @@ internal class SyncController(
         val remoteChanged = current.entries.map { it.videoId to it.setVideoId } != baseRemote.map { it.videoId to it.setVideoId } ||
             (current.title != null && current.title != updatedLink.baseName)
         val force = row.value
+        // A page without a header says nothing about the name, so it must not read as agreement
+        // either: the account still carries whatever the base recorded, and comparing against that
+        // is what keeps a local rename out of the "nothing to do" branch, where it would be
+        // recorded as synced and then reverted by the next sync.
         val sameContents = playlistContentsMatch(
-            localSnaps.map { it.videoId }, current.entries.map { it.videoId }, localPlaylist.name, current.title
+            localSnaps.map { it.videoId },
+            current.entries.map { it.videoId },
+            localPlaylist.name,
+            current.title ?: updatedLink.baseName
         )
         // Equal contents need no merge and no dialog, even when the base is gone and both sides
         // therefore look changed. Asking here is what turned a lost baseline into a conflict.
@@ -945,12 +967,12 @@ internal class SyncController(
         baseline: ManagedPlaylist
     ) {
         var current = remote.read(remoteId)
-        // The decision to push was made on `baseline`. If the account gained entries since then,
-        // another client added them: removing what this read does not know would delete that
-        // person's work, and the confirmation would still pass. Hand the turn back to the merge.
-        if (accountGainedEntries(baseline.entries.map { it.setVideoId }, current.entries.map { it.setVideoId })) {
-            throw SyncTemporary("Playlist changed while syncing")
-        }
+        // The decision to push was made on `baseline`. Anything the account did to this playlist
+        // since then belongs to the merge, not to this push: an addition has no local twin and
+        // would be deleted, and a removal reads as a missing local track and would be put back.
+        val baselineEntries = baseline.entries.map { PlaylistMerge.RemoteEntry(it.videoId, it.setVideoId) }
+        val currentEntries = current.entries.map { PlaylistMerge.RemoteEntry(it.videoId, it.setVideoId) }
+        if (remoteChangedSince(baselineEntries, currentEntries)) throw SyncRemoteMovedDuringPush()
         val links = dao.entryLinks(localId)
         val mapping = links.associate { it.entryId to it.remoteSetVideoId }.toMutableMap()
         val usedSetIds = HashSet<String>()

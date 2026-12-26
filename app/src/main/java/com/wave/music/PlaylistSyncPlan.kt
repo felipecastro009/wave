@@ -119,14 +119,17 @@ internal enum class PlaylistEntryAddition {
 }
 
 /**
- * Whether the account gained entries between the read the push decision was made on and the read
- * the push is about to act on.
+ * Whether the account changed the playlist between the read the push decision was made on and the
+ * read the push is about to act on.
  *
- * The second read is what the removals are computed against, so an entry that appeared in between
- * has no local twin and would be deleted — some other client's addition, erased by a machine that
- * never saw it. Handing the turn back to the merge is cheap: the next pass reads both sides again.
+ * Both directions matter, and watching only one is how each of them went wrong. An entry that
+ * appeared in between has no local twin, so the removals computed against this read delete it —
+ * some other client's addition, erased by a machine that never saw it. An entry that disappeared
+ * reads as a local track that is missing from the account, so the additions put it back — undoing a
+ * removal someone else made on purpose. Handing the turn back to the merge costs one pass, and the
+ * merge is the only place that knows how to ask.
  */
-internal fun accountGainedEntries(baselineSetIds: Collection<String>, currentSetIds: Collection<String>): Boolean {
-    val known = baselineSetIds.toHashSet()
-    return currentSetIds.any { it !in known }
-}
+internal fun remoteChangedSince(
+    baseline: List<PlaylistMerge.RemoteEntry>,
+    current: List<PlaylistMerge.RemoteEntry>
+): Boolean = baseline != current

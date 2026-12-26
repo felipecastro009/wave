@@ -92,12 +92,16 @@ class RemotePlaylistAddTest {
     @Test fun aMirroredPlaylistIsWrittenLocallyInsteadOfBehindTheEngine() {
         val model = MainSource.read("MusicModel.kt")
         assertTrue(model.contains("internal suspend fun addRemotePlaylistTrack("))
-        assertTrue(model.contains("library.addEntry("))
-        assertTrue(model.contains("playlistId = outcome.localPlaylistId"))
-        assertTrue(model.contains("queueLocalPlaylistChange(outcome.localPlaylistId)"))
-        // The local write happens after the mutex is released, so it has to survive a playlist that
-        // is gone by then, and a hold has to be reported instead of promised away.
-        assertTrue(model.contains("playlistHeldByInterruptedSync(outcome.localPlaylistId) != false"))
+        // The local twin is written by the controller, inside the engine's own lock. Writing it
+        // from here — after the lookup that found the twin had already released the lock — left
+        // the window where a queued decision replaced the playlist between the insert and the
+        // enqueue and deleted the new entry, with the sheet reporting "added".
+        assertTrue(
+            model.contains("syncController.addEntryToLinkedPlaylist(outcome.localPlaylistId, track.librarySnapshot())")
+        )
+        val mirrored = model.substringAfter("is RemoteTrackAddition.ManagedLocally ->").substringBefore("else -> outcome")
+        assertTrue("o caminho espelhado não pode escrever por fora do motor", !mirrored.contains("library.addEntry("))
+        assertTrue("o caminho espelhado não pode enfileirar por fora do motor", !mirrored.contains("queueLocalPlaylistChange("))
         // The queueing step cannot take the sheet's coroutine down after the entry is written.
         assertTrue(model.contains("private suspend fun queueLocalPlaylistChange("))
         // A local file has no counterpart in the account, so the request is refused before the network.

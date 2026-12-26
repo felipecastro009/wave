@@ -104,19 +104,33 @@ class PlaylistSyncPlanTest {
         )
     }
 
+    private fun entries(vararg ids: String) = ids.map { PlaylistMerge.RemoteEntry(it, "set-$it") }
+
     @Test
     fun anEntryThatAppearedAfterTheDecisionStopsThePush() {
         // Someone else added D between the decision and the removals; deleting it would erase work
         // this app never saw.
-        assertTrue(accountGainedEntries(listOf("a", "b"), listOf("a", "b", "d")))
+        assertTrue(remoteChangedSince(entries("a", "b"), entries("a", "b", "d")))
     }
 
     @Test
-    fun aRemovalBySomeoneElseDoesNotStopThePush() {
-        // The other direction is already handled by the merge: fewer remote entries reads as a
-        // change and is imported, not deleted.
-        assertFalse(accountGainedEntries(listOf("a", "b"), listOf("a")))
-        assertFalse(accountGainedEntries(listOf("a", "b"), listOf("b", "a")))
+    fun aRemovalBySomeoneElseAlsoStopsThePush() {
+        // The other direction, and the one that was wrong: a removal reads as a local track the
+        // account is missing, so the push puts it back and silently undoes the removal. This used
+        // to be asserted as safe, with a comment saying the merge would import it — the push does
+        // not go through the merge.
+        assertTrue(remoteChangedSince(entries("a", "b"), entries("a")))
+    }
+
+    @Test
+    fun aDifferentOrderAlsoStopsThePush() {
+        assertTrue(remoteChangedSince(entries("a", "b"), entries("b", "a")))
+    }
+
+    @Test
+    fun theSameEntriesDoNotStopThePush() {
+        assertFalse(remoteChangedSince(entries("a", "b"), entries("a", "b")))
+        assertFalse(remoteChangedSince(emptyList(), emptyList()))
     }
 
     @Test
