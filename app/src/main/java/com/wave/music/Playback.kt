@@ -406,6 +406,11 @@ internal class TransportPlaybackEngine(
         prefetchJob?.cancel()
         prefetchJob = null
         synchronized(prefetchedUris) { prefetchedUris.clear() }
+        // The next item may already sit in the player. Clearing only the map and the job left the
+        // remote URI queued: after turning lossless discovery off, the automatic transition adopted
+        // it and the track played from the network even though its file was right there.
+        pendingUpcoming = null
+        transport.clearUpcoming()
     }
     internal fun invalidatePrefetchedUri(uri: String) {
         synchronized(prefetchedUris) {
