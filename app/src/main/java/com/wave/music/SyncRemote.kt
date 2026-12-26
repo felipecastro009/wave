@@ -26,13 +26,34 @@ internal data class ManagedPlaylist(
  * catalog helpers, every method here throws on a failed or ambiguous response so the outbox can
  * retry or report a real failure instead of treating HTTP 200 as confirmation.
  */
+/**
+ * What the sync engine needs from the account.
+ *
+ * It exists so the controller's sequences — a conflict raised, the account changing while the dialog
+ * is open, a read that answers differently twice — can be exercised with a transport that answers on
+ * purpose. Five review rounds found data-loss paths that no amount of reading had settled; the tests
+ * that can settle them need a seam, and this is it. `SyncRemote` is the only production implementation.
+ */
+internal interface SyncApi {
+    fun requireActive()
+    suspend fun rate(videoId: String, liked: Boolean)
+    suspend fun artist(channelId: String, follow: Boolean)
+    suspend fun album(id: String, like: Boolean)
+    suspend fun edit(id: String, action: String, video: String = "", setId: String = "", before: String = ""): String
+    suspend fun addVideo(id: String, video: String): String
+    suspend fun create(title: String): String
+    suspend fun delete(id: String)
+    suspend fun read(id: String): ManagedPlaylist
+    suspend fun history(videoId: String)
+}
+
 internal class SyncRemote(
     private val client: InnerTubeClient,
     private val grant: SyncSessionGrant,
     private val lease: SyncRequestLease
-) {
+) : SyncApi {
     private val cookie get() = grant.cookie
-    internal fun requireActive() = lease.check()
+    override fun requireActive() = lease.check()
 
 
     private suspend fun browse(id: String, params: String? = null): JsonObject {
@@ -62,13 +83,13 @@ internal class SyncRemote(
         return res
     }
 
-    suspend fun rate(videoId: String, liked: Boolean): Unit = withContext(Dispatchers.IO) {
+    override suspend fun rate(videoId: String, liked: Boolean): Unit = withContext(Dispatchers.IO) {
         val body = buildJsonObject { putJsonObject("target") { put("videoId", videoId) } }
         val res = client.post(if (liked) "like/like" else "like/removelike", body, anonymous = false, cookieOverride = cookie, syncLease = lease.mutation())
         checkSyncResponse(res)
     }
 
-    suspend fun artist(channelId: String, follow: Boolean): Unit = withContext(Dispatchers.IO) {
+    override suspend fun artist(channelId: String, follow: Boolean): Unit = withContext(Dispatchers.IO) {
         val body = buildJsonObject {
             putJsonArray("channelIds") { add(kotlinx.serialization.json.JsonPrimitive(channelId)) }
         }
@@ -77,7 +98,7 @@ internal class SyncRemote(
         checkSyncResponse(res)
     }
 
-    suspend fun album(id: String, like: Boolean): Unit = withContext(Dispatchers.IO) {
+    override suspend fun album(id: String, like: Boolean): Unit = withContext(Dispatchers.IO) {
         val playlistId = if (id.startsWith("OLAK5uy_")) id else {
             val res = browse(id)
             val header = res.findFirst("musicResponsiveHeaderRenderer") ?: res.findFirst("musicDetailHeaderRenderer")
@@ -91,7 +112,7 @@ internal class SyncRemote(
         checkSyncResponse(r)
     }
 
-    suspend fun edit(id: String, action: String, video: String = "", setId: String = "", before: String = ""): String = withContext(Dispatchers.IO) {
+    override suspend fun edit(id: String, action: String, video: String, setId: String, before: String): String = withContext(Dispatchers.IO) {
         val act = buildJsonObject {
             when (action) {
                 "add" -> {
@@ -135,7 +156,7 @@ internal class SyncRemote(
      * video confirms the write: a bare STATUS_SUCCEEDED — the duplicate path, or a response that
      * edits something else — is not proof that this track now belongs to the playlist.
      */
-    suspend fun addVideo(id: String, video: String): String = withContext(Dispatchers.IO) {
+    override suspend fun addVideo(id: String, video: String): String = withContext(Dispatchers.IO) {
         val act = buildJsonObject {
             put("action", "ACTION_ADD_VIDEO")
             put("addedVideoId", video)
@@ -146,7 +167,7 @@ internal class SyncRemote(
         res.findAll("playlistEditVideoAddedResultData").firstOrNull { it.str("videoId") == video }?.str("setVideoId") ?: ""
     }
 
-    suspend fun create(title: String): String = withContext(Dispatchers.IO) {
+    override suspend fun create(title: String): String = withContext(Dispatchers.IO) {
         val body = buildJsonObject {
             put("title", title)
             put("privacyStatus", "PRIVATE")
@@ -157,13 +178,13 @@ internal class SyncRemote(
             ?: throw IOException("playlistId missing")
     }
 
-    suspend fun delete(id: String): Unit = withContext(Dispatchers.IO) {
+    override suspend fun delete(id: String): Unit = withContext(Dispatchers.IO) {
         val body = buildJsonObject { put("playlistId", id) }
         val res = client.post("playlist/delete", body, anonymous = false, cookieOverride = cookie, syncLease = lease.mutation())
         checkSyncResponse(res)
     }
 
-    suspend fun read(id: String): ManagedPlaylist = withContext(Dispatchers.IO) {
+    override suspend fun read(id: String): ManagedPlaylist = withContext(Dispatchers.IO) {
         val pages = client.accountPages(if (id.startsWith("VL")) id else "VL$id", cookie, lease)
         val title = pages.firstNotNullOfOrNull { page ->
             InnerTubeParser.parseCollectionPage(id, page).record.name.takeIf(String::isNotBlank)
@@ -185,12 +206,19 @@ internal class SyncRemote(
             // carried its members beside a titled shelf was dropped entirely, which is how twenty
             // entries of a long playlist went missing. Every responsive row on the page is a
             // candidate; the ones without an occurrence id were never members.
+            // Rows inside the playlist's own shelf are membership by construction. There, a row
+            // without an occurrence id is a broken answer, not an offered track: skipping it made
+            // the playlist read as shorter and the engine deleted the local copy of a track nobody
+            // removed. Outside that shelf the row may simply be offered music.
+            val fromMemberShelf = page.findAll("musicPlaylistShelfRenderer")
+                .flatMap { it.findAll("musicResponsiveListItemRenderer") }
+                .toHashSet()
             page.findAll("musicResponsiveListItemRenderer").mapNotNull { row ->
                 val sid = row.str("playlistItemData", "playlistSetVideoId")?.takeIf { it.isNotBlank() }
                     ?: row.findFirst("setVideoId")?.str()?.takeIf { it.isNotBlank() }
                 if (sid == null) {
-                    // Offered music, an ad, a header. Skipping it cannot lose a track, because it
-                    // was never one — and it is exactly the row that used to abort the whole read.
+                    if (row in fromMemberShelf) throw IOException("Missing playlist entry id")
+                    // Offered music, an ad, a header: never a member, so skipping cannot lose one.
                     null
                 } else {
                     // A member that cannot be parsed is not an absent track. Dropping it made the
@@ -205,7 +233,7 @@ internal class SyncRemote(
         ManagedPlaylist(title, entries)
     }
 
-    suspend fun history(videoId: String): Unit = withContext(Dispatchers.IO) {
+    override suspend fun history(videoId: String): Unit = withContext(Dispatchers.IO) {
         client.registerPlayback(videoId, cookie, lease)
     }
 }

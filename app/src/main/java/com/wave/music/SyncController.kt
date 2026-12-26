@@ -91,7 +91,14 @@ internal class SyncController(
     private val onRemoteLibraryChanged: () -> Unit = {},
     private val onWakeRequested: () -> Unit = {},
     private val networkAllowed: () -> Boolean = { !WaveOfflineNetwork.enabled },
-    private val syncHttp: okhttp3.OkHttpClient = AUTH_HTTP
+    private val syncHttp: okhttp3.OkHttpClient = AUTH_HTTP,
+    /**
+     * Answers the account on behalf of the network. Null in production; tests pass a transport that
+     * answers on purpose, which is the only way to exercise a sequence — the account changing while
+     * a conflict dialog is open, a page that differs between two reads — without waiting for it to
+     * happen.
+     */
+    private val remoteOverride: ((SyncSessionGrant) -> SyncApi)? = null
 ) {
     private val syncClient by lazy {
         val singleDispatch = syncHttp.newBuilder()
@@ -633,6 +640,8 @@ internal class SyncController(
                 dao.clearPlaylistHoldMark(auth.accountScope, localPlaylistId)
                 val reference = conflictReference(dao.playlistSyncValue(auth.accountScope, localPlaylistId))
                     ?: readReferenceLocked(auth, link)
+                // The question is spent the moment it is answered; only the answer stays queued.
+                dao.deleteConflictReference(auth.accountScope, localPlaylistId)
                 enqueuePlaylistSyncLocked(auth, link, encodeChoice(choice, reference))
             }
         }
@@ -704,10 +713,11 @@ internal class SyncController(
         history: Boolean = false,
         explicit: Boolean = false,
         claimMutation: () -> Unit = {}
-    ): SyncRemote {
+    ): SyncApi {
         val owner = session ?: throw SyncAuthorizationChanged()
         val check = { if (!if (explicit) permitsExplicit(auth) else permits(auth, history)) throw SyncAuthorizationChanged() }
         check()
+        remoteOverride?.let { return it(auth) }
         val lease = SyncRequestLease(check, { call, mutating, begin ->
             owner.dispatchSync(auth, call) {
                 check()
@@ -881,7 +891,7 @@ internal class SyncController(
         if (grant()?.accountScope == account) _lastError.value = event
     }
 
-    private suspend fun execute(row: SyncOutboxRow, remote: SyncRemote) {
+    private suspend fun execute(row: SyncOutboxRow, remote: SyncApi) {
         when (row.kind) {
             SyncKind.LIKE -> remote.rate(row.targetId, row.value == "true")
             SyncKind.ALBUM -> remote.album(row.targetId, row.value == "true")
@@ -916,7 +926,7 @@ internal class SyncController(
      * idempotent, so asking again costs time only, and it is paid once per write.
      */
     private suspend fun readWithGrace(
-        remote: SyncRemote,
+        remote: SyncApi,
         remoteId: String,
         attempts: Int = 3,
         pauseMs: Long = 1_200L
@@ -937,7 +947,7 @@ internal class SyncController(
         throw lastError ?: IOException("Playlist unreadable")
     }
 
-    private suspend fun syncPlaylistNow(row: SyncOutboxRow, remote: SyncRemote) {
+    private suspend fun syncPlaylistNow(row: SyncOutboxRow, remote: SyncApi) {
         val localId = row.localPlaylistId
         val link = dao.link(localId) ?: throw SyncPermanent("Playlist link missing")
         if (!ownsSyncPlaylist(row, link)) throw SyncPermanent(OWNERSHIP_UNVERIFIED)
@@ -1024,10 +1034,16 @@ internal class SyncController(
                     // A transient empty answer must not erase even a one-track local playlist. Confirm
                     // the same remote page after ~1.5 s; two identical answers are evidence.
                     delay(1_500L)
-                    val confirmed = remote.read(remoteId)
-                    authoritative = confirmed.title == pull.title &&
+                    val confirmed = readWithGrace(remote, remoteId)
+                    val same = confirmed.title == pull.title &&
                         confirmed.entries.map { it.videoId to it.setVideoId } ==
                         pull.entries.map { it.videoId to it.setVideoId }
+                    // Two different answers are not a confirmation of either. This used to adopt the
+                    // second page while marking it unconfirmed, and an unconfirmed page that is still
+                    // large enough passes the guard — so the local copy was replaced by a page nobody
+                    // had agreed on. An unstable read is a reason to do nothing and try later.
+                    if (!same) throw SyncTemporary("Playlist read is unstable")
+                    authoritative = true
                     pull = confirmed
                 }
                 remote.requireActive()
@@ -1042,7 +1058,7 @@ internal class SyncController(
         localSnaps: List<SyncLocalSnapshot>,
         link: PlaylistSyncRow,
         remoteId: String,
-        remote: SyncRemote,
+        remote: SyncApi,
         baseline: ManagedPlaylist
     ) {
         var current = remote.read(remoteId)

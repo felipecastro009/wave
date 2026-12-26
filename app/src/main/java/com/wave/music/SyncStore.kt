@@ -192,14 +192,29 @@ internal abstract class SyncDao {
     @Query("DELETE FROM sync_outbox WHERE accountScope = :scope AND kind = :kind AND state != 'INFLIGHT' AND (lastError IS NULL OR lastError NOT IN ('SYNC_RESULT_UNKNOWN','AUTHORIZATION_INTERRUPTED'))")
     abstract suspend fun cancelKind(scope: String, kind: String)
 
-    @Query("SELECT * FROM sync_outbox WHERE accountScope = :scope AND kind = :kind AND targetId = :target AND state IN ('PENDING','RETRY','WAITING_CONNECTION') LIMIT 1")
+    // A conflict waiting for an answer counts as queued: the automatic pass must leave it alone
+    // instead of replacing it, which is how the reference of an open dialog used to disappear.
+    @Query("SELECT * FROM sync_outbox WHERE accountScope = :scope AND kind = :kind AND targetId = :target AND (state IN ('PENDING','RETRY','WAITING_CONNECTION') OR (kind = 'playlist_sync' AND state = 'CONFLICT' AND value IS NOT NULL)) LIMIT 1")
     abstract suspend fun pendingFor(scope: String, kind: String, target: String): SyncOutboxRow?
 
     @Query("DELETE FROM sync_outbox WHERE accountScope = :scope AND localPlaylistId = :localId AND kind = 'playlist_sync' AND (lastError IS NULL OR lastError NOT IN ('SYNC_RESULT_UNKNOWN','AUTHORIZATION_INTERRUPTED'))")
     abstract suspend fun clearPlaylistSync(scope: String, localId: Long)
 
-    @Query("DELETE FROM sync_outbox WHERE accountScope = :scope AND localPlaylistId = :localId AND kind = 'playlist_sync' AND state != 'INFLIGHT' AND (lastError IS NULL OR lastError NOT IN ('SYNC_RESULT_UNKNOWN','AUTHORIZATION_INTERRUPTED'))")
+    /**
+     * Drops the queued sync of one playlist, except an interrupted write and except a conflict that
+     * is still waiting for an answer.
+     *
+     * The conflict row carries the account state the question was asked about. Deleting it in a
+     * reconciliation pass — which runs on its own schedule — left the dialog open while its
+     * yardstick was gone, and the answer was then measured against a fresh read that already
+     * included whatever another client had added.
+     */
+    @Query("DELETE FROM sync_outbox WHERE accountScope = :scope AND localPlaylistId = :localId AND kind = 'playlist_sync' AND state != 'INFLIGHT' AND (lastError IS NULL OR lastError NOT IN ('SYNC_RESULT_UNKNOWN','AUTHORIZATION_INTERRUPTED')) AND NOT (lastError = 'CONFLICT' AND value IS NOT NULL)")
     abstract suspend fun cancelPlaylistSync(scope: String, localId: Long)
+
+    /** Drops the reference of a conflict that has just been answered. */
+    @Query("DELETE FROM sync_outbox WHERE accountScope = :scope AND localPlaylistId = :localId AND kind = 'playlist_sync' AND lastError = 'CONFLICT' AND value IS NOT NULL AND state != 'INFLIGHT'")
+    abstract suspend fun deleteConflictReference(scope: String, localId: Long)
 
     /**
      * Drops the interrupted-write hold on one playlist, which is what an explicit user decision

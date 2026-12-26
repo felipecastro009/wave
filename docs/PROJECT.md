@@ -2289,3 +2289,37 @@ gravada sem referência, outro cliente adiciona C, o push remove C.
 existe hoje como injetar rede falsa e exercitar as sequências de concorrência de ponta a ponta. O que
 está coberto é regra pura e sequência de persistência. Fechar isso exige um *seam* de transporte no
 controlador — trabalho próprio, com risco próprio, não um patch.
+
+## Seam de transporte e as sequências que a revisão nunca conseguiu provar (2026-12-25, `main`)
+
+A quinta revisão reprovou `bd5eb7f` com três achados e uma recomendação que eu aceito: **parar de
+corrigir pontualmente e tornar o controlador testável**. Cinco rodadas acharam caminhos de perda de
+dado que leitura nenhuma tinha resolvido; o que faltava era prova de execução das **sequências**.
+
+**Correções desta rodada (todas reais, conferidas no código):**
+
+- **A reconciliação apagava a referência do conflito aberto.** `cancelPlaylistSync` não distinguia a
+  linha de conflito de uma sincronização comum, e o WorkManager a varria enquanto o diálogo estava na
+  tela; a resposta era então medida contra uma leitura nova. Agora a linha com referência pendente é
+  preservada (`NOT (lastError = 'CONFLICT' AND value IS NOT NULL)`), `pendingFor` a considera
+  enfileirada para o passe automático não a substituir, e `deleteConflictReference` a consome só
+  quando a pergunta é respondida.
+- **Membro sem id de ocorrência voltava a desaparecer.** A regra por id era aplicada a toda linha;
+  dentro de `musicPlaylistShelfRenderer` a linha é membro por construção, e ali a ausência de id
+  volta a **falhar** a leitura em vez de encolher a playlist.
+- **A segunda leitura do pull substituía a versão autorizada.** Se as duas leituras discordam,
+  `SyncTemporary` e nada é aplicado; antes a segunda página era adotada como não confirmada e, sendo
+  grande o bastante, passava pelo guard.
+
+**O seam.** `SyncApi` (interface em `SyncRemote.kt`) é o que o motor precisa da conta; `SyncRemote` é
+a implementação de produção e `SyncController` aceita `remoteOverride` — nulo em produção. É o que
+permite injetar um transporte que responde de propósito.
+
+**As sequências, em `SyncSequenceTest` (instrumentado, Room em memória, transporte falso):**
+`aConflictIsRaisedWithTheAccountItSaw`, `aDecisionAboutAnAccountThatMovedDoesNotRemoveAnything`,
+`anUnstableReadReplacesNothing` e `aConflictReferenceSurvivesAReconciliationPass`. **4 testes, 0
+falhas** no emulador `wave_api34_qa`. São os cenários que quatro rodadas de revisão apontaram e que
+nenhum teste anterior alcançava.
+
+**Estado:** continua **sem tag e sem release**. A `main` no GitHub está em `74d1f68`; o trabalho desta
+rodada ainda não foi enviado.
