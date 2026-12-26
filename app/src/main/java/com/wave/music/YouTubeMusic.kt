@@ -203,11 +203,15 @@ class YouTubeMusicProvider(
     }
     private val inFlightHomeFeeds = ConcurrentHashMap<String, CompletableDeferred<RemoteHomeFeed>>()
     private val cacheEpoch = java.util.concurrent.atomic.AtomicLong(0L)
+    // Reading the epoch and writing the entry have to be one step. Apart, a forced refresh could
+    // land between them: the older request passed the comparison, was descheduled, and wrote its
+    // stale feed afterwards with a fresh timestamp — five more minutes of the wrong home.
+    private val cacheWriteLock = Any()
 
     private fun currentScope(): String = scope().ifBlank { "anonymous" }
 
     fun clearCache() {
-        cacheEpoch.incrementAndGet()
+        synchronized(cacheWriteLock) { cacheEpoch.incrementAndGet() }
         inFlightHomeFeeds.clear()
         cachedHomeFeeds.clear()
         cachedOtherFeeds.clear()
@@ -250,7 +254,7 @@ class YouTubeMusicProvider(
             QaAudit.revalidate("home_feed")
             // Explicit refresh is independent of an in-flight non-force request and supersedes
             // any older completion writing the same key.
-            cacheEpoch.incrementAndGet()
+            synchronized(cacheWriteLock) { cacheEpoch.incrementAndGet() }
         }
         val requestEpoch = cacheEpoch.get()
         val result = CompletableDeferred<RemoteHomeFeed>()
@@ -267,11 +271,13 @@ class YouTubeMusicProvider(
             var cancelled: CancellationException? = null
             try {
                 val feed = backend.homeFeed(params, cookie)
-                if (requestEpoch == cacheEpoch.get() &&
-                    (feed.shelves.isNotEmpty() || feed.releases.isNotEmpty() || feed.mixes.isNotEmpty() || feed.quickPicks.isNotEmpty())
-                ) {
-                    if (cachedHomeFeeds.size >= 16) cachedHomeFeeds.clear()
-                    cachedHomeFeeds[cacheKey] = CachedHomeFeed(feed, nowMs())
+                val keep = feed.shelves.isNotEmpty() || feed.releases.isNotEmpty() ||
+                    feed.mixes.isNotEmpty() || feed.quickPicks.isNotEmpty()
+                synchronized(cacheWriteLock) {
+                    if (keep && requestEpoch == cacheEpoch.get()) {
+                        if (cachedHomeFeeds.size >= 16) cachedHomeFeeds.clear()
+                        cachedHomeFeeds[cacheKey] = CachedHomeFeed(feed, nowMs())
+                    }
                 }
                 fetched = feed
             } catch (e: CancellationException) {
