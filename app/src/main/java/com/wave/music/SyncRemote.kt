@@ -172,8 +172,16 @@ internal class SyncRemote(
             // Members live in the playlist shelf; every other shelf in the response is offered
             // music, and a suggestion has no occurrence id of its own. Reading every row appended
             // the suggestions to the membership and then failed on them.
+            //
+            // A continuation page has no shelf wrapper at all — its rows come straight from
+            // `continuationContents`/`appendContinuationItemsAction`. Reading only the shelf made
+            // every page after the first look empty, so a long playlist read as its first page and
+            // the engine deleted the rest of the local copy. Without a shelf, the page is the
+            // playlist: read every row of it.
             val shelf = page.findFirst("musicPlaylistShelfRenderer") ?: page.findFirst("musicShelfRenderer")
-            shelf.findAll("musicResponsiveListItemRenderer")
+            val rows = shelf?.findAll("musicResponsiveListItemRenderer")
+                ?: page.findAll("musicResponsiveListItemRenderer")
+            rows
                 .filter { it.obj("playlistItemData") != null }
                 .map { row ->
                     // A row that cannot be parsed is not an absent track. Dropping it made the page
