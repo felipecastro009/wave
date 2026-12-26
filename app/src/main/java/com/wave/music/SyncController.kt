@@ -1168,7 +1168,10 @@ internal class SyncController(
             // back, so a push undid someone else's deletion.
             val expectedIds = current.entries.mapTo(HashSet()) { it.setVideoId }
             removals.forEach { expectedIds -= it.setVideoId }
-            current = remote.read(remoteId)
+            // A read right after a write is the one most likely to arrive before the service has
+            // caught up, or to fail once on a flaky connection. Reading it once turned a confirmed
+            // write into an unanswered one and put the playlist on hold.
+            current = readWithGrace(remote, remoteId)
             requireOnlyOurChange(current, expectedIds, baseline)
         }
 
@@ -1196,7 +1199,7 @@ internal class SyncController(
             mapping[add.entryId] = sid
             working.add(PlaylistMerge.RemoteEntry(add.videoId, sid))
         }
-        current = remote.read(remoteId)
+        current = readWithGrace(remote, remoteId)
         requireOnlyOurChange(current, working.mapTo(HashSet()) { it.setVideoId }, baseline)
         val desired = localSnaps.mapNotNull { mapping[it.entryId] }
         PlaylistMerge.moves(current.entries.map { PlaylistMerge.RemoteEntry(it.videoId, it.setVideoId) }, desired).forEach { move ->
