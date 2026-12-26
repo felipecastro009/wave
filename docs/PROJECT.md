@@ -3165,3 +3165,36 @@ cancelamento explícito estão cobertos pela checagem de `isActive`, não pelo f
 
 **A validação do cenário do ALTO 5 não foi feita em execução.** Derrubar o Wi-Fi no meio de um lote
 não é reproduzível no emulador; o que está provado é o contrato de que o dreno não consulta o switch.
+
+### Etapa 6 executada: o lote devolve só o que ainda vale (2026-12-26, `main`)
+
+Fecha o ALTO 4 — a curtida recusada ou descurtida com a rede caindo no mesmo instante — e o MÉDIO 5
+da nona rodada.
+
+**A devolução passou a ser filtrada.** Quando o dreno para no meio, `onDeferred` recebia
+`ordered.drop(index)`: tudo o que vinha depois da faixa que falhou, sem perguntar nada. Se a pessoa
+descurtiu uma dessas faixas, ela voltava para a fila e era baixada; se o servidor recusou a curtida
+de outra, ela também voltava; se uma já tinha sido baixada por outro caminho, voltava igual. Agora
+`leftoverAfterBatch(ordered, from, isDownloaded, isCancelled)` responde a única pergunta que
+importa — *o que ainda vale tentar* — e é função de topo pura, sem I/O e sem relógio, testada
+diretamente. `remaining()` é só a ligação dela com o gerenciador de downloads.
+
+**O dreno ficou preso à geração.** `drainOfflineLikes` captura `remoteGeneration` na entrada e, antes
+de re-enfileirar, confere se a corrotina continua ativa e se a geração é a mesma. Trocar de conta no
+meio do lote antes podia enfileirar curtidas de uma conta na fila de outra. O descarte é registrado
+com `queued=N` para o diagnóstico — nunca o id da faixa.
+
+**O `origin` deixou de ser lido de uma tabela vazia.** `onLikeRejected` consultava
+`offlineDownloads.record(id)` para saber se aquela recusa veio de um download offline, mas o
+gerenciador pode não estar carregado no momento da recusa — nesse caso `record` devolvia `null` por
+ausência, não por a faixa não ser do lote. `ensureLoaded()` antes da consulta separa as duas coisas.
+
+**Prova.** L1: **1132 testes, 0 falhas**; lint 0 erros. Instrumentados: **34** do motor de sync,
+verdes. O contrato novo é o teste `aStoppedBatchOwesOnlyWhatWasNotAttemptedAndIsStillWorthIt`: a
+faixa já baixada, a cancelada e a indisponível não voltam; as que ninguém tentou voltam.
+
+**O que esta etapa não fecha.** O cenário do ALTO 4 não foi validado em execução — derrubar o Wi-Fi
+no meio do lote não é reproduzível no emulador, e o que está provado é o contrato, não a corrida.
+E há um remanescente apontado pelo revisor: o `SyncDrainWorker` instancia `SyncController` sem
+`onLikeRejected`, que cai no default vazio. Quando é o worker em segundo plano que descobre a recusa,
+o `origin` continua sem ser marcado. Fica declarado, não corrigido nesta etapa.

@@ -44,6 +44,25 @@ internal data class OfflineTrackRecord(
 )
 
 /**
+ * What a stopped batch still owes its owner: the tracks from [from] that were not attempted and are
+ * still worth attempting.
+ *
+ * A cancelled track is not work left over, and neither is one that already has a file. Handing them
+ * back made a deliberately cancelled batch come back on its own at the next Wi-Fi — and by then the
+ * queue was empty, so cancelling again cancelled nothing.
+ *
+ * Pure on purpose: the rule is the whole point, and it is testable without a network.
+ */
+internal fun leftoverAfterBatch(
+    ordered: List<Track>,
+    from: Int,
+    isDownloaded: (String) -> Boolean,
+    isCancelled: (String) -> Boolean
+): List<Track> = ordered.drop(from).filter {
+    it.available && !isDownloaded(it.id) && !isCancelled(it.id)
+}
+
+/**
  * Manages real offline audio downloads stored under `filesDir/audio/` (which is whitelisted by [Media3Transport]).
  * Downloads write atomically to a `.part` file before renaming so corrupt/partial files are never played.
  */
@@ -416,7 +435,7 @@ internal class OfflineDownloadManager(context: Context) {
                 // mobile data half way through used to leave the rest of the collection downloading
                 // over it — a whole liked collection is gigabytes of somebody's data plan.
                 if (!canContinue()) {
-                    onDeferred(ordered.drop(index))
+                    onDeferred(remaining(ordered, index))
                     debugLog { "download batch stopped network changed remaining=${ordered.size - index}" }
                     break
                 }
@@ -436,7 +455,7 @@ internal class OfflineDownloadManager(context: Context) {
                     // refused. Reporting only the rest of the queue dropped it — and for the last
                     // one there was no rest, so nobody ever came back for it and the batch looked
                     // finished while a track was missing.
-                    onDeferred(ordered.drop(index))
+                    onDeferred(remaining(ordered, index))
                     debugLog { "download batch interrupted network changed at=${track.id.hashCode()}" }
                     break
                 } else {
@@ -450,6 +469,14 @@ internal class OfflineDownloadManager(context: Context) {
         debugLog { "download batch total=${tracks.size} ok=$count refused=$refused skipped=$skipped" }
         return count
     }
+
+    private fun remaining(ordered: List<Track>, from: Int): List<Track> =
+        leftoverAfterBatch(
+            ordered,
+            from,
+            isDownloaded = ::isDownloaded,
+            isCancelled = { control.isCancelled(it) }
+        )
 
     fun remove(trackId: String) {
         synchronized(commitLock) {

@@ -39,8 +39,11 @@ class OfflineBatchGateTest {
         assertTrue(
             "a faixa interrompida tem de voltar para a fila",
             manager.contains("} else if (!canContinue()) {") &&
-                manager.contains("onDeferred(ordered.drop(index))")
+                manager.contains("onDeferred(remaining(ordered, index))")
         )
+        // And only the ones still worth attempting: a cancelled or already-downloaded track handed
+        // back is how a cancelled batch returned by itself at the next Wi-Fi.
+        assertTrue(manager.contains("leftoverAfterBatch("))
     }
 
     @Test

@@ -2,6 +2,7 @@ package com.wave.music
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -12,6 +13,43 @@ class LikesOfflineBatchTest {
     private val record = Record("album", "Álbum", "Artista", "", ArtKey.Night)
     private fun track(id: String, available: Boolean = true) =
         Track(YTM_PREFIX + id, "Faixa $id", record, 200, available = available)
+
+    @Test fun aStoppedBatchOwesOnlyWhatWasNotAttemptedAndIsStillWorthIt() {
+        val a = track("a")
+        val cancelled = track("b")
+        val already = track("c")
+        val unavailable = track("d", available = false)
+        val pending = track("e")
+        val ordered = listOf(a, cancelled, already, unavailable, pending)
+
+        // From the interrupted track on: it is owed. Everything after it that was cancelled, already
+        // downloaded or cannot be fetched is not — putting those back made a cancelled batch return
+        // by itself at the next Wi-Fi, and put a track the account no longer offers in the queue
+        // forever.
+        assertEquals(
+            listOf(a, pending),
+            leftoverAfterBatch(
+                ordered,
+                from = 0,
+                isDownloaded = { it == already.id },
+                isCancelled = { it == cancelled.id }
+            )
+        )
+        // The same call from the interrupted track itself keeps it and drops the rest.
+        assertEquals(
+            listOf(pending),
+            leftoverAfterBatch(
+                ordered,
+                from = 4,
+                isDownloaded = { false },
+                isCancelled = { false }
+            )
+        )
+        assertTrue(
+            "nada depois do fim",
+            leftoverAfterBatch(ordered, from = ordered.size, isDownloaded = { false }, isCancelled = { false }).isEmpty()
+        )
+    }
 
     @Test fun theBatchWaitsForTheModeTheConnectionAndTheCompleteList() {
         assertNull(

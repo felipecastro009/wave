@@ -1459,6 +1459,11 @@ class MusicModel @JvmOverloads constructor(
                 // Read from the record, not from the in-memory set: the decision outlives the run
                 // that made it, and a like queued but never downloaded has no record at all — which
                 // is exactly why a manual download used to be deleted in its place.
+                //
+                // The manifest is read from disk first. The worker drains before the asynchronous
+                // start-up load finishes, and an empty map answered "not from the batch" for a file
+                // the batch had just written.
+                offlineDownloads.ensureLoaded()
                 val fromLikesOffline = offlineDownloads.record(id)?.origin ==
                     OfflineDownloadManager.ORIGIN_LIKES_OFFLINE
                 likesOfflineOriginated.remove(id)
@@ -2730,6 +2735,11 @@ class MusicModel @JvmOverloads constructor(
      * up by the loop after it, instead of starting a second batch on top of the running one.
      */
     private suspend fun drainOfflineLikes() {
+        // The drain belongs to the account it started for. A session change bumps the generation and
+        // cancels this coroutine; anything that still tries to come back is from the account that
+        // left, and putting it in the queue would download one account's liked collection for
+        // another.
+        val generation = remoteGeneration
         setPhase(LikesOfflinePhase.DRAINING)
         try {
             while (true) {
@@ -2751,6 +2761,10 @@ class MusicModel @JvmOverloads constructor(
                     // a refused like, or a session change — and putting its tracks back is how a
                     // cancelled batch came back on its own at the next Wi-Fi.
                     if (!kotlinx.coroutines.currentCoroutineContext().isActive) return
+                    if (generation != remoteGeneration) {
+                        debugLog { "likes batch dropped after account change queued=${deferred.size}" }
+                        return
+                    }
                     likesOfflineQueue.offer(deferred)
                     if (count > 0) audioResolutionChanged()
                     armWaitingForNetwork()
