@@ -55,7 +55,13 @@ internal class DrainOwnership {
 }
 
 /**
- * Runs [drain] once [previous] has finished unwinding, or after [timeoutMs] — whichever comes first.
+ * Runs [drain] once every job in [earlier] has finished unwinding, or after [timeoutMs] — whichever
+ * comes first.
+ *
+ * A list and not "the previous job": the reference a caller keeps is the last one it started, and a
+ * handover that only joined that job skipped the ones before it. The case that broke: drain 2 is
+ * itself waiting for drain 1, both are cancelled, and "the previous" is drain 2 — already finished —
+ * so drain 3 ran alongside drain 1, which was still transferring.
  *
  * The wait is not what makes the handover correct: [DrainOwnership] already refuses the old drain's
  * writes from the moment the token changes. It is what keeps two drains from working the same file,
@@ -63,10 +69,39 @@ internal class DrainOwnership {
  * the bound the old one is still harmless; it just is not waited for any more.
  */
 internal suspend fun handOver(
-    previous: kotlinx.coroutines.Job?,
+    earlier: Collection<kotlinx.coroutines.Job>,
     timeoutMs: Long,
     drain: suspend () -> Unit
 ) {
-    kotlinx.coroutines.withTimeoutOrNull(timeoutMs) { previous?.join() }
+    kotlinx.coroutines.withTimeoutOrNull(timeoutMs) {
+        earlier.forEach { if (!it.isCompleted) it.join() }
+    }
     drain()
+}
+
+/**
+ * Every drain that has not finished yet.
+ *
+ * `likesOfflineJob` is only the last one started, and stopping a drain sets it to null — so a
+ * handover built on that reference waited for nothing at all: the one case it existed for, a new
+ * drain right after a cancel, was exactly the case where the reference was gone. This keeps them
+ * until they actually finish, which is what "wait for the previous one" has to mean.
+ *
+ * A drain is removed by its own completion, not by the code that cancelled it: a job cancelled
+ * before it ever started never runs its body, and its entry would keep every later handover waiting.
+ */
+internal class DrainRoster {
+    private val inFlight = java.util.concurrent.CopyOnWriteArraySet<kotlinx.coroutines.Job>()
+
+    /** The drains still to be waited for, oldest first. */
+    fun earlier(): List<kotlinx.coroutines.Job> = inFlight.filter { !it.isCompleted }
+
+    fun add(job: kotlinx.coroutines.Job) {
+        inFlight += job
+        job.invokeOnCompletion { inFlight -= job }
+    }
+
+    fun cancelAll() {
+        inFlight.forEach { it.cancel() }
+    }
 }

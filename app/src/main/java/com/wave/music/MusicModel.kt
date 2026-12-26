@@ -2607,6 +2607,8 @@ class MusicModel @JvmOverloads constructor(
      * whatever `Job.isActive` happens to say.
      */
     private val drainOwnership = DrainOwnership()
+    /** Every drain that has not finished yet. See [DrainRoster] — it is what the handover waits for. */
+    private val drainRoster = DrainRoster()
 
     /**
      * The whole liked collection — the local favorites plus the account's liked pages — or null
@@ -2687,6 +2689,9 @@ class MusicModel @JvmOverloads constructor(
      */
     private fun stopDrain() {
         drainOwnership.revoke()
+        // Every drain, not only the last: one that is waiting for an older one is a drain too, and
+        // cancelling just it leaves the older one running with the ownership already revoked.
+        drainRoster.cancelAll()
         likesOfflineJob?.cancel()
         likesOfflineJob = null
         offlineDownloads.cancel(likesOfflineQueue.ids() + likesOfflineOriginated.toList())
@@ -2804,14 +2809,15 @@ class MusicModel @JvmOverloads constructor(
         }
         // Ownership changes here, synchronously, before anything else: from this line the drain that
         // is still unwinding cannot write the phase, the queue or the request.
-        val previous = likesOfflineJob
+        val earlier = drainRoster.earlier()
         val token = drainOwnership.start()
         setPhase(token, LikesOfflinePhase.QUEUED)
         val job = viewModelScope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
-            handOver(previous, DRAIN_HANDOVER_MS) {
+            handOver(earlier, DRAIN_HANDOVER_MS) {
                 if (drainOwnership.isOwner(token)) drainOfflineLikes(token)
             }
         }
+        drainRoster.add(job)
         likesOfflineJob = job
         job.start()
     }
