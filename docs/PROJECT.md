@@ -2128,3 +2128,30 @@ medido — `NOT_RUN`. Adição feita em outro aparelho e playlist remota com fai
 Gates nesta árvore: `:app:lintDebug testDebugUnitTest :app:compileDebugAndroidTestKotlin` com
 **1100 testes, 0 falhas** (cinco novos em `PlaylistSyncPlanTest`, cobrindo `playlistContentsMatch`),
 lint **0 erros, 402 avisos** (a linha de base) e os instrumentados compilando.
+
+## Candidata v1.0.0-beta.18 (2026-12-25, `main`)
+
+Felipe autorizou publicar: "faça o push e lance a nova release". A candidata é a `main` local, que
+estava **37 commits à frente** de `origin/main` e nenhum atrás — ou seja, o push é fast-forward.
+
+**Versão.** `versionCode` 35, `versionName` `1.0.0-beta.18`, tag anotada `v1.0.0-beta.18`. O
+`prepare-release.py` do workflow exige exatamente isso: tag anotada igual ao HEAD, ancestral de
+`origin/main`, `versionName` igual ao da tag, `versionCode` acima de todos os publicados antes (34, da
+beta.17) e uma única seção `## [v1.0.0-beta.18]` não vazia no CHANGELOG.
+
+**O que a beta.18 leva**, comparada à beta.17 (as 37 mudanças, por área):
+
+- **Playlists.** O picker passa a listar as **playlists da conta** do YouTube Music, com busca de um
+  campo só que também nomeia a playlist nova, e o teclado não fecha mais a folha. Excluir e
+  desvincular voltaram a funcionar e a dizer o que fazem quando recusam. Uma playlist cuja
+  sincronização foi interrompida mostra isso na tela e tem retry — e o hold que antes a travava para
+  sempre agora tem saída. A playlist criada pelo picker deixou de nascer retida (`04c9e0b`).
+- **Curtidas offline:** o acervo em disco, o download explícito da coleção que já existe, a rede
+  observada em vez de lida uma vez, o card que diz quanto falta e o rolador rápido.
+- **Reprodução:** faixa baixada toca do arquivo, a escada de fontes não pergunta à rede sem conexão,
+  e uma falha passageira de fonte não vira "indisponível" permanente.
+- **Downloads:** cada download deixa rastro no log do binário que roda no aparelho.
+
+**Estado na hora do commit.** Candidata preparada e gates locais verdes; o push, a tag e a publicação
+dependem do CI assinar o APK. O resultado — hash do APK assinado, certificado e o desfecho do
+workflow — entra no registro em commit próprio depois de observado, não antes.

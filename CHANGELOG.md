@@ -5,6 +5,8 @@ This project adheres to [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+## [v1.0.0-beta.18] - 2026-12-25
+
 ### Playlists
 - **A playlist created from the picker no longer starts out marked as broken.** The account got the playlist and its track — both were there — and the app then declared that same playlist interrupted and refused every later write to it, offering a retry that led to a conflict about a disagreement that did not exist. Right after the create, the service sometimes answers the first read of the new playlist with a page that carries no playlist at all, and the app read that as a write that went unanswered. The read now asks again before deciding, the confirmation that follows a write gets the same treatment, and two sides that already hold the same tracks are no longer a conflict whatever the stored baseline says.
 - **Add to playlist now lists the playlists in your YouTube Music account.** The picker used to read only the playlists stored on the device, so anyone whose playlists live in the account — which is most people using a YouTube Music client — opened it on an empty list and read that as a broken button. Account playlists appear under their own "YouTube Music" subtitle and the track is written straight to the account, confirmed by the response that names the added track rather than by a plain success status. A playlist the app already keeps in sync is still listed once, as a local playlist, so the same destination never appears twice. A local file, which has no counterpart in the account, is never offered one.
