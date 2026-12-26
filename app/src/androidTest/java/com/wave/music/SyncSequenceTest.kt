@@ -43,6 +43,7 @@ class SyncSequenceTest {
         val edits = mutableListOf<String>()
         var reads = 0
         var secondReadAnswers: List<ManagedPlaylistEntry>? = null
+        var refuseDuplicates = false
 
         override fun requireActive() = Unit
         override suspend fun rate(videoId: String, liked: Boolean) = Unit
@@ -62,6 +63,9 @@ class SyncSequenceTest {
             return when (action) {
                 "add" -> {
                     val row = entries.getOrPut(id) { mutableListOf() }
+                    // The service refuses a duplicate in the same playlist and answers with an
+                    // empty id, which is also what it answers when it added without returning one.
+                    if (refuseDuplicates && row.any { it.videoId == video }) return ""
                     val sid = "set-${row.size}"
                     row.add(ManagedPlaylistEntry(video, sid, song(video)))
                     sid
@@ -129,6 +133,59 @@ class SyncSequenceTest {
             )
         )
         id
+    }
+
+    /** A playlist already synchronized with the account: both baselines match both sides. */
+    private fun linkedSynced(db: LocalLibrary, tracks: List<String>): Long = runBlocking {
+        val id = db.dao().insertPlaylist(LocalPlaylist(name = "Mix"))
+        val snaps = tracks.mapIndexed { index, video ->
+            val entryId = db.dao().insertEntry(LocalPlaylistEntry(playlistId = id, snapshot = snapshot(video), position = index))
+            SyncLocalSnapshot(entryId, video, index)
+        }
+        db.syncDao().putLink(
+            PlaylistSyncRow(
+                localPlaylistId = id, accountScope = account, remotePlaylistId = "PL1",
+                ownership = PlaylistOwnership.OWNED, baseName = "Mix",
+                baseLocal = SyncSnapshots.encodeLocalPairs(snaps),
+                baseRemote = SyncSnapshots.encodeRemote(
+                    tracks.mapIndexed { index, video -> PlaylistMerge.RemoteEntry(video, "s-$index") }
+                )
+            )
+        )
+        id
+    }
+
+    @Test
+    fun aTrackAddedTwiceIsRefusedInsteadOfHoldingThePlaylist() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = Room.inMemoryDatabaseBuilder(context, LocalLibrary::class.java).build()
+        try {
+            val fake = FakeAccount(account)
+            fake.refuseDuplicates = true
+            val sync = controller(db, fake)
+            val id = linkedSynced(db, listOf("A"))
+            fake.entries["PL1"] = mutableListOf(entry("A", "s-0"))
+            fake.titles["PL1"] = "Mix"
+            // Same track a second time: a local duplicate the account will never accept.
+            db.dao().insertEntry(LocalPlaylistEntry(playlistId = id, snapshot = snapshot("A"), position = 1))
+
+            sync.syncPlaylist(id)
+            sync.drainDue()
+
+            // The refusal is permanent and speaks. Treating it as a write without an answer put the
+            // playlist on hold, and the retry sent the same duplicate again — a wedge made out of one
+            // track added twice.
+            assertEquals(1, fake.entries["PL1"]?.size)
+            assertNull("a recusa não é uma escrita sem resposta", db.syncDao().link(id)?.lastError)
+            assertEquals(
+                "a playlist continua editável",
+                PlaylistMutation.RAN,
+                sync.mutateLinkedPlaylist(id) { }
+            )
+        } finally {
+            scope?.cancel()
+            db.close()
+        }
     }
 
     @Test fun aConflictIsRaisedWithTheAccountItSaw() = runBlocking {

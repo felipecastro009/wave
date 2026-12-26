@@ -1117,7 +1117,17 @@ internal class SyncController(
             if (sid.isBlank()) {
                 val after = remote.read(remoteId)
                 val fresh = after.entries.filter { it.setVideoId !in known && it.videoId == add.videoId }
-                if (fresh.size != 1) throw SyncTemporary("Playlist add not confirmed")
+                if (fresh.size != 1) {
+                    // The service refuses a duplicate inside the same playlist, and it answers that
+                    // refusal with the same empty id it uses for "added, id not returned". Reading
+                    // it as an unconfirmed write put the playlist on hold, and the retry sent the
+                    // same duplicate again: one track added twice wedged the playlist for good.
+                    // A refusal is permanent and says so; it is not an unanswered write.
+                    if (fresh.isEmpty() && after.entries.any { it.videoId == add.videoId }) {
+                        throw SyncPermanent("YouTube Music does not accept the same track twice in a playlist")
+                    }
+                    throw SyncTemporary("Playlist add not confirmed")
+                }
                 sid = fresh.single().setVideoId
             }
             mapping[add.entryId] = sid
