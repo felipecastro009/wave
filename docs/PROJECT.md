@@ -2618,5 +2618,12 @@ Depois das quatro regressões, o parecer listou o que faltava fechar nas correç
   bloqueada oferece o retry por playlist, que é o que solta um hold — o retry da conta inteira não
   solta.
 
-Gate L1: **1120 testes, 0 falhas**; lint **0 erros**. Instrumentados do sync no `wave_api34_qa`:
-**27 testes, 0 falhas**.
+Gate L1: **1120 testes, 0 falhas**; lint **0 erros**. Instrumentados no `wave_api34_qa`:
+**32 testes, 0 falhas** — 27 do motor de sync e 5 novos do diagnóstico, que prendem o contrato de
+redação (URL vira `<url>`, valor com cara de token vira `<token>`, o arquivo exportado tem cabeçalho
+e o de crash é outro arquivo).
+
+Validação no emulador, além das suítes: o APK de debug foi instalado, aberto e ficou em
+`MainActivity` com o processo vivo e **zero `FATAL EXCEPTION`** no logcat. O caminho de toque do
+botão "Exportar diagnóstico" **não** foi exercitado na UI: o app abre em onboarding sem conta, e a
+navegação até Ajustes não foi percorrida. O que está provado é a função de trás dele, nos testes.
