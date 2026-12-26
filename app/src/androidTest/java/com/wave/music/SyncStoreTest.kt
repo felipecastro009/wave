@@ -298,6 +298,31 @@ class SyncStoreTest {
         }
     }
 
+    @Test fun unlinkingDropsAConflictReferenceTooSoItCannotComeBack() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = Room.inMemoryDatabaseBuilder(context, LocalLibrary::class.java).build()
+        try {
+            val dao = db.syncDao()
+            dao.putLink(PlaylistSyncRow(localPlaylistId = 42, accountScope = "scope-fixture",
+                remotePlaylistId = "PL1", ownership = PlaylistOwnership.OWNED, baseName = "Mix"))
+            val reference = dao.insertOutbox(SyncOutboxRow(accountScope = "scope-fixture",
+                kind = SyncKind.PLAYLIST_SYNC, targetId = "42", localPlaylistId = 42, createdAtMs = 2,
+                state = SyncState.CONFLICT, lastError = SyncState.CONFLICT,
+                value = encodeChoice(CHOICE_PENDING, ChoiceReference("Mix", listOf("B" to "s-b")))))
+
+            dao.disablePlaylistSync("scope-fixture", dao.link(42)!!.copy(baseName = "Mix"))
+
+            // Cancellation keeps the reference on purpose — it is the yardstick of a question still
+            // on screen. Past an unlink there is no question: the recovery pass re-marked the
+            // disabled link as a conflict and the screen offered an answer the engine then refused.
+            assertNull("a referência não pode sobreviver ao desvincular", dao.outboxById(reference))
+            assertEquals(0, dao.pendingCount("scope-fixture").first())
+            assertNull(dao.playlistSyncValue("scope-fixture", 42))
+        } finally {
+            db.close()
+        }
+    }
+
     @Test fun aQueuedDecisionIsDroppedAndAConflictReferenceIsKept() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val db = Room.inMemoryDatabaseBuilder(context, LocalLibrary::class.java).build()

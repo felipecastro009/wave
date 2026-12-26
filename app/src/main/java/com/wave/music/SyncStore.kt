@@ -268,14 +268,28 @@ internal abstract class SyncDao {
     open suspend fun disablePlaylistSync(scope: String, tombstone: PlaylistSyncRow) {
         putLink(tombstone.copy(syncEnabled = false, remotePlaylistId = null, lastError = null))
         releasePlaylistHold(scope, tombstone.localPlaylistId)
-        cancelPlaylistSync(scope, tombstone.localPlaylistId)
+        // Everything, not only what cancellation leaves: a conflict row that outlived the unlink
+        // came back as a question with no answer — the recovery pass re-marked the disabled link and
+        // the screen offered a decision the engine then refused.
+        dropPlaylistSyncRows(tombstone.localPlaylistId)
         clearEntryLinks(tombstone.localPlaylistId)
     }
 
     /**
-     * The stored value of the newest playlist sync row, which is where a conflict keeps the account
-     * state it was raised about. Read when the person answers it.
+     * Drops every queued sync of one playlist, holds and conflict references included.
+     *
+     * Only for the two decisions that end the playlist's participation in sync: unlink and delete.
+     * `cancelPlaylistSync` keeps a conflict row on purpose — the reference is the yardstick of a
+     * question still on screen — and the hold is released before this runs. Keeping either one past
+     * an unlink left a row nobody could answer: the recovery pass marked the disabled link as
+     * `CONFLICT` again, `resolveConflict` refused every answer, and on a successful delete the row
+     * survived the playlist it pointed at, counting in the queue forever.
      */
+    @Query("DELETE FROM sync_outbox WHERE localPlaylistId = :localId AND kind = 'playlist_sync'")
+    abstract suspend fun dropPlaylistSyncRows(localId: Long): Int
+
+    /** The stored value of the newest playlist sync row, which is where a conflict keeps the account
+     * state it was raised about. Read when the person answers it. */
     @Query("SELECT value FROM sync_outbox WHERE accountScope = :scope AND localPlaylistId = :localId AND kind = 'playlist_sync' AND state != 'INFLIGHT' ORDER BY id DESC LIMIT 1")
     abstract suspend fun playlistSyncValue(scope: String, localId: Long): String?
 

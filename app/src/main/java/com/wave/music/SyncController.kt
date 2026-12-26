@@ -469,6 +469,11 @@ internal class SyncController(
         }
         dao.clearEntryLinks(localPlaylistId)
         dao.deletePlaylist(localPlaylistId)
+        // The playlist is gone, so nothing may keep pointing at it. A conflict row that survived the
+        // deletion was an orphan: it counted in the queue forever and the recovery pass looked up a
+        // link that no longer existed. The remote-delete row inserted above is a different kind and
+        // stays, which is the whole reason this is not a blanket delete by playlist.
+        dao.dropPlaylistSyncRows(localPlaylistId)
         // The hold is released last, and that ordering is the whole point. Releasing it first meant
         // a death right after left an enabled link with no remote id and no hold, and the next
         // reconciliation created the playlist a second time in the account. Released last, the same
