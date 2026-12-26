@@ -809,7 +809,11 @@ class MusicModel @JvmOverloads constructor(
         playbackResolver.setMuzoCreditConsent(granted)
 
     private suspend fun resolveDownloadSource(track: Track): ResolvedAudioSource? =
-        playbackResolver.resolveDownloadSource(track)
+        playbackResolver.resolveDownloadSource(track, onWifi = onLocalNetwork())
+
+    /** The one network this batch may spend: the same local-only rule the decision used. */
+    private fun onLocalNetwork(): Boolean =
+        LikesOfflinePolicy.permitsDownload(true, LikesOfflineNetworks.classify(getApplication()))
 
     internal fun setAudioSourceOrder(order: List<AudioSourceId>) {
         audioSourceSettings.setOrder(order)
@@ -2512,9 +2516,21 @@ class MusicModel @JvmOverloads constructor(
         if (likesOfflineJob?.isActive == true) return
         likesOfflineJob = viewModelScope.launch {
             while (true) {
+                if (!onLocalNetwork()) return@launch
                 val batch = likesOfflineQueue.drain()
                 if (batch.isEmpty()) break
-                val count = offlineDownloads.downloadAllResolved(batch) { track -> resolveDownloadSource(track) }
+                var deferred: List<Track> = emptyList()
+                val count = offlineDownloads.downloadAllResolved(
+                    batch,
+                    canContinue = { onLocalNetwork() },
+                    onDeferred = { deferred = it }
+                ) { track -> resolveDownloadSource(track) }
+                if (deferred.isNotEmpty()) {
+                    // The connection changed under the batch. What is left goes back to the queue and
+                    // the drain stops here; the network watcher resumes it when Wi-Fi is back.
+                    likesOfflineQueue.offer(deferred)
+                    return@launch
+                }
                 if (count > 0) audioResolutionChanged()
             }
         }

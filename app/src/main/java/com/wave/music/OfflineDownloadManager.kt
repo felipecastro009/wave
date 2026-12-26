@@ -355,23 +355,41 @@ internal class OfflineDownloadManager(context: Context) {
      * Downloads all missing tracks in [tracks] sequentially, returning the number of newly downloaded tracks.
      */
     suspend fun downloadAll(tracks: List<Track>, resolveStreamUrl: suspend (Track) -> String?): Int =
-        downloadAllInternal(tracks) { candidate ->
+        downloadAllInternal(tracks, { true }, {}) { candidate ->
             download(candidate, resolveStreamUrl)
         }
 
-    suspend fun downloadAllResolved(tracks: List<Track>, resolveSource: suspend (Track) -> ResolvedAudioSource?): Int =
-        downloadAllInternal(tracks) { candidate ->
-            downloadResolved(candidate, resolveSource)
-        }
+    suspend fun downloadAllResolved(
+        tracks: List<Track>,
+        canContinue: () -> Boolean = { true },
+        onDeferred: (List<Track>) -> Unit = {},
+        resolveSource: suspend (Track) -> ResolvedAudioSource?
+    ): Int = downloadAllInternal(tracks, canContinue, onDeferred) { candidate ->
+        downloadResolved(candidate, resolveSource)
+    }
 
-    private suspend fun downloadAllInternal(tracks: List<Track>, downloadOne: suspend (Track) -> Boolean): Int {
+    private suspend fun downloadAllInternal(
+        tracks: List<Track>,
+        canContinue: () -> Boolean,
+        onDeferred: (List<Track>) -> Unit,
+        downloadOne: suspend (Track) -> Boolean
+    ): Int {
         ensureLoaded()
         var count = 0
         var skipped = 0
         var refused = 0
         running++
         try {
-            for (track in tracks.distinctBy(Track::id)) {
+            val ordered = tracks.distinctBy(Track::id)
+            for ((index, track) in ordered.withIndex()) {
+                // Checked per track, not once when the batch was decided. Wi-Fi that turns into
+                // mobile data half way through used to leave the rest of the collection downloading
+                // over it — a whole liked collection is gigabytes of somebody's data plan.
+                if (!canContinue()) {
+                    onDeferred(ordered.drop(index))
+                    debugLog { "download batch stopped network changed remaining=${ordered.size - index}" }
+                    break
+                }
                 if (!track.available) {
                     // The batch never even tries these, so without this line a like the catalog
                     // marks unavailable is indistinguishable from one whose stream failed.

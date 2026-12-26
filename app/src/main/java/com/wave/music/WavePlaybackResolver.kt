@@ -405,7 +405,7 @@ internal class WavePlaybackResolver(
         return changed
     }
 
-    suspend fun resolveDownloadSource(track: Track): ResolvedAudioSource? {
+    suspend fun resolveDownloadSource(track: Track, onWifi: Boolean = true): ResolvedAudioSource? {
         if (!track.id.startsWith(YTM_PREFIX)) {
             debugLog { "download source rejected id=${track.id.hashCode()} reason=not_ytm" }
             return null
@@ -416,7 +416,9 @@ internal class WavePlaybackResolver(
                 qualityPreference = PlaybackQualityPreference.High,
                 youtubeQuality = _audioQuality.value,
                 allowNetwork = true,
-                onWifi = true,
+                // The connection the batch is actually on, not the one it started on: a download
+                // resolved on mobile data must not be told it is on Wi-Fi.
+                onWifi = onWifi,
                 allowFallback = true,
                 losslessOnlyOnWifi = false
             )
