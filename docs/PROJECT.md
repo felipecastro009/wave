@@ -2709,10 +2709,27 @@ observado — mas o toque no botão continua **NOT_RUN** na UI: o app abre em on
 O caminho de trás dele está coberto por teste.
 
 **Prova.** L1: **1130 testes, 0 falhas**; lint **0 erros** (402 avisos). Instrumentados no
-`wave_api34_qa`: **41 testes, 0 falhas**, incluindo os três novos de sync (cópia salva sem sessão,
-cópia salva em outra conta, "manter ambas" sem pergunta aberta) e o de restauração de crash. Os
-testes de redação saíram do instrumentado para o unitário (`WaveDiagnosticsRedactTest`), para
-rodarem em todo commit em vez de só com emulador.
+`wave_api34_qa`: **41 testes, 0 falhas** (16 do motor de sync, 11 do diagnóstico, 14 do store),
+incluindo os três novos de sync — cópia salva sem sessão, cópia salva em outra conta, "manter ambas"
+sem pergunta aberta — e o de restauração de crash. Os testes de redação saíram do instrumentado para
+o unitário (`WaveDiagnosticsRedactTest`), para rodarem em todo commit em vez de só com emulador.
+
+**A suíte instrumentada inteira não é o gate desta variante, e isso tem duas causas medidas.**
+Rodada em `debug`, ela dá 107 testes e 62 falhas — e as duas causas se reproduzem igualmente em
+`e15a815`, então não são regressão desta rodada:
+
+1. **Os testes de UI esperam a variante de laboratório.** Falham com
+   `expected:<com.wave.music.synctest> but was:<com.wave.music>`: eles pertencem a
+   `-PwaveSyncTest=true` (L3), como o `AGENTS.md` já diz. Rodar a suíte em `debug` cobra deles uma
+   configuração que não existe.
+2. **Um AVD recém-criado abre com o diálogo de permissão na frente.** Com `-no-snapshot`, o app cai
+   em `GrantPermissionsActivity` (POST_NOTIFICATIONS, READ_MEDIA_AUDIO) e o Compose não expõe
+   hierarquia: "No compose hierarchies found in the app". Concedidas as duas permissões por `adb`,
+   o app abre em `MainActivity` viva, sem `FATAL EXCEPTION` — o que está provado nesta rodada.
+
+Fica também um defeito do fixture do `SyncSequenceTest`, não do produto: rodado junto com os outros
+107, um caso falha com "attempt to re-open an already-closed object" porque o escopo do controller
+segue consultando o banco depois do `cancel()`. Isolado, o arquivo passa limpo (16 testes).
 
 **Pendências de produto que continuam declaradas**, não são achados: "manter ambas" republica a cópia
 local; um hold órfão de exclusão remota interrompida; escopo de sessão novo a cada login. E a prova
