@@ -93,7 +93,7 @@ class SyncSequenceTest {
      * database. Left running, they hit a closed pool as soon as the test ends — which read as a
      * failure in whichever test ran next.
      */
-    private fun controller(db: LocalLibrary, fake: FakeAccount): SyncController {
+    private fun controller(db: LocalLibrary, fake: FakeAccount, signedIn: Boolean = true): SyncController {
         val session = YouTubeMusicSession(MemoryStore(), newScope = { account })
         check(session.signIn("SAPISID=placeholder")) { "fixture session did not sign in" }
         val own = kotlinx.coroutines.CoroutineScope(
@@ -104,7 +104,7 @@ class SyncSequenceTest {
             scope = own,
             dao = db.syncDao(),
             accountScope = MutableStateFlow(account),
-            signedIn = MutableStateFlow(true),
+            signedIn = MutableStateFlow(signedIn),
             session = session,
             historyEnabled = { false },
             remoteOverride = { fake }
@@ -262,6 +262,28 @@ class SyncSequenceTest {
                 "o arquivo local continua na playlist",
                 db.dao().readEntries(id).any { it.snapshot.contains("ferias") }
             )
+        } finally {
+            scope?.cancel()
+            db.close()
+        }
+    }
+
+    @Test fun withoutASessionALinkedPlaylistStillRefusesLocalEdits() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = Room.inMemoryDatabaseBuilder(context, LocalLibrary::class.java).build()
+        try {
+            val fake = FakeAccount(account)
+            val sync = controller(db, fake, signedIn = false)
+            val id = linkedSynced(db, listOf("A"))
+
+            // Signed out, the link cannot be checked — but it exists, so this playlist belongs to an
+            // account. Answering "not linked" let the model fall through to a plain local insert: the
+            // saved copy accepted an addition the detail screen then refused to remove.
+            assertEquals(
+                PlaylistMutation.READ_ONLY,
+                sync.addEntryToLinkedPlaylist(id, snapshot("D"))
+            )
+            assertEquals(1, db.dao().readEntries(id).size)
         } finally {
             scope?.cancel()
             db.close()
