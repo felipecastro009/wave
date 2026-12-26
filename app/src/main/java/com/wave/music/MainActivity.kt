@@ -862,6 +862,10 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                             val signedInState = model.ytmSession?.signedIn?.collectAsStateWithLifecycle()?.value
                                             val remoteScope by model.remoteSessionScope.collectAsStateWithLifecycle()
                                             var homeFeed by remember(remoteScope) { mutableStateOf(model.lastHomeFeed) }
+                                            // Whoever started last owns the screen. The resume load and the manual
+                                            // refresh write the same state, and the resume one used to finish second
+                                            // and put its older feed back over the one the person had just asked for.
+                                            val homeGeneration = remember(remoteScope) { mutableIntStateOf(0) }
                                             var selectedTheme by rememberSaveable(remoteScope) { mutableStateOf("") }
                                             var themeFeed by remember(remoteScope) { mutableStateOf<RemoteHomeFeed?>(null) }
                                             var themeLoading by remember(remoteScope) { mutableStateOf(false) }
@@ -924,8 +928,11 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                                 lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
                                                     // The provider owns freshness (including language/market and
                                                     // stale-while-revalidate); the screen never extends it on a hit.
+                                                    val startedAt = homeGeneration.intValue
                                                     val fresh = model.youtube?.homeFeed()
-                                                    if (fresh != null && (fresh.shelves.isNotEmpty() || fresh.chips.isNotEmpty())) {
+                                                    if (fresh != null && homeGeneration.intValue == startedAt &&
+                                                        (fresh.shelves.isNotEmpty() || fresh.chips.isNotEmpty())
+                                                    ) {
                                                         homeFeed = fresh
                                                         model.lastHomeFeed = fresh
                                                         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -938,6 +945,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                                             maxPages = 2,
                                                             fetch = { token -> model.youtube?.homeContinuation(token) },
                                                             onMerged = { merged ->
+                                                                if (homeGeneration.intValue != startedAt) return@mergeHomeContinuations
                                                                 homeFeed = merged
                                                                 model.lastHomeFeed = merged
                                                                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -1098,6 +1106,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                                 onRefresh = {
                                                     if (!refreshing) scope.launch {
                                                         refreshing = true
+                                                        homeGeneration.intValue++
                                                         val youtube = model.youtube
                                                         if (youtube != null) {
                                                             if (selectedTheme.isNotBlank()) {
