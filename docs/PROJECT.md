@@ -3639,3 +3639,78 @@ assinada, e o emulador não tem uma. O que está provado é a regra de posse (te
 guardada por três asserções estruturais que leem o fonte — o mesmo tipo de prova que já falhou uma
 vez neste projeto e que o `OfflineBatchGateTest` passou a declarar como tal. E o cenário do alto 4 —
 trocar de conta com o lote em andamento — continua sem reprodução em execução.
+
+## Décima primeira rodada: a C2 era código morto, e três testes meus passavam por acidente (2026-12-26, `main`)
+
+Revisão independente em provedor diferente do que escreveu (Gemini Neon, `xhigh`) sobre
+`baf2b18f..b87bdfaf`. Veredito **NO-GO**: três altos, quatro médios, dois baixos. Verifiquei os três
+altos e os quatro médios no código antes deste registro; todos se sustentam.
+
+O worktree da revisão nasceu de novo no commit errado (`69d59b6c`). Desta vez o brief já mandava
+materializar a árvore certa por `git archive` e declarar qual foi lida — funcionou: o revisor leu
+`b87bdfaf` e disse isso na primeira linha. O defeito é da ferramenta, não do brief, e o contorno
+passou a fazer parte dele.
+
+### Os três altos, confirmados
+
+**1. `stopDrain()` anula o `previous` que a C2 mandava esperar.** `stopDrain` faz
+`likesOfflineJob?.cancel()` e em seguida `likesOfflineJob = null`. Todo caminho que deixa um dreno
+vivo — o cartão, o pedido que espera, a troca de conta — passa por ali. Então em `pump()`,
+`val previous = likesOfflineJob` recebe `null` ou um job já concluído, e `handOver` não espera nada.
+**A C2 é código morto.** Os dois testes do `handOver` passam porque medem a função isolada; nenhum
+deles pergunta se o `pump` entrega um job vivo a ela. Com isso, os três sintomas que a C2 existia
+para evitar voltam: o dreno novo recusa uma faixa que o antigo ainda tem em `_downloading`, o
+`consumeCancel` do lote antigo descarta faixas do novo, e o `finally` do antigo apaga as marcas de
+cancelamento do novo.
+
+**2. O pedido sobrevive ao cancelamento e à troca de conta.** `runLikesOfflineBatch` suspende em
+`completeLikedTracks()` — paginação de rede — e, ao voltar, não reconfere `collectionRequested`, a
+geração da conta nem a posse. Cancelar durante a paginação não cancela nada: a coleção inteira é
+enfileirada e baixada. O caminho simétrico também: `completeLikedTracks` não confere a geração na
+volta do sucesso, então uma troca de conta no meio enfileira as curtidas da conta nova sem que
+ninguém tenha pedido.
+
+**3. "Baixar tudo" trava em `WAITING_LIST` para sempre.** `resumeLikesOfflineOnWifi` só re-pede a
+coleção quando `collectionRequested && likesOfflineQueue.size() == 0`. Com uma curtida avulsa na
+fila, ele drena só ela e `settleEmptyQueue` calcula `WAITING_LIST` — pedido pendente, coleção nunca
+enfileirada. A lista já está completa, então `ensureLikedSongsComplete` não roda de novo; o Wi-Fi já
+está ativo, então o observador não dispara de novo. O cartão fica esperando uma lista que já chegou.
+O irmão do mesmo defeito: `ensureLikedSongsComplete` só entrega o pedido quando a fase é
+`WAITING_LIST` — se um dreno estiver em `DRAINING` no instante em que a lista termina, o pedido não é
+entregue.
+
+### Os quatro médios
+
+`onCleared()` e `clearOfflineDownloads()` não passam por `stopDrain()`, e o laço de chunks do
+`downloadInternal` não confere cancelamento: o download continua gravando arquivo e manifesto depois
+do modelo destruído, e por cima de uma limpeza recém-pedida. · O ramo `NOTHING` repete a inversão do
+ALTO 2 quando a página remota vem sem título (`current.title == null` cai em `localPlaylist.name` em
+vez de `updatedLink.baseName`). · `clearCancellationOnExit = false` deixa a marca de cancelamento
+viva até o fim do lote inteiro, então uma faixa descurtida no meio bloqueia um download manual dela
+minutos depois. · `likesOfflineLineRes` testa `loading` antes de `pendingList`, e a tela passa
+`loading = !likesComplete` — ou seja, a string nova nunca aparece justamente no estado para o qual
+foi criada.
+
+### Os dois baixos
+
+A heurística de IPv6 sem colchetes come `std::bad_alloc` (vira `st<ip>_alloc`) e `at:14:53:04`; o
+teste que eu escrevi usa `std::move`, cujo `m` não é hexadecimal, e o relógio precedido de espaço.
+E o `OfflineBatchGateTest` não guarda nada dos invariantes do Modelo C: ficou verde enquanto a C2
+estava morta, e trava a contagem de `stopDrain()` em quatro — impedindo exatamente a correção do
+médio 1.
+
+### O que esta rodada diz sobre o processo
+
+A etapa 6 falhou assim; a rodada anterior falhou assim; esta falhou assim de novo, e agora em três
+lugares ao mesmo tempo. O padrão é sempre o mesmo: **provo a unidade e não a fiação**. A C2 foi
+medida em `handOver` isolado, e o `pump` passava `null`. A string `WAITING_LIST` foi medida na função
+que a escolhe, e a tela nunca chega lá com os argumentos do teste. O IPv6 foi medido com o exemplo
+que eu tinha em mente. Reverter a correção e ver o teste falhar prova que o teste detecta aquela
+correção; não prova que ele cobre o estado em que o defeito aparece.
+
+A conclusão prática está no baixo 3 e não é minha: a coordenação do dreno — `pump`, `stopDrain`,
+`settleEmptyQueue`, `requestLikesOfflineBatch` — precisa sair do `MusicModel` para um componente puro
+com dispatcher de teste, como já foi feito com `DrainOwnership`, `leftoverAfterBatch` e
+`phaseForEmptyQueue`. Enquanto ela morar em métodos privados de um `ViewModel`, o que existe como
+prova são contagens de regex sobre o fonte — que foi exatamente o tipo de prova que passou verde com
+a C2 morta.
