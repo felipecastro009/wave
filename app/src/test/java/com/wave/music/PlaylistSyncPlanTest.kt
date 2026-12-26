@@ -135,6 +135,47 @@ class PlaylistSyncPlanTest {
     }
 
     @Test
+    fun aRemovalMadeWhileOurRemovalWasInFlightIsNotOursToUndo() {
+        // The review's sequence: the account held [A, B], ours and another client's. The app removes
+        // B, and in the same window the other client removes A. The re-read is [], and `additions`
+        // read A as a track of ours the account is missing — so the push put it back, undoing a
+        // removal nobody asked it to touch. Our own removal is the only change allowed here.
+        assertTrue(
+            "a remoção alheia precisa parar o push",
+            accountMovedBeyondOurWrite(
+                expectedSetIds = setOf("set-a"),
+                actualSetIds = emptySet(),
+                actualTitle = "Mix",
+                baselineTitle = "Mix"
+            )
+        )
+    }
+
+    @Test
+    fun ourOwnRemovalIsTheOnlyChangeAllowed() {
+        assertFalse(
+            accountMovedBeyondOurWrite(
+                expectedSetIds = setOf("set-a"),
+                actualSetIds = setOf("set-a"),
+                actualTitle = "Mix",
+                baselineTitle = "Mix"
+            )
+        )
+    }
+
+    @Test
+    fun aRenameBySomeoneElseStopsThePush() {
+        // A push that only meant to add a track used to overwrite the new name with the old one.
+        assertTrue(
+            accountMovedBeyondOurWrite(setOf("set-a"), setOf("set-a"), actualTitle = "Festa", baselineTitle = "Mix")
+        )
+        // A page with no header says nothing about the name and cannot read as agreement either.
+        assertFalse(
+            accountMovedBeyondOurWrite(setOf("set-a"), setOf("set-a"), actualTitle = null, baselineTitle = "Mix")
+        )
+    }
+
+    @Test
     fun withoutAChoiceOnlyTheAccountChangingIsImported() {
         assertEquals(
             PlaylistSyncAction.PULL,

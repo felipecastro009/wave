@@ -242,3 +242,26 @@ internal fun remoteChangedSince(
     baseline: List<PlaylistMerge.RemoteEntry>,
     current: List<PlaylistMerge.RemoteEntry>
 ): Boolean = baseline != current
+
+/**
+ * Whether the account holds something this push did not put there.
+ *
+ * The check that guarded the start of a push compared the account with the baseline; the writes
+ * themselves were never re-checked. Another client removing a track while our removal was in flight
+ * therefore left the re-read short, `additions` read the missing track as one of ours, and the push
+ * put it back — a machine undoing an edit nobody asked it to touch.
+ *
+ * Identity, not order: an add lands wherever the service decides to put it, and the move step exists
+ * to fix the order afterwards. A rename made by someone else counts as a change too.
+ *
+ * @param expectedSetIds the occurrences the account should hold once our write landed.
+ * @param actualSetIds what the account holds on the re-read.
+ * @param actualTitle the title on the re-read, or null when the page carried no header.
+ * @param baselineTitle the title the push started from.
+ */
+internal fun accountMovedBeyondOurWrite(
+    expectedSetIds: Set<String>,
+    actualSetIds: Set<String>,
+    actualTitle: String?,
+    baselineTitle: String?
+): Boolean = expectedSetIds != actualSetIds || (actualTitle != null && actualTitle != baselineTitle)

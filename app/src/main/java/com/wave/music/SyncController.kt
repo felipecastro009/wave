@@ -783,6 +783,14 @@ internal class SyncController(
                 suspendClaim(row, inflight, mutationStarted.get())
                 return false
             }
+            // The account moved under a write of ours. That is not an unanswered write: the merge
+            // already knows the account is ahead of what this attempt assumed, so a plain pass
+            // re-reads and re-plans. Holding here would park the playlist on a question nobody has
+            // to answer, which is what a pushed-over deletion used to cost.
+            if (e is SyncRemoteMovedDuringPush) {
+                recordFailure(inflight, account, e)
+                return true
+            }
             if (e is SyncUnknownResult || (mutationStarted.get() && needsHoldAfterUncertainMutation(row.kind) &&
                 e !is SyncPermanent && e !is SyncConflict)) {
                 holdClaim(inflight, SYNC_RESULT_UNKNOWN)
@@ -1090,7 +1098,16 @@ internal class SyncController(
         }
         val removals = PlaylistMerge.removals(current.entries.map { PlaylistMerge.RemoteEntry(it.videoId, it.setVideoId) }, localSnaps, mapping.mapValues { it.value ?: "" })
         removals.forEach { entry -> remote.edit(remoteId, "remove", entry.videoId, entry.setVideoId) }
-        if (removals.isNotEmpty()) current = remote.read(remoteId)
+        if (removals.isNotEmpty()) {
+            // Our removals are the only change this step is allowed to have made. Comparing the
+            // re-read against the baseline alone was not enough: another client removing a track in
+            // this window left `additions` reading the missing track as a local one and putting it
+            // back, so a push undid someone else's deletion.
+            val expectedIds = current.entries.mapTo(HashSet()) { it.setVideoId }
+            removals.forEach { expectedIds -= it.setVideoId }
+            current = remote.read(remoteId)
+            requireOnlyOurChange(current, expectedIds, baseline)
+        }
 
         val additions = PlaylistMerge.additions(current.entries.map { PlaylistMerge.RemoteEntry(it.videoId, it.setVideoId) }, localSnaps, mapping.mapValues { it.value ?: "" })
         val working = current.entries.map { PlaylistMerge.RemoteEntry(it.videoId, it.setVideoId) }.toMutableList()
@@ -1107,6 +1124,7 @@ internal class SyncController(
             working.add(PlaylistMerge.RemoteEntry(add.videoId, sid))
         }
         current = remote.read(remoteId)
+        requireOnlyOurChange(current, working.mapTo(HashSet()) { it.setVideoId }, baseline)
         val desired = localSnaps.mapNotNull { mapping[it.entryId] }
         PlaylistMerge.moves(current.entries.map { PlaylistMerge.RemoteEntry(it.videoId, it.setVideoId) }, desired).forEach { move ->
             remote.edit(remoteId, "move", setId = move.setVideoId, before = move.beforeSetVideoId.orEmpty())
@@ -1125,6 +1143,27 @@ internal class SyncController(
         if (finalLinks.size != localSnaps.size) throw SyncTemporary("Playlist mapping incomplete")
         remote.requireActive()
         persistSynced(localId, name, after, localSnaps, link, remoteId, finalLinks)
+    }
+
+    /**
+     * After a write of ours, the account must differ from its previous state by exactly that write.
+     * A row somebody else added or removed — or a rename — is a change this push did not make and
+     * must not consume: applying the local copy over it is how a push deleted a track another client
+     * had just added. The comparison is by identity, not order: an add lands wherever the service
+     * puts it, and the move step exists precisely to fix the order afterwards.
+     */
+    private fun requireOnlyOurChange(
+        now: ManagedPlaylist,
+        expectedSetIds: Set<String>,
+        baseline: ManagedPlaylist
+    ) {
+        val moved = accountMovedBeyondOurWrite(
+            expectedSetIds = expectedSetIds,
+            actualSetIds = now.entries.mapTo(HashSet()) { it.setVideoId },
+            actualTitle = now.title,
+            baselineTitle = baseline.title
+        )
+        if (moved) throw SyncRemoteMovedDuringPush()
     }
 
     private suspend fun pullPlaylist(
