@@ -95,7 +95,9 @@ class SyncSequenceTest {
      */
     private fun controller(db: LocalLibrary, fake: FakeAccount, signedIn: Boolean = true): SyncController {
         val session = YouTubeMusicSession(MemoryStore(), newScope = { account })
-        check(session.signIn("SAPISID=placeholder")) { "fixture session did not sign in" }
+        // Signing in is what makes a grant possible; the flow alone does not, and a fixture that set
+        // only the flow would test a state the engine never sees.
+        if (signedIn) check(session.signIn("SAPISID=placeholder")) { "fixture session did not sign in" }
         val own = kotlinx.coroutines.CoroutineScope(
             kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO
         )
@@ -280,7 +282,7 @@ class SyncSequenceTest {
             // account. Answering "not linked" let the model fall through to a plain local insert: the
             // saved copy accepted an addition the detail screen then refused to remove.
             assertEquals(
-                PlaylistMutation.READ_ONLY,
+                PlaylistEntryAddition.READ_ONLY,
                 sync.addEntryToLinkedPlaylist(id, snapshot("D"))
             )
             assertEquals(1, db.dao().readEntries(id).size)
