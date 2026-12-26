@@ -51,6 +51,11 @@ internal object LikesOfflineNetworks {
                 if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) add(ConnectionTransport.Vpn)
             }
         }
+        // A Wi-Fi with a captive portal or a dead uplink has the transport and no internet. Reading
+        // only the transport called it local and started the batch; the request was then spent on a
+        // connection that could not deliver it, and authenticating the portal changed nothing,
+        // because the class was still "Local". This is the same rule the rest of the app uses.
+        if (!hasActiveNetwork(context)) return LikesOfflineNetwork.Offline
         val transports = transportsOf(active)
         // A VPN hides the network that carries it, so only then is the connected list worth reading.
         val connected = if (ConnectionTransport.Vpn in transports) {
