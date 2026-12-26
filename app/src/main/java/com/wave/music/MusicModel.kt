@@ -1424,7 +1424,14 @@ class MusicModel @JvmOverloads constructor(
         // A like that reached both the local favorite and the account: with "Curtidas offline" on,
         // it joins the download queue. An unlike leaves the file alone and only drops it from the queue.
         onLikeChanged = { track, liked ->
-            if (liked) enqueueLikesOffline(listOf(track)) else likesOfflineQueue.remove(track.id)
+            if (liked) {
+                enqueueLikesOffline(listOf(track))
+            } else {
+                // The queue alone was not enough: the batch had already been handed over as a copy,
+                // so unliking a track that was still waiting its turn downloaded it anyway.
+                likesOfflineQueue.remove(track.id)
+                offlineDownloads.cancel(listOf(track.id))
+            }
         }
     )
     val accountLikedSongs = likedManager.remoteTracks
