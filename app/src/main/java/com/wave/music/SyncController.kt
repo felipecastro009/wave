@@ -799,6 +799,14 @@ internal class SyncController(
 
     private suspend fun processNext(): Boolean = processMutex.withLock { processNextLocked() }
 
+    /**
+     * Set once the account has been read back holding exactly what this attempt meant to write.
+     * From that point a failure is not an unanswered write — the write is answered — and holding
+     * the playlist for it made a database hiccup or a stray read look like a mutation nobody could
+     * account for. Serialized by [processMutex]: only one attempt is ever in flight.
+     */
+    private val accountConfirmed = java.util.concurrent.atomic.AtomicBoolean(false)
+
     private suspend fun processNextLocked(): Boolean {
         val auth = grant() ?: return false
         if (!recoverAbandonedClaimsLocked(auth) || !permits(auth)) return false
@@ -814,6 +822,7 @@ internal class SyncController(
             return true
         }
         val mutationStarted = java.util.concurrent.atomic.AtomicBoolean()
+        accountConfirmed.set(false)
         val inflight = row.copy(state = SyncState.INFLIGHT, attempt = row.attempt + 1, nextAttemptAtMs = 0L, lastError = null)
         _running.value = true
         try {
@@ -845,8 +854,8 @@ internal class SyncController(
                 recordFailure(inflight, account, e)
                 return true
             }
-            if (e is SyncUnknownResult || (mutationStarted.get() && needsHoldAfterUncertainMutation(row.kind) &&
-                e !is SyncPermanent && e !is SyncConflict)) {
+            if (e is SyncUnknownResult || (mutationStarted.get() && !accountConfirmed.get() &&
+                needsHoldAfterUncertainMutation(row.kind) && e !is SyncPermanent && e !is SyncConflict)) {
                 holdClaim(inflight, SYNC_RESULT_UNKNOWN)
                 return true
             }
@@ -969,6 +978,8 @@ internal class SyncController(
                     if (e.statusCode != 404 && e.statusCode != 410) throw e
                 }
                 remote.requireActive()
+                // A delete is idempotent and a 404/410 is already tolerated: repeating it is free.
+                accountConfirmed.set(true)
                 dao.deleteOwnedLink(row.localPlaylistId, row.accountScope)
             }
             SyncKind.PLAYLIST_SYNC -> syncPlaylistNow(row, remote)
@@ -1226,6 +1237,10 @@ internal class SyncController(
         val after = readWithGrace(remote, remoteId)
         val expectedVideos = localSnaps.map { it.videoId }
         if (after.entries.map { it.videoId } != expectedVideos) throw SyncTemporary("Playlist not confirmed")
+        // The account answered with exactly these tracks, in this order: every write of this attempt
+        // is confirmed. Whatever fails from here on is local, and a local failure is not a reason to
+        // stop the playlist until somebody decides about it.
+        accountConfirmed.set(true)
         val finalLinks = localSnaps.mapIndexedNotNull { index, snap ->
             mapping[snap.entryId]?.let { sid ->
                 PlaylistEntrySyncRow(snap.entryId, localId, sid, snap.videoId, index, SyncState.DONE)
