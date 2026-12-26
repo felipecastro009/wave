@@ -396,7 +396,14 @@ internal class SyncController(
         localPlaylistId: Long,
         edit: suspend () -> Unit
     ): PlaylistMutation = processMutex.withLock {
-        val auth = grant() ?: return@withLock PlaylistMutation.NOT_LINKED
+        val auth = grant()
+        if (auth == null) {
+            // Without a session the link cannot be checked, but a link that exists at all still
+            // means this playlist belongs to an account. Answering "not linked" made the model fall
+            // through to a plain local insert, so a saved account copy accepted additions the screen
+            // then refused to remove — it stayed silent and editable in only one direction.
+            return@withLock if (dao.link(localPlaylistId) != null) PlaylistMutation.READ_ONLY else PlaylistMutation.NOT_LINKED
+        }
         val link = dao.link(localPlaylistId)?.takeIf { it.accountScope == auth.accountScope }
             ?: return@withLock PlaylistMutation.NOT_LINKED
         if (link.ownership !in setOf(PlaylistOwnership.LOCAL, PlaylistOwnership.OWNED)) {

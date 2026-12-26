@@ -56,7 +56,13 @@ internal object PlaylistRemovalPolicy {
         // playlist may be removed on a guess.
         if (syncAccount == null) return PlaylistRemovalPlan.Blocked(PlaylistRemoval.SYNC_UNAVAILABLE)
         if (link.accountScope != syncAccount) return PlaylistRemovalPlan.Blocked(PlaylistRemoval.OTHER_ACCOUNT)
-        if (!deleteRemote) return PlaylistRemovalPlan.Remove(queueRemoteDelete = false)
+        // `deleteRemote` is decided by the screen from the link it rendered. A create that lands
+        // between that render and this decision turns the playlist into an account copy, and acting
+        // on the old answer deletes the local rows while leaving the copy in the account — the one
+        // outcome nobody can undo from here.
+        val publishedSinceTheScreenLooked =
+            !deleteRemote && link.ownership == PlaylistOwnership.OWNED && !link.remotePlaylistId.isNullOrBlank()
+        if (!deleteRemote && !publishedSinceTheScreenLooked) return PlaylistRemovalPlan.Remove(queueRemoteDelete = false)
         // Removing the local copy alone would leave an account copy nobody can see from here.
         val canQueueRemoteDelete = autoSyncEnabled &&
             link.ownership == PlaylistOwnership.OWNED && !link.remotePlaylistId.isNullOrBlank()

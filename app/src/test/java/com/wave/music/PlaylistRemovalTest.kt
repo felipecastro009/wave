@@ -69,6 +69,22 @@ class PlaylistRemovalTest {
         )
     }
 
+    @Test fun aCreateThatLandedAfterTheScreenLookedStillTakesTheAccountCopy() {
+        // The screen answers `deleteRemote` from the link it rendered. A create that finishes
+        // between that render and this decision turns the playlist into an account copy, and acting
+        // on the old answer deleted the local rows while the copy stayed in the account.
+        assertEquals(
+            PlaylistRemovalPlan.Remove(queueRemoteDelete = true),
+            PlaylistRemovalPolicy.delete(link(), "account", autoSyncEnabled = true, deleteRemote = false)
+        )
+        // And when the account copy cannot be queued for deletion, the same rule as everywhere else
+        // applies: keep the local playlist and say so, rather than leave an orphan out there.
+        assertEquals(
+            PlaylistRemovalPlan.Blocked(PlaylistRemoval.SYNC_UNAVAILABLE),
+            PlaylistRemovalPolicy.delete(link(), "account", autoSyncEnabled = false, deleteRemote = false)
+        )
+    }
+
     @Test fun aRemoteDeleteThatCannotBeQueuedKeepsTheLocalCopy() {
         // Deleting only the local copy would leave an account copy nobody can see from here.
         listOf(
@@ -80,16 +96,23 @@ class PlaylistRemovalTest {
     }
 
     @Test fun deletingWithoutTheRemoteIsALocalRemovalInEveryOwnership() {
+        // A saved copy is the account's, not one this app mirrors: deleting it here never touches
+        // the account. A playlist that was never published has nothing out there at all.
         listOf(
-            link(ownership = PlaylistOwnership.OWNED),
             link(ownership = PlaylistOwnership.SAVED),
             link(ownership = PlaylistOwnership.LOCAL, remoteId = null)
-        ).forEach { owned ->
+        ).forEach { other ->
             assertEquals(
                 PlaylistRemovalPlan.Remove(queueRemoteDelete = false),
-                PlaylistRemovalPolicy.delete(owned, "account", autoSyncEnabled = false, deleteRemote = false)
+                PlaylistRemovalPolicy.delete(other, "account", autoSyncEnabled = false, deleteRemote = false)
             )
         }
+        // One this app owns and published is the exception: without the remote it cannot be queued,
+        // and deleting only the local rows is what leaves a copy nobody can see from here.
+        assertEquals(
+            PlaylistRemovalPlan.Blocked(PlaylistRemoval.SYNC_UNAVAILABLE),
+            PlaylistRemovalPolicy.delete(link(ownership = PlaylistOwnership.OWNED), "account", autoSyncEnabled = false, deleteRemote = false)
+        )
     }
 
     @Test fun unlinkIsAllowedForThisAccountsLinkOnly() {
