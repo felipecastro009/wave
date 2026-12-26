@@ -2,6 +2,7 @@ package com.wave.music
 
 import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -81,11 +82,22 @@ class SyncSequenceTest {
         override suspend fun delete(id: String) { entries.remove(id) }
     }
 
+    private var scope: kotlinx.coroutines.CoroutineScope? = null
+
+    /**
+     * The controller keeps state flows alive for as long as its scope lives, and they query the
+     * database. Left running, they hit a closed pool as soon as the test ends — which read as a
+     * failure in whichever test ran next.
+     */
     private fun controller(db: LocalLibrary, fake: FakeAccount): SyncController {
         val session = YouTubeMusicSession(MemoryStore(), newScope = { account })
         check(session.signIn("SAPISID=placeholder")) { "fixture session did not sign in" }
+        val own = kotlinx.coroutines.CoroutineScope(
+            kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO
+        )
+        scope = own
         return SyncController(
-            scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO),
+            scope = own,
             dao = db.syncDao(),
             accountScope = MutableStateFlow(account),
             signedIn = MutableStateFlow(true),
@@ -139,6 +151,7 @@ class SyncSequenceTest {
             assertEquals("Mix", reference?.title)
             assertEquals(SyncState.CONFLICT, db.syncDao().link(id)?.lastError)
         } finally {
+            scope?.cancel()
             db.close()
         }
     }
@@ -170,6 +183,7 @@ class SyncSequenceTest {
             assertTrue("nenhuma remoção pode ter sido enviada", fake.edits.none { it.startsWith("remove") })
             assertEquals(SyncState.CONFLICT, db.syncDao().link(id)?.lastError)
         } finally {
+            scope?.cancel()
             db.close()
         }
     }
@@ -192,6 +206,7 @@ class SyncSequenceTest {
             assertEquals(listOf("A"), fake.entries["PL1"]?.map { it.videoId })
             assertNull(db.syncDao().link(id)?.lastError)
         } finally {
+            scope?.cancel()
             db.close()
         }
     }
@@ -213,6 +228,96 @@ class SyncSequenceTest {
             assertEquals(1, entries.size)
             assertEquals("$YTM_PREFIX" + "B", libraryTrack(entries.single().snapshot).id)
         } finally {
+            scope?.cancel()
+            db.close()
+        }
+    }
+
+    @Test fun answeringAConflictAboutAnAccountThatMovedAsksAgain() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = Room.inMemoryDatabaseBuilder(context, LocalLibrary::class.java).build()
+        try {
+            val fake = FakeAccount(account)
+            val sync = controller(db, fake)
+            val id = linked(db, listOf("A"))
+            fake.titles["PL1"] = "Mix"
+            fake.entries["PL1"] = mutableListOf(entry("B", "s-b"))
+
+            // The whole cycle through the screen: the conflict is raised by the engine, answered the
+            // way a person answers it, and drained. Every other test injects the decision; this one
+            // takes the path the app actually takes.
+            sync.syncPlaylist(id)
+            sync.drainDue()
+            assertEquals(SyncState.CONFLICT, db.syncDao().link(id)?.lastError)
+
+            // Another client adds C while the dialog is open, then the answer arrives.
+            fake.entries["PL1"] = mutableListOf(entry("B", "s-b"), entry("C", "s-c"))
+            sync.resolveConflict(id, PLAYLIST_FORCE_LOCAL)
+            sync.drainDue()
+
+            // The answer was about [B], the account holds [B, C]: it does not apply, and the playlist
+            // is asking again with the state it now sees.
+            assertEquals(listOf("B", "C"), fake.entries["PL1"]?.map { it.videoId })
+            assertTrue(fake.edits.none { it.startsWith("remove") })
+            assertEquals(SyncState.CONFLICT, db.syncDao().link(id)?.lastError)
+            assertEquals(
+                listOf("B" to "s-b", "C" to "s-c"),
+                conflictReference(db.syncDao().playlistSyncValue(account, id))?.entries
+            )
+        } finally {
+            scope?.cancel()
+            db.close()
+        }
+    }
+
+    @Test fun answeringAConflictAboutAnAccountThatDidNotMoveAppliesIt() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = Room.inMemoryDatabaseBuilder(context, LocalLibrary::class.java).build()
+        try {
+            val fake = FakeAccount(account)
+            val sync = controller(db, fake)
+            val id = linked(db, listOf("A"))
+            fake.titles["PL1"] = "Mix"
+            fake.entries["PL1"] = mutableListOf(entry("B", "s-b"))
+
+            sync.syncPlaylist(id)
+            sync.drainDue()
+            sync.resolveConflict(id, PLAYLIST_FORCE_LOCAL)
+            sync.drainDue()
+
+            // Same path, account unchanged: the decision runs and the account ends up with A.
+            assertEquals(listOf("A"), fake.entries["PL1"]?.map { it.videoId })
+            assertNull(db.syncDao().link(id)?.lastError)
+        } finally {
+            scope?.cancel()
+            db.close()
+        }
+    }
+
+    @Test fun aConflictLeftWithoutItsMarkIsRecovered() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = Room.inMemoryDatabaseBuilder(context, LocalLibrary::class.java).build()
+        try {
+            val fake = FakeAccount(account)
+            val sync = controller(db, fake)
+            val id = linked(db, listOf("A"))
+            db.syncDao().putLink(db.syncDao().link(id)!!.copy(lastError = null))
+            // Exactly what a process death between the two writes leaves behind: the question is
+            // stored, the link is not marked, and nothing on screen offers to answer it.
+            db.syncDao().insertOutbox(
+                SyncOutboxRow(
+                    accountScope = account, kind = SyncKind.PLAYLIST_SYNC, targetId = id.toString(),
+                    localPlaylistId = id, createdAtMs = 1, state = SyncState.CONFLICT,
+                    lastError = SyncState.CONFLICT,
+                    value = encodeChoice(CHOICE_PENDING, ChoiceReference("Mix", listOf("B" to "s-b")))
+                )
+            )
+
+            sync.drainDue()
+
+            assertEquals(SyncState.CONFLICT, db.syncDao().link(id)?.lastError)
+        } finally {
+            scope?.cancel()
             db.close()
         }
     }
@@ -258,6 +363,7 @@ class SyncSequenceTest {
             // The bases still describe the ten tracks: no pull was persisted.
             assertEquals(10, SyncSnapshots.decodeRemote(db.syncDao().link(id)!!.baseRemote).size)
         } finally {
+            scope?.cancel()
             db.close()
         }
     }
@@ -290,6 +396,7 @@ class SyncSequenceTest {
             dao.deleteConflictReference(account, 7)
             assertNull(dao.playlistSyncValue(account, 7))
         } finally {
+            scope?.cancel()
             db.close()
         }
     }

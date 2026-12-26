@@ -2356,3 +2356,27 @@ leitura instável real, referência sobrevivendo à reconciliação e decisão �
 cancelamento. **Faltam:** o ciclo completo conflito → `resolveConflict` → dreno (hoje a decisão é
 injetada na fila em vez de vir da tela), paginação com fixture de continuação, e recuperação de
 conflito persistido sem marca. Estão declaradas como pendentes, não como aprovadas.
+
+## As sete sequências, fechadas (2026-12-25, `main`)
+
+A sexta revisão deu critérios objetivos de saída; esta rodada os fecha.
+
+- **Ciclo completo pela tela** (`answeringAConflictAboutAnAccountThatMovedAsksAgain` e o controle
+  positivo `...DidNotMoveAppliesIt`): o conflito é levantado pelo motor, respondido por
+  `resolveConflict` e drenado. Com a conta inalterada a decisão **executa** e a conta fica com a
+  versão escolhida; com uma faixa acrescentada por outro cliente depois da pergunta, **nada é
+  aplicado** e a playlist volta a perguntar com a referência nova.
+- **Paginação** (`PlaylistPaginationTest`, JVM, fixtures JSON): a leitura de páginas virou função pura
+  (`readPlaylistEntries`), porque as formas que quebram aqui não se produzem pedindo ao serviço.
+  Cobre continuação sem shelf, membro sem id (falha a leitura), página só de sugestões (contribui
+  zero), membros ao lado de shelf titulada (sobrevivem) e linha de membro ilegível (falha).
+- **Recuperação** (`aConflictLeftWithoutItsMarkIsRecovered`): morte entre gravar a pergunta e marcar o
+  vínculo agora é reparada — `unmarkedConflicts` marca o vínculo e a tela volta a oferecer a resposta.
+
+Um defeito de teste que valia registrar: os dois primeiros testes falharam com "connection pool has
+been closed" porque o controlador mantém `StateFlow`s consultando o banco depois do `db.close()`. Não
+era o código de produção — era o teste vazando trabalho. O escopo do controlador passou a ser
+cancelado antes de fechar o banco.
+
+**22 testes instrumentados, 0 falhas** no emulador `wave_api34_qa` (12 do store, 10 de sequência) e
+os cinco de paginação na suíte JVM.

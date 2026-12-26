@@ -733,6 +733,13 @@ internal class SyncController(
             dao.link(localId)?.takeIf { it.accountScope == auth.accountScope }
                 ?.let { dao.putLink(it.copy(lastError = SYNC_RESULT_UNKNOWN)) }
         }
+        // The same gap on the conflict side: a death between recording the question and marking the
+        // link leaves a reference nobody was asked about, and no screen offering to answer it.
+        for (localId in dao.unmarkedConflicts(auth.accountScope)) {
+            if (!valid(auth)) return false
+            dao.link(localId)?.takeIf { it.accountScope == auth.accountScope }
+                ?.let { dao.putLink(it.copy(lastError = CONFLICT)) }
+        }
         return valid(auth)
     }
 

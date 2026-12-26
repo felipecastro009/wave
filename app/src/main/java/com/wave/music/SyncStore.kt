@@ -301,6 +301,16 @@ internal abstract class SyncDao {
         putMeta(meta)
     }
 
+    /**
+     * Links with a conflict waiting for an answer but no mark on the link.
+     *
+     * A process death between the two writes leaves the reference without the mark the screen reads:
+     * the row is not scheduled, the hold recovery ignores it, and the playlist stays parked with
+     * nothing on screen to resolve.
+     */
+    @Query("SELECT localPlaylistId FROM playlist_sync WHERE accountScope = :scope AND lastError IS NULL AND EXISTS (SELECT 1 FROM sync_outbox AS o WHERE o.accountScope = :scope AND o.localPlaylistId = playlist_sync.localPlaylistId AND o.kind = 'playlist_sync' AND o.state = 'CONFLICT' AND o.value IS NOT NULL)")
+    abstract suspend fun unmarkedConflicts(scope: String): List<Long>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract suspend fun putLink(row: PlaylistSyncRow)
 
