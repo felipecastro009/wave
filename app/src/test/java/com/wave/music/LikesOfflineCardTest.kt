@@ -44,6 +44,12 @@ class LikesOfflineCardTest {
         // opened nothing. The request stands until it is served, and this is the sentence for it.
         assertEquals(R.string.likes_offline_waiting_list, line(pendingList = true))
         assertEquals(R.string.likes_offline_waiting_list, line(pendingList = true, failed = true))
+        // And with the list still loading, which is the state it actually happens in: the screen
+        // passes `loading = !likesComplete`, so this is the combination the person sees.
+        assertEquals(
+            R.string.likes_offline_waiting_list,
+            line(pendingList = true, loading = true, total = 0)
+        )
         // And it does not hijack the Wi-Fi sentence: they are different waits.
         assertEquals(R.string.likes_offline_waiting_wifi, line(pendingWifi = true, pendingList = false))
     }

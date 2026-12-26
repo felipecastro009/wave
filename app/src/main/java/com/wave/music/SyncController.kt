@@ -1225,7 +1225,10 @@ internal class SyncController(
                 // later pass arriving at the same refusal instead.
                 persistSynced(
                     localId,
-                    current.title ?: localPlaylist.name,
+                    // The account's name, and when the page carried no header, the name the account
+                    // had the last time it was read — never the local one. Recorded as the local
+                    // name, a rename made the next pass read the account as changed and pull it.
+                    current.title ?: updatedLink.baseName ?: localPlaylist.name,
                     current,
                     localSnaps,
                     updatedLink,

@@ -48,7 +48,9 @@ internal object WaveDiagnostics {
      * what makes it readable: a single regex expressive enough to tell `fe80::1` from `std::move`
      * and from the ring's own `14:53:04` is a line nobody can check.
      */
-    private val ipv6CandidatePattern = Regex("""(?<![0-9A-Fa-f:])[0-9A-Fa-f:]{4,}(?![0-9A-Fa-f:])""")
+    private val ipv6CandidatePattern = Regex(
+        """(?<![A-Za-z0-9_:])[0-9A-Fa-f:]{4,}(?![A-Za-z0-9_:])"""
+    )
     /**
      * `HSID=…`, `SAPISID=…`, `visitor_data=…`: a value that identifies the session by itself.
      *
@@ -129,12 +131,25 @@ internal object WaveDiagnostics {
      * three hex digits, which keeps `a::b` out. Without compression it takes four groups or more,
      * which keeps the `14:53:04` that opens every line of the ring out. The bare loopback `::1`
      * does not qualify, and identifies nobody.
+     *
+     * Two further conditions come from the log rather than from the address: an empty group is only
+     * legal either side of the `::`, and only once, and it may not sit at one end alone. Without
+     * them `std::bad_alloc` read as an address and became `st<ip>_alloc` — C++ scopes and Java
+     * packages are full of `a::b`, and eating them destroys the trail this file exists to keep.
      */
     private fun isIpv6Literal(candidate: String): Boolean {
         val groups = candidate.split(':')
         if (groups.any { it.length > 4 }) return false
+        val compressed = candidate.contains("::")
+        if (compressed) {
+            // `::` exactly once, and never a third colon beyond it.
+            if (candidate.split("::").size != 2) return false
+        } else if (groups.any { it.isEmpty() }) {
+            // A lone colon at either end is punctuation, not compression.
+            return false
+        }
         val hex = candidate.count { it != ':' }
-        return if (candidate.contains("::")) hex >= 3 else groups.size >= 4
+        return if (compressed) hex >= 3 else groups.size >= 4
     }
 
     @Synchronized

@@ -297,6 +297,11 @@ internal class OfflineDownloadManager(context: Context) {
                         val buf = ByteArray(16 * 1024)
                         while (offset < MAX_DOWNLOAD_BYTES) {
                             // Pause waits here, between chunks: the next chunk continues with a Range from [offset].
+                            // The coroutine's own cancellation, not only the manager's flag: when the
+                            // model is destroyed its scope is cancelled and nobody calls `cancel`,
+                            // so a track went on being downloaded and written after the owner was
+                            // gone. Checked between chunks, which is where it can still stop.
+                            kotlinx.coroutines.currentCoroutineContext().ensureActive()
                             while (control.paused && !control.isCancelled(track.id)) delay(200L)
                             if (control.isCancelled(track.id)) break
                             // The connection this download was allowed to spend has changed. Stop
@@ -364,6 +369,9 @@ internal class OfflineDownloadManager(context: Context) {
                         }
                         return@withContext false
                     }
+                    // Last point before the file becomes real. Cancelled in the window above, the
+                    // transfer would still have promoted and published it.
+                    kotlinx.coroutines.currentCoroutineContext().ensureActive()
                     if (finalFile.exists()) finalFile.delete()
                     if (!partFile.renameTo(finalFile)) {
                         debugLog { "download rename_failed id=${track.id.hashCode()}" }
@@ -492,6 +500,11 @@ internal class OfflineDownloadManager(context: Context) {
                     break
                 } else {
                     refused++
+                    // Refused while the connection is fine: this track is not coming back in the
+                    // deferred list, so its cancellation mark is spent. Left behind, it survived
+                    // until the end of the whole batch and silently aborted a manual download of
+                    // the same track minutes later.
+                    control.clear(listOf(track.id))
                 }
             }
         } finally {

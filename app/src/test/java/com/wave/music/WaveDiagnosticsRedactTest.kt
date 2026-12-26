@@ -63,8 +63,19 @@ class WaveDiagnosticsRedactTest {
     fun theClockAndACxxScopeAreNotAddresses() {
         // Two colons is not an address: the ring's own timestamp and a C++ scope both have two, and
         // a rule that took them would rewrite every line of the file it is written to protect.
-        val line = "12-26 14:53:04.123 std::move failed"
-        assertEquals(line, WaveDiagnostics.redact(line))
+        //
+        // Every one of these has to stay intact, and the previous test did not prove it: it used
+        // `std::move`, whose `m` is not a hex digit, and a timestamp preceded by a space. With
+        // `std::bad_alloc` the rule read `d::bad` as an address and produced `st<ip>_alloc`.
+        listOf(
+            "12-26 14:53:04.123 std::move failed",
+            "12-26 14:53:04.123 std::bad_alloc at MediaCodec::decode",
+            "time:14:53:04 error",
+            "at:14:53:04 error",
+            "kotlin.collections.List::get threw"
+        ).forEach { line ->
+            assertEquals(line, WaveDiagnostics.redact(line))
+        }
     }
 
     @Test

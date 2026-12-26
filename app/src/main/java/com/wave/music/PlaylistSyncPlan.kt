@@ -86,7 +86,6 @@ internal fun encodeChoice(kind: String, reference: ChoiceReference?): String {
             set.any { it == ',' || it == CHOICE_SEPARATOR }
     }
     if (!encodable || !entriesOk) return kind
-    if (!encodable) return kind
     val body = reference.entries.joinToString(",") { (video, set) -> "$video:$set" }
     return listOf(kind, reference.title.orEmpty(), body).joinToString(CHOICE_SEPARATOR.toString())
 }

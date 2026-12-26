@@ -592,6 +592,15 @@ class MusicModel @JvmOverloads constructor(
      * find a different epoch is an answer to a question nobody is asking any more.
      */
     private var drainEpoch = 0L
+    /**
+     * The tracks the running drain handed to the manager.
+     *
+     * What a stop has to abort is this: the queue's ids are what has not started, and the batch in
+     * flight has already left the queue. `likesOfflineOriginated` is provenance — which files the
+     * batch produced — and using it as a cancel list aborted a manual download of a track the batch
+     * had made minutes before.
+     */
+    @Volatile private var drainBatchIds: Set<String> = emptySet()
 
     /**
      * A "download everything now" still waiting for Wi-Fi. Not the switch: pressing the button is
@@ -1259,6 +1268,9 @@ class MusicModel @JvmOverloads constructor(
     }
 
     override fun onCleared() {
+        // The drain outlives this model through the download manager, which belongs to the process
+        // runtime. Cancelling the scope stops the coroutine; only this stops the transfer.
+        stopDrain()
         ytmSession?.onScopeChanged = null
         profileJob?.cancel()
         // The countdown is deliberately not cancelled here: with real playback it belongs to the
@@ -2715,7 +2727,8 @@ class MusicModel @JvmOverloads constructor(
         drainRoster.cancelAll()
         likesOfflineJob?.cancel()
         likesOfflineJob = null
-        offlineDownloads.cancel(likesOfflineQueue.ids() + likesOfflineOriginated.toList())
+        offlineDownloads.cancel(likesOfflineQueue.ids() + drainBatchIds)
+        drainBatchIds = emptySet()
         likesOfflineQueue.clear()
         collectionRequested = false
         collectionEnqueued = false
@@ -2874,6 +2887,9 @@ class MusicModel @JvmOverloads constructor(
                 }
                 val batch = likesOfflineQueue.drain()
                 if (batch.isEmpty()) break
+                // Recorded before the transfer starts: a stop that arrives during it has to know
+                // which tracks to abort, and by then they are no longer in the queue.
+                drainBatchIds = batch.map(Track::id).toSet()
                 var deferred: List<Track> = emptyList()
                 val count = offlineDownloads.downloadAllResolved(
                     batch,
@@ -2881,6 +2897,7 @@ class MusicModel @JvmOverloads constructor(
                     onDeferred = { deferred = it },
                     origin = OfflineDownloadManager.ORIGIN_LIKES_OFFLINE
                 ) { track -> resolveDownloadSource(track) }
+                drainBatchIds = emptySet()
                 if (deferred.isNotEmpty()) {
                     // A cancelled drain is not a deferred one. The batch was taken back — the card,
                     // a refused like, or a session change — and putting its tracks back is how a
@@ -2938,6 +2955,9 @@ class MusicModel @JvmOverloads constructor(
     }
 
     fun clearOfflineDownloads() {
+        // A drain in flight would promote the file it is holding and carry on downloading the rest
+        // of the collection over the removal that was just asked for.
+        stopDrain()
         viewModelScope.launch {
             offlineDownloads.ensureLoaded()
             offlineDownloads.clearAll()

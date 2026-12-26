@@ -113,11 +113,14 @@ class OfflineBatchGateTest {
             1,
             Regex("""likesOfflineQueue\.clear\(\)""").findAll(model).count()
         )
-        assertEquals(
-            "três caminhos e a declaração",
-            4,
-            Regex("""stopDrain\(\)""").findAll(model).count()
-        )
+        // Every path that outlives the batch goes through it too. A literal count of call sites
+        // froze this at four and would have blocked exactly these two.
+        listOf("onCleared", "clearOfflineDownloads").forEach { path ->
+            assertTrue(
+                "o caminho $path tem de parar o dreno",
+                Regex("""fun $path\([^)]*\)[\s\S]{0,400}?stopDrain\(\)""").containsMatchIn(model)
+            )
+        }
         // The order inside the door: ownership, then the job, then the transfers, then the state.
         val revoke = model.indexOf("drainOwnership.revoke()")
         val cancel = model.indexOf("likesOfflineJob?.cancel()", revoke)

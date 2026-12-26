@@ -374,14 +374,13 @@ internal fun likesOfflineLineRes(
     failed: Boolean,
     allDone: Boolean
 ): Int = when {
+    // The waits come first, and that order is the fix. The screen passes `loading = !likesComplete`,
+    // and a request waiting for the liked list is by definition in that state — so with `loading`
+    // first, the sentence written for it could never appear where it belongs.
+    pendingWifi -> R.string.likes_offline_waiting_wifi
+    pendingList -> R.string.likes_offline_waiting_list
     loading -> R.string.loading
     total == 0 -> R.string.no_liked_tracks
-    // Before the failure: a batch held back by mobile data is waiting, not broken, and "try again"
-    // would be advice that cannot work while the connection is what it is.
-    pendingWifi -> R.string.likes_offline_waiting_wifi
-    // A request waiting for the liked list is also waiting, and it is the state that used to look
-    // like nothing had happened at all.
-    pendingList -> R.string.likes_offline_waiting_list
     failed -> R.string.ai_error_generic
     allDone -> R.string.offline_all_downloaded
     else -> R.string.likes_offline_progress
