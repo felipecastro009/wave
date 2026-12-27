@@ -4295,10 +4295,30 @@ avançando de 11,8 s a 81 s em 81 s de execução contínua, saída por `AudioTr
 em dispositivo físico; sem crash e sem ANR novo; o mesmo processo do começo ao fim; a reprodução
 sobrevive a ir para a home e voltar; a biblioteca carrega a conta real (1.633 faixas curtidas).
 
-**Não coberto, e é o que mantém a prova incompleta:** curtidas offline (baixaria música para o
-aparelho dele), remoção de faixa de playlist remota (destrutiva na conta, sem desfazer), migração de
-banco no aparelho (a instalação principal já está na versão 6) e login Google.
+**Coberto depois, na mesma instalação isolada, com a sessão de conta que já existia:** curtidas
+offline (iniciado "Baixar tudo offline" em Músicas curtidas, progresso 0 → 8 → 19 → 20 de 1633,
+"Pausar downloads", depois "Cancelar", e a contagem **parou** de crescer), e a remoção de faixa de uma
+playlist da conta em "wave-teste" — com a faixa devolvida em seguida pelo caminho de adicionar à
+playlist. Os dois mediram o caminho de verdade contra a conta, não uma simulação.
 
-**Consequência para a publicação:** continua bloqueada. A regra do projeto exige prova física, e uma
-rodada parcial não a substitui. O registro de execução completo está no diretório privado de evidências
-do loop (`2026-12-27-prova-fisica-oppo`), fora do Git.
+**Não coberto, e é o que mantém a prova incompleta:** o lote de curtidas offline **até o fim** (a
+rodada parou em 20 de 1633 e consumiu ~180 MB do aparelho dele), o fluxo de login Google (a sessão já
+existia; não houve login novo) e a migração de banco no aparelho (a instalação principal já está na
+versão 6 — ela foi provada no emulador, com o arquivo da versão 5 puxado de uma instalação real).
+
+**Consequência para a publicação:** o que faltava de cobertura de aparelho foi medido em 27/12 e está
+acima; o que resta é o lote completo e o login novo. O registro de execução completo está no diretório
+privado de evidências do loop (`2026-12-27-prova-fisica-oppo`), fora do Git.
+
+### Etapa 18: a candidata v1.0.0-beta.22 (2026-12-27, `main`)
+
+O ciclo fechou 93 commits depois da beta.21, quase todos de revisão e correção interna. A candidata
+sobe `versionCode` para 39 e `versionName` para `1.0.0-beta.22`; o CHANGELOG descreve só o que o
+usuário vê, e diz na primeira linha que a release é de confiabilidade.
+
+O que a tag faz: o workflow `.github/workflows/release.yml` roda testes, lint e `assembleRelease`,
+assina com a chave oficial vinda dos segredos do repositório, confere o certificado e cria o rascunho
+da release. **Rascunho, não publicação** — publicar continua sendo decisão do Felipe, e a tag não a
+toma. A validação exige tag anotada, `versionName` igual ao da tag, `versionCode` maior que o de todas
+as tags anteriores e uma seção de CHANGELOG para a versão.
+

@@ -5,6 +5,28 @@ This project adheres to [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+## [v1.0.0-beta.22] - 2026-12-27
+
+### Notes
+- **This is a reliability release.** Most of what changed is under the hood — the sync engine and the offline-likes batch went through several rounds of independent review that turned up real defects, and they are fixed here. The items below are the ones you can see; the rest is the app behaving the same way more often.
+
+### Offline likes
+- **Cancelling the download of your liked songs actually ends it.** The batch could carry on after a cancel, because the cancel went around the queue that owned it; asking to cancel now goes through that queue, and a second start no longer runs alongside the first one.
+- **Unliking a track takes it out of the batch that is already running.** The batch kept the list it started with, so a track you had just unliked still got downloaded.
+- **The batch follows the account you are in.** Switching accounts no longer lets the previous account's request keep downloading.
+- **A page that fails to arrive offers a retry** instead of ending the collection short.
+
+### Playlists
+- **Removing a track from a playlist in your account removes the row you picked.** A playlist can hold the same track twice; the screen now carries which copy you tapped all the way to the account, and the confirmation read asks about that copy instead of about the track. Before, the app removed every copy at once — and, with a second copy left in the playlist, it could report a removal that had worked as a failure.
+
+### Diagnostics
+- **The shipped build records the download trail and hands it over.** "Export diagnostics" used to come out of a release build nearly empty; the trail is now compiled into the release, carries no URL, address, token or cookie, and is redacted again as it is read back from disk — including IPv6 addresses.
+- **A crash survives the process.** The trail of a crash is written in time to be read on the next launch, instead of living only in the memory that died.
+
+### Library
+- **Upgrading keeps everything.** The database version 6 migration is now proven against a real database file written by the previous version — installed, upgraded, and read back — instead of only against a test that could not fail.
+
+
 ## [v1.0.0-beta.21] - 2026-12-27
 
 ### Account
