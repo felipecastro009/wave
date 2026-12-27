@@ -4126,3 +4126,58 @@ três vezes e duas passaram (23 testes) e uma derrubou o processo. Quando ela ca
 instrumentação e **todas as classes seguintes não rodam** — foi o que fez a primeira execução fechar em
 111 testes em vez de 159. Enquanto esse fixture não for corrigido, uma execução verde da suíte inteira
 é sorte, não garantia.
+
+### Etapa 16 executada: a atualização de verdade, no emulador, com o arquivo da versão 5 (2026-12-27, `main`)
+
+**O pedido estava certo e a resposta anterior estava incompleta.** Eu tinha escrito que o arquivo da
+versão 5 não existia mais. Existia: o último commit que gravava `version = 5` é `15908260`, imediato
+antecessor da migração. Ele constrói.
+
+**O caminho percorrido, inteiro.** Worktree em `15908260`, `assembleDebug`, app instalado no
+`wave_api34_qa`, aberto — e o `wave-library.db` que ele criou responde `PRAGMA user_version` = **5**.
+Esse arquivo foi puxado, conferido e semeado com as cinco linhas que a versão 5 podia produzir, e
+devolvido ao aparelho. Então `adb install -r` da build de hoje por cima: `Success`, `MainActivity` em
+primeiro plano, `crash buffer` vazio. O arquivo puxado depois responde:
+
+| linha (v5) | depois da atualização |
+|---|---|
+| `playlist_sync` 42, CONFLICT, `SYNC_RESULT_UNKNOWN` | **HELD** |
+| `history`, CONFLICT, `AUTHORIZATION_INTERRUPTED`, valor = id do vídeo | **HELD** |
+| `playlist_sync` 43, CONFLICT, sem valor | **RETRY** + `CONFLICT_REREFERENCE` |
+| `playlist_sync` 44, CONFLICT, com régua | **CONFLICT**, valor preservado |
+| `playlist_sync` 45, PENDING | **PENDING** |
+| vínculo 43 marcado | marca **removida** |
+| vínculo 44 marcado | marca **mantida** |
+
+`user_version` foi de 5 para **6**, e o `identity_hash` do arquivo
+(`e50d32ba6283ebc5c716f4714bee40a6`) é exatamente o que esta build compila — a razão de o Room aceitar
+o arquivo em vez de tratá-lo como banco estranho. O schema do arquivo real foi comparado com
+`app/schemas/6.json`: as mesmas 13 tabelas, nenhuma faltando, nenhuma sobrando.
+
+**A premissa deixou de ser premissa.** O `MigrationFiveToSixFileTest` ganhou um segundo teste que abre
+o asset `wave-library-v5.db` — o arquivo acima, versionado — e confere linha por linha. O primeiro
+teste fica: ele é o que guarda a comparação de schema antes e depois.
+
+**Sobre o repositório de QA.** O APK `wave-1.0.0-beta.12` do `wave-updater-test` foi baixado e o
+sha256 confere com o publicado (`0ced8eb1…920e`); ele é da era da versão 5. Ele **não** pôde ser usado
+para a atualização no lugar: o keystore de teste descrito em `wave-engineering-loop/qa-updater/` não
+está mais nesta máquina, e sem ele nada assina com a mesma chave do APK publicado. O caminho do
+worktree dá a mesma prova e não depende de chave nenhuma, porque os dois lados saem da mesma debug
+keystore. **O que fica pendente é recriar o canal de QA e o keystore**, e o registro precisa parar de
+apontar para uma pasta que não existe.
+
+**Honestidade sobre o que foi semeado.** O schema do arquivo é o que a versão 5 escreveu; as linhas de
+`sync_outbox` e `playlist_sync` foram inseridas por mim com `sqlite3` no arquivo puxado, porque o
+emulador não tem conta e o motor da versão 5 não produziria hold sozinho. A prova de estrutura e de
+migração é real; a de que aquelas linhas nasceram do motor, não.
+
+**Prova.** L1: 1200 testes, 0 falhas. Lint: 0 erros. L2 completo, variante `waveSyncTest`, no
+`wave_api34_qa`: **160 testes, 135 verdes, 23 falhas, 2 pulados**, sem aborto — as mesmas sete classes
+ambientais. `MigrationFiveToSixFileTest` roda com **2 testes, 0 falhas**, e ambos reprovam quando o
+primeiro `UPDATE` é neutralizado.
+
+**A corrida do fixture.** O teardown do `SyncSequenceTest` passou a cancelar e **esperar** o job do
+controlador antes de fechar o pool, numa porta só, com teto de 10 s. Depois disso a classe rodou 6
+vezes seguidas verde. Mas a corrida também não reproduziu nas 6 vezes sem a espera: o que está medido
+é que o fechamento ficou determinístico, **não** que esta era a causa do aborto. A suíte completa
+voltou a completar em duas execuções seguidas.
