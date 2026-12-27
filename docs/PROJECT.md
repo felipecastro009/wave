@@ -4769,3 +4769,27 @@ usam o mesmo caminho sem se destruir.
 **Prova em teste**: `foldingAKeyThatIsAlreadyStoredKeepsIt` dobra a chave de cinco nomes e exige que a
 segunda passada devolva a mesma coisa. Confirmado por ablação: removida a linha de retorno, o teste
 falha.
+
+## A exportação lê tudo do banco, inclusive as rejeições (2026-12-27)
+
+Terceiro bloqueio da terceira revisão. O export já lia os eventos do banco, mas continuava pegando
+`dislikedTrackIds.value` (e os três contadores) dos `StateFlow`s. `dislikedTrackIds` nasce vazio e só é
+preenchido depois da leitura; na abertura fria o cálculo ignorava as rejeições e o arquivo saía com
+afinidades erradas e com artistas que o ouvinte havia rejeitado. Os contadores podiam vir do
+instantâneo anterior.
+
+**Decisão**: as rejeições passaram a vir do banco e alimentam `profileOf` por parâmetro; os contadores
+de histórico e de playlists também saíram dos fluxos e viraram consulta. São consultas separadas, não
+uma transação: uma reprodução registrada no meio delas pode entrar nos eventos e ainda não no contador
+do histórico. Isso está dito no comentário do código, para não ser lido como garantia de atomicidade.
+
+**Uma exceção, de propósito**: `favoritesCount` continua vindo de `saved`, o contador vivo. Uma curtida
+feita agora mora nos gerenciadores em memória até sincronizar; ler só o que está gravado apagaria do
+export as curtidas mais recentes do próprio ouvinte — dado dele, no arquivo dele.
+
+**`limits` perdeu `historyEntries`**: 50 é o limite da consulta da tela de histórico, não do arquivo, e
+não limita nada aqui. O objeto passou a listar só o que o export realmente corta: 10 mil eventos e 25
+artistas.
+
+**O que continua `NOT_RUN`**: `MusicModel` é `AndroidViewModel` e continua sem teste unitário. A prova
+deste caminho é instrumentada e vem no commit do teste de exportação.

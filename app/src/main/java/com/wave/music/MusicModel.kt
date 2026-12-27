@@ -2171,13 +2171,17 @@ class MusicModel @JvmOverloads constructor(
     private fun profileOf(
         events: List<PlayEventRow>,
         days: Long?,
-        nowMs: Long
+        nowMs: Long,
+        // The live screens read the flow; the export passes the set it just read from the database,
+        // because on a cold start the flow is still the empty placeholder and every rejected track
+        // would come back in the file.
+        disliked: Set<String> = dislikedTrackIds.value
     ): ListeningInsightsSnapshot {
         val cutoff = days?.let { nowMs - it * 86_400_000L }
         val filtered = if (cutoff == null) events else events.filter { it.startedAtMs >= cutoff }
         return UserTasteProfile.compute(
             filtered,
-            dislikedTrackIds = dislikedTrackIds.value,
+            dislikedTrackIds = disliked,
             currentHourBucket = hourBucketAt(nowMs).coerceIn(0, 7)
         ).copy(
             discoveredArtists = InsightMetrics.discoveredArtists(events, nowMs, days),
@@ -2333,60 +2337,78 @@ class MusicModel @JvmOverloads constructor(
      * JSON declares that in `scope` and the retention caps in `limits`, so the reader is not left to
      * guess how much "everything" is.
      *
-     * The snapshot is read here, from the database, instead of taking the engine's `StateFlow`: that
-     * flow can still be the empty placeholder on a cold start, or carry the profile a wipe just
-     * removed, and the export would have claimed `entireHistory` while shipping neither.
+     * Every number here is read from the database at this moment, none from the engine's
+     * `StateFlow`s: a flow can still hold its empty placeholder on a cold start, or carry the
+     * profile and the rejections a wipe just removed, and the export would have claimed
+     * `entireStoredHistory` while shipping neither. The reads are separate queries, not one
+     * transaction: a play recorded between them can land in the events but not yet in the history
+     * count.
      */
     internal suspend fun exportProfileJson(): String {
-        val snap = withContext(Dispatchers.Default) {
+        val nowMs = System.currentTimeMillis()
+        val snapshot = withContext(Dispatchers.Default) {
             try {
-                profileOf(library.recentPlayEvents(10_000), null, System.currentTimeMillis())
+                ExportSnapshot(
+                    profile = profileOf(
+                        events = library.recentPlayEvents(10_000),
+                        days = null,
+                        nowMs = nowMs,
+                        disliked = library.dislikedTrackIds().first().toSet()
+                    ),
+                    // The one count that does not come from the database on purpose: a like made a
+                    // moment ago lives in the in-memory managers until it syncs, and reading only
+                    // stored favorites would drop the listener's most recent likes from their own
+                    // export. `saved` is the app's live count, the same one the screen shows.
+                    favoritesCount = saved.value.size,
+                    historyCount = library.history().first().size,
+                    playlistsCount = library.playlists().first().size
+                )
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 null
             }
         }
-        return buildExportJson(
-            snap = snap,
-            favoritesCount = saved.value.size,
-            historyCount = listeningHistory.value.size,
-            playlistsCount = playlists.value.size,
-            nowMs = System.currentTimeMillis()
-        )
+        return buildExportJson(snapshot, nowMs)
     }
 
+    private class ExportSnapshot(
+        val profile: ListeningInsightsSnapshot,
+        val favoritesCount: Int,
+        val historyCount: Int,
+        val playlistsCount: Int
+    )
+
     private fun buildExportJson(
-        snap: ListeningInsightsSnapshot?,
-        favoritesCount: Int,
-        historyCount: Int,
-        playlistsCount: Int,
+        snapshot: ExportSnapshot?,
         nowMs: Long
     ): String {
         val root = org.json.JSONObject()
             .put("scope", "entireStoredHistory")
+            // Only what this file itself caps. The 50-entry history list on screen is a query
+            // limit, not a retention limit, and it caps nothing here.
             .put(
                 "limits",
                 org.json.JSONObject()
                     .put("playEvents", 10_000)
                     .put("topArtists", 25)
-                    .put("historyEntries", 50)
             )
             .put("exportedAtMs", nowMs)
-        if (snap == null) {
+        if (snapshot == null) {
             // A read that failed is reported as a failed read. Exporting zeros with a scope of
             // "entire history" would be worse than exporting nothing.
             return root.put("error", "historyUnreadable").toString(2)
         }
+        val snap = snapshot.profile
         root
             .put("totalListeningMs", snap.totalListeningMs)
             .put("totalPlays", snap.totalPlays)
             .put("completedPlays", snap.completedPlays)
             .put("uniqueArtists", snap.uniqueArtists)
             .put("peakHourBucket", snap.peakHourBucket)
-            .put("favoritesCount", favoritesCount)
-            .put("historyCount", historyCount)
-            .put("playlistsCount", playlistsCount)
+            .put("favoritesCount", snapshot.favoritesCount)
+            .put("historyCount", snapshot.historyCount)
+            .put("playlistsCount", snapshot.playlistsCount)
         val artistsArr = org.json.JSONArray()
         snap.topArtists.forEach { a: ArtistAffinity ->
             artistsArr.put(
