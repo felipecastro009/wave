@@ -835,6 +835,15 @@ class MusicModel @JvmOverloads constructor(
     val ytmSession: YouTubeMusicSession? get() = playbackResolver.ytmSession
     val remoteSessionScope get() = playbackResolver.remoteSessionScope
     val youtube: CatalogRepository? get() = playbackResolver.ytm
+
+    /**
+     * Which radio request is still current. Bumped by a new request and by the listener choosing
+     * something to play — a queue, a playlist or a queued entry — and by nothing else: autoplay
+     * appending tracks and the current track ending on its own must not cancel a request the
+     * listener is waiting for.
+     */
+    private val radioRequestId = java.util.concurrent.atomic.AtomicLong(0L)
+
     private val offlineDownloads get() = playbackResolver.offlineDownloads
     private val localAudioIndex get() = playbackResolver.localAudioIndex
     internal val audioSourceSettings get() = playbackResolver.audioSourceSettings
@@ -1303,14 +1312,19 @@ class MusicModel @JvmOverloads constructor(
         setPlayingFrom(source)
     }
     override fun play(tracks: List<Track>, track: Track?) {
+        radioRequestId.incrementAndGet()
         setPlayingFrom(null)
         engine.play(tracks, track)
     }
     override fun playEntries(entries: List<TrackEntry>, entryId: String?) {
+        radioRequestId.incrementAndGet()
         setPlayingFrom(null)
         engine.playEntries(entries, entryId)
     }
-    override fun playQueued(entryId: String) = engine.playQueued(entryId)
+    override fun playQueued(entryId: String): Unit {
+        radioRequestId.incrementAndGet()
+        engine.playQueued(entryId)
+    }
     override fun toggle() = engine.toggle()
     override fun next() = engine.next()
     override fun previous() = engine.previous()
@@ -2292,7 +2306,11 @@ class MusicModel @JvmOverloads constructor(
         recordingNovelty: Boolean = false, onComplete: ((Int) -> Unit)? = null
     ) {
         val yt = youtube ?: run { onComplete?.invoke(0); return }
-        val selected = rcSelectionIdentity()
+        // A request has its own identity. Comparing the playback state instead missed the case the
+        // listener can actually hit — ask for A, go back, ask for B without playing anything — and
+        // fired the other way round: autoplay appending entries and the track ending both move the
+        // state, so a radio asked for while music plays was discarded when the track finished.
+        val request = radioRequestId.incrementAndGet()
         viewModelScope.launch {
             val seen = if (recordingNovelty) {
                 UserTasteProfile.compute(library.observePlayEvents(10_000).first(),
@@ -2316,9 +2334,10 @@ class MusicModel @JvmOverloads constructor(
                 excludedArtistKeys = excludedArtistKeys.value,
                 recordingNoveltyOptIn = recordingNovelty
             )
-            if (selected != rcSelectionIdentity()) {
-                // Something played while this request was waiting for the profile or the catalog:
-                // the listener moved on, and installing this queue would replace what they chose.
+            if (radioRequestId.get() != request) {
+                // A newer request, or the listener choosing something to play, while this one was
+                // waiting for the profile or the catalog. Installing this queue would replace what
+                // they chose, and its `onComplete` would pop the screen they are looking at.
                 onComplete?.invoke(0)
                 return@launch
             }

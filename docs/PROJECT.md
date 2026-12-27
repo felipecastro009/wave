@@ -4793,3 +4793,25 @@ artistas.
 
 **O que continua `NOT_RUN`**: `MusicModel` é `AndroidViewModel` e continua sem teste unitário. A prova
 deste caminho é instrumentada e vem no commit do teste de exportação.
+
+## O pedido de rádio tem identidade própria (2026-12-27)
+
+Quarto bloqueio da terceira revisão, e o mais sério dos quatro. A guarda da rodada anterior comparava
+o estado de reprodução — `(queueGeneration, entryIds, index)`. A comparação errava para os dois lados.
+Para menos: pedir rádio A, voltar e pedir B sem tocar nada deixa o estado idêntico, então A, chegando
+depois, instalava a própria fila e ainda executava o `back` velho. Para mais, e pior: o autoplay
+acrescenta entradas e o fim da faixa mexe no índice, então **um rádio pedido enquanto toca música era
+descartado quando a faixa terminava** — eu havia trocado uma corrida rara por uma falha comum.
+
+**Decisão**: o pedido passou a ter identidade, um contador `radioRequestId`. Ele é incrementado quando
+um pedido novo é feito e quando o ouvinte escolhe algo para tocar (`play`, `playEntries`, `playQueued`
+— inclusive a entrada tocada direto da fila). Autoplay e avanço natural não tocam no contador, então
+não cancelam mais nada. Um pedido vencido devolve zero e não instala fila nem navega.
+
+**Efeito colateral aceito**: o `generating` da tela de rádio é local à composição, então o callback de
+um pedido vencido pode apagar o indicador de um pedido mais novo que ainda está trabalhando. É
+cosmético — o pedido vencedor ainda instala a fila — e está registrado aqui em vez de escondido.
+
+**O que continua `NOT_RUN`**: sem teste. `MusicModel` é `AndroidViewModel` e, sob o catálogo simulado,
+`youtube` é nulo e `startSmartRadio` sai antes da guarda, então nem a instrumentação alcança o trecho
+sem uma costura de injeção do provedor. O conserto está provado por leitura de código.
