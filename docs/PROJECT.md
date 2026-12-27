@@ -4438,7 +4438,7 @@ estatísticas exibiu o mesmo nome com acento.
 **Achado pré-existente, fora do escopo desta fase**: a tela mostra "sem histórico neste período"
 quando o tempo ouvido no período é menor que um minuto (`totalMinutes == 0`, divisão inteira em
 `ListeningInsightsScreen.kt`), mesmo havendo faixa registrada e artista listado logo abaixo. Não é
-regressão da Fase 0; fica registrado para correção futura.
+regressão da Fase 0; corrigido depois, no registro da correção do aviso de sem histórico.
 
 **O que o emulador NÃO provou**: que o rádio passa a usar o perfil semeado no `init`. Esse caminho
 não tem saída observável pela interface — a tela de estatísticas lê o banco por outro fluxo
@@ -4457,3 +4457,28 @@ abrir.
 **O que continua sem prova**: nenhum destes dois defeitos foi medido no aparelho. O efeito do
 perfil vazio (23,3 % contra 7,6 % de skip) e o valor prático da normalização de acento vêm do
 experimento sintético e da análise estática. Prova física segue `NOT_RUN`.
+
+## Correção do aviso de "sem histórico" nas estatísticas (2025-12-27)
+
+A tela de estatísticas substituía o resumo inteiro por um cartão de "sem histórico neste período"
+sempre que `totalMinutes == 0`, e `totalMinutes` era divisão inteira de `totalListeningMs / 60_000`.
+Uma única faixa curta — o caso mais comum de quem abre a tela logo depois de instalar e ouvir uma
+música — zerava os minutos e escondia o resumo, embora os mesmos dados alimentassem os cartões de
+faixas e de artistas logo abaixo. O aviso contradizia o que a própria tela mostrava.
+
+**Decisão**: quem decide se há histórico é a contagem de reproduções, não o tempo arredondado. O
+predicado virou `ListeningInsightsSnapshot.hasListeningHistory()` (`totalPlays > 0`) e o tempo
+passou a ser formatado por `insightTimeLabel()`, que devolve `"<1m"` quando houve audição mas ela
+não chegou a um minuto. Mantém o formato antigo nos demais casos (`"45m"`, `"2h 5m"`), sem mudar
+rótulo nem layout. O estado vazio continua existindo — só deixou de disparar com histórico real.
+
+**Prova no emulador (não é o OPPO)**: AVD `wave_api34_qa`, API 34, `com.wave.music` código 34
+reinstalado. Com uma reprodução de curta duração no período, a tela passou a mostrar o resumo
+completo com **`<1m` em "Listening time"**, `1` em faixas e artistas, e "Zé Neto & Cristiano"
+listado — antes exibia o cartão de vazio. O caminho oposto (período realmente sem histórico
+mostrando o cartão de vazio) ficou coberto só por teste unitário, `NOT_RUN` no aparelho, porque
+provocá-lo exigiria apagar o banco do app.
+
+**Gates**: `:app:testDebugUnitTest` com **1058 testes, 0 falhas**, `:app:lintDebug` com
+**0 erros** e `:app:assembleDebug` montando. Reverter é `git revert` deste commit; nada no banco
+mudou.

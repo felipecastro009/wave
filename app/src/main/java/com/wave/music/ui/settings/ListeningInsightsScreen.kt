@@ -36,6 +36,21 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
+/**
+ * Whether the selected period has any listening at all. It is the play count that decides, not the
+ * rounded listening time: a single short track is history, and hiding the whole summary behind a
+ * "no history" card while one artist is listed underneath was wrong.
+ */
+internal fun ListeningInsightsSnapshot.hasListeningHistory(): Boolean = totalPlays > 0
+
+/** "45m", "2h 5m", and "<1m" for a listen that happened but did not reach a full minute. */
+internal fun insightTimeLabel(totalListeningMs: Long): String {
+    val minutes = (totalListeningMs / 60_000L).toInt()
+    if (minutes == 0 && totalListeningMs > 0L) return "<1m"
+    val hours = minutes / 60
+    return if (hours > 0) "${hours}h ${minutes % 60}m" else "${minutes}m"
+}
+
 internal fun ListeningInsightsSnapshot.peakHourDisplayRange(): String? {
     if (playsByHourBucket.getOrElse(peakHourBucket) { 0 } <= 0) return null
     fun hour(offset: Int) = ((peakHourBucket * 3 + offset) % 24).toString().padStart(2, '0') + "h"
@@ -82,10 +97,7 @@ internal fun ListeningInsightsScreen(
     val exportSubject = stringResource(R.string.insights_export_subject)
     var confirmClear by remember { mutableStateOf(false) }
 
-    val totalMinutes = (insights.totalListeningMs / 60_000L).toInt()
-    val hours = totalMinutes / 60
-    val mins = totalMinutes % 60
-    val totalFormatted = if (hours > 0) "${hours}h ${mins}m" else "${mins}m"
+    val totalFormatted = insightTimeLabel(insights.totalListeningMs)
     val peakHourLabel = insights.peakHourDisplayRange()
     val bucketLabels = listOf("00h", "03h", "06h", "09h", "12h", "15h", "18h", "21h")
     val maxBucket = insights.playsByHourBucket.maxOrNull()?.coerceAtLeast(1) ?: 1
@@ -130,7 +142,7 @@ internal fun ListeningInsightsScreen(
             }
         }
 
-        if (totalMinutes == 0) {
+        if (!insights.hasListeningHistory()) {
             item("insights-empty") {
                 val cardShape = RoundedCornerShape(22.dp)
                 Column(
