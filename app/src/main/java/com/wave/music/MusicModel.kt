@@ -1160,6 +1160,7 @@ class MusicModel @JvmOverloads constructor(
     }
     override val playback get() = engine.playback
     override val progress get() = engine.progress
+    override val durationMs get() = engine.durationMs
     override fun foreground(active: Boolean) {
         // The process runtime keeps the playback clock alive in the background (checkpoint,
         // recovery position and auto-advance); only the simulated engine follows UI lifecycle.
@@ -1678,7 +1679,9 @@ class MusicModel @JvmOverloads constructor(
                 }
             }
 
-            playback.combine(progress) { state, fraction -> state to fraction }.collect { (state, fraction) ->
+            combine(playback, progress, engine.durationMs) { state, fraction, durationMs ->
+                Triple(state, fraction, durationMs)
+            }.collect { (state, fraction, mediaDurationMs) ->
                 val now = System.currentTimeMillis()
                 if (!state.hasStarted || state.track.isPodcast) {
                     // Close the music entry exactly once when playback stops or enters a podcast;
@@ -1695,7 +1698,7 @@ class MusicModel @JvmOverloads constructor(
                     listeningSessionUsedNonYoutubeAudio = activeAudioTrackId == state.track.id &&
                         activeAudioProvider != null && activeAudioProvider != AudioSourceId.YouTubeMusic
                 }
-                listeningSession.onProgress(fraction, state.playing, now)
+                listeningSession.onProgress(fraction, state.playing, now, mediaDurationMs)
                 if (listeningSession.reachedThreshold()) flushActiveSession(now)
             }
         }

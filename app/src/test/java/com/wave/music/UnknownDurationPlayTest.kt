@@ -71,6 +71,35 @@ class UnknownDurationPlayTest {
         assertFalse(SyncHistoryPolicy.eligible(outcome(seconds = 20, playedMs = 20_000L), syncEnabled = true))
     }
 
+    @Test fun thePlayersOwnDurationBeatsTheMissingMetadata() {
+        val t = tracker(seconds = 0)
+        t.onProgress(.01f, playing = true, nowMs = 1_000L, durationMs = 773_000L)
+        t.onProgress(.10f, playing = true, nowMs = 60_000L, durationMs = 773_000L)
+        assertFalse("85% of 773 s is not 60 s", t.reachedThreshold())
+        t.onProgress(.86f, playing = true, nowMs = 700_000L, durationMs = 773_000L)
+        assertTrue(t.reachedThreshold())
+        val out = t.finish(nowMs = 700_000L, lastEndedTrackId = null)!!
+        assertEquals("the session reports the length the player knew", 773_000L, out.durationMs)
+    }
+
+    @Test fun withoutADurationAnywhereTheFallbacksStillDecide() {
+        val t = tracker(seconds = 0)
+        t.onProgress(.01f, playing = true, nowMs = 1_000L)
+        t.onProgress(.02f, playing = true, nowMs = 40_000L)
+        assertFalse(t.reachedThreshold())
+        assertEquals(0L, t.finish(nowMs = 40_000L, lastEndedTrackId = null)!!.durationMs)
+    }
+
+    @Test fun theScrobblerUsesTheKnownLengthAndFallsBackToFourMinutes() {
+        // Known length: half of it, capped at four minutes — unchanged.
+        assertTrue(LastFmScrobbler.shouldScrobble(playedMs = 100_000L, durationMs = 200_000L))
+        assertFalse(LastFmScrobbler.shouldScrobble(playedMs = 90_000L, durationMs = 200_000L))
+        assertFalse("a known clip is still not a scrobble", LastFmScrobbler.shouldScrobble(20_000L, 20_000L))
+        // Unknown length: Last.fm's own rule, four minutes heard.
+        assertTrue(LastFmScrobbler.shouldScrobble(playedMs = 240_000L, durationMs = 0L))
+        assertFalse(LastFmScrobbler.shouldScrobble(playedMs = 239_000L, durationMs = 0L))
+    }
+
     @Test fun theOldGatesStillHold() {
         assertFalse(SyncHistoryPolicy.eligible(outcome(seconds = 0, playedMs = 60_000L), syncEnabled = false))
         assertFalse(

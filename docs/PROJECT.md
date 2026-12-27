@@ -57,8 +57,16 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
   (`07:09`) e a faixa estava lá, em **"Hoje"**: "Colado a Ti (Ao Vivo) — Songs Five Music e Rafael
   Silva", a mesma que tocou no emulador às 07:06 e fechou às 07:07. É a primeira prova de ponta a
   ponta deste caminho — até aqui, o que existia era medida de protocolo e de parser.
-- **Portões:** `:app:testDebugUnitTest` → **1 133 testes em 200 suítes, 0 falhas, 0 ignorados**
-  (eram 1 117; os dezesseis novos são `HistoryReportingTest` e `UnknownDurationPlayTest`) e `:app:lintDebug` → **0 erros, 402 avisos**,
+- **Terceira peça, o scrobble e a duração real:** `TransportPlaybackEngine` já lia
+  `transport.durationMs` para calcular a fração de progresso, mas a duração não saía de lá. Agora
+  `PlaybackController` publica `durationMs`, os dois motores a preenchem (o simulado com a própria
+  duração, o real com a do transporte, no mesmo ponto em que a fração é calculada) e o tracker a
+  prefere ao metadado. Com isso o `durationMs` do `ListeningSessionOutcome` fica correto para toda
+  faixa: `SyncHistoryPolicy`, `LastFmScrobbler` e o fechamento aos 85% passam a decidir com número.
+  Onde ainda não há duração nenhuma, valem as redes: **30 s** para o histórico e a regra do próprio
+  Last.fm — **4 minutos** — para o scrobble, que antes nunca acontecia nesse caso.
+- **Portões:** `:app:testDebugUnitTest` → **1 136 testes em 200 suítes, 0 falhas, 0 ignorados**
+  (eram 1 117; os dezenove novos são `HistoryReportingTest` e `UnknownDurationPlayTest`) e `:app:lintDebug` → **0 erros, 402 avisos**,
   o mesmo total da linha de base.
 - **O que os testes provam e o que não provam:** provam a forma — revisão citada no `player`, as três
   batidas com um nonce só, `final=1`, URL fora do YouTube recusada, revisão relida uma vez e falha
