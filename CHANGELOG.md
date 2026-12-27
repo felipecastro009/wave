@@ -5,6 +5,15 @@ This project adheres to [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+### Radio
+- **The radio knows your taste from the first track after opening the app.** The profile was empty until the insights screen had been opened once, because nothing else collected it; a cold-started radio ranked against an empty profile. It is now loaded from the database at startup.
+- **Artists with accents stop scoring zero.** The engine looked up the folded name (no accents, no case) while the history stored the raw one, so "Zé Ramalho" never matched its own plays and lost its familiarity weight. Both sides now fold the same way, and history already on the device is fixed on read, without a migration.
+- **Blocking an artist holds in autoplay too.** The exclusion compared the folded name against a raw list, so it worked in the radio and silently failed in autoplay.
+
+### Listening insights
+- **A short listen no longer reads as "no history".** The screen hid the whole summary behind an empty card whenever the period's listening time rounded down to zero minutes, even with a track and an artist listed right below. The play count decides now, and the time reads "<1m" when a listen happened but did not reach a minute.
+- **Artist names keep their accents.** The most played tracks list showed `ze neto cristiano` instead of `Zé Neto & Cristiano`.
+
 ## [v1.0.0-beta.22] - 2026-12-27
 
 ### Notes
