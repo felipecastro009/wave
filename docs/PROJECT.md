@@ -4840,3 +4840,24 @@ arquivo dizendo zero). O teste não passa com o bug reintroduzido.
 separadas, e o teste não alega o contrário; e o caminho `historyUnreadable`, que exigiria forçar uma
 falha de leitura do banco. A guarda do rádio também segue sem prova de execução (ver a seção do pedido
 de rádio: sob o catálogo simulado `youtube` é nulo e o trecho não é alcançável).
+
+## A guarda do rádio tem prova de execução (2026-12-27)
+
+Era o último trecho desta branch sem teste, e o único reprovado duas vezes. Sob o catálogo simulado o
+provedor do YouTube Music é nulo e `startSmartRadio` sai antes da guarda, então nem a instrumentação
+alcançava o trecho. A costura é mínima: `MusicModel` passou a aceitar um `CatalogRepository` no lugar
+do provedor, com default nulo — o app nunca passa nada e continua usando `playbackResolver.ytm`.
+
+**Resultado**: `RadioRequestTest`, 2 testes, 0 falhas, 0 erros no AVD de QA (API 34). Um pedido
+ultrapassado por outro mais novo devolve zero e não instala a fila; um pedido sobrevive ao autoplay
+acrescentar faixa e ao avanço da fila.
+
+**Discriminação confirmada por ablação no emulador**: com a comparação de estado de reprodução que a
+guarda usava antes, os dois testes falham — `expected:<0> but was:<1>` no pedido ultrapassado (a fila
+velha instalada por cima) e "the radio must not be cancelled by autoplay or the track ending" no
+outro. Os dois defeitos que a revisão apontou, reproduzidos por teste.
+
+**O que continua `NOT_RUN`**: o caminho em que o ouvinte escolhe outra coisa para tocar durante a
+geração (`play`/`playEntries`/`playQueued`) não está coberto — esses caminhos instalam reprodução de
+verdade e o teste evita o áudio; a cobertura é da invalidação por pedido novo e da não-invalidação
+pelo autoplay.

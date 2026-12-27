@@ -93,7 +93,13 @@ internal fun durationForTrack(
 
 class MusicModel @JvmOverloads constructor(
     application: Application,
-    val catalog: CatalogRepository = Catalog
+    val catalog: CatalogRepository = Catalog,
+    /**
+     * Replaces the YouTube Music provider. The app never passes it; the instrumented test needs a
+     * provider whose timing it controls to reach [startSmartRadio]'s request guard, which returns
+     * early when the provider is null.
+     */
+    private val ytmOverride: CatalogRepository? = null
 ) : AndroidViewModel(application), PlaybackController {
     // Library and playback stay on the simulated catalog; Buscar, Home releases and real detail pages consult MusicBrainz (debug pilot).
     private val simulatedFixture = catalog === AdversarialCatalog
@@ -834,7 +840,7 @@ class MusicModel @JvmOverloads constructor(
         "${ytmSession?.cacheScope ?: "anonymous"}|${_market.value}|${java.util.Locale.getDefault().toLanguageTag()}"
     val ytmSession: YouTubeMusicSession? get() = playbackResolver.ytmSession
     val remoteSessionScope get() = playbackResolver.remoteSessionScope
-    val youtube: CatalogRepository? get() = playbackResolver.ytm
+    val youtube: CatalogRepository? get() = ytmOverride ?: playbackResolver.ytm
 
     /**
      * Which radio request is still current. Bumped by a new request and by the listener choosing
