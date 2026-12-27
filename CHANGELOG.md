@@ -5,6 +5,8 @@ This project adheres to [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+## [v1.0.0-beta.23] - 2026-12-27
+
 ### Account
 - **A track you downloaded still counts in your YouTube Music history.** Plays reached the history again after 1.0.0-beta.21 — except for the tracks that were downloaded, including the ones kept offline from your liked songs. The app asked whether the audio had come from the YouTube Music player, and a download plays from the file, so every listened download was dropped while the very same track reached the history whenever it streamed. A download is the app's own copy of that track, and a play from it is now treated as a YouTube Music play. Audio that came from somewhere else — a file you imported, a paid third-party source — still never reaches the account's history, and it is still counted and marked as local audio in the app.
 

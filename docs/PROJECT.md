@@ -5006,3 +5006,16 @@ as duas rodadas sobre o SHA de então. A convergência acima vale para `24c5e56e
 **Continua `NOT_RUN`**: prova física no OPPO; término automático real da faixa; os três caminhos de
 cancelamento manual do rádio (`play`, `playEntries`, `playQueued`); atomicidade entre as consultas do
 export; e o caminho `historyUnreadable`.
+
+## Versão 1.0.0-beta.23 (versionCode 40) (2026-12-27)
+
+Bump de versão para a tag nova, autorizado por Felipe. `versionCode` 39 → 40, `versionName`
+`1.0.0-beta.22` → `1.0.0-beta.23`, e a seção `[Unreleased]` do `CHANGELOG.md` passou a
+`[v1.0.0-beta.23] - 2026-12-27`, que é o que o `prepare-release.py` valida junto com a tag anotada, a
+ancestralidade na `main` e o `versionCode` crescente.
+
+**Ressalva registrada antes de rodar, não depois:** as duas rodadas finais aprovadas cobrem o SHA
+`24c5e56e` e o APK `ba270ff5`. Este commit muda os dois — só strings de versão e changelog, mas o APK
+liberado é outro binário. Pela regra do `ENGINEERING-LOOP.md`, a convergência vale para o alvo
+aprovado; o artefato da tag precisa das próprias duas rodadas antes de qualquer GO. A tag em si gera
+**rascunho** de release, não publicação.
