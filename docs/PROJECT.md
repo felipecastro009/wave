@@ -4322,6 +4322,51 @@ da release. **Rascunho, não publicação** — publicar continua sendo decisão
 toma. A validação exige tag anotada, `versionName` igual ao da tag, `versionCode` maior que o de todas
 as tags anteriores e uma seção de CHANGELOG para a versão.
 
+**Resultado:** o CI passou (build e draft verdes, run 52111289113) e o rascunho foi **aprovado e
+publicado pelo Felipe** em 27/12. A beta.22 está pública como pré-release, com APK e sha256. O log de
+eventos do GitHub atribui a publicação a `github-actions[bot]`, o que é a identidade de quem publica
+pela interface com token do app; não há publicação automática no repositório, e o passo do workflow
+continua criando rascunho.
+
+
+### Etapa 19: o download tocado entra no histórico da conta (2026-12-27, `main`)
+
+Um testador reportou, depois da beta.21: "funciona, mas só com músicas que eu não baixei… as músicas
+de que gostei e que foram baixadas automaticamente não entram no histórico".
+
+**A causa não era a correção da beta.21, e era um furo que ela não cobriu.** O envio do histórico
+estava atrás de uma trava ligada no carregamento do áudio sempre que a fonte não era, literalmente, o
+provider do YouTube Music (`MusicModel.onCurrentAudioUriLoaded`). Faixa baixada toca pelo
+`NativeAudioSources`, que resolve com `AudioSourceId.Downloads` — logo a trava ligava e a reprodução
+nunca entrava na fila do histórico. Faixa não baixada tocava pelo provider do YouTube e entrava. A
+trava existe desde o snapshot da beta.10 e nunca tinha sido exercitada contra download.
+
+**Por que era defeito e não decisão.** A trava faz sentido para áudio que não é do YouTube — arquivo
+importado do aparelho, fonte paga de terceiro —, mas o download **é** a cópia que o app fez daquela
+faixa da conta. E para arquivo local ela era redundante: `SyncHistoryPolicy.eligible` já recusa
+qualquer id que não comece com `ytm:`, e faixa local tem id `local-…`. O único efeito distinto da
+trava era apagar o histórico de download.
+
+**A correção tira a decisão do momento do carregamento e a leva para um fato.** `AudioSourceId.isYoutubeMusicAudio`
+responde "esta fonte é a faixa da conta tocando" — stream e download sim, arquivo local e fontes pagas
+não, provider não resolvido também não. O rastreador de escuta passou a emitir `audioFromYoutube`
+(todo o tempo ouvido veio de fonte do YouTube, não só o último provider), a política de histórico
+decide por esse fato, e a variável de sessão `listeningSessionUsedNonYoutubeAudio` deixou de existir —
+era ela que carregava o defeito. `activeAudioTrackId` e `activeAudioProvider` também saíram: existiam
+só para alimentar essa variável e ninguém mais os lia. O evento de estatística continua marcando
+`local_audio` quando o som veio de fora, agora pelo mesmo fato.
+
+**Provado:** `DownloadHistoryTest` (4 testes) — download é áudio do YouTube, 45 s de download em faixa
+de 200 s passa na política, arquivo local não passa, e uma troca de fonte no meio da entrada tira a
+entrada do histórico; o teste de mapa cobre os seis valores de `AudioSourceId` e o nulo. Com o
+predicado antigo restaurado, dois desses testes falham — é a prova de que eles pegariam o relato. Os
+testes que já existiam de política, tempo por provider e duração desconhecida continuam verdes; suíte
+unitária completa verde e `lintDebug` com 0 erros.
+
+**Não provado:** a fiação no aparelho — tocar um download e ver a linha no histórico oficial do
+YouTube Music. Isso depende de instalar a próxima candidata com sessão de conta e fica para a rodada
+seguinte.
+
 ## Investigação do motor de recomendação — Fase 0 (2026-12-27, branch `feat/curtidas-offline`)
 
 Auditoria, pesquisa externa e um experimento, sem alterar o app. Entregáveis em

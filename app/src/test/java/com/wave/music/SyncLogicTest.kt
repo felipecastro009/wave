@@ -29,7 +29,7 @@ class SyncLogicTest {
         val base = ListeningSessionOutcome(
             "entry", track, 1L, 1L, 45_000L, 180_000L, .25f, false, false,
             recordHistory = true, recordStatistics = true, playEvent = true, earlySkip = false,
-            scrobble = false, repeated = false
+            scrobble = false, repeated = false, audioFromYoutube = true
         )
         assertTrue(SyncHistoryPolicy.eligible(base, syncEnabled = true))
         assertFalse(SyncHistoryPolicy.eligible(base, syncEnabled = false))

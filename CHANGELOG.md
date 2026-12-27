@@ -5,6 +5,9 @@ This project adheres to [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+### Account
+- **A track you downloaded still counts in your YouTube Music history.** Plays reached the history again after 1.0.0-beta.21 — except for the tracks that were downloaded, including the ones kept offline from your liked songs. The app asked whether the audio had come from the YouTube Music player, and a download plays from the file, so every listened download was dropped while the very same track reached the history whenever it streamed. A download is the app's own copy of that track, and a play from it is now treated as a YouTube Music play. Audio that came from somewhere else — a file you imported, a paid third-party source — still never reaches the account's history, and it is still counted and marked as local audio in the app.
+
 ### Radio
 - **The radio knows your taste from the first track after opening the app.** The profile was empty until the insights screen had been opened once, because nothing else collected it; a cold-started radio ranked against an empty profile. It is now read from the database at startup, off the main thread, and a radio started first waits for it instead of ranking against the placeholder.
 - **Artists with accents stop scoring zero.** The engine looked up the folded name (no accents, no case) while the history stored the raw one, so "Zé Ramalho" never matched its own plays and lost its familiarity weight. Both sides now fold the same way, and history already on the device is fixed on read, without a migration.

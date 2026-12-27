@@ -35,7 +35,8 @@ class UnknownDurationPlayTest {
         playEvent = true,
         earlySkip = false,
         scrobble = false,
-        repeated = false
+        repeated = false,
+        audioFromYoutube = true
     )
 
     @Test fun aTrackWithoutDurationStaysOpenInsteadOfClosingAfterOneSecond() {

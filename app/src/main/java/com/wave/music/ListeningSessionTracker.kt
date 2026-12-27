@@ -17,6 +17,11 @@ internal data class ListeningSessionOutcome(
     val earlySkip: Boolean,
     val scrobble: Boolean,
     val repeated: Boolean,
+    /**
+     * Whether every second of this entry came from a YouTube Music source — the stream or the app's
+     * own download of that track. The account is only told about plays whose audio it provided.
+     */
+    val audioFromYoutube: Boolean,
     val youtubePlayedMs: Long = 0L,
     val otherPlayedMs: Long = 0L
 )
@@ -160,6 +165,10 @@ internal class ListeningSessionTracker {
             earlySkip = eligible && skippedEarly,
             scrobble = eligible && LastFmScrobbler.shouldScrobble(playedMs, durationMs),
             repeated = lastEndedTrackId == track.id,
+            // Every second, not just the last provider: an entry that started on a foreign source and
+            // moved to a YouTube one is not a play the account provided. A provider that was never
+            // reported keeps the entry's seed, which is the caller's `begin` answer.
+            audioFromYoutube = otherPlayedMs == 0L && currentProviderIsYoutube != false,
             youtubePlayedMs = youtubePlayedMs,
             otherPlayedMs = otherPlayedMs
         )

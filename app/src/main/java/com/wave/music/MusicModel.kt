@@ -874,12 +874,10 @@ class MusicModel @JvmOverloads constructor(
     ) {
         audioInfoOperation = operation
         val provider = resolved?.provider ?: playbackResolver.providerForUri(uri)
-        activeAudioTrackId = track.id
-        activeAudioProvider = provider
-        if (provider == null || provider != AudioSourceId.YouTubeMusic) {
-            listeningSessionUsedNonYoutubeAudio = true
-        }
-        listeningSession.onAudioProvider(track.id, provider == AudioSourceId.YouTubeMusic, System.currentTimeMillis())
+        // The tracker answers for the destinations: an entry whose audio never came from a YouTube
+        // Music source (streamed or downloaded) writes no history. The play itself is still counted
+        // locally, so the app's own statistics keep the "played from a file" fact.
+        listeningSession.onAudioProvider(track.id, provider.isYoutubeMusicAudio, System.currentTimeMillis())
         if (resolved != null) publishResolvedAudioInfo(track, resolved)
         else _currentAudioInfo.value = AudioStreamInfo(
             codec = "", bitrateKbps = 0, trackId = track.id, provider = provider?.key,
@@ -1722,9 +1720,6 @@ class MusicModel @JvmOverloads constructor(
     private val listeningSession = ListeningSessionTracker()
     private var listeningAuthorization: SyncSessionGrant? = null
     private var listeningHistoryEnabledAtStart = false
-    @Volatile private var activeAudioTrackId: String? = null
-    @Volatile private var activeAudioProvider: AudioSourceId? = null
-    private var listeningSessionUsedNonYoutubeAudio = false
 
     fun setPrivateSession(enabled: Boolean) {
         _privateSession.value = enabled
@@ -1844,7 +1839,7 @@ class MusicModel @JvmOverloads constructor(
                             skippedEarly = outcome.skippedEarly,
                             repeated = outcome.repeated,
                             hourBucket = currentHourBucket(outcome.startedAtMs),
-                            sourceType = if (listeningSessionUsedNonYoutubeAudio || outcome.otherPlayedMs > 0L) "local_audio" else currentSourceType()
+                            sourceType = if (!outcome.audioFromYoutube) "local_audio" else currentSourceType()
                         )
                     )
                     lastEndedTrackId = outcome.track.id
@@ -1855,7 +1850,7 @@ class MusicModel @JvmOverloads constructor(
                     }
                 }
                 val auth = listeningAuthorization
-                if (listeningHistoryEnabledAtStart && !listeningSessionUsedNonYoutubeAudio && auth != null) {
+                if (listeningHistoryEnabledAtStart && auth != null) {
                     syncController.enqueueHistory(outcome, auth)
                 }
             }
@@ -1876,8 +1871,6 @@ class MusicModel @JvmOverloads constructor(
                     listeningSession.begin(key, state.track, now, _privateSession.value)
                     listeningAuthorization = ytmSession?.syncAuthorization()
                     listeningHistoryEnabledAtStart = _syncHistoryEnabled.value
-                    listeningSessionUsedNonYoutubeAudio = activeAudioTrackId == state.track.id &&
-                        activeAudioProvider != null && activeAudioProvider != AudioSourceId.YouTubeMusic
                 }
                 listeningSession.onProgress(fraction, state.playing, now, mediaDurationMs)
                 if (listeningSession.reachedThreshold()) flushActiveSession(now)
