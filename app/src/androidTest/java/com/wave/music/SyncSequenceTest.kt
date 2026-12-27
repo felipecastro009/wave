@@ -91,7 +91,7 @@ class SyncSequenceTest {
         override suspend fun delete(id: String) { entries.remove(id) }
     }
 
-    private var scope: kotlinx.coroutines.CoroutineScope? = null
+    private var scopeJob: kotlinx.coroutines.Job? = null
 
     /**
      * The controller keeps state flows alive for as long as its scope lives, and they query the
@@ -103,10 +103,9 @@ class SyncSequenceTest {
         // Signing in is what makes a grant possible; the flow alone does not, and a fixture that set
         // only the flow would test a state the engine never sees.
         if (signedIn) check(session.signIn("SAPISID=placeholder")) { "fixture session did not sign in" }
-        val own = kotlinx.coroutines.CoroutineScope(
-            kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO
-        )
-        scope = own
+        val job = kotlinx.coroutines.SupervisorJob()
+        scopeJob = job
+        val own = kotlinx.coroutines.CoroutineScope(job + kotlinx.coroutines.Dispatchers.IO)
         return SyncController(
             scope = own,
             dao = db.syncDao(),
@@ -116,6 +115,25 @@ class SyncSequenceTest {
             historyEnabled = { false },
             remoteOverride = { fake }
         )
+    }
+
+    /**
+     * Stops the controller and **waits for it** before the pool closes.
+     *
+     * `cancel()` alone only marks the job. A collection already inside `observeLinks` carries on for
+     * another moment, and closing the database under it threw `attempt to re-open an already-closed
+     * object: SQLiteDatabase: :memory:` from a worker thread — which killed the instrumentation
+     * process, not just the test, so every class scheduled after this one never ran. A full-suite run
+     * was down to luck: measured over three runs of this class, two passed and one aborted.
+     *
+     * The join is bounded so a wedged child cannot hang the suite instead of crashing it.
+     */
+    private suspend fun shutdown(db: LocalLibrary) {
+        val job = scopeJob
+        scopeJob = null
+        job?.cancel()
+        kotlinx.coroutines.withTimeoutOrNull(10_000) { job?.join() }
+        db.close()
     }
 
     private fun entry(video: String, set: String) = ManagedPlaylistEntry(video, set, song(video))
@@ -199,8 +217,7 @@ class SyncSequenceTest {
                 sync.mutateLinkedPlaylist(id) { }
             )
         } finally {
-            scope?.cancel()
-            db.close()
+            shutdown(db)
         }
     }
 
@@ -251,8 +268,7 @@ class SyncSequenceTest {
                 fake.entries["PL1"]!!.any { it.videoId == "C" }
             )
         } finally {
-            scope?.cancel()
-            db.close()
+            shutdown(db)
         }
     }
 
@@ -280,8 +296,7 @@ class SyncSequenceTest {
                 db.dao().readEntries(id).any { it.snapshot.contains("ferias") }
             )
         } finally {
-            scope?.cancel()
-            db.close()
+            shutdown(db)
         }
     }
 
@@ -302,8 +317,7 @@ class SyncSequenceTest {
             )
             assertEquals(1, db.dao().readEntries(id).size)
         } finally {
-            scope?.cancel()
-            db.close()
+            shutdown(db)
         }
     }
 
@@ -327,8 +341,7 @@ class SyncSequenceTest {
             assertEquals("Mix", reference?.title)
             assertEquals(SyncState.CONFLICT, db.syncDao().link(id)?.lastError)
         } finally {
-            scope?.cancel()
-            db.close()
+            shutdown(db)
         }
     }
 
@@ -359,8 +372,7 @@ class SyncSequenceTest {
             assertTrue("nenhuma remoção pode ter sido enviada", fake.edits.none { it.startsWith("remove") })
             assertEquals(SyncState.CONFLICT, db.syncDao().link(id)?.lastError)
         } finally {
-            scope?.cancel()
-            db.close()
+            shutdown(db)
         }
     }
 
@@ -382,8 +394,7 @@ class SyncSequenceTest {
             assertEquals(listOf("A"), fake.entries["PL1"]?.map { it.videoId })
             assertNull(db.syncDao().link(id)?.lastError)
         } finally {
-            scope?.cancel()
-            db.close()
+            shutdown(db)
         }
     }
 
@@ -431,8 +442,7 @@ class SyncSequenceTest {
             assertTrue(after.single().snapshot.contains("ferias"))
             assertEquals("Férias", db.dao().playlists().first().first { it.id == id }.name)
         } finally {
-            scope?.cancel()
-            db.close()
+            shutdown(db)
         }
     }
 
@@ -453,8 +463,7 @@ class SyncSequenceTest {
             assertEquals(1, entries.size)
             assertEquals("$YTM_PREFIX" + "B", libraryTrack(entries.single().snapshot).id)
         } finally {
-            scope?.cancel()
-            db.close()
+            shutdown(db)
         }
     }
 
@@ -492,8 +501,7 @@ class SyncSequenceTest {
                 conflictReference(db.syncDao().playlistSyncValue(account, id))?.entries
             )
         } finally {
-            scope?.cancel()
-            db.close()
+            shutdown(db)
         }
     }
 
@@ -519,8 +527,7 @@ class SyncSequenceTest {
             assertEquals(listOf("A"), fake.entries["PL1"]?.map { it.videoId })
             assertNull(db.syncDao().link(id)?.lastError)
         } finally {
-            scope?.cancel()
-            db.close()
+            shutdown(db)
         }
     }
 
@@ -548,8 +555,7 @@ class SyncSequenceTest {
             // overwrite the very write whose outcome the hold exists to remember.
             assertTrue("o hold continua de pé", db.syncDao().hasSafetyHold(account, id, ""))
         } finally {
-            scope?.cancel()
-            db.close()
+            shutdown(db)
         }
     }
 
@@ -578,8 +584,7 @@ class SyncSequenceTest {
             assertFalse("o hold sai com a cópia feita", db.syncDao().hasSafetyHold(account, id, ""))
             assertEquals(1, db.dao().playlists().first().count { it.name.contains("(YouTube)") })
         } finally {
-            scope?.cancel()
-            db.close()
+            shutdown(db)
         }
     }
 
@@ -606,8 +611,7 @@ class SyncSequenceTest {
 
             assertEquals(SyncState.CONFLICT, db.syncDao().link(id)?.lastError)
         } finally {
-            scope?.cancel()
-            db.close()
+            shutdown(db)
         }
     }
 
@@ -652,8 +656,7 @@ class SyncSequenceTest {
             // The bases still describe the ten tracks: no pull was persisted.
             assertEquals(10, SyncSnapshots.decodeRemote(db.syncDao().link(id)!!.baseRemote).size)
         } finally {
-            scope?.cancel()
-            db.close()
+            shutdown(db)
         }
     }
 
@@ -685,8 +688,7 @@ class SyncSequenceTest {
             dao.deleteConflictReference(account, 7)
             assertNull(dao.playlistSyncValue(account, 7))
         } finally {
-            scope?.cancel()
-            db.close()
+            shutdown(db)
         }
     }
 
@@ -704,8 +706,7 @@ class SyncSequenceTest {
                 sync.mutateLinkedPlaylist(savedCopy(db)) { }
             )
         } finally {
-            scope?.cancel()
-            db.close()
+            shutdown(db)
         }
     }
 
@@ -717,8 +718,7 @@ class SyncSequenceTest {
             val id = savedCopy(db, scope = "another-account")
             assertEquals(PlaylistMutation.READ_ONLY, sync.mutateLinkedPlaylist(id) { })
         } finally {
-            scope?.cancel()
-            db.close()
+            shutdown(db)
         }
     }
 
@@ -780,8 +780,7 @@ class SyncSequenceTest {
                 db.syncDao().marksToRestate(account).isEmpty()
             )
         } finally {
-            scope?.cancel()
-            db.close()
+            shutdown(db)
         }
     }
 
@@ -822,8 +821,7 @@ class SyncSequenceTest {
             assertNull("o vínculo original se desfaz", db.syncDao().link(id))
             assertTrue("a playlist original continua existindo", db.syncDao().playlist(id) != null)
         } finally {
-            scope?.cancel()
-            db.close()
+            shutdown(db)
         }
     }
 
@@ -849,8 +847,7 @@ class SyncSequenceTest {
             assertNull(db.syncDao().link(id)?.lastError)
             assertFalse(db.syncDao().marksToRestate(account).contains(id))
         } finally {
-            scope?.cancel()
-            db.close()
+            shutdown(db)
         }
     }
 
@@ -884,8 +881,7 @@ class SyncSequenceTest {
             )
             assertNull("o vínculo original se desfaz", db.syncDao().link(id))
         } finally {
-            scope?.cancel()
-            db.close()
+            shutdown(db)
         }
     }
 
@@ -908,8 +904,7 @@ class SyncSequenceTest {
                 db.dao().playlists().first().size
             )
         } finally {
-            scope?.cancel()
-            db.close()
+            shutdown(db)
         }
     }
 }
