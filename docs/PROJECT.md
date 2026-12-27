@@ -4925,3 +4925,26 @@ quando o `@Before` pula.
 
 **Prova em execução**: rodando o build comum, 7 testes, 0 falhas e 3 pulados — os três da exportação.
 No pacote isolado, os 7 executam e passam.
+
+## Quinta rodada: aprovada, com uma ressalva de migração (2026-12-27)
+
+Revisão independente no SHA `834adf50` aprovou os quatro bloqueios da rodada anterior. É a primeira das
+duas aprovações que o `AGENTS.md` exige, no mesmo código, para recomendar a candidata ao CI.
+
+**A ressalva, e é real:** a revisão intermediária `84043585` desta mesma branch gravava as exclusões
+como chave dobrada **sem** a marca de versão. Quem tivesse instalado aquele build e não a beta.22
+publicada veria `r e m` ser dobrado de novo para `r m` ao atualizar. Não atinge a beta.22, cujo formato
+gravado é o nome cru em minúsculas, e não atinge usuário nenhum: a `84043585` só existiu na branch do
+PR e neste emulador. Fica registrado em vez de silenciado.
+
+**Duas sugestões não bloqueantes da revisão, deixadas de fora de propósito:** exigir exatamente 60 no
+teste de histórico em vez de comparar com o `COUNT(*)`, e exercitar a persistência da marca de versão
+(hoje o teste cobre a função pura). Mexer em código agora invalidaria a aprovação sobre estes binários;
+entram como próximo passo, com a própria rodada de revisão.
+
+**Evidência preservada fora do Git**: o XML da instrumentação e os relatórios do lint do head aprovado
+foram copiados para o registro privado do ciclo.
+
+**Continua `NOT_RUN`**: término automático real da faixa, os três caminhos de cancelamento manual
+(`play`, `playEntries`, `playQueued`), atomicidade entre as consultas do export e o `historyUnreadable`.
+A prova física no OPPO segue pendente e bloqueia publicação.
