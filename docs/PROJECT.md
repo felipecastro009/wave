@@ -4322,6 +4322,12 @@ da release. **Rascunho, não publicação** — publicar continua sendo decisão
 toma. A validação exige tag anotada, `versionName` igual ao da tag, `versionCode` maior que o de todas
 as tags anteriores e uma seção de CHANGELOG para a versão.
 
+**Resultado:** o CI passou (build e draft verdes, run 52111289113) e o rascunho foi **aprovado e
+publicado pelo Felipe** em 27/12. A beta.22 está pública como pré-release, com APK e sha256. O log de
+eventos do GitHub atribui a publicação a `github-actions[bot]`, o que é a identidade de quem publica
+pela interface com token do app; não há publicação automática no repositório, e o passo do workflow
+continua criando rascunho.
+
 
 ### Etapa 19: o download tocado entra no histórico da conta (2026-12-27, `main`)
 
