@@ -3893,3 +3893,48 @@ A próxima peça não é corrigir estes oito achados um a um. É extrair `pump`,
 `settleEmptyQueue`, `requestLikesOfflineBatch` e o estado do pedido para um componente com
 dispatcher de teste, escrever as transições como testes, e só então corrigir os oito dentro dele —
 porque corrigidos no lugar atual eles voltam na décima terceira.
+
+### Etapa 13 executada: o vazamento primeiro, e o pedido sai do `ViewModel` (2026-12-26, `main`)
+
+**O IPv6 veio antes de tudo, sozinho**, porque é o único achado da décima segunda que custa
+privacidade enquanto espera. A regra voltou a ser gulosa: o lookbehind que eu tinha apertado para não
+comer `std::bad_alloc` também deixava passar `host:2001:db8::1` — um endereço precedido de rótulo e
+dois-pontos, que é o formato mais comum de um erro de socket. **A troca está escrita no fonte e é
+deliberada: um escopo C++ pode virar `<ip>`; um endereço não pode sair.** Redação é contrato, nome
+mutilado é inconveniência. O teste passou a exigir os três formatos de vazamento, e falha sem a
+correção.
+
+**O pedido saiu do `ViewModel`.** `LikesRequest` guarda o que era três campos dispersos — pedido,
+enfileirado, época — com transições nomeadas e um teste de comportamento por transição. Todo defeito
+que saiu daqueles campos era o mesmo: uma resposta chegando depois de a pergunta ter sido retirada,
+e isso agora é um valor comparado na volta, num arquivo que roda no L1.
+
+Dentro da peça, os três altos da décima segunda:
+
+1. **A guarda passou a ser conferida antes do `null`.** `completeLikedTracks` devolve `null`
+   *porque* a conta mudou, então testar o resultado primeiro tornava a guarda de geração
+   inalcançável exatamente no caso para o qual ela existe.
+2. **Quem não é dreno não escreve a fase.** `writePhase` recusa quando há posse e o chamador não tem
+   token — é isso que impedia um `WAITING_LIST` de apagar o `DRAINING` de um lote que continuava
+   baixando. E `requestLikesOfflineBatch` deixou de escrever fase crua: chama `pump()`, que preserva
+   `DRAINING` e não abandona a fila no Wi-Fi.
+3. **`drainBatchIds` só é limpo por quem ainda tem a posse**, e `canContinue` do lote passou a
+   incluir a posse — um dreno que perdeu o token para na próxima faixa em vez de terminar o lote
+   inteiro.
+
+Ficou fechado junto o pedido duplicado: uma segunda chamada com a coleção já enfileirada devolve
+`NothingToDo` em vez de enfileirar tudo outra vez.
+
+**Prova.** L1: **1172 testes, 0 falhas** (eram 1162; dez novos). Instrumentados: **43**, verdes.
+Lint: **0 erros**. APK aberto no `wave_api34_qa`: `MainActivity`, sem `FATAL EXCEPTION`. Medido
+contra o código anterior: sem o incremento da época, `askingAgainGivesANewTicket` falha; com o
+lookbehind apertado, `anAddressAfterAColonIsStillAnAddress` falha.
+
+**O que continua fora.** A coordenação — `pump`, `stopDrain`, `settleEmptyQueue`,
+`requestLikesOfflineBatch` — ainda mora no `MusicModel`; o que saiu foi o **estado** que ela
+coordena, não a coordenação. Os achados da décima segunda que dependem dela e do gerenciador de
+downloads seguem abertos: a colisão pós-timeout do `handOver`, a corrida entre `clearOfflineDownloads`
+e o dreno, o `control.clear` do ramo `refused`, a validação de `:::` no `isIpv6Literal`, o
+`likesOfflineOriginated` que virou escrita sem leitor, e os quatro testes que o revisor mostrou
+passarem por acidente. Cada um deles está nomeado no registro da rodada anterior; nenhum foi
+silenciado.
