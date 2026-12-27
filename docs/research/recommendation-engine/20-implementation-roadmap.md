@@ -1,0 +1,159 @@
+# Roadmap
+
+Cinco fases comprometidas e uma condicional. A reorganização segue três critérios, e o terceiro
+foi incorporado depois da revisão independente:
+
+1. cada fase pode ser desfeita sem reinstalar o app;
+2. nenhuma fase depende de ganho estatístico para provar valor;
+3. **nenhuma fase perigosa entra antes de existir uma forma de medir o que ela fez.**
+
+Esforço estimado: **~20 pessoa-dias** nas fases comprometidas.
+
+## Contrato de migração e rollback (vale para todas as fases)
+
+O banco está na versão 5, com migrações explícitas e **sem** fallback destrutivo
+(`LocalLibrary.kt:219`, `MIGRATION_1_2`…`MIGRATION_4_5`). Isso muda o que "rollback" pode
+significar:
+
+- **Reverter o APK depois de o banco ter migrado não é seguro.** O Room recusa abrir um banco com
+  esquema mais novo, e o app que roda todos os dias deixaria de abrir. Rollback de binário não é
+  uma opção depois da Fase 1.
+- **O rollback real é por comportamento, não por binário.** Toda mudança de motor entra atrás de
+  flag; desligar a flag devolve o comportamento antigo **com o esquema novo**. O esquema só é
+  removido numa versão posterior, quando a flag já não existe há tempo suficiente.
+- **Migração é aditiva e testada no upgrade**, a partir de um banco gerado pela versão anterior
+  com dados reais anonimizados ou fixtures representativas — não só do banco vazio.
+
+Esse contrato precisa existir antes da primeira coluna nova. É a parte do plano que protege o
+aparelho de quem usa.
+
+## Fase 0 — Estancar — **EXECUTADA em 2026-12-27** (commit `0f3f4206`)
+
+**Objetivo**: eliminar defeitos que não exigem desenho novo.
+
+| item | arquivo | mudança |
+|---|---|---|
+| perfil sempre populado | `MusicModel.kt:1925-1935` | hidratar do Room e não depender de coletor; `flowOn(Default)` |
+| período não vaza para o motor | `MusicModel.kt:1926` | tirar `_insightPeriod` do fluxo que alimenta o rádio |
+| normalização de artista | `MusicModel.kt:1590`, `:1652` | usar `DiversityEngine.primaryArtistKey`, com normalização também na leitura para o histórico legado |
+
+**Fora de escopo, de propósito**: agregar o perfil por chave de gravação. `PlayEventRow` guarda
+apenas `trackId` e `artistKey` (`LocalLibrary.kt:52-64`), sem título nem versão, e
+`canonicalTrackKey` precisa de um `Track` completo (`DiversityEngine.kt:43-47`). Fazer isso na
+Fase 0 exigiria uma coluna que só chega na Fase 1 — a primeira versão deste roadmap prometia o
+impossível.
+
+**Alcance da normalização**: cooldown e bloqueio no rádio já comparam os dois lados de forma
+consistente; o defeito está na afinidade e no bloqueio dentro do autoplay. E corrigir apenas a
+gravação fragmenta o histórico antigo — é preciso normalizar na leitura ou migrar as linhas.
+
+**Testes obrigatórios**: `startSmartRadio` com perfil vazio (hoje inexistente — A13); período da
+tela de estatísticas não altera a fila; artista acentuado presente e ausente do perfil; eventos
+legados sem normalização continuam contando.
+**Aceite**: os quatro testes passam; `:app:lintDebug testDebugUnitTest` limpo.
+**Rollback**: revert direto, sem tocar no banco.
+**Custo**: ~2 dias.
+**Resultado medido nos gates**: `:app:testDebugUnitTest` 1055 testes / 0 falhas,
+`:app:lintDebug` 0 erros (403 avisos), `:app:assembleDebug` monta. Três testes novos cobrem a
+normalização de acento e a exclusão com acento. Prova em aparelho: `NOT_RUN` — os dois defeitos
+foram corrigidos por análise estática, não por medição de campo.
+
+## Fase 1 — Evento confiável e mensurável
+
+**Objetivo**: fazer o evento dizer a verdade, e existir uma forma de medir o que o motor faz.
+
+**Escopo de dados**: `endReason`, `playOrigin`, `surface`, `sessionId`, `accountScope`,
+`recordingKey`, `queuePosition`, `sourceRank`, `strategyId`; tabela de impressão com retenção de
+7 dias.
+
+**Escopo de ciclo de vida** (o que a revisão apontou e a primeira versão ignorava): hoje o evento é
+fechado ao atingir 85 % da duração e `flushed = true` passa a ignorar tudo depois disso
+(`MusicModel.kt:1699`, `ListeningSessionTracker.kt:44-45`, `:103-115`). Uma conclusão natural, um
+avanço manual aos 90 % e uma falha aos 95 % são indistinguíveis. Corrigir exige separar **o marco
+de elegibilidade** (estatística já pode contar) do **encerramento definitivo** (a entrada acabou e
+o motivo é conhecido), com idempotência por entrada.
+
+**Contrato de métricas antes de codar** ([17](17-evaluation-metrics.md)): distinguir gerado,
+exibido, iniciado, concluído e rejeitado; definir o que é denominador de M1..M5; excluir eventos
+legados `UNKNOWN` do denominador de qualidade.
+
+**Por que antes do motor**: sem `endReason`, a Fase 4 aprende com falha de rede; sem impressão,
+não existe taxa de aceitação; sem `recordingKey` gravada, o perfil não consolida uploads.
+
+**Testes**: falha de fonte entre 1 s e 30 s não gera peso negativo; avanço manual aos 90 % é
+distinguível de conclusão; sessão privada não grava impressão; upgrade a partir do banco da versão
+anterior abre e preserva as linhas antigas.
+**Aceite**: após uma semana, ≤ 5 % dos eventos novos com `endReason = UNKNOWN`.
+**Rollback**: flag de leitura; colunas permanecem.
+**Custo**: ~6 dias — mais que os 3 da primeira estimativa, por causa do ciclo de vida.
+
+## Fase 2 — Baseline reprodutível
+
+**Objetivo**: saber quanto o motor acerta **antes** de mexer nele.
+
+**Escopo**: avaliação temporal 70/30 ([17](17-evaluation-metrics.md)); relatório de M1..M5 por
+superfície a partir do histórico real; fixtures de paridade entre o código Kotlin e o simulador
+(`experiments/ranker_sim.py`).
+
+**Por que aqui, e não depois**: a primeira versão colocava a avaliação depois das mudanças mais
+arriscadas. Sem baseline medida, nenhuma mudança posterior pode ser julgada — só sentida.
+
+**Aceite**: o relatório roda e reproduz o mesmo número duas vezes seguidas na mesma árvore.
+**Custo**: ~3 dias.
+
+## Fase 3 — Um motor, políticas por superfície
+
+**Objetivo**: acabar com as quatro políticas concorrentes.
+
+**Escopo**: `SurfacePolicy` com **os quatro modos do Smart Radio preservados como estão hoje**
+(0,20 em Favoritos, 0,85 em Descoberta), autoplay passando pelo escore, "tocar similar" ganhando
+cooldown de artista, Home com política própria.
+
+**Aceite**: as cinco superfícies chamam o mesmo ponto de entrada; teste que muda uma política e
+confirma que só aquela superfície mudou; latência dentro do orçamento de
+[15](15-performance-and-privacy.md).
+**Risco**: regressão percebida no autoplay. Mitigação: flag por superfície, ligada uma de cada vez.
+**Rollback**: flag.
+**Custo**: ~5 dias.
+
+## Fase 4 — Novidade, saturação e sessão — medidas, não presumidas
+
+**Objetivo**: melhorar o ranqueamento com evidência, e não com convicção.
+
+**Escopo**: separar `novelty` de `saturation`; perfil de sessão atrás de flag; âncora de sessão no
+autoplay.
+
+**O que a ablação já disse (e limita o escopo)**: sessão isolada melhora 1,3 pp no gosto estável e
+piora 2,7 pp na deriva; novidade sobre o histórico inteiro move a deriva (55,6 % → 37,5 %) e custa
+21,9 pp no estável; o pacote dos dois é pior que o atual no agregado
+([16 §E3](16-experiments-and-benchmarks.md#e3--ablação-quem-realmente-muda-o-resultado)).
+Portanto: **as três coisas entram separadas, com flag separada, e cada uma só fica se melhorar M1
+e M2 na medição da Fase 2** — não porque a teoria é boa.
+
+**Reescrita de fila**: só depois de existir proveniência por entrada (`strategyId` e origem), e
+preservando itens que a pessoa adicionou, moveu ou embaralhou à mão — `Playback` tem `enqueue`,
+`move`, `remove`, `shuffle` e `clearUpcoming` (`Playback.kt:816-819`), e proteger duas posições não
+protege nada disso. Enquanto isso não existir, a fila só é estendida no fim, como hoje.
+
+**Aceite**: cada flag liga e desliga sem alterar o comportamento das outras; nenhum item de origem
+manual é removido por reescrita.
+**Custo**: ~4 dias.
+
+## Fora do compromisso
+
+| item | estado |
+|---|---|
+| bandit sobre estratégias | só com impressão registrada e ≥ 8 semanas de dados |
+| coocorrência em tabelas | só se a Fase 2 mostrar que o ranqueador não explica a repetição |
+| adaptação do peso de sessão | depois de a Fase 4 provar que a sessão ajuda |
+| embeddings acústicos | [12](12-audio-embeddings.md) |
+| back-end | [14 §9](14-proposed-architecture.md#9-app-ou-back-end--a-decisão) |
+
+Nada aqui está prometido. São hipóteses com porteira, e a porteira é medida.
+
+## Se o tempo for curto
+
+Só a **Fase 0**: dois dias, reversível, sem tocar no banco, e ataca o defeito que mais custa.
+
+Depois dela, **Fase 1**, que é a que decide se o resto vale algo. A tentação de pular direto para a
+sessão é a que a ablação desmontou.

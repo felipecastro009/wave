@@ -5,8 +5,29 @@ This project adheres to [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+## [v1.0.0-beta.23] - 2026-12-27
+
 ### Account
 - **A track you downloaded still counts in your YouTube Music history.** Plays reached the history again after 1.0.0-beta.21 — except for the tracks that were downloaded, including the ones kept offline from your liked songs. The app asked whether the audio had come from the YouTube Music player, and a download plays from the file, so every listened download was dropped while the very same track reached the history whenever it streamed. A download is the app's own copy of that track, and a play from it is now treated as a YouTube Music play. Audio that came from somewhere else — a file you imported, a paid third-party source — still never reaches the account's history, and it is still counted and marked as local audio in the app.
+
+### Radio
+- **The radio knows your taste from the first track after opening the app.** The profile was empty until the insights screen had been opened once, because nothing else collected it; a cold-started radio ranked against an empty profile. It is now read from the database at startup, off the main thread, and a radio started first waits for it instead of ranking against the placeholder.
+- **Artists with accents stop scoring zero.** The engine looked up the folded name (no accents, no case) while the history stored the raw one, so "Zé Ramalho" never matched its own plays and lost its familiarity weight. Both sides now fold the same way, and history already on the device is fixed on read, without a migration.
+- **Duos and featured artists stop scoring zero.** The profile filed the whole credit while the ranker looked it up by the first name only, cutting at `&`, `,` and `feat.` — so the billing most of the library uses lost its familiarity weight. History, exclusion and ranking now agree on the whole credit, and a duo the catalog lists as one string or as two artists lands on the same key.
+- **A radio you started can no longer replace the track you chose later.** Asking for a radio and then choosing something to play drops the request instead of installing itself over your choice — and the request now survives the track ending, which used to cancel it.
+- **Blocking a duo blocks the duo, and only the duo.** The exclusion was stored by the full name and compared against the first name, so a blocked duo kept playing while the screen showed it as blocked. The singer's solo work stays available.
+- **Blocking an artist holds in autoplay too.** The exclusion compared the folded name against a raw list, so it worked in the radio and silently failed in autoplay.
+- **An artist you blocked stays blocked after you reopen the app.** Stored blocks were read back through a second fold, which emptied names made only of symbols and broke names whose own spelling contains a standalone "e" — "R.E.M." became `r m`, which matches nothing — so those came back and played again. A block is now folded once, when it is saved.
+- **A collaboration is filed under one name however the catalog spells it.** `&`, `feat.`, `ft.` and the same name listed twice now land on the same artist, so its plays add up instead of splitting.
+
+### Your data
+- **"Export JSON" says exactly what it exports, and exports it.** The file is read from the database at the moment you ask — not from a screen snapshot that could be empty on a cold start or still name artists you just cleared — covers the whole stored history rather than the period on screen, and declares that in `scope` plus the retention caps in `limits`. Artist names come back the way they are spelled. If the history cannot be read, the file says `error` instead of reporting zero plays.
+- **Tracks you rejected stay out of your export.** The calculation behind the file used to miss your rejections on a cold start, so an artist you had rejected could come back in the numbers you were handed.
+- **The export counts every listen you have stored.** The history count came from the 50-row page the app shows on screen, so anyone past 50 listens was handed a file under-reporting their own history.
+
+### Listening insights
+- **A short listen no longer reads as "no history".** The screen hid the whole summary behind an empty card whenever the period's listening time rounded down to zero minutes, even with a track and an artist listed right below. The play count decides now, and the time reads "<1m" when a listen happened but did not reach a minute.
+- **Artist names keep their accents.** The most played tracks list showed `ze neto cristiano` instead of `Zé Neto & Cristiano`.
 
 ## [v1.0.0-beta.22] - 2026-12-27
 

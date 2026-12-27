@@ -7,6 +7,9 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -17,6 +20,7 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.stateIn
@@ -89,7 +93,13 @@ internal fun durationForTrack(
 
 class MusicModel @JvmOverloads constructor(
     application: Application,
-    val catalog: CatalogRepository = Catalog
+    val catalog: CatalogRepository = Catalog,
+    /**
+     * Replaces the YouTube Music provider. The app never passes it; the instrumented test needs a
+     * provider whose timing it controls to reach [startSmartRadio]'s request guard, which returns
+     * early when the provider is null.
+     */
+    private val ytmOverride: CatalogRepository? = null
 ) : AndroidViewModel(application), PlaybackController {
     // Library and playback stay on the simulated catalog; Buscar, Home releases and real detail pages consult MusicBrainz (debug pilot).
     private val simulatedFixture = catalog === AdversarialCatalog
@@ -830,7 +840,16 @@ class MusicModel @JvmOverloads constructor(
         "${ytmSession?.cacheScope ?: "anonymous"}|${_market.value}|${java.util.Locale.getDefault().toLanguageTag()}"
     val ytmSession: YouTubeMusicSession? get() = playbackResolver.ytmSession
     val remoteSessionScope get() = playbackResolver.remoteSessionScope
-    val youtube: CatalogRepository? get() = playbackResolver.ytm
+    val youtube: CatalogRepository? get() = ytmOverride ?: playbackResolver.ytm
+
+    /**
+     * Which radio request is still current. Bumped by a new request and by the listener choosing
+     * something to play — a queue, a playlist or a queued entry — and by nothing else: autoplay
+     * appending tracks and the current track ending on its own must not cancel a request the
+     * listener is waiting for.
+     */
+    private val radioRequestId = java.util.concurrent.atomic.AtomicLong(0L)
+
     private val offlineDownloads get() = playbackResolver.offlineDownloads
     private val localAudioIndex get() = playbackResolver.localAudioIndex
     internal val audioSourceSettings get() = playbackResolver.audioSourceSettings
@@ -1234,6 +1253,23 @@ class MusicModel @JvmOverloads constructor(
         const val ACCOUNT_LIBRARY_REFRESH_MS = 15L * 60L * 1_000L
 
         /**
+         * How long a radio start waits for the taste profile to come back from the database. The
+         * read is one indexed pass over at most 10k rows, so it lands in milliseconds; the cap only
+         * exists so a wedged database cannot hold playback itself.
+         */
+        const val PROFILE_SEED_WAIT_MS = 3_000L
+
+        private const val EXCLUDED_ARTISTS = "excluded_artists"
+
+        /**
+         * Marks the stored exclusions as already folded. Without it every start folds the keys a
+         * second time, and a folded key is not always a fixed point: `R.E.M.` folds to `r e m`,
+         * which folds again to `r m`.
+         */
+        private const val EXCLUDED_ARTISTS_VERSION = "excluded_artists_version"
+        private const val EXCLUDED_ARTISTS_FOLDED = 1
+
+        /**
          * How long a new drain waits for the previous one to finish unwinding.
          *
          * Longer than any handover that is going to happen — the transfers of a cancelled drain are
@@ -1292,14 +1328,19 @@ class MusicModel @JvmOverloads constructor(
         setPlayingFrom(source)
     }
     override fun play(tracks: List<Track>, track: Track?) {
+        radioRequestId.incrementAndGet()
         setPlayingFrom(null)
         engine.play(tracks, track)
     }
     override fun playEntries(entries: List<TrackEntry>, entryId: String?) {
+        radioRequestId.incrementAndGet()
         setPlayingFrom(null)
         engine.playEntries(entries, entryId)
     }
-    override fun playQueued(entryId: String) = engine.playQueued(entryId)
+    override fun playQueued(entryId: String): Unit {
+        radioRequestId.incrementAndGet()
+        engine.playQueued(entryId)
+    }
     override fun toggle() = engine.toggle()
     override fun next() = engine.next()
     override fun previous() = engine.previous()
@@ -1638,12 +1679,48 @@ class MusicModel @JvmOverloads constructor(
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val dislikedTrackIds = library.dislikedTrackIds().map { it.toSet() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
-    private val _excludedArtistKeys = MutableStateFlow(
-        homePreferences.getStringSet("excluded_artists", emptySet()).orEmpty().toSet()
-    )
+    /**
+     * The stored exclusions, folded **once**.
+     *
+     * Sets written before this fix hold raw names, or the first name of the credit, and have to be
+     * folded on load. Sets written since hold folded keys, and folding those again is not a no-op:
+     * `"R.E.M."` folds to `r e m`, whose standalone `e` reads as a credit separator on the second
+     * pass and turns the key into `r m` — the block then matches no candidate and the artist comes
+     * back. The version marker is what tells the two kinds apart.
+     */
+    private val _excludedArtistKeys = MutableStateFlow(loadExcludedArtistKeys())
+
+    private fun loadExcludedArtistKeys(): Set<String> {
+        val stored = homePreferences.getStringSet(EXCLUDED_ARTISTS, emptySet()).orEmpty()
+        if (stored.isEmpty()) return emptySet()
+        val folded = DiversityEngine.foldStoredExclusions(
+            stored,
+            alreadyFolded = homePreferences.getInt(EXCLUDED_ARTISTS_VERSION, 0) >= EXCLUDED_ARTISTS_FOLDED
+        )
+        if (folded == stored) return folded
+        homePreferences.edit()
+            .putStringSet(EXCLUDED_ARTISTS, folded)
+            .putInt(EXCLUDED_ARTISTS_VERSION, EXCLUDED_ARTISTS_FOLDED)
+            .apply()
+        return folded
+    }
     val excludedArtistKeys = _excludedArtistKeys.asStateFlow()
 
-    internal fun artistExclusionKey(name: String): String = name.trim().lowercase(java.util.Locale.ROOT)
+    /**
+     * The key the exclusion set and the candidate filter share: the whole credit, folded. A duo
+     * blocked as "Zé Neto & Cristiano" gets `ze neto cristiano`, which is what a candidate billed
+     * the same way folds to, and what does not match a solo "Zé Neto".
+     */
+    internal fun artistExclusionKey(name: String): String = DiversityEngine.artistIdentity(name)
+
+    /**
+     * What the history stores: the artist's own spelling, not the folded key. `UserTasteProfile`
+     * folds it on read, which is where matching happens — so the accent survives for the display
+     * while the ranker still compares apples to apples. The whole credit is stored, not just the
+     * first name: the catalog can list a duo as one string or as two artists, and only the full
+     * credit folds to the same key in both shapes.
+     */
+    private fun historyArtistLabel(track: Track): String = DiversityEngine.artistCreditText(track)
 
     fun isArtistExcluded(name: String): Boolean =
         artistExclusionKey(name).let { it.isNotBlank() && it in _excludedArtistKeys.value }
@@ -1653,7 +1730,10 @@ class MusicModel @JvmOverloads constructor(
         if (key.isBlank()) return false
         val nowExcluded = key !in _excludedArtistKeys.value
         _excludedArtistKeys.update { if (nowExcluded) it + key else it - key }
-        homePreferences.edit().putStringSet("excluded_artists", _excludedArtistKeys.value).apply()
+        homePreferences.edit()
+            .putStringSet(EXCLUDED_ARTISTS, _excludedArtistKeys.value)
+            .putInt(EXCLUDED_ARTISTS_VERSION, EXCLUDED_ARTISTS_FOLDED)
+            .apply()
         runtime?.updateAutoplayFilters(dislikedTrackIds.value, sessionEarlySkippedIds.value, _excludedArtistKeys.value)
         return nowExcluded
     }
@@ -1732,7 +1812,7 @@ class MusicModel @JvmOverloads constructor(
     fun toggleDislikeTrack(track: Track) {
         if (simulatedFixture) return
         val currentlyDisliked = track.id in dislikedTrackIds.value
-        val artistKey = (track.artists.firstOrNull()?.ifBlank { track.artistLabel } ?: track.artistLabel).trim().lowercase()
+        val artistKey = historyArtistLabel(track)
         viewModelScope.launch {
             if (currentlyDisliked) {
                 library.removeFeedback(track.id)
@@ -1794,8 +1874,8 @@ class MusicModel @JvmOverloads constructor(
                 }
                 if (outcome.recordStatistics) playStats.recordPlay(outcome.track.id)
                 if (outcome.playEvent) {
-                    val artistKey = (outcome.track.artists.firstOrNull()?.ifBlank { outcome.track.artistLabel }
-                        ?: outcome.track.artistLabel).trim().lowercase()
+                    // Stored as the artist's own spelling; the profile folds it when it reads.
+                    val artistKey = historyArtistLabel(outcome.track)
                     library.insertPlayEvent(
                         PlayEventRow(
                             trackId = outcome.track.id,
@@ -1846,17 +1926,28 @@ class MusicModel @JvmOverloads constructor(
         }
     }
 
+    /**
+     * Everything that has to be dropped when the account behind the session changes. Internal so
+     * the instrumented test can call it: under the simulated catalog there is no YouTube Music
+     * session, so the callback itself never exists to be fired.
+     */
+    internal fun onAccountScopeChanged() {
+        listeningSession.onPrivateModeChanged(true)
+        when (val eng = engine) {
+            is TransportPlaybackEngine -> eng.resetForAccountChange()
+            is SimulatedPlaybackEngine -> eng.resetForAccountChange()
+        }
+        // A radio generated for the account that just left must not install itself into the one
+        // that arrived. The guard this replaced read the queue generation and caught this reset by
+        // accident; a request counter has to be told.
+        radioRequestId.incrementAndGet()
+        setPlayingFrom(null)
+        invalidateRemoteSession()
+    }
+
     init {
         // Rotate the model's remote state before any owner can observe the new session scope.
-        ytmSession?.onScopeChanged = {
-            listeningSession.onPrivateModeChanged(true)
-            when (val eng = engine) {
-                is TransportPlaybackEngine -> eng.resetForAccountChange()
-                is SimulatedPlaybackEngine -> eng.resetForAccountChange()
-            }
-            setPlayingFrom(null)
-            invalidateRemoteSession()
-        }
+        ytmSession?.onScopeChanged = { onAccountScopeChanged() }
         // Keep the encrypted session read off the construction/UI path. Until it resolves the model
         // is anonymous, so no private request can be made with a stale or wrong cookie.
         viewModelScope.launch {
@@ -2117,17 +2208,79 @@ class MusicModel @JvmOverloads constructor(
         _insightPeriod.value = period
     }
 
+    /**
+     * Engine profile: independent of the period picked on the statistics screen and of any active
+     * collector. `WhileSubscribed` published an empty snapshot until that screen was opened, so a
+     * cold-started radio ranked against `topArtists = []`; the flow is now collected from init and
+     * seeded from the database. [profileSeeded] marks the moment `.value` stops being the empty
+     * placeholder, and a radio start waits for it.
+     */
+    private val playEventHistory = library.observePlayEvents(10_000)
+
+    private val _listeningInsights = MutableStateFlow(UserTasteProfile.compute(emptyList()))
     internal val listeningInsights: kotlinx.coroutines.flow.StateFlow<ListeningInsightsSnapshot> =
-        combine(_insightPeriod, library.observePlayEvents(10_000), dislikedTrackIds) { period, events, disliked ->
-            val now = System.currentTimeMillis()
-            val cutoff = period.days?.let { now - it * 86_400_000L }
-            val filtered = if (cutoff == null) events else events.filter { it.startedAtMs >= cutoff }
-            val hourBucket = hourBucketAt(now).coerceIn(0, 7)
-            UserTasteProfile.compute(filtered, dislikedTrackIds = disliked, currentHourBucket = hourBucket).copy(
-                discoveredArtists = InsightMetrics.discoveredArtists(events, now, period.days),
-                listeningStreakDays = InsightMetrics.currentStreakDays(events, now)
-            )
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UserTasteProfile.compute(emptyList()))
+        _listeningInsights.asStateFlow()
+
+    /** Completed once the database read has been folded into [listeningInsights]. */
+    private val profileSeeded = CompletableDeferred<Unit>()
+
+    /**
+     * One place that turns events into a snapshot: the engine profile, the period-scoped display
+     * profile and the startup seed all differ only in the window and the now-clock. Computing in
+     * three copies is how the seed and the live flow drifted apart before.
+     */
+    private fun profileOf(
+        events: List<PlayEventRow>,
+        days: Long?,
+        nowMs: Long,
+        // The live screens read the flow; the export passes the set it just read from the database,
+        // because on a cold start the flow is still the empty placeholder and every rejected track
+        // would come back in the file.
+        disliked: Set<String> = dislikedTrackIds.value
+    ): ListeningInsightsSnapshot {
+        val cutoff = days?.let { nowMs - it * 86_400_000L }
+        val filtered = if (cutoff == null) events else events.filter { it.startedAtMs >= cutoff }
+        return UserTasteProfile.compute(
+            filtered,
+            dislikedTrackIds = disliked,
+            currentHourBucket = hourBucketAt(nowMs).coerceIn(0, 7)
+        ).copy(
+            discoveredArtists = InsightMetrics.discoveredArtists(events, nowMs, days),
+            listeningStreakDays = InsightMetrics.currentStreakDays(events, nowMs)
+        )
+    }
+
+    /** Display-only profile: honours the period chosen on the statistics screen. */
+    internal val displayInsights: kotlinx.coroutines.flow.Flow<ListeningInsightsSnapshot> =
+        combine(_insightPeriod, playEventHistory, dislikedTrackIds) { period, events, _ ->
+            // Folding up to 10k events is not main-thread work, and this flow is collected by the
+            // statistics screen, which lives there.
+            profileOf(events, period.days, System.currentTimeMillis())
+        }.flowOn(Dispatchers.Default)
+
+    init {
+        viewModelScope.launch {
+            // The database read and the fold both belong off the main thread: at 10k events this is
+            // the heaviest thing the view model does at startup.
+            val seed = withContext(Dispatchers.Default) {
+                try {
+                    profileOf(library.recentPlayEvents(10_000), null, System.currentTimeMillis())
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // A read that fails must not leave the radio waiting on a signal that never
+                    // comes: publish the empty profile and let the live flow fill it in once the
+                    // database answers again.
+                    UserTasteProfile.compute(emptyList())
+                }
+            }
+            _listeningInsights.value = seed
+            profileSeeded.complete(Unit)
+            combine(playEventHistory, dislikedTrackIds) { events, _ ->
+                profileOf(events, null, System.currentTimeMillis())
+            }.flowOn(Dispatchers.Default).collect { _listeningInsights.value = it }
+        }
+    }
 
     private val _rcLabStatus = MutableStateFlow("")
     internal val rcLabStatus = _rcLabStatus.asStateFlow()
@@ -2200,13 +2353,32 @@ class MusicModel @JvmOverloads constructor(
         recordingNovelty: Boolean = false, onComplete: ((Int) -> Unit)? = null
     ) {
         val yt = youtube ?: run { onComplete?.invoke(0); return }
-        val selected = rcSelectionIdentity()
+        // A request has its own identity. Comparing the playback state instead missed the case the
+        // listener can actually hit — ask for A, go back, ask for B without playing anything — and
+        // fired the other way round: autoplay appending entries and the track ending both move the
+        // state, so a radio asked for while music plays was discarded when the track finished.
+        val request = radioRequestId.incrementAndGet()
         viewModelScope.launch {
             val seen = if (recordingNovelty) {
                 UserTasteProfile.compute(library.observePlayEvents(10_000).first(),
                     dislikedTrackIds = dislikedTrackIds.value,
                     currentHourBucket = hourBucketAt(System.currentTimeMillis()))
-            } else listeningInsights.value
+            } else {
+                // `.value` is the empty placeholder until the database read lands. Ranking against
+                // it was the original defect, so a radio started first waits for the seed instead of
+                // trusting that it got there in time.
+                withTimeoutOrNull(PROFILE_SEED_WAIT_MS) { profileSeeded.await() }
+                listeningInsights.value
+            }
+            // Checked before the request, not only after it. The wait above can last up to
+            // [PROFILE_SEED_WAIT_MS], and the provider resolves the session lazily, so a request
+            // that was overtaken while waiting would still be sent — with the seeds of one account
+            // and the credentials of whichever account is current now. The guard below cannot undo a
+            // call that already left.
+            if (radioRequestId.get() != request) {
+                onComplete?.invoke(0)
+                return@launch
+            }
             val generated = RadioGenerator.generate(
                 seeds = seeds,
                 mode = mode,
@@ -2218,7 +2390,10 @@ class MusicModel @JvmOverloads constructor(
                 excludedArtistKeys = excludedArtistKeys.value,
                 recordingNoveltyOptIn = recordingNovelty
             )
-            if (recordingNovelty && selected != rcSelectionIdentity()) {
+            if (radioRequestId.get() != request) {
+                // A newer request, or the listener choosing something to play, while this one was
+                // waiting for the profile or the catalog. Installing this queue would replace what
+                // they chose, and its `onComplete` would pop the screen they are looking at.
                 onComplete?.invoke(0)
                 return@launch
             }
@@ -2229,24 +2404,93 @@ class MusicModel @JvmOverloads constructor(
         }
     }
 
-    /** LGPD-compliant profile & library export (strictly excludes session cookies and API keys). */
-    internal fun exportProfileJson(): String {
-        val snap = listeningInsights.value
+    /**
+     * LGPD-compliant profile & library export (strictly excludes session cookies and API keys).
+     *
+     * Scope is the **entire** listening history the app stores, not the period picked on the
+     * statistics screen — "export my data" means everything the app holds about the listener. The
+     * JSON declares that in `scope` and the retention caps in `limits`, so the reader is not left to
+     * guess how much "everything" is.
+     *
+     * Every number here is read from the database at this moment, none from the engine's
+     * `StateFlow`s: a flow can still hold its empty placeholder on a cold start, or carry the
+     * profile and the rejections a wipe just removed, and the export would have claimed
+     * `entireStoredHistory` while shipping neither. The reads are separate queries, not one
+     * transaction: a play recorded between them can land in the events but not yet in the history
+     * count.
+     */
+    internal suspend fun exportProfileJson(): String {
+        val nowMs = System.currentTimeMillis()
+        val snapshot = withContext(Dispatchers.Default) {
+            try {
+                ExportSnapshot(
+                    profile = profileOf(
+                        events = library.recentPlayEvents(10_000),
+                        days = null,
+                        nowMs = nowMs,
+                        disliked = library.dislikedTrackIds().first().toSet()
+                    ),
+                    // The one count that does not come from the database on purpose: a like made a
+                    // moment ago lives in the in-memory managers until it syncs, and reading only
+                    // stored favorites would drop the listener's most recent likes from their own
+                    // export. `saved` is the app's live count, the same one the screen shows.
+                    favoritesCount = saved.value.size,
+                    historyCount = library.historyCount(),
+                    playlistsCount = library.playlists().first().size
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+        }
+        return buildExportJson(snapshot, nowMs)
+    }
+
+    private class ExportSnapshot(
+        val profile: ListeningInsightsSnapshot,
+        val favoritesCount: Int,
+        val historyCount: Int,
+        val playlistsCount: Int
+    )
+
+    private fun buildExportJson(
+        snapshot: ExportSnapshot?,
+        nowMs: Long
+    ): String {
         val root = org.json.JSONObject()
-            .put("exportedAtMs", System.currentTimeMillis())
+            .put("scope", "entireStoredHistory")
+            // Only what this file itself caps. The 50-entry history list on screen is a query
+            // limit, not a retention limit, and it caps nothing here.
+            .put(
+                "limits",
+                org.json.JSONObject()
+                    .put("playEvents", 10_000)
+                    .put("topArtists", 25)
+            )
+            .put("exportedAtMs", nowMs)
+        if (snapshot == null) {
+            // A read that failed is reported as a failed read. Exporting zeros with a scope of
+            // "entire history" would be worse than exporting nothing.
+            return root.put("error", "historyUnreadable").toString(2)
+        }
+        val snap = snapshot.profile
+        root
             .put("totalListeningMs", snap.totalListeningMs)
             .put("totalPlays", snap.totalPlays)
             .put("completedPlays", snap.completedPlays)
             .put("uniqueArtists", snap.uniqueArtists)
             .put("peakHourBucket", snap.peakHourBucket)
-            .put("favoritesCount", saved.value.size)
-            .put("historyCount", listeningHistory.value.size)
-            .put("playlistsCount", playlists.value.size)
+            .put("favoritesCount", snapshot.favoritesCount)
+            .put("historyCount", snapshot.historyCount)
+            .put("playlistsCount", snapshot.playlistsCount)
         val artistsArr = org.json.JSONArray()
         snap.topArtists.forEach { a: ArtistAffinity ->
             artistsArr.put(
                 org.json.JSONObject()
-                    .put("artist", a.artistKey)
+                    // The listener's own data comes back the way the artist is spelled, not as the
+                    // folded key the engine matches on.
+                    .put("artist", a.displayLabel)
                     .put("plays", a.playCount)
                     .put("affinity", a.combined.toDouble())
             )

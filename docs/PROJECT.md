@@ -4366,3 +4366,656 @@ unitária completa verde e `lintDebug` com 0 erros.
 **Não provado:** a fiação no aparelho — tocar um download e ver a linha no histórico oficial do
 YouTube Music. Isso depende de instalar a próxima candidata com sessão de conta e fica para a rodada
 seguinte.
+
+## Investigação do motor de recomendação — Fase 0 (2026-12-27, branch `feat/curtidas-offline`)
+
+Auditoria, pesquisa externa e um experimento, sem alterar o app. Entregáveis em
+`docs/research/recommendation-engine/` (23 documentos numerados e um índice em `README.md`). Nada foi
+publicado nem instalado; o único artefato executável é
+`experiments/ranker_sim.py`, um porte fiel de `UserTasteProfile.compute`/`rankCandidates` e
+`DiversityEngine.selectBatch` para Python sem dependências. Os documentos foram versionados depois,
+por decisão de Felipe, no commit de registro da pesquisa.
+
+**Os dois defeitos críticos encontrados, ambos confirmados por análise estática com linha e ainda
+sem prova em aparelho:**
+
+1. **Toda afinidade de artista com acento é descartada.** `play_events.artistKey` é gravado como
+   `trim().lowercase()` (`MusicModel.kt:1652-1653`, idem `:1590`), mas `rankCandidates` consulta a
+   afinidade com `DiversityEngine.primaryArtistKey`, que remove diacrítico (`DiversityEngine.kt:26-39`).
+   "Zé Ramalho" é gravado `zé ramalho` e consultado `ze ramalho`: nunca casa, e a familiaridade vira
+   zero — o mesmo que artista nunca ouvido. Num app que toca catálogo brasileiro, isso é a maior
+   parte do gosto fora do modelo.
+2. **O perfil chega vazio no rádio.** `listeningInsights` é `StateFlow` com
+   `SharingStarted.WhileSubscribed(5_000)` e valor inicial `compute(emptyList())`
+   (`MusicModel.kt:1925-1935`); o único coletor do app é a tela de estatísticas
+   (`ListeningInsightsScreen.kt:58`), e `startSmartRadio` lê `.value` (`MusicModel.kt:2014`). Sem a
+   tela aberta, o rádio ranqueia com perfil vazio. Medido no experimento: skip 23,3 % contra 8,0 %,
+   conclusão 72,9 % contra 89,6 %, com pool de candidatos e sorteios idênticos.
+
+**O que o experimento mostrou, e o que ele refutou.** A primeira versão deste parecer dizia que
+memória de sessão era a melhoria mais valiosa. A ablação derrubou a afirmação: somar perfil de
+sessão isolado melhora 1,3 pp no gosto estável e **piora** 2,7 pp quando o gosto muda (a sessão
+chega atrasada, porque no instante da virada os últimos 20 eventos ainda são do gosto antigo). O
+que move a deriva é a definição de novidade: medir novidade contra o histórico inteiro leva o skip
+pós-mudança de ~56 % para ~37 %, ao custo de cair de ~90 % para ~65 % de conclusão no gosto
+estável. O pacote dos dois é pior que o ranqueador atual no agregado (29,9 % contra 27,8 %). O
+ganho inequívoco do experimento é o perfil vazio: 23,3 % contra 7,6 % de skip. O experimento não
+prova satisfação real e não testa a fonte de candidatos real; está declarado em
+`16-experiments-and-benchmarks.md`.
+
+**Revisão independente (outro provedor, antes da entrega).** Vinte apontamentos; os que
+sobreviveram à conferência no código mudaram o plano em cinco pontos: a atribuição do ganho à
+sessão (refeita com ablação), a semântica de `WhileSubscribed` — o `StateFlow` **preserva** o
+último valor, então o defeito pós-estatísticas é perfil congelado e não vazio —, a chave de
+gravação que a Fase 0 prometia sem ter onde gravar, o rollback por binário depois de migrar o
+banco (inviável: Room v5 sem fallback destrutivo, reverter o APK pode impedir a abertura) e as
+faixas de política que quebravam os modos atuais do Smart Radio (0,20 e 0,85).
+
+**Decisão registrada: o motor fica no app, sem back-end.** O que só um servidor faria — coocorrência
+entre pessoas — exige histórico individual fora do aparelho, contra a premissa do projeto; com base
+pequena rende menos que a heurística local. O argumento completo e as três condições que mudariam a
+decisão estão em `14-proposed-architecture.md §9`.
+
+**Achados de terceiros que mudam decisão de produto:** a API do Last.fm passou a exigir assinatura
+Pro para novas chaves desde 2026-12-01, e o Wave não embarca chave — cada usuário depende da própria
+conta. O scrobbling precisa de decisão (avaliar ListenBrainz como destino principal). MERT e MuQ são
+CC BY-NC, portanto incompatíveis com distribuição GPL pública. Dos clientes open source do
+ecossistema, só o Echo-Music tem motor próprio.
+
+**Estado:** nenhum código alterado, nenhum gate rodado nesta etapa. A fila proposta está em
+`20-implementation-roadmap.md` (seis fases, ~29 pessoa-dias), começando por quatro correções de
+uma linha a duas horas.
+
+## Fase 0 do motor de recomendação executada (2026-12-27, branch `feat/curtidas-offline`)
+
+Felipe autorizou apenas a Fase 0 do `docs/research/recommendation-engine/20-implementation-roadmap.md`
+e decidiu, para a Q5, o escopo **neutro** na Fase 1: a coluna de conta será gravada com o escopo da
+conta ativa, sem separar o passado — a decisão entre perfil do aparelho e perfil da conta fica para
+depois, e assim o banco não precisa migrar duas vezes.
+
+**1. A chave de artista passou a casar consigo mesma.** O evento gravava
+`trim().lowercase()` e o ranqueador consultava com a chave sem diacrítico, então "Zé Ramalho" era
+gravado `zé ramalho` e procurado como `ze ramalho`: a afinidade virava zero, igual a artista nunca
+ouvido. `UserTasteProfile.compute` passou a normalizar **na leitura**, com memo por artista
+distinto, o que faz o histórico antigo voltar a contar **sem migração**;
+`InsightMetrics.discoveredArtists` idem. A gravação continua guardando o nome como o artista se
+escreve — não a chave dobrada — porque nada além do perfil lê `play_events.artistKey` e a tela de
+estatísticas precisa do acento. A exclusão de artista foi alinhada na mesma dobra:
+`artistExclusionKey` usa `normalizeText`, o set salvo em preferências é normalizado ao carregar, e
+`RadioGenerator` compara com `primaryArtistKey` em vez do rótulo cru — era o motivo de o bloqueio
+funcionar no rádio e falhar no autoplay para o mesmo artista.
+
+**2. O perfil do motor deixou de depender de um coletor.** `listeningInsights` era um `StateFlow`
+com `SharingStarted.WhileSubscribed(5_000)` e valor inicial vazio: o único coletor do app é a tela
+de estatísticas, então o rádio aberto a frio ranqueava com `topArtists = []`. Agora o perfil é
+semeado do banco (`recentPlayEvents`) no `init`, coletado dali em diante com
+`flowOn(Dispatchers.Default)` e exposto por `MutableStateFlow` — sem `WhileSubscribed`. O
+`_insightPeriod` saiu desse fluxo: a tela de estatísticas passou a usar `displayInsights`, que
+respeita o período escolhido, e escolher "Semana" não muda mais a fila do rádio.
+
+**Testes acrescentados**: `accentedArtistKeyMergesWithTheFoldedKeyTheRankerQueries`,
+`accentedArtistAffinityIsVisibleToTheRanker`,
+`artistKeyIsFoldedForMatchingButKeepsItsSpellingForDisplay` e
+`excludedArtistKeyStillMatchesWhenTheNameHasAccents`. Um fixture antigo precisou perder o
+underscore: `artist_a` dobra para `artist a`, que é exatamente o que o ranqueador consulta.
+
+**A chave dobrada perde acento, e isso apareceu na tela.** `ListeningInsightsScreen` mostrava
+`artistKey`, então a correção trocaria "Zé ramalho" por "Ze ramalho" na tela de estatísticas.
+`ArtistAffinity` ganhou `displayLabel`, com uma escolha de rótulo que pontua informação real:
+nome com diacrítico (2) e com caixa mista (2) vence, chave dobrada e caixa alta de prateleira
+valem 0. Sem essa pontuação, o primeiro rótulo em caixa alta que aparecesse ganhava — e foi
+exatamente o que aconteceu na primeira execução no emulador.
+
+**Primeira prova em aparelho virtual (não é o OPPO).** AVD `wave_api34_qa`, API 34, headless,
+`com.wave.music` código 34 recém-instalado. Histórico semeado direto no `play_events` com
+`sqlite3` via `run-as`: seis linhas no formato antigo (`zé ramalho`), duas em `ze ramalho` e uma
+em `ZE RAMALHO` — quatro grafias cruas na tabela. Resultado na tela de estatísticas, em abertura
+fria e sem nunca ter semeado nada pelo app: **2 artistas únicos** (as três grafias de Zé Ramalho
+colapsaram, com 8 reproduções no topo) e o rótulo exibido **"Zé ramalho"**, com acento. Abertura
+fria do meu build: `LaunchState: COLD`, 1,1 s, `topResumedActivity=MainActivity`, buffer de crash
+vazio.
+
+**Caminho de gravação provado em execução.** Com o banco limpo, toquei o destaque da Home e pulei
+duas faixas; o app gravou `artistKey = "Zé Neto & Cristiano"` — acento, `&` e caixa preservados.
+Antes desta fase seria `zé neto & cristiano`, e na versão intermediária do commit (que gravava a
+chave dobrada) viraria `ze neto cristiano`, apagando o acento de toda faixa nova. A tela de
+estatísticas exibiu o mesmo nome com acento.
+
+**Achado pré-existente, fora do escopo desta fase**: a tela mostra "sem histórico neste período"
+quando o tempo ouvido no período é menor que um minuto (`totalMinutes == 0`, divisão inteira em
+`ListeningInsightsScreen.kt`), mesmo havendo faixa registrada e artista listado logo abaixo. Não é
+regressão da Fase 0; corrigido depois, no registro da correção do aviso de sem histórico.
+
+**O que o emulador NÃO provou**: que o rádio passa a usar o perfil semeado no `init`. Esse caminho
+não tem saída observável pela interface — a tela de estatísticas lê o banco por outro fluxo
+(`displayInsights`). Provar exige instrumentação (log do tamanho de `topArtists` no motor) ou
+medir a ordem da fila do rádio, que depende da rede e do `related` do YTM. Continua `NOT_RUN`, e
+o emulador não demonstra áudio físico nem desempenho do ColorOS.
+
+**Gates na árvore deste checkout**: `:app:testDebugUnitTest` com **1055 testes, 0 falhas**,
+`:app:lintDebug` com **0 erros** (403 avisos) e `:app:assembleDebug` montando.
+
+**O que esta fase NÃO fez, de propósito**: não tocou no banco (nenhuma coluna nova, nenhuma
+migração), não mexeu em `endReason`/impressão (Fase 1), não alterou pesos nem o ranqueador, e não
+ligou o horizonte congelado. Reverter é `git revert` deste commit, sem risco de o app deixar de
+abrir.
+
+**O que continua sem prova**: nenhum destes dois defeitos foi medido no aparelho. O efeito do
+perfil vazio (23,3 % contra 7,6 % de skip) e o valor prático da normalização de acento vêm do
+experimento sintético e da análise estática. Prova física segue `NOT_RUN`.
+
+## Correção do aviso de "sem histórico" nas estatísticas (2025-12-27)
+
+A tela de estatísticas substituía o resumo inteiro por um cartão de "sem histórico neste período"
+sempre que `totalMinutes == 0`, e `totalMinutes` era divisão inteira de `totalListeningMs / 60_000`.
+Uma única faixa curta — o caso mais comum de quem abre a tela logo depois de instalar e ouvir uma
+música — zerava os minutos e escondia o resumo, embora os mesmos dados alimentassem os cartões de
+faixas e de artistas logo abaixo. O aviso contradizia o que a própria tela mostrava.
+
+**Decisão**: quem decide se há histórico é a contagem de reproduções, não o tempo arredondado. O
+predicado virou `ListeningInsightsSnapshot.hasListeningHistory()` (`totalPlays > 0`) e o tempo
+passou a ser formatado por `insightTimeLabel()`, que devolve `"<1m"` quando houve audição mas ela
+não chegou a um minuto. Mantém o formato antigo nos demais casos (`"45m"`, `"2h 5m"`), sem mudar
+rótulo nem layout. O estado vazio continua existindo — só deixou de disparar com histórico real.
+
+**Prova no emulador (não é o OPPO)**: AVD `wave_api34_qa`, API 34, `com.wave.music` código 34
+reinstalado. Com uma reprodução de curta duração no período, a tela passou a mostrar o resumo
+completo com **`<1m` em "Listening time"**, `1` em faixas e artistas, e "Zé Neto & Cristiano"
+listado — antes exibia o cartão de vazio. O caminho oposto (período realmente sem histórico
+mostrando o cartão de vazio) ficou coberto só por teste unitário, `NOT_RUN` no aparelho, porque
+provocá-lo exigiria apagar o banco do app.
+
+**Gates**: `:app:testDebugUnitTest` com **1058 testes, 0 falhas**, `:app:lintDebug` com
+**0 erros** e `:app:assembleDebug` montando. Reverter é `git revert` deste commit; nada no banco
+mudou.
+
+## O subtítulo de "faixas mais ouvidas" volta a mostrar o nome do artista com acento (2025-12-27)
+
+A correção anterior deu ao artista seu rótulo de exibição (`ArtistAffinity.displayLabel`), mas a
+lista de faixas continuava caindo na chave dobrada quando o artista não vinha do catálogo: a linha
+mostrava `ze neto cristiano` em vez de `Zé Neto & Cristiano`. Era regressão da própria Fase 0, e a
+prova no emulador pegou.
+
+**Decisão**: `TrackAffinity` ganhou `artistLabel`, preenchido com o mesmo rótulo de exibição do
+artista (`displayLabels[chave]`, com queda para a chave quando não há rótulo melhor). A tela lê
+`affinity.artistLabel` em vez de `affinity.artistKey`. A chave dobrada fica onde ela serve — na
+comparação — e o texto exibido carrega a grafia humana. Nada muda no banco nem no ranqueador.
+
+**Prova no emulador (não é o OPPO)**: AVD `wave_api34_qa`, API 34, código 34. A mesma tela que
+mostrava `curta / ze neto cristiano` passou a mostrar `curta / Zé Neto & Cristiano`, com acento e
+`&`, tanto no cartão de artistas quanto no de faixas.
+
+**Gates**: `:app:testDebugUnitTest` com **1058 testes, 0 falhas** (inclui as asserções novas de
+`topTracks.artistLabel`), `:app:lintDebug` com **0 erros** e `:app:assembleDebug` montando.
+Reverter é `git revert` deste commit.
+
+## Pesquisa do motor de recomendação entra no repositório (2026-12-27)
+
+O diretório `docs/research/recommendation-engine/` estava fora do Git a pedido da própria Fase 0,
+que proibia commit. Felipe autorizou versionar. Entram os 23 documentos, o índice e o simulador
+`experiments/ranker_sim.py` — 412 KB, 6.140 linhas, nenhum binário.
+
+**Antes de versionar, conferido no conteúdo**: nenhum caminho pessoal absoluto (o único `/tmp` é
+exemplo de linha de comando), nenhum e-mail, nenhum número de série de aparelho, nenhum token,
+cookie ou credencial reais — as menções a "token" e "cookie" são discussão de API de terceiros. Os
+trechos de código de concorrentes são curtos, todos de projetos **GPL-3.0** identificados com
+repositório e link, usados para comparar abordagem; nada deles foi portado para o app. O simulador
+roda com ouvintes sintéticos, sem dado de escuta real.
+
+**O que continua valendo**: a pesquisa não altera o app, não adiciona dependência e não muda banco.
+Ela descreve o plano; a implementação segue a Fase 1 do `20-implementation-roadmap.md` e depende de
+autorização própria.
+
+## A branch das curtidas volta a ficar em cima do `main` (2026-12-27)
+
+`feat/curtidas-offline` estava 152 commits atrás de `origin/main` — nascia em `7aa5657f` (25/12)
+enquanto o `main` já publicava a candidata `v1.0.0-beta.22` (código 39). A branch continuava
+declarando `versionCode 34` / `1.0.0-beta.17`, o que faria o CI recusar a tag por ordem de código.
+Felipe autorizou o rebase, sem push.
+
+**Resultado**: rebase sobre `d50ce517`. Um único conflito, em `docs/PROJECT.md` (arquivo de registro,
+append-only): mantive os dois lados — o histórico que veio do `main` e os quatro registros desta
+branch no fim. `MusicModel.kt` fundiu sozinho, com as 630 linhas que o `main` trouxe entrando junto
+com as mudanças de acento. Os quatro commits foram reescritos (`0dcb8334`, `23328ba3`, `6f0e92fb`,
+`9f72b9e4`); o diff contra `origin/main` são exatamente 33 arquivos, os mesmos de antes, agora em
+cima da versão corrente — nenhuma alteração minha se perdeu e nenhuma do `main` também. O
+`versionCode` da árvore passou a ser o do `main`, 39.
+
+**Gates na árvore rebaseada**: `:app:testDebugUnitTest` com **1208 testes, 0 falhas** (eram 1058
+antes do rebase; o `main` trouxe os demais), `:app:lintDebug` com **0 erros** e `:app:assembleDebug`
+montando. Nada foi empurrado: o push continua dependendo de autorização específica.
+
+**Continua valendo**: prova física `NOT_RUN`. O rebase não demonstra nada em aparelho, só devolve a
+branch a uma base atual.
+
+## Reconferência das estatísticas no binário rebaseado (2026-12-27)
+
+A prova de tela das duas correções de estatísticas tinha sido feita no binário anterior ao rebase.
+Rodada nova, com o APK da árvore rebaseada (`versionCode 39`, `1.0.0-beta.22`), num AVD
+`wave_api34_qa` que já tinha a `versionCode 34` instalada com banco populado. Execução delegada a um
+modelo menor (Sonnet), com a evidência bruta fora do Git.
+
+**O upgrade passou.** `adb install -r` sobre a versão 34, o app abriu (`topResumedActivity=
+MainActivity`), o `wave-library.db` continuou com 155.648 bytes e a linha de `play_events`
+sobreviveu — a migração do Room que veio com os 152 commits do `main` roda sem exceção neste
+caminho. Buffer de crash vazio antes e depois da navegação.
+
+**Os dois pontos, provados no dump da tela** (período "7 days", sem cartão de vazio em nenhum
+momento — zero ocorrências de texto de "sem histórico" no dump):
+
+1. Audição de 12 s: `Listening time` = `<1m`, `Tracks played` = `1`, `Unique artists` = `1`, com
+   `Zé Neto & Cristiano` listado logo abaixo. O resumo não é mais engolido.
+2. `Most played tracks` → título `curta`, subtítulo `Zé Neto & Cristiano` com acento, não
+   `ze neto cristiano`.
+
+**Ressalvas declaradas**: a linha de `play_events` é um fixture de 12 s deixado por rodada anterior,
+não uma reprodução gerada nesta sessão; o caminho "tocar pelo app e ver o evento nascer" não foi
+refeito. O estado com período **realmente** sem histórico (cartão de vazio) não foi exercitado no
+aparelho — segue coberto só por teste unitário. Só o período "7 days" foi inspecionado. Prova física
+continua `NOT_RUN`: emulador não é o OPPO e não demonstra áudio físico, ColorOS nem desempenho.
+
+## A identidade de artista passa a ser o crédito inteiro (2026-12-27)
+
+Achado da revisão independente do PR #4, e uma regressão minha junto. O perfil sempre guardou o
+crédito inteiro (`ze neto cristiano`), mas o ranqueador consultava por `primaryArtistKey`, que corta
+o crédito no primeiro `&`, vírgula ou `feat.`. Resultado: **toda dupla ou participação pontuava
+afinidade zero** — e dupla é a formação mais comum do catálogo. No mesmo lugar, a minha troca
+anterior em `RadioGenerator` passou a comparar a exclusão (nome inteiro) com a chave do primeiro
+nome, então bloquear uma dupla mantinha o bloqueio aceso na tela e a dupla tocando no rádio.
+
+**Decisão**: existe uma chave de identidade, `DiversityEngine.artistIdentity`, que é o **crédito
+inteiro dobrado** — o mesmo dos dois lados. `primaryArtistKey` fica com o papel dela, que é outro:
+decidir quem entra no cooldown da fila, e ali o primeiro nome é o certo. Histórico, exclusão e
+ranqueador usam a identidade; o resfriamento continua no primeiro nome. A gravação passa a guardar o
+crédito inteiro (`historyArtistLabel`), não só o primeiro artista, porque o catálogo lista a mesma
+dupla como uma string ou como dois artistas e só o crédito completo dobra igual nos dois formatos.
+Bloquear "Zé Neto & Cristiano" não bloqueia o "Zé Neto" solo — a chave de cada um é diferente.
+
+**Prova em teste**: `duoCreditIsFiledUnderTheSameKeyTheRankerQueries` falha com a consulta antiga e
+passa com a nova; `blockedDuoIsFilteredButItsSingerAloneIsNot` falha com os dois filtros antigos e
+passa com os novos. Confirmado por ablação: revertendo as linhas e rodando, os dois quebram.
+
+**O que continua sem prova**: que a fila do rádio fique melhor na prática. O que está provado é que
+a afinidade de dupla deixa de ser zero no ranqueador, não que a ordem resultante agrade.
+
+## O export passa a declarar o alcance e a grafia (2026-12-27)
+
+Segundo achado da revisão do PR #4. `exportProfileJson()` lia `listeningInsights.value`, que antes
+era o fluxo combinado com o período da tela; depois da correção do perfil ele passou a ser o
+histórico inteiro, e a exportação mudou de alcance sem que ninguém tivesse decidido isso. O JSON
+também escrevia `artistKey`, a chave dobrada, então os dados do próprio usuário voltavam sem acento.
+
+**Decisão de Felipe**: a exportação cobre o histórico inteiro, não o período escolhido na tela —
+"exportar meus dados" significa tudo o que o app guarda. Para o alcance deixar de ser um efeito
+colateral, o JSON passa a declarar `"scope": "entireHistory"`, e o comentário da função diz o mesmo.
+Os nomes de artista saem por `displayLabel`, a grafia humana.
+
+**O que isso muda para quem já exportou**: nada de formato quebrado — só um campo novo e nomes com
+acento. Quem comparar dois exports de versões diferentes vai ver o `scope` aparecer e os nomes
+mudarem de `ze neto cristiano` para `Zé Neto & Cristiano`.
+
+## A semente do perfil sai da thread principal e o rádio espera por ela (2026-12-27)
+
+Terceiro achado da revisão do PR #4. A correção anterior tirou o perfil da dependência da tela de
+estatísticas, mas deixou dois problemas: `recentPlayEvents(10_000)` e o `compute` rodavam dentro do
+`viewModelScope`, ou seja, na thread principal, logo na abertura do app; e como o `init` é
+assíncrono, um rádio iniciado nos primeiros instantes ainda podia ler `.value` antes da semente
+chegar e ranquear contra o perfil vazio — o defeito que a correção dizia ter resolvido.
+
+**Decisão**: a leitura e a dobra vão para `Dispatchers.Default`; `displayInsights` ganha
+`flowOn(Default)` pelo mesmo motivo, já que é a tela que o coleta. Um `CompletableDeferred`
+(`profileSeeded`) marca o instante em que `.value` deixa de ser o espaço reservado, e
+`startSmartRadio` espera por ele com teto de 3 s — o teto existe para um banco travado não segurar a
+reprodução, não porque a leitura demore. A falha da leitura distingue cancelamento de erro: o
+cancelamento propaga, o erro publica o perfil vazio e deixa o fluxo vivo preencher depois. As três
+cópias da mesma conta viraram uma função só, `profileOf`, que é onde a semente e o fluxo vivo tinham
+divergido.
+
+**O que continua sem prova**: que a espera não atrase o início do rádio na prática. A leitura é uma
+passada indexada sobre no máximo 10 mil linhas; não medi o tempo em aparelho. É `NOT_RUN`.
+
+## Identidade de artista fecha as pontas soltas e a geração obsoleta deixa de sobrescrever a escolha (2026-12-27)
+
+Segunda rodada da revisão independente do PR #4. Dois bloqueios e dois "deveria corrigir" aceitos.
+
+**Identidade de artista, agora com o crédito partido.** A chave é o crédito inteiro dobrado, mas
+dobrar o texto inteiro ainda deixava `"A feat. B"` diferente de `["A", "B"]`: o `feat.` sobrevivia na
+primeira forma. Agora a identidade é montada a partir das partes do crédito — os mesmos separadores
+que `primaryArtistKey` já usava (`&`, vírgula, `;`, `e`, `and`, `y`, `feat.`, `ft.`, `part.`), nomes
+repetidos removidos. `"Zé Neto & Cristiano"`, `["Zé Neto", "Cristiano"]`, `"Zé Neto feat. Cristiano"`
+e `["Zé Neto", "Zé Neto", "Cristiano"]` caem todos em `ze neto cristiano`, e o solo `Zé Neto` continua
+sendo outro artista. Bloquear a participação bloqueia a participação, não o cantor sozinho.
+
+**Nome só de símbolos deixa de perder a identidade.** `normalizeText("!!!")` devolvia vazio, então
+`!!!` e `†††` viravam o mesmo artista, a exclusão dele sumia ao carregar as preferências, e a
+afinidade da chave vazia podia beneficiar candidato sem crédito. Nome que sobra vazio na dobra mas
+tinha conteúdo ganha a chave `sym:` mais o texto dobrado sem remover pontuação. Nome realmente vazio
+continua vazio — não há artista ali.
+
+**O crédito mais recente da faixa manda.** `compute` guardava a chave do artista por faixa com a
+última linha lida, e o DAO entrega do mais recente para o mais antigo — então a linha **mais antiga**
+vencia. Com o histórico antigo gravando só o primeiro artista, uma faixa de dupla podia continuar
+atribuída ao cantor solo mesmo depois de uma reprodução nova com o crédito completo. Passa a comparar
+por `startedAtMs`, o que também torna o resultado independente da ordem das linhas.
+
+**Geração de rádio obsoleta não sobrescreve mais a escolha do ouvinte.** `startSmartRadio` capturava a
+identidade da seleção e só a comparava no modo de laboratório (`recordingNovelty`), então pedir um
+rádio, voltar e tocar outra coisa deixava o rádio antigo substituir a fila quando as recomendações
+chegassem — e o `onStarted` padrão ainda dava `popBackStack()`. A espera de até 3 s introduzida nesta
+branch alargava essa janela. A comparação vale agora para todos os modos: se a seleção mudou, o
+pedido é descartado e o callback recebe zero.
+
+**Prova em teste**: `featAndRepeatedCreditsFoldToTheSameIdentity`, `symbolOnlyArtistKeepsItsOwnIdentity`,
+`newestPlayDecidesTheCreditOfTheTrack` e `selectBatchFiltersTheBlockedDuoAndKeepsTheSolo` (este último
+falha se o filtro do lote voltar a comparar com `primaryArtistKey` — confirmado por ablação; o teste
+ponta a ponta não pegava, porque o `RadioGenerator` pré-filtra).
+
+**O que continua `NOT_RUN`**: a guarda de geração do rádio e o caminho novo da exportação não têm
+teste unitário — `MusicModel` é `AndroidViewModel` e nenhum teste desta árvore o instancia. A guarda
+está provada por leitura do código, não por execução; prová-la exige emulador ou instrumentação.
+
+## A exportação lê o banco no momento do export (2026-12-27)
+
+Segundo bloqueio da revisão do PR #4. `exportProfileJson()` montava o JSON a partir de
+`listeningInsights.value`, que é uma coleta independente da que a tela usa (`displayInsights`). Três
+estados ficavam errados justamente para quem mais precisa do export: numa abertura fria a tela podia
+terminar a consulta antes da semente do motor e o arquivo saía com `totalPlays = 0` declarando
+`entireHistory`; depois de apagar o perfil, a coleta do motor podia manter o instantâneo anterior e o
+export saía com os artistas recém-apagados; e uma leitura que falhava publicava o perfil vazio e
+marcava a carga como pronta. O botão estava disponível em todos esses estados.
+
+**Decisão**: o export deixou de usar a foto do motor e passou a ler o banco na hora, fora da thread
+principal — é uma leitura consistente, no instante em que o usuário pediu. A função virou `suspend` e a
+tela a chama numa corrotina, com o botão desabilitado enquanto trabalha. Falha de leitura deixa de
+virar zeros: o JSON sai com `"error": "historyUnreadable"`, porque um arquivo vazio dizendo cobrir o
+histórico inteiro é pior que um erro declarado.
+
+**A declaração de alcance ficou honesta.** `scope` passou a ser `entireStoredHistory` e o JSON declara
+em `limits` o que o app realmente guarda: 10 mil eventos de reprodução (o banco poda acima disso), 25
+artistas no topo e 50 entradas na lista de histórico. Antes o campo dizia "histórico inteiro" sem dizer
+que existe teto.
+
+**O que continua `NOT_RUN`**: nenhum teste unitário cobre o caminho novo — `MusicModel` é
+`AndroidViewModel` e nenhum teste o instancia. Provar exige instrumentação ou emulador: exportar logo
+após abertura fria, exportar depois de apagar o perfil, e exportar com a leitura falhando.
+
+## Histórico e ranker compartilham a mesma junção de crédito (2026-12-27)
+
+Primeiro bloqueio da terceira revisão do PR #4. `historyArtistLabel` gravava o crédito juntando os
+artistas com um espaço, enquanto `artistIdentity` junta com `", "` antes de deduplicar. Um crédito
+repetido — `["Zé Neto", "Zé Neto", "Cristiano"]` — virava `ze neto ze neto cristiano` no histórico e
+`ze neto cristiano` no ranker, e a afinidade daquela faixa voltava a zero. A mesma falha do primeiro
+bloqueio da primeira rodada, por uma fenda mais estreita.
+
+**Decisão**: as duas pontas passaram a usar uma função só, `DiversityEngine.artistCreditText(track)`.
+Quem guarda um crédito para dobrar depois não escolhe a própria junção; a junção mora onde o fold
+acontece.
+
+**Prova em teste**: `theCreditTheHistoryStoresFoldsToTheKeyTheRankerQueries` fixa as duas metades — a
+junção com espaço produz chave diferente da do ranker, e a junção compartilhada produz a mesma — então
+falha se `artistCreditText` voltar a juntar com espaço.
+
+## A chave de artista é idempotente (2026-12-27)
+
+Segundo bloqueio da terceira revisão. `_excludedArtistKeys` persiste as chaves canônicas e as dobra
+de novo na leitura, a cada início. Para um nome só de símbolos, a chave gravada é `sym:!!!` e a
+segunda passada a reduzia a `sym` — que não casa com nenhum candidato. O artista bloqueado voltava a
+tocar depois de fechar o app.
+
+**Decisão**: `artistIdentity` passou a ser idempotente. Uma entrada já na forma canônica (`sym:` mais
+o texto literal) volta igual, então a migração de conjuntos antigos e a leitura de conjuntos novos
+usam o mesmo caminho sem se destruir.
+
+**Prova em teste**: `foldingAKeyThatIsAlreadyStoredKeepsIt` dobra a chave de cinco nomes e exige que a
+segunda passada devolva a mesma coisa. Confirmado por ablação: removida a linha de retorno, o teste
+falha.
+
+## A exportação lê tudo do banco, inclusive as rejeições (2026-12-27)
+
+Terceiro bloqueio da terceira revisão. O export já lia os eventos do banco, mas continuava pegando
+`dislikedTrackIds.value` (e os três contadores) dos `StateFlow`s. `dislikedTrackIds` nasce vazio e só é
+preenchido depois da leitura; na abertura fria o cálculo ignorava as rejeições e o arquivo saía com
+afinidades erradas e com artistas que o ouvinte havia rejeitado. Os contadores podiam vir do
+instantâneo anterior.
+
+**Decisão**: as rejeições passaram a vir do banco e alimentam `profileOf` por parâmetro; os contadores
+de histórico e de playlists também saíram dos fluxos e viraram consulta. São consultas separadas, não
+uma transação: uma reprodução registrada no meio delas pode entrar nos eventos e ainda não no contador
+do histórico. Isso está dito no comentário do código, para não ser lido como garantia de atomicidade.
+
+**Uma exceção, de propósito**: `favoritesCount` continua vindo de `saved`, o contador vivo. Uma curtida
+feita agora mora nos gerenciadores em memória até sincronizar; ler só o que está gravado apagaria do
+export as curtidas mais recentes do próprio ouvinte — dado dele, no arquivo dele.
+
+**`limits` perdeu `historyEntries`**: 50 é o limite da consulta da tela de histórico, não do arquivo, e
+não limita nada aqui. O objeto passou a listar só o que o export realmente corta: 10 mil eventos e 25
+artistas.
+
+**O que continua `NOT_RUN`**: `MusicModel` é `AndroidViewModel` e continua sem teste unitário. A prova
+deste caminho é instrumentada e vem no commit do teste de exportação.
+
+## O pedido de rádio tem identidade própria (2026-12-27)
+
+Quarto bloqueio da terceira revisão, e o mais sério dos quatro. A guarda da rodada anterior comparava
+o estado de reprodução — `(queueGeneration, entryIds, index)`. A comparação errava para os dois lados.
+Para menos: pedir rádio A, voltar e pedir B sem tocar nada deixa o estado idêntico, então A, chegando
+depois, instalava a própria fila e ainda executava o `back` velho. Para mais, e pior: o autoplay
+acrescenta entradas e o fim da faixa mexe no índice, então **um rádio pedido enquanto toca música era
+descartado quando a faixa terminava** — eu havia trocado uma corrida rara por uma falha comum.
+
+**Decisão**: o pedido passou a ter identidade, um contador `radioRequestId`. Ele é incrementado quando
+um pedido novo é feito e quando o ouvinte escolhe algo para tocar (`play`, `playEntries`, `playQueued`
+— inclusive a entrada tocada direto da fila). Autoplay e avanço natural não tocam no contador, então
+não cancelam mais nada. Um pedido vencido devolve zero e não instala fila nem navega.
+
+**Efeito colateral aceito**: o `generating` da tela de rádio é local à composição, então o callback de
+um pedido vencido pode apagar o indicador de um pedido mais novo que ainda está trabalhando. É
+cosmético — o pedido vencedor ainda instala a fila — e está registrado aqui em vez de escondido.
+
+**O que continua `NOT_RUN`**: sem teste. `MusicModel` é `AndroidViewModel` e, sob o catálogo simulado,
+`youtube` é nulo e `startSmartRadio` sai antes da guarda, então nem a instrumentação alcança o trecho
+sem uma costura de injeção do provedor. O conserto está provado por leitura de código.
+
+## A exportação tem prova de execução (2026-12-27)
+
+O `NOT_RUN` das duas seções anteriores desta rodada deixou de valer para a exportação. `MusicModel` é
+`AndroidViewModel`, mas o módulo tem `androidTest`, onde ele já é construído com o catálogo simulado —
+e o export não depende de rede nem de tela. `ProfileExportTest` roda no AVD `wave_api34_qa` (API 34)
+contra o banco Room de verdade e cobre o caminho que estava sem prova.
+
+**Resultado**: 2 testes, 0 falhas, 0 erros no AVD de QA (API 34); a saída fica no registro privado,
+fora do Git.
+
+O que ficou provado em execução: o arquivo declara `scope` e `limits` (10 mil eventos, 25 artistas, sem
+`historyEntries`), os contadores de audição e de artistas únicos batem com o banco, o nome do artista
+sai na grafia do ouvinte (`Zé Neto & Cristiano`) e não dobrado, uma limpeza entre duas chamadas aparece
+na segunda, e uma faixa rejeitada não entra no arquivo mesmo com o modelo recém-criado.
+
+**Discriminação confirmada por ablação no emulador**: voltando `exportProfileJson` a ler
+`listeningInsights.value` e os `StateFlow`s, os dois testes falham — o primeiro com
+`expected:<3> but was:<0>`, que é exatamente o defeito de abertura fria (o banco com três audições e o
+arquivo dizendo zero). O teste não passa com o bug reintroduzido.
+
+**O que continua `NOT_RUN`**: atomicidade entre as consultas — o código declara que são leituras
+separadas, e o teste não alega o contrário; e o caminho `historyUnreadable`, que exigiria forçar uma
+falha de leitura do banco. A guarda do rádio também segue sem prova de execução (ver a seção do pedido
+de rádio: sob o catálogo simulado `youtube` é nulo e o trecho não é alcançável).
+
+## A guarda do rádio tem prova de execução (2026-12-27)
+
+Era o último trecho desta branch sem teste, e o único reprovado duas vezes. Sob o catálogo simulado o
+provedor do YouTube Music é nulo e `startSmartRadio` sai antes da guarda, então nem a instrumentação
+alcançava o trecho. A costura é mínima: `MusicModel` passou a aceitar um `CatalogRepository` no lugar
+do provedor, com default nulo — o app nunca passa nada e continua usando `playbackResolver.ytm`.
+
+**Resultado**: `RadioRequestTest`, 2 testes, 0 falhas, 0 erros no AVD de QA (API 34). Um pedido
+ultrapassado por outro mais novo devolve zero e não instala a fila; um pedido sobrevive ao autoplay
+acrescentar faixa e ao avanço da fila.
+
+**Discriminação confirmada por ablação no emulador**: com a comparação de estado de reprodução que a
+guarda usava antes, os dois testes falham — `expected:<0> but was:<1>` no pedido ultrapassado (a fila
+velha instalada por cima) e "the radio must not be cancelled by autoplay or the track ending" no
+outro. Os dois defeitos que a revisão apontou, reproduzidos por teste.
+
+**O que continua `NOT_RUN`**: o caminho em que o ouvinte escolhe outra coisa para tocar durante a
+geração (`play`/`playEntries`/`playQueued`) não está coberto — esses caminhos instalam reprodução de
+verdade e o teste evita o áudio; a cobertura é da invalidação por pedido novo e da não-invalidação
+pelo autoplay.
+
+## O pedido de rádio não atravessa a troca de conta (2026-12-27)
+
+Primeiro bloqueio da quarta revisão. `onScopeChanged` limpava a fila e invalidava a sessão remota, mas
+não o pedido de rádio: uma recomendação iniciada na conta A podia voltar depois do logout, passar pela
+guarda e começar a tocar na conta B. A guarda anterior detectava esse reset por acidente, porque
+comparava a geração da fila; um contador precisa ser avisado.
+
+**Decisão**: o corpo do callback virou `onAccountScopeChanged()`, que incrementa `radioRequestId` junto
+com o resto. A extração existe para o teste: sob o catálogo simulado não há sessão do YouTube Music,
+então o callback não existe para ser disparado.
+
+**Prova em teste**: `aRequestDoesNotSurviveTheAccountChanging` — pedido em curso, troca de conta,
+resposta depois, e o rádio devolve zero em vez de instalar. Confirmado por ablação no emulador: sem o
+incremento, o teste falha com `expected:<0> but was:<1>`.
+
+**Testes do rádio endurecidos nesta rodada**: os resultados passaram a `AtomicReference` (eram `var`
+compartilhado entre a thread de teste e a Main), o comentário que invertia a ordem foi corrigido, e
+entrou `anOvertakenRequestCannotReplaceTheQueueThatAlreadyInstalled`, a ordem que o ouvinte de fato
+encontra — o pedido novo instala primeiro e o velho responde depois. O predicado `until` de um dos
+testes havia ficado com o `var` antigo e passava sem esperar nada; corrigido para ler a referência.
+
+## As exclusões gravadas são dobradas uma vez só (2026-12-27)
+
+Segundo bloqueio da quarta revisão, e a metade que faltava do conserto anterior. A idempotência que eu
+tinha dado valia só para a chave `sym:`. Para um nome como `R.E.M.`, a chave gravada é `r e m`, e a
+releitura a cada início via o `e` sozinho como separador de crédito e a transformava em `r m` — que não
+casa com candidato nenhum. O bloqueio morria no reinício, exatamente o defeito que a rodada anterior
+tinha apontado como fechado.
+
+**Decisão**: a primeira dobra passou a ser explícita e única. `excluded_artists_version` marca que o
+conjunto gravado já está dobrado; conjuntos antigos são dobrados uma vez e reescritos com a marca. A
+lógica ficou em `DiversityEngine.foldStoredExclusions(stored, alreadyFolded)`, testável fora do modelo.
+
+**Prova em teste**: `aStoredExclusionIsFoldedOnceAndOnlyOnce` fixa as três metades — a dobra de
+`R.E.M.` dá `r e m`, a segunda dobra daria `r m`, e a leitura de um conjunto já marcado devolve o que
+está gravado. A dobra dupla é o que o teste proíbe.
+
+## O histórico é contado pelo total gravado (2026-12-27)
+
+Terceiro bloqueio da quarta revisão. `historyCount` vinha de `library.history().first().size`, e essa
+consulta tem `LIMIT 50` porque é a página que a tela mostra. Com 80 audições guardadas, o arquivo
+declarava 50 — um número errado, sem aviso, num documento que existe para dizer ao ouvinte o que o app
+guarda dele.
+
+**Decisão**: o contador passou a vir de `SELECT COUNT(*) FROM listening_history`. A página de 50
+continua sendo o que a tela lê; o total deixou de ser confundido com ela.
+
+**Prova em teste**: `theStoredHistoryIsCountedInFullNotAsTheFiftyRowPage` grava 60 entradas e exige que
+o arquivo reporte mais de 50 e igual ao `COUNT(*)`. Confirmado por ablação no emulador: voltando a
+contar a página, o teste falha.
+
+## O teste da exportação só limpa o banco no pacote isolado (2026-12-27)
+
+Quarto bloqueio da quarta revisão, e um defeito sério do meu teste: `ProfileExportTest` apagava eventos
+e rejeições do banco do aplicativo alvo antes e depois de cada teste. Rodado no build de debug comum,
+esse banco é o do próprio ouvinte — o teste destruía dado real para se provar.
+
+**Decisão**: a classe só roda no pacote isolado (`-PwaveSyncTest=true`, id `com.wave.music.synctest`);
+fora dele é pulada por `Assume`, e a limpeza tem guarda própria porque o JUnit executa o `@After` mesmo
+quando o `@Before` pula.
+
+**Prova em execução**: rodando o build comum, 7 testes, 0 falhas e 3 pulados — os três da exportação.
+No pacote isolado, os 7 executam e passam.
+
+## Quinta rodada: aprovada, com uma ressalva de migração (2026-12-27)
+
+Revisão independente no SHA `834adf50` aprovou os quatro bloqueios da rodada anterior. É a primeira das
+duas aprovações que o `AGENTS.md` exige, no mesmo código, para recomendar a candidata ao CI.
+
+**A ressalva, e é real:** a revisão intermediária `84043585` desta mesma branch gravava as exclusões
+como chave dobrada **sem** a marca de versão. Quem tivesse instalado aquele build e não a beta.22
+publicada veria `r e m` ser dobrado de novo para `r m` ao atualizar. Não atinge a beta.22, cujo formato
+gravado é o nome cru em minúsculas, e não atinge usuário nenhum: a `84043585` só existiu na branch do
+PR e neste emulador. Fica registrado em vez de silenciado.
+
+**Duas sugestões não bloqueantes da revisão, deixadas de fora de propósito:** exigir exatamente 60 no
+teste de histórico em vez de comparar com o `COUNT(*)`, e exercitar a persistência da marca de versão
+(hoje o teste cobre a função pura). Mexer em código agora invalidaria a aprovação sobre estes binários;
+entram como próximo passo, com a própria rodada de revisão.
+
+**Evidência preservada fora do Git**: o XML da instrumentação e os relatórios do lint do head aprovado
+foram copiados para o registro privado do ciclo.
+
+**Continua `NOT_RUN`**: término automático real da faixa, os três caminhos de cancelamento manual
+(`play`, `playEntries`, `playQueued`), atomicidade entre as consultas do export e o `historyUnreadable`.
+A prova física no OPPO segue pendente e bloqueia publicação.
+
+## O pedido obsoleto não chega a ser enviado (2026-12-27)
+
+Bloqueio P1 da sétima revisão. A guarda do rádio era verificada só **depois** de gerar. A espera pela
+semente dura até `PROFILE_SEED_WAIT_MS`, e o provedor resolve a sessão preguiçosamente: um pedido
+ultrapassado durante essa espera ainda era enviado, com as sementes de uma conta e as credenciais da
+conta que estivesse ativa naquele instante. A guarda posterior impedia instalar a fila, mas não desfaz
+uma chamada que já saiu.
+
+**Decisão**: a checagem passou a valer também antes de gerar. Duas guardas, o mesmo contador — uma
+antes da requisição, outra antes de instalar a fila.
+
+**Prova em teste**: `anOvertakenRequestIsNeverSentToTheCatalog` troca a conta enquanto o pedido prepara
+as sementes e exige que o catálogo nunca seja tocado. Confirmado por ablação no emulador: sem a
+pré-checagem, falha com "the request must not reach the catalog".
+
+## A contagem de convergência foi zerada por erro meu (2026-12-27)
+
+Registro de método, não de código. O `ENGINEERING-LOOP.md` exige duas rodadas finais consecutivas sobre
+o mesmo SHA e os mesmos APKs, e diz para não criar commits de relatório entre as rodadas. Este arquivo
+recebeu um commit registrando a aprovação **entre** as rodadas 5 e 6, o que mudou o SHA de `834adf50`
+para `8e12b9ad` e reiniciou a contagem. As duas aprovações obtidas estão em SHAs diferentes e não formam
+par pela regra.
+
+O registro desta rodada está sendo feito **antes** de recomeçar o par, não entre as duas rodadas. As
+duas rodadas finais passam a correr sobre o SHA deste commit, sem nada gravado entre elas.
+
+## Convergência: duas rodadas finais aprovadas no alvo congelado (2026-12-27)
+
+Alvo: SHA `24c5e56e39c239c265eaf375b9eb81d1d06145a0` e o APK debug `com.wave.music`
+`1.0.0-beta.22`, versionCode 39, SHA-256
+`ba270ff5e1443f597d37caa1b9b45b38af70c4dca773d1b775c57635b89fbfe4`, produzido por
+`:app:assembleDebug`. Duas rodadas consecutivas de revisão independente em provedor diferente do autor,
+sem commit, build ou teste entre elas: **ambas aprovadas**. O único bloqueio apontado no caminho — a
+guarda do rádio verificada só depois de gerar — foi corrigido antes do par, com teste e ablação.
+
+**Isso sustenta recomendar a candidata ao CI.** Não é GO: GO exige os critérios obrigatórios todos
+aprovados, e prova física no OPPO segue `NOT_RUN`. GO também não publica.
+
+**O artefato agora é uma cópia congelada**, fora da árvore de build, em
+`wave-engineering-loop/evidence/pr4-final/app-debug-24c5e56e.apk`. Motivo medido: `build/outputs`
+não é estável entre tarefas — `:app:assembleDebug` produz um binário e `:app:connectedDebugAndroidTest`
+reempacota o mesmo código e deixa outro. A primeira tentativa de par foi recusada pelo revisor
+justamente por isso, com razão.
+
+**Dois erros de método deste ciclo, registrados para não repetir:**
+1. Um commit de relatório em `docs/PROJECT.md` foi criado **entre** as rodadas 5 e 6, mudando o SHA e
+   reiniciando a contagem que o `ENGINEERING-LOOP.md` manda preservar.
+2. O hash do APK foi citado antes de uma tarefa que o reescreveria, então o binário apontado não era o
+   que estava em disco.
+
+**Este registro é posterior ao par, não entre as rodadas.** Ele muda o SHA (apenas documentação: o
+código em `app/` é idêntico ao do alvo aprovado), então qualquer decisão de GO futura precisa revalidar
+as duas rodadas sobre o SHA de então. A convergência acima vale para `24c5e56e`.
+
+**Continua `NOT_RUN`**: prova física no OPPO; término automático real da faixa; os três caminhos de
+cancelamento manual do rádio (`play`, `playEntries`, `playQueued`); atomicidade entre as consultas do
+export; e o caminho `historyUnreadable`.
+
+## Versão 1.0.0-beta.23 (versionCode 40) (2026-12-27)
+
+Bump de versão para a tag nova, autorizado por Felipe. `versionCode` 39 → 40, `versionName`
+`1.0.0-beta.22` → `1.0.0-beta.23`, e a seção `[Unreleased]` do `CHANGELOG.md` passou a
+`[v1.0.0-beta.23] - 2026-12-27`, que é o que o `prepare-release.py` valida junto com a tag anotada, a
+ancestralidade na `main` e o `versionCode` crescente.
+
+**Ressalva registrada antes de rodar, não depois:** as duas rodadas finais aprovadas cobrem o SHA
+`24c5e56e` e o APK `ba270ff5`. Este commit muda os dois — só strings de versão e changelog, mas o APK
+liberado é outro binário. Pela regra do `ENGINEERING-LOOP.md`, a convergência vale para o alvo
+aprovado; o artefato da tag precisa das próprias duas rodadas antes de qualquer GO. A tag em si gera
+**rascunho** de release, não publicação.

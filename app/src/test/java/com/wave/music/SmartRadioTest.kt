@@ -61,4 +61,59 @@ class SmartRadioTest {
         assertFalse(generated.any { it.id == blocked.id })
         assertTrue(generated.any { it.id == allowed.id })
     }
+
+    @Test fun excludedArtistKeyStillMatchesWhenTheNameHasAccents() = runBlocking {
+        // The exclusion set is stored folded ("ze ramalho"); the candidate carries the accent.
+        // Before the fix this comparison used the raw lowercase label and never matched.
+        val seed = ytmTrack("seed", "Seed Artist")
+        val blocked = ytmTrack("b1", "Zé Ramalho")
+        val allowed = ytmTrack("a1", "Alceu Valença")
+        val repo = object : CatalogRepository by Catalog {
+            override suspend fun recommendations(trackId: String): List<Track> = listOf(blocked, allowed)
+        }
+        val generated = RadioGenerator.generate(
+            seeds = listOf(seed),
+            mode = RadioGenerator.RadioMode.TrackSeed,
+            youtube = repo,
+            insights = UserTasteProfile.compute(emptyList(), currentHourBucket = 0),
+            excludedArtistKeys = setOf("ze ramalho")
+        )
+        assertFalse(generated.any { it.id == blocked.id })
+        assertTrue(generated.any { it.id == allowed.id })
+    }
+
+    @Test fun blockedDuoIsFilteredButItsSingerAloneIsNot() = runBlocking {
+        // The exclusion set holds the whole credit folded. Filtering the candidate by its first
+        // name let a blocked duo keep playing; folding the candidate by its whole credit fixes
+        // that without also blocking the singer's solo work.
+        val seed = ytmTrack("seed", "Seed Artist")
+        val duo = ytmTrack("d1", "Zé Neto & Cristiano")
+        val solo = ytmTrack("s1", "Zé Neto")
+        val repo = object : CatalogRepository by Catalog {
+            override suspend fun recommendations(trackId: String): List<Track> = listOf(duo, solo)
+        }
+        val generated = RadioGenerator.generate(
+            seeds = listOf(seed),
+            mode = RadioGenerator.RadioMode.TrackSeed,
+            youtube = repo,
+            insights = UserTasteProfile.compute(emptyList(), currentHourBucket = 0),
+            excludedArtistKeys = setOf(DiversityEngine.artistIdentity("Zé Neto & Cristiano"))
+        )
+        assertFalse(generated.any { it.id == duo.id })
+        assertTrue(generated.any { it.id == solo.id })
+    }
+
+    @Test fun selectBatchFiltersTheBlockedDuoAndKeepsTheSolo() {
+        // The radio pre-filters in RadioGenerator, so a regression in the batch's own filter — the
+        // one the autoplay path relies on — would not show up in the end-to-end test above.
+        val duo = ytmTrack("duo", "Zé Neto & Cristiano")
+        val solo = ytmTrack("solo", "Zé Neto")
+        val kept = DiversityEngine.selectBatch(
+            candidates = listOf(duo, solo),
+            existingQueue = emptyList(),
+            excludedArtistKeys = setOf(DiversityEngine.artistIdentity("Zé Neto & Cristiano"))
+        )
+        assertFalse(kept.any { it.id == duo.id })
+        assertTrue(kept.any { it.id == solo.id })
+    }
 }

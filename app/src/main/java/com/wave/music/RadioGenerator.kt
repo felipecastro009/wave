@@ -48,7 +48,7 @@ internal object RadioGenerator {
         for (i in 0 until maxLen) {
             for (pool in perSeedCandidates) {
                 pool.getOrNull(i)?.let { candidate ->
-                    val artistKey = candidate.artistLabel.trim().lowercase(java.util.Locale.ROOT)
+                    val artistKey = DiversityEngine.artistIdentity(candidate)
                     if (excludedArtistKeys.isEmpty() || artistKey !in excludedArtistKeys) {
                         interleaved.add(candidate)
                     }

@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,7 +35,23 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
+/**
+ * Whether the selected period has any listening at all. It is the play count that decides, not the
+ * rounded listening time: a single short track is history, and hiding the whole summary behind a
+ * "no history" card while one artist is listed underneath was wrong.
+ */
+internal fun ListeningInsightsSnapshot.hasListeningHistory(): Boolean = totalPlays > 0
+
+/** "45m", "2h 5m", and "<1m" for a listen that happened but did not reach a full minute. */
+internal fun insightTimeLabel(totalListeningMs: Long): String {
+    val minutes = (totalListeningMs / 60_000L).toInt()
+    if (minutes == 0 && totalListeningMs > 0L) return "<1m"
+    val hours = minutes / 60
+    return if (hours > 0) "${hours}h ${minutes % 60}m" else "${minutes}m"
+}
 
 internal fun ListeningInsightsSnapshot.peakHourDisplayRange(): String? {
     if (playsByHourBucket.getOrElse(peakHourBucket) { 0 } <= 0) return null
@@ -55,7 +72,8 @@ internal fun ListeningInsightsScreen(
     openExplore: () -> Unit = {},
     back: () -> Unit
 ) {
-    val insights by model.listeningInsights.collectAsStateWithLifecycle()
+    // The engine profile is period-independent; this screen shows the period the user picked.
+    val insights by model.displayInsights.collectAsStateWithLifecycle(UserTasteProfile.compute(emptyList()))
     val period by model.insightPeriod.collectAsStateWithLifecycle()
     val history by model.listeningHistory.collectAsStateWithLifecycle()
     val savedTracks by model.savedTracks.collectAsStateWithLifecycle()
@@ -80,11 +98,10 @@ internal fun ListeningInsightsScreen(
     val accent = Neutral.accent
     val exportSubject = stringResource(R.string.insights_export_subject)
     var confirmClear by remember { mutableStateOf(false) }
+    var exporting by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
-    val totalMinutes = (insights.totalListeningMs / 60_000L).toInt()
-    val hours = totalMinutes / 60
-    val mins = totalMinutes % 60
-    val totalFormatted = if (hours > 0) "${hours}h ${mins}m" else "${mins}m"
+    val totalFormatted = insightTimeLabel(insights.totalListeningMs)
     val peakHourLabel = insights.peakHourDisplayRange()
     val bucketLabels = listOf("00h", "03h", "06h", "09h", "12h", "15h", "18h", "21h")
     val maxBucket = insights.playsByHourBucket.maxOrNull()?.coerceAtLeast(1) ?: 1
@@ -129,7 +146,7 @@ internal fun ListeningInsightsScreen(
             }
         }
 
-        if (totalMinutes == 0) {
+        if (!insights.hasListeningHistory()) {
             item("insights-empty") {
                 val cardShape = RoundedCornerShape(22.dp)
                 Column(
@@ -319,7 +336,7 @@ internal fun ListeningInsightsScreen(
                         )
                     )
                     Text(
-                        artist.artistKey.replaceFirstChar { it.uppercase() },
+                        artist.displayLabel.replaceFirstChar { it.uppercase() },
                         color = ink,
                         style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
                         maxLines = 1,
@@ -351,7 +368,7 @@ internal fun ListeningInsightsScreen(
                 InsightRankedRow(
                     rank = idx + 1,
                     title = track?.title ?: affinity.trackId.removePrefix("ytm:"),
-                    subtitle = track?.artistLabel ?: affinity.artistKey,
+                    subtitle = track?.artistLabel ?: affinity.artistLabel,
                     count = affinity.playCount,
                     cardBg = cardBg,
                     ink = ink,
@@ -394,15 +411,22 @@ internal fun ListeningInsightsScreen(
             ) {
                 FilledTonalButton(
                     onClick = {
-                        val json = model.exportProfileJson()
-                        val intent = Intent(Intent.ACTION_SEND).apply {
-                            type = "application/json"
-                            putExtra(Intent.EXTRA_SUBJECT, exportSubject)
-                            putExtra(Intent.EXTRA_TEXT, json)
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        // The export reads the database instead of the screen's snapshot, so it is
+                        // a suspend call and the button reports that it is working.
+                        exporting = true
+                        scope.launch {
+                            val json = model.exportProfileJson()
+                            exporting = false
+                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                type = "application/json"
+                                putExtra(Intent.EXTRA_SUBJECT, exportSubject)
+                                putExtra(Intent.EXTRA_TEXT, json)
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            runCatching { context.startActivity(Intent.createChooser(intent, null)) }
                         }
-                        runCatching { context.startActivity(Intent.createChooser(intent, null)) }
                     },
+                    enabled = !exporting,
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                 ) {
                     Icon(Icons.Default.Share, null, Modifier.size(18.dp))
