@@ -4974,3 +4974,35 @@ par pela regra.
 
 O registro desta rodada está sendo feito **antes** de recomeçar o par, não entre as duas rodadas. As
 duas rodadas finais passam a correr sobre o SHA deste commit, sem nada gravado entre elas.
+
+## Convergência: duas rodadas finais aprovadas no alvo congelado (2026-12-27)
+
+Alvo: SHA `24c5e56e39c239c265eaf375b9eb81d1d06145a0` e o APK debug `com.wave.music`
+`1.0.0-beta.22`, versionCode 39, SHA-256
+`ba270ff5e1443f597d37caa1b9b45b38af70c4dca773d1b775c57635b89fbfe4`, produzido por
+`:app:assembleDebug`. Duas rodadas consecutivas de revisão independente em provedor diferente do autor,
+sem commit, build ou teste entre elas: **ambas aprovadas**. O único bloqueio apontado no caminho — a
+guarda do rádio verificada só depois de gerar — foi corrigido antes do par, com teste e ablação.
+
+**Isso sustenta recomendar a candidata ao CI.** Não é GO: GO exige os critérios obrigatórios todos
+aprovados, e prova física no OPPO segue `NOT_RUN`. GO também não publica.
+
+**O artefato agora é uma cópia congelada**, fora da árvore de build, em
+`wave-engineering-loop/evidence/pr4-final/app-debug-24c5e56e.apk`. Motivo medido: `build/outputs`
+não é estável entre tarefas — `:app:assembleDebug` produz um binário e `:app:connectedDebugAndroidTest`
+reempacota o mesmo código e deixa outro. A primeira tentativa de par foi recusada pelo revisor
+justamente por isso, com razão.
+
+**Dois erros de método deste ciclo, registrados para não repetir:**
+1. Um commit de relatório em `docs/PROJECT.md` foi criado **entre** as rodadas 5 e 6, mudando o SHA e
+   reiniciando a contagem que o `ENGINEERING-LOOP.md` manda preservar.
+2. O hash do APK foi citado antes de uma tarefa que o reescreveria, então o binário apontado não era o
+   que estava em disco.
+
+**Este registro é posterior ao par, não entre as rodadas.** Ele muda o SHA (apenas documentação: o
+código em `app/` é idêntico ao do alvo aprovado), então qualquer decisão de GO futura precisa revalidar
+as duas rodadas sobre o SHA de então. A convergência acima vale para `24c5e56e`.
+
+**Continua `NOT_RUN`**: prova física no OPPO; término automático real da faixa; os três caminhos de
+cancelamento manual do rádio (`play`, `playEntries`, `playQueued`); atomicidade entre as consultas do
+export; e o caminho `historyUnreadable`.
