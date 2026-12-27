@@ -4520,3 +4520,25 @@ roda com ouvintes sintéticos, sem dado de escuta real.
 **O que continua valendo**: a pesquisa não altera o app, não adiciona dependência e não muda banco.
 Ela descreve o plano; a implementação segue a Fase 1 do `20-implementation-roadmap.md` e depende de
 autorização própria.
+
+## A branch das curtidas volta a ficar em cima do `main` (2026-12-27)
+
+`feat/curtidas-offline` estava 152 commits atrás de `origin/main` — nascia em `7aa5657f` (25/12)
+enquanto o `main` já publicava a candidata `v1.0.0-beta.22` (código 39). A branch continuava
+declarando `versionCode 34` / `1.0.0-beta.17`, o que faria o CI recusar a tag por ordem de código.
+Felipe autorizou o rebase, sem push.
+
+**Resultado**: rebase sobre `d50ce517`. Um único conflito, em `docs/PROJECT.md` (arquivo de registro,
+append-only): mantive os dois lados — o histórico que veio do `main` e os quatro registros desta
+branch no fim. `MusicModel.kt` fundiu sozinho, com as 630 linhas que o `main` trouxe entrando junto
+com as mudanças de acento. Os quatro commits foram reescritos (`0dcb8334`, `23328ba3`, `6f0e92fb`,
+`9f72b9e4`); o diff contra `origin/main` são exatamente 33 arquivos, os mesmos de antes, agora em
+cima da versão corrente — nenhuma alteração minha se perdeu e nenhuma do `main` também. O
+`versionCode` da árvore passou a ser o do `main`, 39.
+
+**Gates na árvore rebaseada**: `:app:testDebugUnitTest` com **1208 testes, 0 falhas** (eram 1058
+antes do rebase; o `main` trouxe os demais), `:app:lintDebug` com **0 erros** e `:app:assembleDebug`
+montando. Nada foi empurrado: o push continua dependendo de autorização específica.
+
+**Continua valendo**: prova física `NOT_RUN`. O rebase não demonstra nada em aparelho, só devolve a
+branch a uma base atual.
