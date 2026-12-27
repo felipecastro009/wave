@@ -5,6 +5,12 @@ This project adheres to [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+## [v1.0.0-beta.19] - 2026-12-26
+
+### Playlists
+- **A playlist with more than 100 tracks no longer stops at the first page.** Every page after the first arrives without a shelf around it — the service answers the continuation with the member rows listed bare — and the app only knew how to read membership from inside a shelf, so it took the first 100 rows, discarded the next page and declared the playlist finished. Measured against the service on playlists of 191 and 201 tracks: the exact same rows the app was throwing away. Rows that are not members (a bare suggestion carries no playlist marker) are still refused, and a titled suggestions shelf carried beside them is still not read, so the playlist shows what it holds and nothing it offers.
+
+
 ## [v1.0.0-beta.18] - 2026-12-25
 
 ### Playlists
