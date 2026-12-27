@@ -64,17 +64,34 @@ class WaveDiagnosticsRedactTest {
         // Two colons is not an address: the ring's own timestamp and a C++ scope both have two, and
         // a rule that took them would rewrite every line of the file it is written to protect.
         //
-        // Every one of these has to stay intact, and the previous test did not prove it: it used
-        // `std::move`, whose `m` is not a hex digit, and a timestamp preceded by a space. With
-        // `std::bad_alloc` the rule read `d::bad` as an address and produced `st<ip>_alloc`.
+        // What has to survive is the shape the ring actually writes: `MM-dd HH:MM:SS.mmm`, then the
+        // message. A timestamp inside a labelled field is not that shape, and it is not what this
+        // rule is protecting the log from.
         listOf(
-            "12-26 14:53:04.123 std::move failed",
-            "12-26 14:53:04.123 std::bad_alloc at MediaCodec::decode",
-            "time:14:53:04 error",
-            "at:14:53:04 error",
-            "kotlin.collections.List::get threw"
+            "12-26 14:53:04.123 download batch total=120",
+            "12-26 14:53:04.123 at MediaCodec.decode",
+            "12-26 14:53:04.123 httpStatus=403 java.io.IOException"
         ).forEach { line ->
             assertEquals(line, WaveDiagnostics.redact(line))
+        }
+    }
+
+    @Test
+    fun anAddressAfterAColonIsStillAnAddress() {
+        // The rule is greedy on purpose. Making it stop eating `std::bad_alloc` also stopped it
+        // eating these — a real address preceded by a label and a colon, which is how a socket
+        // error prints a peer. The trade is stated in the source: a mangled scope name is an
+        // inconvenience, a leaked address is a breach.
+        listOf(
+            "host:2001:db8::1",
+            "peer:fe80::1",
+            "SocketTimeoutException:2606:4700:4700::1111"
+        ).forEach { line ->
+            val redacted = WaveDiagnostics.redact(line)
+            assertTrue(line, redacted.contains("<ip>"))
+            assertFalse(line, redacted.contains("2001:db8::1"))
+            assertFalse(line, redacted.contains("fe80::1"))
+            assertFalse(line, redacted.contains("2606:4700"))
         }
     }
 

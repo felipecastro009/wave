@@ -33,6 +33,16 @@ internal class DrainOwnership {
     fun isOwner(token: DrainToken): Boolean = owner === token
 
     /**
+     * Whether any drain holds the state.
+     *
+     * A caller that is not a drain asks this before writing: with a drain running, the phase and the
+     * queue are its to decide, and a stray `WAITING_LIST` from a request path with no token hid the
+     * progress bar of a batch that kept downloading.
+     */
+    @Synchronized
+    fun hasOwner(): Boolean = owner != null
+
+    /**
      * Gives up a token the caller still holds; returns whether it was the owner.
      *
      * Used on the normal exit of a drain. A drain that was displaced comes back `false`, which is

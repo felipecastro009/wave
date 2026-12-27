@@ -75,8 +75,10 @@ class OfflineBatchGateTest {
             model.contains("likesOfflineQueue.size() == 0")
         )
         // The request and the queue are two facts: a drained queue only serves the collection when
-        // the collection was what drained.
-        assertTrue(model.contains("collectionEnqueued"))
+        // the collection was what drained. They live in `LikesRequest` now, with their transitions
+        // proved in `LikesRequestTest` — this only checks the model still asks it.
+        assertTrue(model.contains("likesRequest.needsAsking()"))
+        assertTrue(model.contains("likesRequest.markEnqueued()"))
         assertTrue(model.contains("private fun settleEmptyQueue(token: DrainToken? = null)"))
     }
 

@@ -527,7 +527,7 @@ class MusicModel @JvmOverloads constructor(
             // person pressing the button again: the request stands until it is served or cancelled.
             // The phase was the wrong test: with a like draining at that exact moment it is
             // DRAINING, and the request was not delivered even though the list had just arrived.
-            if (complete && collectionNeedsAsking(collectionRequested, collectionEnqueued)) {
+            if (complete && likesRequest.needsAsking()) {
                 requestLikesOfflineBatch()
             }
         }
@@ -575,23 +575,7 @@ class MusicModel @JvmOverloads constructor(
      * request for every deferred queue and a person who only turned on "download new likes" got the
      * whole collection on the next Wi-Fi.
      */
-    private var collectionRequested = false
-    /**
-     * Whether the whole collection was put in the queue.
-     *
-     * A request is served when this is true and the queue drained. Without the distinction, a like
-     * that arrived while the list was still incomplete drained alone and emptied the queue — and the
-     * loop read "empty queue" as "the request was delivered", cancelling a batch nobody had served.
-     */
-    private var collectionEnqueued = false
-    /**
-     * Bumped by every stop of the drain.
-     *
-     * Reading the liked collection is a network suspension, and everything decided before it can
-     * have moved in the meantime — the person's consent, the account. A request that comes back to
-     * find a different epoch is an answer to a question nobody is asking any more.
-     */
-    private var drainEpoch = 0L
+    private val likesRequest = LikesRequest()
     /**
      * The tracks the running drain handed to the manager.
      *
@@ -661,7 +645,7 @@ class MusicModel @JvmOverloads constructor(
     private suspend fun resumeLikesOfflineOnWifi() {
         debugLog {
             "likes network resume phase=${_likesOfflinePhase.value} " +
-                "queued=${likesOfflineQueue.size()} requested=$collectionRequested " +
+                "queued=${likesOfflineQueue.size()} requested=${likesRequest.requested} " +
                 "enabled=${_likesOfflineEnabled.value}"
         }
         // A collection that is still asked for and has nothing queued has to be read again: it may
@@ -669,7 +653,7 @@ class MusicModel @JvmOverloads constructor(
         // Everything else is the queue's decision — and the queue does not consult the switch.
         // Asked-and-not-yet-queued, not "the queue happens to be empty": a single like in the queue
         // made this false, and the collection was never read again.
-        if (collectionNeedsAsking(collectionRequested, collectionEnqueued)) {
+        if (likesRequest.needsAsking()) {
             requestLikesOfflineBatch()
             return
         }
@@ -2668,20 +2652,21 @@ class MusicModel @JvmOverloads constructor(
      */
     internal suspend fun requestLikesOfflineBatch(): LikesOfflineStart {
         startLikesOfflineNetworkWatch()
-        collectionRequested = true
-        val epoch = drainEpoch
+        likesRequest.ask()
+        val epoch = likesRequest.ticket()
         val start = runLikesOfflineBatch(automatic = false)
         // The read inside suspends on the network. If the request was cancelled while it ran, this
-        // answer belongs to a question nobody is asking any more, and acting on it is how a
-        // collection that had just been cancelled went on to download itself.
-        if (epoch != drainEpoch) return start
+        // answer belongs to a question nobody is asking any more — and it is not an error to show
+        // either, so it comes back as nothing to do instead of as an incomplete list.
+        if (!likesRequest.isLive(epoch)) return LikesOfflineStart.NothingToDo
         // The request stands in the two states where it can still be delivered: no local connection
         // yet, or a list that is not complete yet. Both used to be dead ends — the first burned the
         // request on a promise to re-arm it later, the second simply refused.
         when (start) {
-            LikesOfflineStart.NotOnWifi -> armWaitingForNetwork()
-            LikesOfflineStart.IncompleteList -> setPhase(LikesOfflinePhase.WAITING_LIST)
-            LikesOfflineStart.NothingToDo -> { collectionRequested = false; collectionEnqueued = false; pump() }
+            // Never a phase written straight: with a drain running, the phase belongs to it, and a
+            // `WAITING_LIST` here hid the progress bar of a batch that went on downloading.
+            LikesOfflineStart.NotOnWifi, LikesOfflineStart.IncompleteList -> pump()
+            LikesOfflineStart.NothingToDo -> { likesRequest.settle(); pump() }
             // Started already queued and pumped; Disabled cannot happen for the manual path.
             else -> Unit
         }
@@ -2720,7 +2705,7 @@ class MusicModel @JvmOverloads constructor(
      * still cannot run two drains at once.
      */
     private fun stopDrain() {
-        drainEpoch++
+        likesRequest.cancel()
         drainOwnership.revoke()
         // Every drain, not only the last: one that is waiting for an older one is a drain too, and
         // cancelling just it leaves the older one running with the ownership already revoked.
@@ -2730,8 +2715,6 @@ class MusicModel @JvmOverloads constructor(
         offlineDownloads.cancel(likesOfflineQueue.ids() + drainBatchIds)
         drainBatchIds = emptySet()
         likesOfflineQueue.clear()
-        collectionRequested = false
-        collectionEnqueued = false
         setPhase(LikesOfflinePhase.IDLE)
     }
 
@@ -2745,19 +2728,25 @@ class MusicModel @JvmOverloads constructor(
             LikesOfflinePolicy.manualBatchBlocker(network, listComplete = true)
         }
         blocker?.let { return it }
-        val epoch = drainEpoch
+        val epoch = likesRequest.ticket()
         val generation = remoteGeneration
-        val liked = completeLikedTracks() ?: return LikesOfflineStart.IncompleteList
+        val liked = completeLikedTracks()
         // Reading the collection is a suspension on the network, and everything decided above it can
         // have moved while it ran: the person cancelled, the account changed, the switch went off.
-        // Without this, a cancelled collection was queued and downloaded anyway.
-        if (epoch != drainEpoch || generation != remoteGeneration) return LikesOfflineStart.NothingToDo
+        // Checked before the null, and that order is the whole finding: `completeLikedTracks`
+        // returns null *because* the account changed, so testing the result first made this guard
+        // unreachable exactly in the case it exists for.
+        if (!likesRequest.isLive(epoch) && !automatic) return LikesOfflineStart.NothingToDo
+        if (generation != remoteGeneration) return LikesOfflineStart.NothingToDo
         if (automatic && !_likesOfflineEnabled.value) return LikesOfflineStart.NothingToDo
+        if (liked == null) return LikesOfflineStart.IncompleteList
+        // A second ask while the collection is already queued would enqueue the whole thing again.
+        if (!automatic && likesRequest.enqueued) return LikesOfflineStart.NothingToDo
         val missing = LikesOfflinePolicy.missingLikes(liked, downloaded.value)
         if (missing.isEmpty()) return LikesOfflineStart.NothingToDo
         // Before the queue, not after: enqueueing pumps, the pump runs on Main.immediate, and a
         // drain that reaches the empty queue inside that call would read the flag as still false.
-        if (collectionRequested) collectionEnqueued = true
+        likesRequest.markEnqueued()
         enqueueLikesOffline(missing, requireMode = false)
         return LikesOfflineStart.Started
     }
@@ -2789,11 +2778,8 @@ class MusicModel @JvmOverloads constructor(
      */
     private fun settleEmptyQueue(token: DrainToken? = null) {
         if (token != null && !drainOwnership.isOwner(token)) return
-        val phase = phaseForEmptyQueue(collectionRequested, collectionEnqueued)
-        if (phase == LikesOfflinePhase.IDLE) {
-            collectionRequested = false
-            collectionEnqueued = false
-        }
+        val phase = phaseForEmptyQueue(likesRequest.requested, likesRequest.enqueued)
+        if (phase == LikesOfflinePhase.IDLE) likesRequest.settle()
         writePhase(token, phase)
     }
 
@@ -2815,9 +2801,13 @@ class MusicModel @JvmOverloads constructor(
      */
     private fun writePhase(token: DrainToken?, phase: LikesOfflinePhase) {
         if (token != null && !drainOwnership.isOwner(token)) return
+        // A caller with no token is not a drain. While one holds the state, the phase is its to
+        // write — a `WAITING_LIST` from a request path hid the progress bar of a batch that went on
+        // downloading, and broke the `DRAINING` check in the drain's own `finally`.
+        if (token == null && drainOwnership.hasOwner()) return
         _likesOfflinePhase.value = phase
         _likesOfflineRunning.value = phase == LikesOfflinePhase.DRAINING
-        _likesOfflineRequested.value = collectionRequested &&
+        _likesOfflineRequested.value = likesRequest.requested &&
             (phase == LikesOfflinePhase.WAITING_NETWORK || phase == LikesOfflinePhase.WAITING_LIST)
     }
 
@@ -2893,11 +2883,15 @@ class MusicModel @JvmOverloads constructor(
                 var deferred: List<Track> = emptyList()
                 val count = offlineDownloads.downloadAllResolved(
                     batch,
-                    canContinue = { onLocalNetwork() },
+                    // Ownership, not only the network: a drain that lost the token must stop at the
+                    // next track instead of finishing the batch it had already taken from the queue.
+                    canContinue = { drainOwnership.isOwner(token) && onLocalNetwork() },
                     onDeferred = { deferred = it },
                     origin = OfflineDownloadManager.ORIGIN_LIKES_OFFLINE
                 ) { track -> resolveDownloadSource(track) }
-                drainBatchIds = emptySet()
+                // Guarded: a drain that lost the token and finished after the handover's bound used
+                // to wipe the ids of the drain that replaced it, which then aborted nothing.
+                if (drainOwnership.isOwner(token)) drainBatchIds = emptySet()
                 if (deferred.isNotEmpty()) {
                     // A cancelled drain is not a deferred one. The batch was taken back — the card,
                     // a refused like, or a session change — and putting its tracks back is how a
@@ -2922,6 +2916,7 @@ class MusicModel @JvmOverloads constructor(
             // A drain that lost the token leaves the phase to whoever took it — that is the point:
             // an old drain finishing used to overwrite the new one's DRAINING with IDLE.
             if (drainOwnership.isOwner(token)) {
+                drainBatchIds = emptySet()
                 if (_likesOfflinePhase.value == LikesOfflinePhase.DRAINING) {
                     setPhase(token, LikesOfflinePhase.IDLE)
                 }
