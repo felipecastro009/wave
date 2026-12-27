@@ -266,6 +266,18 @@ class UserTasteProfileTest {
     }
 
     @Test
+    fun foldingAKeyThatIsAlreadyStoredKeepsIt() {
+        // The exclusion set persists canonical keys and folds them again on every start. A second
+        // pass over "sym:!!!" used to strip it to "sym", match no candidate, and silently lose the
+        // listener's block on the next launch. Folding has to be idempotent.
+        listOf("!!!", "†††", "Zé Neto & Cristiano", "Zé Neto feat. Cristiano", "Zé Neto").forEach { name ->
+            val key = DiversityEngine.artistIdentity(name)
+            assertTrue(key.isNotBlank())
+            assertEquals(key, DiversityEngine.artistIdentity(key))
+        }
+    }
+
+    @Test
     fun newestPlayDecidesTheCreditOfTheTrack() {
         val now = 1_750_000_000_000L
         // Rows written before the credit stopped being cut at the first artist say "Zé Neto" for a

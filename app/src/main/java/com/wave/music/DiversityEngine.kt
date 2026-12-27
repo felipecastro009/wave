@@ -12,6 +12,9 @@ internal object DiversityEngine {
     const val DEFAULT_ARTIST_COOLDOWN = 4
     const val FROZEN_HORIZON_COUNT = 2
 
+    /** Marks a key whose name folds to nothing, so the punctuation itself is the identity. */
+    private const val SYMBOLIC_PREFIX = "sym:"
+
     private val combiningMarks = Regex("\\p{InCombiningDiacriticalMarks}+")
     private val nonWord = Regex("[^\\p{L}\\p{N}]+")
     private val whitespaceRun = Regex("\\s+")
@@ -63,15 +66,22 @@ internal object DiversityEngine {
     internal fun artistCreditText(track: Track): String =
         track.artists.filter { it.isNotBlank() }.joinToString(", ").ifBlank { track.artistLabel.trim() }
 
-    /** Same fold as [artistIdentity] for a name that arrives as text, such as a stored exclusion. */
+    /**
+     * Same fold as [artistIdentity] for a name that arrives as text, such as a stored exclusion.
+     * **Idempotent**: folding an already-folded key returns that key. The exclusion set persists
+     * these keys and folds them again on every start, so a second pass over `sym:!!!` used to strip
+     * it to `sym`, match no candidate, and quietly drop the listener's block on the next launch.
+     */
     internal fun artistIdentity(rawName: String): String {
-        val folded = normalizeText(creditParts(rawName).joinToString(" "))
+        val name = rawName.trim()
+        if (name.length > SYMBOLIC_PREFIX.length && name.startsWith(SYMBOLIC_PREFIX)) return name
+        val folded = normalizeText(creditParts(name).joinToString(" "))
         if (folded.isNotBlank()) return folded
         // A name made only of symbols — "!!!", "†††" — loses every character to the fold above.
         // Returning the empty key collapsed those artists into one another and silently dropped
         // their exclusion; keeping the punctuation makes each of them its own identity.
-        val literal = foldAscii(rawName).replace(whitespaceRun, " ").trim()
-        return if (literal.isBlank()) "" else "sym:$literal"
+        val literal = foldAscii(name).replace(whitespaceRun, " ").trim()
+        return if (literal.isBlank()) "" else SYMBOLIC_PREFIX + literal
     }
 
     /** The credit split into names: separators and `feat.`-style words, blanks dropped, deduplicated. */

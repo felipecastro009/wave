@@ -4754,3 +4754,18 @@ acontece.
 **Prova em teste**: `theCreditTheHistoryStoresFoldsToTheKeyTheRankerQueries` fixa as duas metades — a
 junção com espaço produz chave diferente da do ranker, e a junção compartilhada produz a mesma — então
 falha se `artistCreditText` voltar a juntar com espaço.
+
+## A chave de artista é idempotente (2026-12-27)
+
+Segundo bloqueio da terceira revisão. `_excludedArtistKeys` persiste as chaves canônicas e as dobra
+de novo na leitura, a cada início. Para um nome só de símbolos, a chave gravada é `sym:!!!` e a
+segunda passada a reduzia a `sym` — que não casa com nenhum candidato. O artista bloqueado voltava a
+tocar depois de fechar o app.
+
+**Decisão**: `artistIdentity` passou a ser idempotente. Uma entrada já na forma canônica (`sym:` mais
+o texto literal) volta igual, então a migração de conjuntos antigos e a leitura de conjuntos novos
+usam o mesmo caminho sem se destruir.
+
+**Prova em teste**: `foldingAKeyThatIsAlreadyStoredKeepsIt` dobra a chave de cinco nomes e exige que a
+segunda passada devolva a mesma coisa. Confirmado por ablação: removida a linha de retorno, o teste
+falha.
