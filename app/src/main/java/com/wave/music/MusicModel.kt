@@ -2296,10 +2296,18 @@ class MusicModel @JvmOverloads constructor(
         }
     }
 
-    /** LGPD-compliant profile & library export (strictly excludes session cookies and API keys). */
+    /**
+     * LGPD-compliant profile & library export (strictly excludes session cookies and API keys).
+     *
+     * Scope is the **entire** listening history, not the period picked on the statistics screen:
+     * "export my data" means everything the app holds about the listener. `listeningInsights` is
+     * period-independent for that reason, and the JSON says so in `scope` instead of leaving the
+     * reader to guess.
+     */
     internal fun exportProfileJson(): String {
         val snap = listeningInsights.value
         val root = org.json.JSONObject()
+            .put("scope", "entireHistory")
             .put("exportedAtMs", System.currentTimeMillis())
             .put("totalListeningMs", snap.totalListeningMs)
             .put("totalPlays", snap.totalPlays)
@@ -2313,7 +2321,9 @@ class MusicModel @JvmOverloads constructor(
         snap.topArtists.forEach { a: ArtistAffinity ->
             artistsArr.put(
                 org.json.JSONObject()
-                    .put("artist", a.artistKey)
+                    // The listener's own data comes back the way the artist is spelled, not as the
+                    // folded key the engine matches on.
+                    .put("artist", a.displayLabel)
                     .put("plays", a.playCount)
                     .put("affinity", a.combined.toDouble())
             )

@@ -4592,3 +4592,19 @@ passa com os novos. Confirmado por ablação: revertendo as linhas e rodando, os
 
 **O que continua sem prova**: que a fila do rádio fique melhor na prática. O que está provado é que
 a afinidade de dupla deixa de ser zero no ranqueador, não que a ordem resultante agrade.
+
+## O export passa a declarar o alcance e a grafia (2026-12-27)
+
+Segundo achado da revisão do PR #4. `exportProfileJson()` lia `listeningInsights.value`, que antes
+era o fluxo combinado com o período da tela; depois da correção do perfil ele passou a ser o
+histórico inteiro, e a exportação mudou de alcance sem que ninguém tivesse decidido isso. O JSON
+também escrevia `artistKey`, a chave dobrada, então os dados do próprio usuário voltavam sem acento.
+
+**Decisão de Felipe**: a exportação cobre o histórico inteiro, não o período escolhido na tela —
+"exportar meus dados" significa tudo o que o app guarda. Para o alcance deixar de ser um efeito
+colateral, o JSON passa a declarar `"scope": "entireHistory"`, e o comentário da função diz o mesmo.
+Os nomes de artista saem por `displayLabel`, a grafia humana.
+
+**O que isso muda para quem já exportou**: nada de formato quebrado — só um campo novo e nomes com
+acento. Quem comparar dois exports de versões diferentes vai ver o `scope` aparecer e os nomes
+mudarem de `ze neto cristiano` para `Zé Neto & Cristiano`.
