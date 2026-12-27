@@ -1642,25 +1642,32 @@ class MusicModel @JvmOverloads constructor(
     val dislikedTrackIds = library.dislikedTrackIds().map { it.toSet() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
     private val _excludedArtistKeys = MutableStateFlow(
-        // Sets saved before this fix hold raw lowercase names; folding on load migrates them
-        // without losing any exclusion the user already made.
+        // Sets saved before this fix hold raw lowercase names, or the first name of the credit;
+        // folding on load migrates them without losing any exclusion the user already made.
         homePreferences.getStringSet("excluded_artists", emptySet()).orEmpty()
-            .map { DiversityEngine.normalizeText(it) }
+            .map { DiversityEngine.artistIdentity(it) }
             .filter { it.isNotBlank() }
             .toSet()
     )
     val excludedArtistKeys = _excludedArtistKeys.asStateFlow()
 
-    /** Same folding the candidate filter uses, so an accented name matches what is stored. */
-    internal fun artistExclusionKey(name: String): String = DiversityEngine.normalizeText(name)
+    /**
+     * The key the exclusion set and the candidate filter share: the whole credit, folded. A duo
+     * blocked as "Zé Neto & Cristiano" gets `ze neto cristiano`, which is what a candidate billed
+     * the same way folds to, and what does not match a solo "Zé Neto".
+     */
+    internal fun artistExclusionKey(name: String): String = DiversityEngine.artistIdentity(name)
 
     /**
      * What the history stores: the artist's own spelling, not the folded key. `UserTasteProfile`
      * folds it on read, which is where matching happens — so the accent survives for the display
-     * while the ranker still compares apples to apples.
+     * while the ranker still compares apples to apples. The whole credit is stored, not just the
+     * first name: the catalog can list a duo as one string or as two artists, and only the full
+     * credit folds to the same key in both shapes.
      */
     private fun historyArtistLabel(track: Track): String =
-        (track.artists.firstOrNull { it.isNotBlank() } ?: track.artistLabel).trim()
+        track.artists.filter { it.isNotBlank() }.joinToString(" ").trim()
+            .ifBlank { track.artistLabel.trim() }
 
     fun isArtistExcluded(name: String): Boolean =
         artistExclusionKey(name).let { it.isNotBlank() && it in _excludedArtistKeys.value }

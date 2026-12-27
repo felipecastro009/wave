@@ -4568,3 +4568,27 @@ não uma reprodução gerada nesta sessão; o caminho "tocar pelo app e ver o ev
 refeito. O estado com período **realmente** sem histórico (cartão de vazio) não foi exercitado no
 aparelho — segue coberto só por teste unitário. Só o período "7 days" foi inspecionado. Prova física
 continua `NOT_RUN`: emulador não é o OPPO e não demonstra áudio físico, ColorOS nem desempenho.
+
+## A identidade de artista passa a ser o crédito inteiro (2026-12-27)
+
+Achado da revisão independente do PR #4, e uma regressão minha junto. O perfil sempre guardou o
+crédito inteiro (`ze neto cristiano`), mas o ranqueador consultava por `primaryArtistKey`, que corta
+o crédito no primeiro `&`, vírgula ou `feat.`. Resultado: **toda dupla ou participação pontuava
+afinidade zero** — e dupla é a formação mais comum do catálogo. No mesmo lugar, a minha troca
+anterior em `RadioGenerator` passou a comparar a exclusão (nome inteiro) com a chave do primeiro
+nome, então bloquear uma dupla mantinha o bloqueio aceso na tela e a dupla tocando no rádio.
+
+**Decisão**: existe uma chave de identidade, `DiversityEngine.artistIdentity`, que é o **crédito
+inteiro dobrado** — o mesmo dos dois lados. `primaryArtistKey` fica com o papel dela, que é outro:
+decidir quem entra no cooldown da fila, e ali o primeiro nome é o certo. Histórico, exclusão e
+ranqueador usam a identidade; o resfriamento continua no primeiro nome. A gravação passa a guardar o
+crédito inteiro (`historyArtistLabel`), não só o primeiro artista, porque o catálogo lista a mesma
+dupla como uma string ou como dois artistas e só o crédito completo dobra igual nos dois formatos.
+Bloquear "Zé Neto & Cristiano" não bloqueia o "Zé Neto" solo — a chave de cada um é diferente.
+
+**Prova em teste**: `duoCreditIsFiledUnderTheSameKeyTheRankerQueries` falha com a consulta antiga e
+passa com a nova; `blockedDuoIsFilteredButItsSingerAloneIsNot` falha com os dois filtros antigos e
+passa com os novos. Confirmado por ablação: revertendo as linhas e rodando, os dois quebram.
+
+**O que continua sem prova**: que a fila do rádio fique melhor na prática. O que está provado é que
+a afinidade de dupla deixa de ser zero no ranqueador, não que a ordem resultante agrade.

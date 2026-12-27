@@ -81,4 +81,25 @@ class SmartRadioTest {
         assertFalse(generated.any { it.id == blocked.id })
         assertTrue(generated.any { it.id == allowed.id })
     }
+
+    @Test fun blockedDuoIsFilteredButItsSingerAloneIsNot() = runBlocking {
+        // The exclusion set holds the whole credit folded. Filtering the candidate by its first
+        // name let a blocked duo keep playing; folding the candidate by its whole credit fixes
+        // that without also blocking the singer's solo work.
+        val seed = ytmTrack("seed", "Seed Artist")
+        val duo = ytmTrack("d1", "Zé Neto & Cristiano")
+        val solo = ytmTrack("s1", "Zé Neto")
+        val repo = object : CatalogRepository by Catalog {
+            override suspend fun recommendations(trackId: String): List<Track> = listOf(duo, solo)
+        }
+        val generated = RadioGenerator.generate(
+            seeds = listOf(seed),
+            mode = RadioGenerator.RadioMode.TrackSeed,
+            youtube = repo,
+            insights = UserTasteProfile.compute(emptyList(), currentHourBucket = 0),
+            excludedArtistKeys = setOf(DiversityEngine.artistIdentity("Zé Neto & Cristiano"))
+        )
+        assertFalse(generated.any { it.id == duo.id })
+        assertTrue(generated.any { it.id == solo.id })
+    }
 }

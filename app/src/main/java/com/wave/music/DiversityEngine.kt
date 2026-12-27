@@ -32,11 +32,30 @@ internal object DiversityEngine {
     internal fun normalizeText(raw: String): String =
         nonWord.replace(foldAscii(raw), " ").trim()
 
+    /**
+     * Who gets the cooldown: the first name of the credit. "Zé Neto & Cristiano" and a solo
+     * "Zé Neto" share it, which is the point — the queue spaces the lead artist out.
+     */
     internal fun primaryArtistKey(track: Track): String {
         val raw = track.artists.firstOrNull { it.isNotBlank() } ?: track.artistLabel
         val first = raw.split(creditWords, limit = 2).firstOrNull().orEmpty()
         return normalizeText(first)
     }
+
+    /**
+     * Who the taste profile and the artist exclusion are about. The **whole** credit, folded, so
+     * that the same act gets the same key however the catalog spells it: a credit held as
+     * `"Zé Neto & Cristiano"` and one split into `["Zé Neto", "Cristiano"]` both fold to
+     * `ze neto cristiano`, while a solo `Zé Neto` stays a different artist.
+     *
+     * Not interchangeable with [primaryArtistKey]: the profile used the full credit and the ranker
+     * queried the first name, so every act billed with an `&` or a `feat.` scored zero familiarity.
+     */
+    internal fun artistIdentity(track: Track): String =
+        artistIdentity(track.artists.filter { it.isNotBlank() }.joinToString(" ").ifBlank { track.artistLabel })
+
+    /** Same fold as [artistIdentity] for a name that arrives as text, such as a stored exclusion. */
+    internal fun artistIdentity(rawName: String): String = normalizeText(rawName)
 
     internal fun canonicalTitle(rawTitle: String): String = recordingTitleForText(rawTitle)
 
@@ -88,11 +107,13 @@ internal object DiversityEngine {
         for (track in candidates) {
             if (track.isPodcast || !track.available) continue
             if (track.id in dislikedIds || track.id in earlySkippedIds) continue
-            val artistKey = primaryArtistKey(track)
-            if (excludedArtistKeys.isNotEmpty() && artistKey in excludedArtistKeys) continue
+            // The exclusion is keyed by the whole credit (see artistIdentity), the cooldown by the
+            // first name (primaryArtistKey). Comparing the exclusion against the cooldown key was
+            // why a blocked duo kept playing.
+            if (excludedArtistKeys.isNotEmpty() && artistIdentity(track) in excludedArtistKeys) continue
             if (!seedAllowsLowValue && isLowValueVariant(track.title)) continue
             if (!identity.add(track)) continue
-            eligible += EligibleTrack(track, artistKey)
+            eligible += EligibleTrack(track, primaryArtistKey(track))
         }
         if (eligible.isEmpty()) return emptyList()
 

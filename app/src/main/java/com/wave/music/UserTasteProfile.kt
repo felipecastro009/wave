@@ -58,7 +58,7 @@ internal object InsightMetrics {
         for (event in events) {
             if (event.artistKey.isBlank()) continue
             val artistKey = canonical.getOrPut(event.artistKey) {
-                DiversityEngine.normalizeText(event.artistKey)
+                DiversityEngine.artistIdentity(event.artistKey)
             }
             val current = firstPlays[artistKey]
             if (current == null || event.startedAtMs < current) firstPlays[artistKey] = event.startedAtMs
@@ -175,12 +175,12 @@ internal object UserTasteProfile {
             val lW = w * decay(ageDays, LONG_HALF_LIFE_DAYS)
 
             if (e.artistKey.isNotBlank()) {
-                // Rows written before this fix stored the raw lowercase name, while the ranker
-                // looks artists up through DiversityEngine.primaryArtistKey, which folds accents.
-                // Normalising on read keeps old rows counting without a migration; the memo keeps
-                // the regex work to one pass per distinct artist.
+                // Rows written before this fix stored the raw lowercase name, while the ranker looks
+                // artists up through DiversityEngine.artistIdentity. Normalising on read keeps old
+                // rows counting without a migration; the memo keeps the regex work to one pass per
+                // distinct artist.
                 val artistKey = canonicalArtists.getOrPut(e.artistKey) {
-                    DiversityEngine.normalizeText(e.artistKey)
+                    DiversityEngine.artistIdentity(e.artistKey)
                 }
                 artistShort[artistKey] = (artistShort[artistKey] ?: 0.0) + sW
                 artistLong[artistKey] = (artistLong[artistKey] ?: 0.0) + lW
@@ -291,7 +291,10 @@ internal object UserTasteProfile {
             }.toHashSet()
 
         val scored = candidates.sortedByDescending { track ->
-            val key = DiversityEngine.primaryArtistKey(track)
+            // The profile is keyed by the whole credit, so the lookup has to be too. It used to
+            // query primaryArtistKey while the profile stored the full credit: "Zé Neto &
+            // Cristiano" was filed under `ze neto cristiano` and searched as `ze neto`.
+            val key = DiversityEngine.artistIdentity(track)
             val familiarity = ((artistScore[key] ?: 0f) / maxArtist).coerceIn(0f, 1f)
             val novelty = if (track.id in playedTrackIds || track in knownAlternates) 0.15f else 1.0f
             (familiarity * (1f - clampedDiscovery)) + (novelty * clampedDiscovery)

@@ -30,6 +30,14 @@ class UserTasteProfileTest {
         sourceType = "queue"
     )
 
+    private fun track(id: String, artists: List<String>) = Track(
+        id = "$YTM_PREFIX$id",
+        title = "Track $id",
+        record = Record("rec-$id", "Album $id", artists.firstOrNull().orEmpty(), "Pop", ArtKey.Focus),
+        seconds = 180,
+        artists = artists
+    )
+
     @Test
     fun dualDecayRanksRecentCompletedAboveOldAndSkipped() {
         val now = 1_750_000_000_000L
@@ -137,8 +145,8 @@ class UserTasteProfileTest {
     fun accentedArtistKeyMergesWithTheFoldedKeyTheRankerQueries() {
         val now = 1_750_000_000_000L
         // Rows written before the fix stored the raw lowercase name ("zé ramalho"), while new
-        // rows store the folded one ("ze ramalho"). Both describe the same artist: splitting them
-        // would zero the affinity the ranker looks up through primaryArtistKey.
+        // rows store the artist's own spelling ("Zé Ramalho"). All of them describe the same
+        // artist: splitting them would zero the affinity the ranker looks up.
         val events = listOf(
             event("ytm:a", "zé ramalho", daysAgo = 1, nowMs = now),
             event("ytm:b", "ze ramalho", daysAgo = 2, nowMs = now)
@@ -147,7 +155,7 @@ class UserTasteProfileTest {
         assertEquals(1, snap.topArtists.size)
         assertEquals("ze ramalho", snap.topArtists.first().artistKey)
         assertEquals(2, snap.topArtists.first().playCount)
-        assertEquals("ze ramalho", DiversityEngine.primaryArtistKey(
+        assertEquals("ze ramalho", DiversityEngine.artistIdentity(
             Track(
                 id = "${YTM_PREFIX}whatever",
                 title = "Árvore",
@@ -156,6 +164,53 @@ class UserTasteProfileTest {
                 artists = listOf("Zé Ramalho")
             )
         ))
+    }
+
+    @Test
+    fun duoCreditIsFiledUnderTheSameKeyTheRankerQueries() {
+        val now = 1_750_000_000_000L
+        // The profile always stored the whole credit, but the ranker used to look the act up by its
+        // first name only, cutting the credit at "&". Every duo — the most common billing in the
+        // library — scored zero familiarity and lost its place in the radio.
+        val profile = UserTasteProfile.compute(
+            listOf(event("ytm:duo", "Zé Neto & Cristiano", daysAgo = 1, nowMs = now)),
+            nowMs = now
+        )
+        val familiar = track("duo", listOf("Zé Neto & Cristiano"))
+        val stranger = track("other", listOf("Ninguém Conhecido"))
+
+        assertEquals("ze neto cristiano", profile.topArtists.first().artistKey)
+        assertEquals(profile.topArtists.first().artistKey, DiversityEngine.artistIdentity(familiar))
+
+        val ranked = UserTasteProfile.rankCandidates(
+            candidates = listOf(stranger, familiar),
+            insights = profile,
+            existingQueue = emptyList(),
+            dislikedIds = emptySet(),
+            discoveryRatio = 0f
+        )
+        assertEquals(familiar.id, ranked.first().id)
+    }
+
+    @Test
+    fun duoSpelledAsOneCreditOrTwoArtistsFoldsTheSame() {
+        // The catalog spells the same act both ways depending on the source. The whole credit is
+        // the identity, so both shapes have to land on the same key.
+        val oneCredit = track("a", listOf("Zé Neto & Cristiano"))
+        val twoArtists = track("b", listOf("Zé Neto", "Cristiano"))
+        assertEquals(
+            DiversityEngine.artistIdentity(oneCredit),
+            DiversityEngine.artistIdentity(twoArtists)
+        )
+        assertEquals(DiversityEngine.artistIdentity("Zé Neto & Cristiano"), DiversityEngine.artistIdentity(oneCredit))
+    }
+
+    @Test
+    fun blockingADuoLeavesTheSoloArtistAlone() {
+        // The exclusion is keyed by the whole credit. Keying it by the first name would silently
+        // block every solo project of the same singer.
+        assertEquals("ze neto cristiano", DiversityEngine.artistIdentity("Zé Neto & Cristiano"))
+        assertEquals("ze neto", DiversityEngine.artistIdentity(track("solo", listOf("Zé Neto"))))
     }
 
     @Test
