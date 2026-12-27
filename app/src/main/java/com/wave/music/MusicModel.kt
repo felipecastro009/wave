@@ -534,11 +534,6 @@ class MusicModel @JvmOverloads constructor(
     }
 
     private val _likesOfflineEnabled = MutableStateFlow(LikesOfflinePreferences.enabled(homePreferences))
-    /**
-     * The tracks whose file came from "curtidas offline", not from the person. A like the account
-     * later refuses takes its file away; a manual download is not the batch's to delete.
-     */
-    private val likesOfflineOriginated = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
     /** Whether the liked songs are kept downloaded ("Curtidas offline"). Persisted; see [LikesOfflinePolicy]. */
     val likesOfflineEnabled = _likesOfflineEnabled.asStateFlow()
@@ -580,9 +575,9 @@ class MusicModel @JvmOverloads constructor(
      * The tracks the running drain handed to the manager.
      *
      * What a stop has to abort is this: the queue's ids are what has not started, and the batch in
-     * flight has already left the queue. `likesOfflineOriginated` is provenance — which files the
-     * batch produced — and using it as a cancel list aborted a manual download of a track the batch
-     * had made minutes before.
+     * flight has already left the queue. Provenance is the download record's `origin`, which also
+     * covers a like queued but never downloaded; using a set of ids the batch had produced as a
+     * cancel list aborted a manual download of a track the batch had made minutes before.
      */
     @Volatile private var drainBatchIds: Set<String> = emptySet()
 
@@ -1225,7 +1220,6 @@ class MusicModel @JvmOverloads constructor(
         // The drain belongs to the account it started for. Stopping it through the one door is what
         // keeps the old account's batch from being written after the account is gone.
         stopDrain()
-        likesOfflineOriginated.clear()
         _likesLoadFailed.value = false
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             homeFeedCache.clear()
@@ -1498,7 +1492,6 @@ class MusicModel @JvmOverloads constructor(
                 offlineDownloads.ensureLoaded()
                 val fromLikesOffline = offlineDownloads.record(id)?.origin ==
                     OfflineDownloadManager.ORIGIN_LIKES_OFFLINE
-                likesOfflineOriginated.remove(id)
                 if (fromLikesOffline) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     offlineDownloads.remove(id)
                 }
@@ -2679,8 +2672,6 @@ class MusicModel @JvmOverloads constructor(
      */
     internal fun cancelLikesOfflineBatch() {
         stopDrain()
-        // The files this batch produced stop being the batch's to remove. A manual download is not.
-        likesOfflineOriginated.clear()
     }
 
     /** Drops a request that is still waiting for Wi-Fi, together with what it had queued. */
@@ -2764,7 +2755,6 @@ class MusicModel @JvmOverloads constructor(
         // that already holds these tracks still needs draining. Making the return value the trigger
         // is what left a resumed batch with work, no drain, and a button that did nothing.
         likesOfflineQueue.offer(missing)
-        likesOfflineOriginated += missing.map(Track::id)
         pump()
     }
 
