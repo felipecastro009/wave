@@ -58,6 +58,10 @@ internal object SyncHistoryPolicy {
     fun eligible(outcome: ListeningSessionOutcome, syncEnabled: Boolean): Boolean {
         if (!syncEnabled) return false
         if (outcome.privateSession || !outcome.recordHistory) return false
+        // The account's history is about what this account played. Audio from somewhere else is not
+        // that, and a download is not "somewhere else": it is the app's own copy of the track. The
+        // rule lives here, on a fact, instead of on the player's provider at the moment of the load.
+        if (!outcome.audioFromYoutube) return false
         val track = outcome.track
         if (track.isPodcast || !track.id.startsWith(YTM_PREFIX)) return false
         // A known duration under half a minute is a clip, and a clip is never worth a history write.

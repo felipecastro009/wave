@@ -27,6 +27,20 @@ internal enum class AudioSourceId(val key: String) {
     }
 }
 
+/**
+ * Whether audio from this source *is* a YouTube Music track playing.
+ *
+ * A download is the app's own copy of the very track the account holds, so a play from it is a
+ * YouTube Music play — the file is how that track sounds, not another recording of it. A file
+ * imported from the device, or a paid third-party source, is a different piece of audio and must
+ * never be reported to the account as one of its videos.
+ *
+ * Answering "YouTube only for the stream" is what kept every listened download out of the account's
+ * history while the same track reached it whenever it was not downloaded.
+ */
+internal val AudioSourceId?.isYoutubeMusicAudio: Boolean
+    get() = this == AudioSourceId.YouTubeMusic || this == AudioSourceId.Downloads
+
 internal fun ensureQobuzBeforeYouTube(order: List<AudioSourceId>): List<AudioSourceId> {
     val qIdx = order.indexOf(AudioSourceId.Qobuz)
     val yIdx = order.indexOf(AudioSourceId.YouTubeMusic)
