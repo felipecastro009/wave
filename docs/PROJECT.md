@@ -4248,3 +4248,24 @@ certificado de teste (`55:CE:24:F3:…:84:EA:C2:37`), reconstruído às 08:42 e 
 **O que isto não muda.** A chave de produção continua não estando nesta máquina, e é assim que tem de
 ser: build de produção é assinado onde a chave oficial está. O release já publicado no canal de QA
 continua válido — a chave é a mesma, só mudou a forma de fornecê-la.
+
+### Prova física no aparelho: parcial, e o que ela cobre (2026-12-27)
+
+Rodada no OPPO CPH2841 (Android 17 / SDK 37) com o build `rcIntegrated` da árvore de `bc4f559f`,
+instalado como pacote isolado. **A instalação principal não foi tocada:** `adb install -r` do build de
+debug sobre `com.wave.music` devolveu `INSTALL_FAILED_UPDATE_INCOMPATIBLE` — ela está assinada com a
+chave oficial, que não está nesta máquina, e substituí-la exigiria desinstalar, apagando sessão,
+playlists e downloads. Não foi feito, e não será sem autorização específica.
+
+**Medido:** o build instala e abre sem exceção; reprodução real com `PlaybackState PLAYING`, posição
+avançando de 11,8 s a 81 s em 81 s de execução contínua, saída por `AudioTrack` `USAGE_MEDIA` a 48 kHz
+em dispositivo físico; sem crash e sem ANR novo; o mesmo processo do começo ao fim; a reprodução
+sobrevive a ir para a home e voltar; a biblioteca carrega a conta real (1.633 faixas curtidas).
+
+**Não coberto, e é o que mantém a prova incompleta:** curtidas offline (baixaria música para o
+aparelho dele), remoção de faixa de playlist remota (destrutiva na conta, sem desfazer), migração de
+banco no aparelho (a instalação principal já está na versão 6) e login Google.
+
+**Consequência para a publicação:** continua bloqueada. A regra do projeto exige prova física, e uma
+rodada parcial não a substitui. O registro de execução completo está no diretório privado de evidências
+do loop (`2026-12-27-prova-fisica-oppo`), fora do Git.
