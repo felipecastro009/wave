@@ -4542,3 +4542,29 @@ montando. Nada foi empurrado: o push continua dependendo de autorização espec�
 
 **Continua valendo**: prova física `NOT_RUN`. O rebase não demonstra nada em aparelho, só devolve a
 branch a uma base atual.
+
+## Reconferência das estatísticas no binário rebaseado (2026-12-27)
+
+A prova de tela das duas correções de estatísticas tinha sido feita no binário anterior ao rebase.
+Rodada nova, com o APK da árvore rebaseada (`versionCode 39`, `1.0.0-beta.22`), num AVD
+`wave_api34_qa` que já tinha a `versionCode 34` instalada com banco populado. Execução delegada a um
+modelo menor (Sonnet), com a evidência bruta fora do Git.
+
+**O upgrade passou.** `adb install -r` sobre a versão 34, o app abriu (`topResumedActivity=
+MainActivity`), o `wave-library.db` continuou com 155.648 bytes e a linha de `play_events`
+sobreviveu — a migração do Room que veio com os 152 commits do `main` roda sem exceção neste
+caminho. Buffer de crash vazio antes e depois da navegação.
+
+**Os dois pontos, provados no dump da tela** (período "7 days", sem cartão de vazio em nenhum
+momento — zero ocorrências de texto de "sem histórico" no dump):
+
+1. Audição de 12 s: `Listening time` = `<1m`, `Tracks played` = `1`, `Unique artists` = `1`, com
+   `Zé Neto & Cristiano` listado logo abaixo. O resumo não é mais engolido.
+2. `Most played tracks` → título `curta`, subtítulo `Zé Neto & Cristiano` com acento, não
+   `ze neto cristiano`.
+
+**Ressalvas declaradas**: a linha de `play_events` é um fixture de 12 s deixado por rodada anterior,
+não uma reprodução gerada nesta sessão; o caminho "tocar pelo app e ver o evento nascer" não foi
+refeito. O estado com período **realmente** sem histórico (cartão de vazio) não foi exercitado no
+aparelho — segue coberto só por teste unitário. Só o período "7 days" foi inspecionado. Prova física
+continua `NOT_RUN`: emulador não é o OPPO e não demonstra áudio físico, ColorOS nem desempenho.
