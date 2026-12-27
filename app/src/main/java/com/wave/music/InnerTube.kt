@@ -229,7 +229,8 @@ internal object InnerTubeParser {
             seconds = parseDurationSeconds(durationText),
             thumbnail = thumb,
             artistId = artists.firstNotNullOfOrNull { it.second },
-            albumId = album?.second ?: fallbackRecord?.id?.takeIf { it.startsWith("MPREb_") }
+            albumId = album?.second ?: fallbackRecord?.id?.takeIf { it.startsWith("MPREb_") },
+            setVideoId = r.str("playlistItemData", "setVideoId")
         )
     }
 
@@ -571,7 +572,9 @@ internal object InnerTubeParser {
                 artists = song.artists.ifEmpty { listOfNotNull(record.artist.takeIf(String::isNotBlank)) },
                 artwork = ArtKey.Night.takeIf { trackRecord.artworkUrl != null }
             )
-            TrackEntry("$id:${offset + index}", track)
+            // The occurrence id travels with the row: a removal that carries only the video id
+            // matches every copy of the track, and a playlist may hold the same video twice.
+            TrackEntry("$id:${offset + index}", track, song.setVideoId)
         }
         // A header that offers editing is the only reliable signal that this account owns the
         // playlist; albums and third-party playlists never carry one.

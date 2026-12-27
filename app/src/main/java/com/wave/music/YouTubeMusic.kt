@@ -24,7 +24,9 @@ const val YTM_PREFIX = "ytm:"
 
 data class YtmSong(
     val videoId: String, val title: String, val artists: List<String>, val album: String?, val seconds: Int,
-    val thumbnail: String? = null, val artistId: String? = null, val albumId: String? = null
+    val thumbnail: String? = null, val artistId: String? = null, val albumId: String? = null,
+    /** YouTube's id for this *occurrence* in a playlist; null outside one. */
+    val setVideoId: String? = null
 )
 
 // Widest thumbnail offered (url to width; unknown width is negative). The URL is used as is, never resized up.

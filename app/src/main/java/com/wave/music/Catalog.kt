@@ -31,7 +31,14 @@ data class Track(
     val durationLabel get() = if (seconds > 0) formatTime(seconds) else "—"
 }
 
-data class TrackEntry(val id: String, val track: Track)
+/**
+ * One row of a playlist. [id] names the *occurrence*, not the track: a playlist may hold the same
+ * video twice, and now that pages are read whole, both rows are on screen.
+ *
+ * [setVideoId] is YouTube's own name for that occurrence. It is what a removal has to carry — the
+ * video id alone matches every copy of the track, and removing by it deletes all of them at once.
+ */
+data class TrackEntry(val id: String, val track: Track, val setVideoId: String? = null)
 
 data class EpisodeContext(
     val description: String? = null,

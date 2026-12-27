@@ -869,7 +869,7 @@ internal fun RemotePlaylistScreen(
     var request by remember(id) { mutableIntStateOf(0) }
     // The header is the only place that reports whether this account may edit the playlist.
     var editable by remember(id) { mutableStateOf(initial?.items?.singleOrNull()?.editable == true) }
-    var removal by remember(id) { mutableStateOf<Track?>(null) }
+    var removal by remember(id) { mutableStateOf<TrackEntry?>(null) }
     // Loading all remaining pages is only performed for an explicit play-all/shuffle/enqueue.
     // The first page renders immediately; the footer remains the ordinary pagination path.
     val loadAllEntries: suspend () -> CollectionLoadResult = {
@@ -994,7 +994,7 @@ internal fun RemotePlaylistScreen(
                 ) {
                     if (model.realPlayback) TrackMenu(
                         entry.track, model, saved, colors, open,
-                        onRemoveFromPlaylist = if (editable) ({ removal = entry.track }) else null
+                        onRemoveFromPlaylist = if (editable) ({ removal = entry }) else null
                     )
                 } else PlaylistTrackItem(
                     entry.track, index + 1, active, playback.playing, entry.track.id in downloaded,
@@ -1002,7 +1002,7 @@ internal fun RemotePlaylistScreen(
                 ) {
                     if (model.realPlayback) TrackMenu(
                         entry.track, model, saved, colors, open,
-                        onRemoveFromPlaylist = if (editable) ({ removal = entry.track }) else null
+                        onRemoveFromPlaylist = if (editable) ({ removal = entry }) else null
                     )
                 }
             }
@@ -1084,17 +1084,27 @@ internal fun RemotePlaylistScreen(
     }
     removal?.let { pending ->
         RemoveFromPlaylistSheet(
-            track = pending,
+            track = pending.track,
             playlist = record?.name.orEmpty(),
             colors = colors,
-            confirm = { model.removeRemotePlaylistTrack(id, pending.id.removePrefix(YTM_PREFIX)) },
+            // The occurrence, not the video: a playlist can hold the same track twice, and both are
+            // rows on screen now that the pages are read whole. Carrying only the video id removed
+            // every copy at once.
+            confirm = {
+                model.removeRemotePlaylistTrack(
+                    id,
+                    pending.track.id.removePrefix(YTM_PREFIX),
+                    pending.setVideoId
+                )
+            },
             onOpenLocal = { localId ->
                 removal = null
                 open?.invoke("local-playlist/$localId")
             },
             onRemoved = {
-                // The list renders one row per video, so the confirmation read removed them all.
-                entries = entries.filterNot { it.track.id == pending.id }
+                // Only the row that was confirmed. Dropping every row with this track id erased the
+                // other copy from the screen as well, which had not been touched.
+                entries = entries.filterNot { it.id == pending.id }
                 removal = null
             },
             onDismiss = { removal = null }

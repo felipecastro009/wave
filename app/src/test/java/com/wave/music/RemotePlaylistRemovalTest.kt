@@ -60,8 +60,10 @@ class RemotePlaylistRemovalTest {
 
     @Test fun remoteRemovalAsksForApprovalAndLocalRemovalStaysInstant() {
         val screen = MainSource.read("LocalPlaylistScreen.kt")
-        // The remote row opens the approval sheet instead of mutating on tap.
-        assertTrue(screen.contains("onRemoveFromPlaylist = if (editable) ({ removal = entry.track }) else null"))
+        // The remote row opens the approval sheet instead of mutating on tap, and it opens it for the
+        // *occurrence*: the same video can be two rows, and the sheet has to know which one it means.
+        assertTrue(screen.contains("onRemoveFromPlaylist = if (editable) ({ removal = entry }) else null"))
+        assertTrue(screen.contains("pending.setVideoId"))
         assertTrue(screen.contains("private fun RemoveFromPlaylistSheet("))
         assertTrue(screen.contains("R.string.remove_from_playlist_confirm"))
         // The local row keeps its immediate removal plus the undo snackbar.
@@ -82,8 +84,14 @@ class RemotePlaylistRemovalTest {
             assertTrue("$declaration missing from RemoteTrackRemoval", controller.contains(declaration))
         }
         assertTrue(controller.contains("suspend fun removeRemoteTrack("))
-        // A 200 is never proof: the removal is confirmed by re-reading the playlist.
-        assertTrue(controller.contains("""remote.read(remoteId).entries.any { it.videoId == videoId }"""))
+        // A 200 is never proof: the removal is confirmed by re-reading the playlist — and what is
+        // looked for on the way back is the occurrence that was removed, not the video. Asking about
+        // the video reported failure for a removal that had worked, whenever a second copy remained.
+        assertTrue(controller.contains("revived.setVideoId == setVideoId"))
+        assertFalse(
+            "a confirmação não pode perguntar pelo vídeo",
+            controller.contains("""entries.any { it.videoId == videoId }""")
+        )
     }
 
     @Test fun everyDistributedLocaleExplainsTheApprovalSheet() {

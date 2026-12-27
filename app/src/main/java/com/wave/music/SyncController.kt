@@ -69,6 +69,22 @@ internal sealed interface RemoteTrackRemoval {
     data object Failed : RemoteTrackRemoval
 }
 
+/**
+ * Which rows of a playlist a removal means.
+ *
+ * The occurrence id when the caller has one, the video id otherwise. It is a function of its own
+ * because the answer decides whether a destructive edit is safe: a playlist may hold the same video
+ * twice — reading the pages whole is what made that visible — and matching by video then means both
+ * copies. The caller refuses a match longer than one rather than sending it.
+ */
+internal fun removalTargets(
+    entries: List<ManagedPlaylistEntry>,
+    videoId: String,
+    setVideoId: String?
+): List<ManagedPlaylistEntry> =
+    if (setVideoId != null) entries.filter { it.setVideoId == setVideoId }
+    else entries.filter { it.videoId == videoId }
+
 /** Outcome of an explicit, user-chosen addition of one track to a remote playlist. */
 internal sealed interface RemoteTrackAddition {
     data object Added : RemoteTrackAddition
@@ -589,8 +605,21 @@ internal class SyncController(
         wake()
     }
 
-    suspend fun removeRemoteTrack(remoteId: String, videoId: String): RemoteTrackRemoval {
+    /**
+     * Removes one occurrence of a track from a playlist on the account.
+     *
+     * [setVideoId] is the occurrence. It is required whenever the playlist holds the video more than
+     * once: reading the pages whole made that visible as two rows on screen, and a removal by video
+     * id alone matches both of them. When the caller cannot say which row it means, nothing is sent —
+     * deleting two copies when one was asked for has no undo.
+     */
+    suspend fun removeRemoteTrack(
+        remoteId: String,
+        videoId: String,
+        setVideoId: String? = null
+    ): RemoteTrackRemoval {
         if (!SAFE_PLAYLIST_ID.matches(remoteId) || !SAFE_VIDEO_ID.matches(videoId)) return RemoteTrackRemoval.Rejected
+        if (setVideoId != null && !SAFE_SET_VIDEO_ID.matches(setVideoId)) return RemoteTrackRemoval.Rejected
         val auth = grant() ?: return RemoteTrackRemoval.SignedOut
         return try {
             processMutex.withLock {
@@ -599,24 +628,30 @@ internal class SyncController(
                     return@withLock RemoteTrackRemoval.ManagedLocally(localId)
                 }
                 val remote = currentRemote(auth, explicit = true)
-                val targets = remote.read(remoteId).entries.filter { it.videoId == videoId }
+                val targets = removalTargets(remote.read(remoteId).entries, videoId, setVideoId)
                 if (targets.isEmpty()) return@withLock RemoteTrackRemoval.NotFound
-                for (entry in targets) {
-                    try {
-                        remote.edit(remoteId, "remove", entry.videoId, entry.setVideoId)
-                    } catch (e: SyncAuthorizationChanged) {
-                        throw e
-                    } catch (e: SyncExpired) {
-                        throw e
-                    } catch (_: IOException) {
-                        // A duplicate may already be gone or rejected; the confirmation read decides.
-                    }
+                // Two matches is "which one?" and not "both". The UI always carries the occurrence,
+                // so this is the guard for a caller that does not.
+                if (targets.size > 1) return@withLock RemoteTrackRemoval.Rejected
+                val target = targets.first()
+                try {
+                    remote.edit(remoteId, "remove", target.videoId, target.setVideoId)
+                } catch (e: SyncAuthorizationChanged) {
+                    throw e
+                } catch (e: SyncExpired) {
+                    throw e
+                } catch (_: IOException) {
+                    // A duplicate may already be gone or rejected; the confirmation read decides.
                 }
                 remote.requireActive()
-                // A 200 is never proof: read back and only report success when the track is gone.
-                if (remote.read(remoteId).entries.any { it.videoId == videoId }) {
-                    return@withLock RemoteTrackRemoval.Failed
+                // A 200 is never proof: read back and only report success when *that occurrence* is
+                // gone. Asking whether the video is gone read a playlist that still held a second
+                // copy as a failed removal that had actually worked.
+                val stillThere = remote.read(remoteId).entries.any { revived ->
+                    if (setVideoId != null) revived.setVideoId == setVideoId
+                    else revived.videoId == videoId
                 }
+                if (stillThere) return@withLock RemoteTrackRemoval.Failed
                 onRemoteLibraryChanged()
                 RemoteTrackRemoval.Removed
             }
@@ -1523,6 +1558,8 @@ internal class SyncController(
         private const val OWNERSHIP_UNVERIFIED = "PLAYLIST_OWNERSHIP_UNVERIFIED"
         private const val MAX_ATTEMPTS = 10
         private val SAFE_VIDEO_ID = Regex("^[A-Za-z0-9_-]{6,32}$")
+        /** An occurrence id is YouTube's, not ours, and can be shorter than a video id. */
+        private val SAFE_SET_VIDEO_ID = Regex("^[A-Za-z0-9_-]{1,64}$")
         private val SAFE_PLAYLIST_ID = Regex("^[A-Za-z0-9_-]{8,64}$")
     }
 }
