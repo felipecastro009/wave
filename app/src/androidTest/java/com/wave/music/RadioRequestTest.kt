@@ -8,6 +8,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Execution proof for [MusicModel.startSmartRadio]'s request guard — the one piece of this branch
@@ -69,38 +70,81 @@ class RadioRequestTest {
     }
 
     @Test
-    fun aRequestOvertakenByANewerOneDoesNotInstallItsQueue() {
+    fun anOvertakenRequestGivesUpEvenWhenItAnswersFirst() {
         val first = Step().apply { result = listOf(track("first", "First Artist")) }
         val second = Step().apply { result = listOf(track("second", "Second Artist")) }
         val model = modelOnMainThread(ScriptedCatalog(listOf(first, second)))
-        var firstResult: Int? = null
-        var secondResult: Int? = null
+        val firstResult = AtomicReference<Int?>(null)
+        val secondResult = AtomicReference<Int?>(null)
 
-        main { model.startSmartRadio(listOf(seed), RadioGenerator.RadioMode.Favorites, "t") { firstResult = it } }
+        main { model.startSmartRadio(listOf(seed), RadioGenerator.RadioMode.Favorites, "t") { firstResult.set(it) } }
         until("the first request to reach the catalog") { first.started.isCompleted }
-        main { model.startSmartRadio(listOf(seed), RadioGenerator.RadioMode.Favorites, "t") { secondResult = it } }
+        main { model.startSmartRadio(listOf(seed), RadioGenerator.RadioMode.Favorites, "t") { secondResult.set(it) } }
         until("the second request to reach the catalog") { second.started.isCompleted }
 
-        // The first one answers last. It must step aside instead of installing itself over the
-        // request the listener is still waiting for.
+        // A answers before B here: it is already superseded and must step aside.
         first.gate.complete(Unit)
-        until("the overtaken request to give up") { firstResult != null }
-        assertEquals(0, firstResult)
+        until("the overtaken request to give up") { firstResult.get() != null }
+        assertEquals(0, firstResult.get())
         assertFalse(model.playback.value.queue.any { it.id == "ytm:first" })
 
         second.gate.complete(Unit)
-        until("the current request to install its queue") { secondResult != null }
-        assertTrue((secondResult ?: 0) > 0)
+        until("the current request to install its queue") { secondResult.get() != null }
+        assertTrue((secondResult.get() ?: 0) > 0)
         assertTrue(model.playback.value.queue.any { it.id == "ytm:second" })
+    }
+
+    @Test
+    fun anOvertakenRequestCannotReplaceTheQueueThatAlreadyInstalled() {
+        val first = Step().apply { result = listOf(track("first", "First Artist")) }
+        val second = Step().apply { result = listOf(track("second", "Second Artist")) }
+        val model = modelOnMainThread(ScriptedCatalog(listOf(first, second)))
+        val firstResult = AtomicReference<Int?>(null)
+        val secondResult = AtomicReference<Int?>(null)
+
+        main { model.startSmartRadio(listOf(seed), RadioGenerator.RadioMode.Favorites, "t") { firstResult.set(it) } }
+        until("the first request to reach the catalog") { first.started.isCompleted }
+        main { model.startSmartRadio(listOf(seed), RadioGenerator.RadioMode.Favorites, "t") { secondResult.set(it) } }
+        until("the second request to reach the catalog") { second.started.isCompleted }
+
+        // The order the listener actually hits: the new request finishes first and installs, and
+        // the old one answers afterwards. That is when installing would silently undo the choice.
+        second.gate.complete(Unit)
+        until("the current request to install its queue") { secondResult.get() != null }
+        assertTrue(model.playback.value.queue.any { it.id == "ytm:second" })
+
+        first.gate.complete(Unit)
+        until("the overtaken request to give up") { firstResult.get() != null }
+        assertEquals(0, firstResult.get())
+        assertFalse(model.playback.value.queue.any { it.id == "ytm:first" })
+        assertTrue(model.playback.value.queue.any { it.id == "ytm:second" })
+    }
+
+    @Test
+    fun aRequestDoesNotSurviveTheAccountChanging() {
+        val only = Step().apply { result = listOf(track("other-account", "Other Account")) }
+        val model = modelOnMainThread(ScriptedCatalog(listOf(only)))
+        val result = AtomicReference<Int?>(null)
+
+        main { model.startSmartRadio(listOf(seed), RadioGenerator.RadioMode.Favorites, "t") { result.set(it) } }
+        until("the request to reach the catalog") { only.started.isCompleted }
+
+        // The listener signs out of one account and into another while the radio is generating.
+        main { model.onAccountScopeChanged() }
+        only.gate.complete(Unit)
+
+        until("the request to finish") { result.get() != null }
+        assertEquals("a radio from the previous account must not start playing", 0, result.get())
+        assertFalse(model.playback.value.queue.any { it.id == "ytm:other-account" })
     }
 
     @Test
     fun aRequestSurvivesTheQueueChangingWhileItGenerates() {
         val only = Step().apply { result = listOf(track("kept", "Kept Artist")) }
         val model = modelOnMainThread(ScriptedCatalog(listOf(only)))
-        var result: Int? = null
+        val result = AtomicReference<Int?>(null)
 
-        main { model.startSmartRadio(listOf(seed), RadioGenerator.RadioMode.Favorites, "t") { result = it } }
+        main { model.startSmartRadio(listOf(seed), RadioGenerator.RadioMode.Favorites, "t") { result.set(it) } }
         until("the request to reach the catalog") { only.started.isCompleted }
 
         // What autoplay does while the radio is being generated: it appends and advances. The guard
@@ -111,8 +155,11 @@ class RadioRequestTest {
         }
         only.gate.complete(Unit)
 
-        until("the request to finish") { result != null }
-        assertTrue("the radio must not be cancelled by autoplay or the track ending", (result ?: 0) > 0)
+        until("the request to finish") { result.get() != null }
+        assertTrue(
+            "the radio must not be cancelled by autoplay or the track ending (count=${result.get()})",
+            (result.get() ?: 0) > 0
+        )
         assertTrue(model.playback.value.queue.any { it.id == "ytm:kept" })
     }
 }

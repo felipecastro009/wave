@@ -1896,17 +1896,28 @@ class MusicModel @JvmOverloads constructor(
         }
     }
 
+    /**
+     * Everything that has to be dropped when the account behind the session changes. Internal so
+     * the instrumented test can call it: under the simulated catalog there is no YouTube Music
+     * session, so the callback itself never exists to be fired.
+     */
+    internal fun onAccountScopeChanged() {
+        listeningSession.onPrivateModeChanged(true)
+        when (val eng = engine) {
+            is TransportPlaybackEngine -> eng.resetForAccountChange()
+            is SimulatedPlaybackEngine -> eng.resetForAccountChange()
+        }
+        // A radio generated for the account that just left must not install itself into the one
+        // that arrived. The guard this replaced read the queue generation and caught this reset by
+        // accident; a request counter has to be told.
+        radioRequestId.incrementAndGet()
+        setPlayingFrom(null)
+        invalidateRemoteSession()
+    }
+
     init {
         // Rotate the model's remote state before any owner can observe the new session scope.
-        ytmSession?.onScopeChanged = {
-            listeningSession.onPrivateModeChanged(true)
-            when (val eng = engine) {
-                is TransportPlaybackEngine -> eng.resetForAccountChange()
-                is SimulatedPlaybackEngine -> eng.resetForAccountChange()
-            }
-            setPlayingFrom(null)
-            invalidateRemoteSession()
-        }
+        ytmSession?.onScopeChanged = { onAccountScopeChanged() }
         // Keep the encrypted session read off the construction/UI path. Until it resolves the model
         // is anonymous, so no private request can be made with a stale or wrong cookie.
         viewModelScope.launch {

@@ -4861,3 +4861,24 @@ outro. Os dois defeitos que a revisão apontou, reproduzidos por teste.
 geração (`play`/`playEntries`/`playQueued`) não está coberto — esses caminhos instalam reprodução de
 verdade e o teste evita o áudio; a cobertura é da invalidação por pedido novo e da não-invalidação
 pelo autoplay.
+
+## O pedido de rádio não atravessa a troca de conta (2026-12-27)
+
+Primeiro bloqueio da quarta revisão. `onScopeChanged` limpava a fila e invalidava a sessão remota, mas
+não o pedido de rádio: uma recomendação iniciada na conta A podia voltar depois do logout, passar pela
+guarda e começar a tocar na conta B. A guarda anterior detectava esse reset por acidente, porque
+comparava a geração da fila; um contador precisa ser avisado.
+
+**Decisão**: o corpo do callback virou `onAccountScopeChanged()`, que incrementa `radioRequestId` junto
+com o resto. A extração existe para o teste: sob o catálogo simulado não há sessão do YouTube Music,
+então o callback não existe para ser disparado.
+
+**Prova em teste**: `aRequestDoesNotSurviveTheAccountChanging` — pedido em curso, troca de conta,
+resposta depois, e o rádio devolve zero em vez de instalar. Confirmado por ablação no emulador: sem o
+incremento, o teste falha com `expected:<0> but was:<1>`.
+
+**Testes do rádio endurecidos nesta rodada**: os resultados passaram a `AtomicReference` (eram `var`
+compartilhado entre a thread de teste e a Main), o comentário que invertia a ordem foi corrigido, e
+entrou `anOvertakenRequestCannotReplaceTheQueueThatAlreadyInstalled`, a ordem que o ouvinte de fato
+encontra — o pedido novo instala primeiro e o velho responde depois. O predicado `until` de um dos
+testes havia ficado com o `var` antigo e passava sem esperar nada; corrigido para ler a referência.
