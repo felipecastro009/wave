@@ -8,6 +8,43 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ## Estado atual
 
+### Playlist de mais de 100 faixas volta a ter todas as faixas (2026-12-26, `main` e `fix/playlists-acima-de-100`)
+
+- **O que Felipe viu:** na beta.18, uma playlist do YouTube parava nas **primeiras 100 faixas**. Não
+  era limite de projeto nem de tela: era a leitura da segunda página jogada fora.
+- **Medido contra o serviço, à mão, antes de mexer em código** (WEB_REMIX anônimo, `browse` em
+  `VLPL…` com 191 e com 201 faixas): a primeira página entrega **100 linhas** dentro de
+  `musicPlaylistShelfRenderer`; cada página seguinte volta em
+  `onResponseReceivedActions[0].appendContinuationItemsAction.continuationItems` com as linhas
+  **soltas, sem shelf em volta** (191 = 100 + 91; 201 = 100 + 100 + 1). Todas as linhas soltas
+  trazem `playlistItemData`, 100 de 100 e 91 de 91.
+- **A causa:** `parseCollectionPage` só sabia ler membership de dentro de um shelf, e o commit
+  `08d09121` — a correção que tirou a prateleira de sugestões da playlist — fechou a última porta
+  que aceitava resposta sem shelf: `membershipOnly` e nenhum container viravam lista vazia. A página
+  dois chegava cheia e era descartada; `YouTubeMusic.playlist` devolvia `Empty`, o cursor morria e a
+  tela terminava em 100.
+- **A correção:** quando não há shelf, a leitura de membership passa a olhar as linhas soltas de
+  `appendContinuationItemsAction.continuationItems`, **uma por uma**, e só aceita
+  `musicResponsiveListItemRenderer` com `playlistItemData` ou `musicMultiRowListItemRenderer`. Não
+  desce para dentro do que estiver na mesma ação, então uma prateleira de sugestões carregada junto
+  continua fora. Sem shelf e sem linha solta, a página segue sendo fim de playlist — o caso que
+  `08d09121` consertou continua consertado.
+- **Prova:** os dois payloads reais salvos da chamada ao serviço (primeira página e continuação)
+  foram lidos pelo próprio parser Kotlin num teste descartável: **100 e 91 entradas** onde antes a
+  continuação dava 0. O teste descartável foi apagado depois da medição; o que fica no repositório
+  são três casos em `PlaylistSuggestionShelfTest` com o formato real da resposta — continuação sem
+  shelf é membership, linha solta sem `playlistItemData` é recusada, e prateleira titulada ao lado
+  das linhas soltas não é lida.
+- **Portões:** `./gradlew :app:testDebugUnitTest` → **1 165 testes em 202 suítes, 0 falhas,
+  0 ignorados** (eram 1 162; os três novos são os casos acima) e `:app:lintDebug` → **0 erros,
+  402 avisos**, o mesmo total da linha de base, nenhum nos arquivos alterados.
+- **O que isso não prova:** nada foi aberto no aparelho. A playlist de mais de 100 faixas não foi
+  rolada no OPPO nem no emulador depois da correção; a prova é de rede e de parser. Validação física
+  do fluxo segue `NOT_RUN`.
+- **Publicação:** commit local na `main` (`572b117a`); a mesma correção foi publicada sozinha na
+  branch `fix/playlists-acima-de-100`, para não levar junto os outros 69 commits locais da `main`.
+  Sem tag e sem release; a `main` do remoto continua na beta.18.
+
 ### O picker e a correção de sync entram na main, com revisão cruzada (2026-12-25, `main`)
 
 Felipe pediu o merge das duas branches e, antes dele, a lista do que a próxima release leva. O merge

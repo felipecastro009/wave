@@ -494,9 +494,8 @@ internal object InnerTubeParser {
         /**
          * True when [res] is expected to hold playlist membership — the collection page itself or a
          * continuation of it. YouTube Music appends a titled "Suggestions" shelf below a playlist's
-         * own rows and returns that shelf alone on the playlist's continuation, so a page read for
-         * membership must not accept it. The artist "Songs" shelf is a titled shelf that *is* the
-         * membership it asks for, and passes false here.
+         * own rows, so a page read for membership must not accept a titled shelf. The artist "Songs"
+         * shelf is a titled shelf that *is* the membership it asks for, and passes false here.
          */
         membershipOnly: Boolean = false
     ): RemotePlaylist {
@@ -527,6 +526,20 @@ internal object InnerTubeParser {
                 !membershipOnly || shelf.findFirst("title") == null
             }
             ?: res.findFirst("musicShelfRenderer").takeIf { !membershipOnly }
+        // Every page after the first arrives with no shelf around it: WEB_REMIX answers a playlist
+        // continuation with appendContinuationItemsAction.continuationItems holding the member rows
+        // bare. A membership read that only looked for shelves therefore ended the playlist on its
+        // first page — measured at exactly 100 rows — while the playlist itself went on. Bare rows
+        // are taken one by one, never by descending into the action, so a titled suggestions shelf
+        // carried alongside them stays out.
+        val bareRows = if (membershipOnly) {
+            res.findAll("appendContinuationItemsAction")
+                .flatMap { action -> action.arr("continuationItems").orEmpty() }
+                .filter { row ->
+                    row.obj("musicResponsiveListItemRenderer").obj("playlistItemData") != null ||
+                        row.obj("musicMultiRowListItemRenderer") != null
+                }
+        } else emptyList()
         fun songsIn(scope: JsonElement?): List<YtmSong> {
             val base = scope ?: res
             val listRows = base.findAll("musicResponsiveListItemRenderer")
@@ -534,11 +547,12 @@ internal object InnerTubeParser {
             return listRows.mapNotNull { parseSong(it, record) } +
                 base.findAll("musicMultiRowListItemRenderer").mapNotNull { parseMultiRowEpisode(it, record) }
         }
-        // A membership read with no membership container is a suggestions-only response — the
-        // playlist simply ends there. Only a caller that did not ask for membership falls back to
-        // reading the whole response, which keeps odd page shapes working as before.
+        // A membership read with no shelf and no bare member rows is a suggestions-only response —
+        // the playlist simply ends there. Only a caller that did not ask for membership falls back
+        // to reading the whole response, which keeps odd page shapes working as before.
         val songs = when {
             container != null -> songsIn(container)
+            bareRows.isNotEmpty() -> songsIn(JsonArray(bareRows))
             membershipOnly -> emptyList()
             else -> songsIn(null)
         }.distinctBy(YtmSong::videoId)
