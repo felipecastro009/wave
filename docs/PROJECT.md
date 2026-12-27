@@ -4326,9 +4326,10 @@ as tags anteriores e uma seção de CHANGELOG para a versão.
 
 Auditoria, pesquisa externa e um experimento, sem alterar o app. Entregáveis em
 `docs/research/recommendation-engine/` (23 documentos numerados e um índice em `README.md`). Nada foi
-commitado, publicado ou instalado; o único artefato executável é
+publicado nem instalado; o único artefato executável é
 `experiments/ranker_sim.py`, um porte fiel de `UserTasteProfile.compute`/`rankCandidates` e
-`DiversityEngine.selectBatch` para Python sem dependências.
+`DiversityEngine.selectBatch` para Python sem dependências. Os documentos foram versionados depois,
+por decisão de Felipe, no commit de registro da pesquisa.
 
 **Os dois defeitos críticos encontrados, ambos confirmados por análise estática com linha e ainda
 sem prova em aparelho:**
@@ -4502,3 +4503,20 @@ mostrava `curta / ze neto cristiano` passou a mostrar `curta / Zé Neto & Cristi
 **Gates**: `:app:testDebugUnitTest` com **1058 testes, 0 falhas** (inclui as asserções novas de
 `topTracks.artistLabel`), `:app:lintDebug` com **0 erros** e `:app:assembleDebug` montando.
 Reverter é `git revert` deste commit.
+
+## Pesquisa do motor de recomendação entra no repositório (2026-12-27)
+
+O diretório `docs/research/recommendation-engine/` estava fora do Git a pedido da própria Fase 0,
+que proibia commit. Felipe autorizou versionar. Entram os 23 documentos, o índice e o simulador
+`experiments/ranker_sim.py` — 412 KB, 6.140 linhas, nenhum binário.
+
+**Antes de versionar, conferido no conteúdo**: nenhum caminho pessoal absoluto (o único `/tmp` é
+exemplo de linha de comando), nenhum e-mail, nenhum número de série de aparelho, nenhum token,
+cookie ou credencial reais — as menções a "token" e "cookie" são discussão de API de terceiros. Os
+trechos de código de concorrentes são curtos, todos de projetos **GPL-3.0** identificados com
+repositório e link, usados para comparar abordagem; nada deles foi portado para o app. O simulador
+roda com ouvintes sintéticos, sem dado de escuta real.
+
+**O que continua valendo**: a pesquisa não altera o app, não adiciona dependência e não muda banco.
+Ela descreve o plano; a implementação segue a Fase 1 do `20-implementation-roadmap.md` e depende de
+autorização própria.
