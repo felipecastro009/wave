@@ -4815,3 +4815,28 @@ cosmético — o pedido vencedor ainda instala a fila — e está registrado aqu
 **O que continua `NOT_RUN`**: sem teste. `MusicModel` é `AndroidViewModel` e, sob o catálogo simulado,
 `youtube` é nulo e `startSmartRadio` sai antes da guarda, então nem a instrumentação alcança o trecho
 sem uma costura de injeção do provedor. O conserto está provado por leitura de código.
+
+## A exportação tem prova de execução (2026-12-27)
+
+O `NOT_RUN` das duas seções anteriores desta rodada deixou de valer para a exportação. `MusicModel` é
+`AndroidViewModel`, mas o módulo tem `androidTest`, onde ele já é construído com o catálogo simulado —
+e o export não depende de rede nem de tela. `ProfileExportTest` roda no AVD `wave_api34_qa` (API 34)
+contra o banco Room de verdade e cobre o caminho que estava sem prova.
+
+**Resultado**: 2 testes, 0 falhas, 0 erros no AVD de QA (API 34); a saída fica no registro privado,
+fora do Git.
+
+O que ficou provado em execução: o arquivo declara `scope` e `limits` (10 mil eventos, 25 artistas, sem
+`historyEntries`), os contadores de audição e de artistas únicos batem com o banco, o nome do artista
+sai na grafia do ouvinte (`Zé Neto & Cristiano`) e não dobrado, uma limpeza entre duas chamadas aparece
+na segunda, e uma faixa rejeitada não entra no arquivo mesmo com o modelo recém-criado.
+
+**Discriminação confirmada por ablação no emulador**: voltando `exportProfileJson` a ler
+`listeningInsights.value` e os `StateFlow`s, os dois testes falham — o primeiro com
+`expected:<3> but was:<0>`, que é exatamente o defeito de abertura fria (o banco com três audições e o
+arquivo dizendo zero). O teste não passa com o bug reintroduzido.
+
+**O que continua `NOT_RUN`**: atomicidade entre as consultas — o código declara que são leituras
+separadas, e o teste não alega o contrário; e o caminho `historyUnreadable`, que exigiria forçar uma
+falha de leitura do banco. A guarda do rádio também segue sem prova de execução (ver a seção do pedido
+de rádio: sob o catálogo simulado `youtube` é nulo e o trecho não é alcançável).
