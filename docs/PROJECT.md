@@ -53,6 +53,10 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 - **Medido depois da correção, no mesmo emulador:** a reprodução de 65 s foi registrada com
   `playedMs = 65068` e `durationMs = 0`, o outbox ficou **vazio** e o `sync_meta` marcou sucesso às
   **07:07:20**, exatamente quando a sessão fechou (07:06:17 + 65 s), sem `lastError`.
+- **Prova na conta, feita com Felipe:** ele conferiu no **Histórico do YouTube Music** do celular
+  (`07:09`) e a faixa estava lá, em **"Hoje"**: "Colado a Ti (Ao Vivo) — Songs Five Music e Rafael
+  Silva", a mesma que tocou no emulador às 07:06 e fechou às 07:07. É a primeira prova de ponta a
+  ponta deste caminho — até aqui, o que existia era medida de protocolo e de parser.
 - **Portões:** `:app:testDebugUnitTest` → **1 133 testes em 200 suítes, 0 falhas, 0 ignorados**
   (eram 1 117; os dezesseis novos são `HistoryReportingTest` e `UnknownDurationPlayTest`) e `:app:lintDebug` → **0 erros, 402 avisos**,
   o mesmo total da linha de base.
