@@ -23,6 +23,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -839,6 +840,12 @@ internal class InnerTubeClient(
     @Volatile
     private var bootstrapped = false
     private val lock = Mutex()
+    // The player revision WEB_REMIX quotes for playback tracking, and when it was read.
+    @Volatile
+    private var signatureTimestamp: Int? = null
+    @Volatile
+    private var signatureTimestampAtMs = 0L
+    private val signatureLock = Mutex()
 
     private val hl: String
         get() = Locale.getDefault().language.lowercase(Locale.ROOT).takeIf { it.matches(Regex("[a-z]{2,3}")) } ?: "pt"
@@ -1001,43 +1008,175 @@ internal class InnerTubeClient(
         return InnerTubeParser.parseSearchSuggestions(res)
     }
 
-    /** Registers one real, already-listened entry with YouTube Music's playback telemetry. */
-    suspend fun registerPlayback(videoId: String, cookie: String, syncLease: SyncRequestLease? = null) {
+    /**
+     * Registers one real, already-listened entry with YouTube Music's history.
+     *
+     * Three pings make one play, the sequence a real client performs, all carrying the same
+     * client-playback-nonce so Google ties them to a single play:
+     *
+     *  - `videostatsPlaybackUrl` creates the history entry;
+     *  - `atrUrl` is what separates a play that started from a play that happened;
+     *  - `videostatsWatchtimeUrl` reports how much was heard, closed with `final=1`.
+     *
+     * The playback ping is the one that has to land, so its failure is thrown; the other two are
+     * best-effort and never turn a registered play into an error.
+     */
+    suspend fun registerPlayback(
+        videoId: String,
+        playedSeconds: Long,
+        cookie: String,
+        syncLease: SyncRequestLease? = null
+    ) {
         if (!hasYtmSession(cookie)) throw SyncExpired()
-        val data = post("player", buildJsonObject { put("videoId", videoId) }, anonymous = false, cookieOverride = cookie, syncLease = syncLease)
-        checkSyncResponse(data)
-        val url = data.str("playbackTracking", "videostatsPlaybackUrl", "baseUrl")?.toHttpUrlOrNull()
-            ?: throw IOException("History unavailable")
-        val trustedHost = url.host == "youtube.com" || url.host.endsWith(".youtube.com")
-        require(
-            url.scheme == "https" && trustedHost && url.encodedPath.startsWith("/api/stats/")
-        ) { "Unexpected playback tracking URL: ${url.scheme}://${url.host}:${url.port}${url.encodedPath}" }
-        val auth = sapisidHash(cookie, ORIGIN, System.currentTimeMillis() / 1000) ?: throw SyncExpired()
-        val cpn = (1..16).joinToString("") {
-            "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_"[kotlin.random.Random.nextInt(64)].toString()
+        val cpn = newPlaybackNonce()
+        val tracking = playbackTracking(videoId, cookie, syncLease)
+            ?: playbackTracking(videoId, cookie, syncLease, forceRevision = true)
+            ?: throw HistoryUnavailable("No playback tracking for $videoId")
+        val played = playedSeconds.coerceAtLeast(0L)
+        val playback = pingStats(tracking.playbackUrl, cpn, cookie, syncLease)
+        if (playback.code == 401) throw SyncExpired()
+        if (playback.code !in 200..299) {
+            throw SyncHttpException(playback.code, playback.retryAfterMs, "History rejected")
         }
-        val requestUrl = url.newBuilder()
-            .setQueryParameter("ver", "2")
-            .setQueryParameter("c", "WEB_REMIX")
-            .setQueryParameter("cpn", cpn)
-            .setQueryParameter("prettyPrint", "false")
-            .build()
-        val request = Request.Builder().url(requestUrl)
+        tracking.atrUrl?.let { url ->
+            runCatching { pingStats(url, cpn, cookie, syncLease, withPlaybackClient = false) }
+                .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+        }
+        tracking.watchtimeUrl?.let { url ->
+            runCatching { pingStats(url, cpn, cookie, syncLease) { it.watchtime(played) } }
+                .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+        }
+    }
+
+    /**
+     * The tracking block for one video, asked for the way a browser asks for it.
+     *
+     * WEB_REMIX proves it is running YouTube's current player by quoting that player's revision.
+     * Without it — or with one that has moved — Google does not refuse anything a caller would
+     * notice: HTTP 200, `playabilityStatus` UNPLAYABLE, reason "The page needs to be reloaded",
+     * and no `playbackTracking` at all. Measured on 2026-12-26 against the live endpoint: with a
+     * current revision (20802) the block comes back with all three URLs; without one it never does.
+     */
+    private suspend fun playbackTracking(
+        videoId: String,
+        cookie: String,
+        syncLease: SyncRequestLease?,
+        forceRevision: Boolean = false
+    ): PlaybackTracking? {
+        val revision = signatureTimestamp(videoId, forceRevision)
+        val body = buildJsonObject {
+            put("videoId", videoId)
+            put("contentCheckOk", true)
+            put("racyCheckOk", true)
+            putJsonObject("playbackContext") {
+                putJsonObject("contentPlaybackContext") {
+                    put("html5Preference", "HTML5_PREF_WANTS")
+                    put("referer", "$ORIGIN/watch?v=$videoId")
+                    revision?.let { put("signatureTimestamp", it) }
+                }
+            }
+        }
+        val data = post("player", body, anonymous = false, cookieOverride = cookie, syncLease = syncLease)
+        checkSyncResponse(data)
+        val block = data.obj("playbackTracking") ?: return null
+        val playback = block.trackingUrl("videostatsPlaybackUrl") ?: return null
+        return PlaybackTracking(
+            playbackUrl = playback,
+            watchtimeUrl = block.trackingUrl("videostatsWatchtimeUrl"),
+            atrUrl = block.trackingUrl("atrUrl")
+        )
+    }
+
+    private fun JsonObject.trackingUrl(key: String): HttpUrl? =
+        obj(key).str("baseUrl")?.toHttpUrlOrNull()?.takeIf(::isStatsUrl)
+
+    /**
+     * Last line of defence for the session: the URL comes from Google, but it is still a URL this
+     * client is about to send the account's cookie to, so only YouTube's own stats endpoints pass.
+     */
+    private fun isStatsUrl(url: HttpUrl): Boolean =
+        url.scheme == "https" &&
+            (url.host == "youtube.com" || url.host.endsWith(".youtube.com")) &&
+            url.encodedPath.startsWith("/api/stats/")
+
+    /**
+     * The player revision WEB_REMIX quotes, read from the player JavaScript the watch page points
+     * at and cached, because reading it costs about 2.9 MB. A cached revision that has moved shows
+     * up as a player response with no tracking block, and the caller re-reads it once — which is
+     * why the cost is paid again only when the answer actually stopped working.
+     */
+    private suspend fun signatureTimestamp(videoId: String, force: Boolean = false): Int? =
+        withContext(Dispatchers.IO) {
+            if (!force) cachedSignatureTimestamp()?.let { return@withContext it }
+            signatureLock.withLock {
+                if (!force) cachedSignatureTimestamp()?.let { return@withLock it }
+                val fetched = runCatching { readSignatureTimestamp(videoId) }.getOrNull()
+                if (fetched != null) {
+                    signatureTimestamp = fetched
+                    signatureTimestampAtMs = System.currentTimeMillis()
+                    fetched
+                } else null
+            }
+        }
+
+    private fun cachedSignatureTimestamp(): Int? =
+        signatureTimestamp?.takeIf { System.currentTimeMillis() - signatureTimestampAtMs < SIGNATURE_TTL_MS }
+
+    private suspend fun readSignatureTimestamp(videoId: String): Int? {
+        val page = http.executeTextCancellable(
+            Request.Builder()
+                .url("$ORIGIN/watch?v=$videoId")
+                .header("User-Agent", USER_AGENT)
+                .header("Accept-Language", acceptLanguage)
+                .header("Cookie", "SOCS=CAI")
+                .build()
+        ).text
+        val path = PLAYER_SCRIPT.find(page)?.groupValues?.get(1) ?: return null
+        val script = http.executeTextCancellable(
+            Request.Builder()
+                .url(ORIGIN + path)
+                .header("User-Agent", USER_AGENT)
+                .header("Accept-Language", acceptLanguage)
+                .header("Referer", "$ORIGIN/watch?v=$videoId")
+                .build()
+        ).text
+        return parseSignatureTimestamp(script)
+    }
+
+    /** One stats ping. [extras] shapes the watchtime report; the atr URL already carries its own. */
+    private suspend fun pingStats(
+        url: HttpUrl,
+        cpn: String,
+        cookie: String,
+        syncLease: SyncRequestLease?,
+        withPlaybackClient: Boolean = true,
+        extras: (HttpUrl.Builder) -> Unit = {}
+    ): HttpTextResult {
+        val auth = sapisidHash(cookie, ORIGIN, System.currentTimeMillis() / 1000) ?: throw SyncExpired()
+        val builder = url.newBuilder().setQueryParameter("cpn", cpn)
+        if (withPlaybackClient) {
+            builder
+                .setQueryParameter("ver", "2")
+                .setQueryParameter("c", "WEB_REMIX")
+                .setQueryParameter("cver", clientVersion)
+                .setQueryParameter("cplayer", "UNIPLAYER")
+                .setQueryParameter("hl", hl)
+                .setQueryParameter("cr", gl)
+        }
+        extras(builder)
+        val request = Request.Builder().url(builder.build())
             .header("Cookie", cookie)
             .header("Authorization", auth)
             .header("Origin", ORIGIN)
             .header("Referer", "$ORIGIN/")
             .header("User-Agent", USER_AGENT)
             .header("X-Goog-Visitor-Id", visitorData)
+            .header("X-Goog-AuthUser", "0")
             .header("X-Goog-Api-Format-Version", "1")
             .header("X-YouTube-Client-Name", "67")
             .header("X-YouTube-Client-Version", clientVersion)
             .build()
-        val reply = http.executeTextCancellable(request, syncLease?.mutation())
-        if (reply.code == 401) throw SyncExpired()
-        if (reply.code !in 200..299) {
-            throw SyncHttpException(reply.code, reply.retryAfterMs, "History rejected")
-        }
+        return http.executeTextCancellable(request, syncLease?.mutation())
     }
 
     suspend fun rateSong(videoId: String, liked: Boolean, cookie: String): Boolean {
@@ -1190,5 +1329,46 @@ internal class InnerTubeClient(
         const val FILTER_PODCASTS = "EgWKAQJQAWoMEA4QChADEAQQCRAF"
         private val JSON_TYPE = "application/json".toMediaType()
         private val JSON = Json { ignoreUnknownKeys = true; isLenient = true }
+
+        /** Twelve hours: long enough that the 2.9 MB read is rare, short enough to survive a rollout. */
+        private const val SIGNATURE_TTL_MS = 12 * 60 * 60 * 1_000L
+
+        /** The player script a watch page points at; its revision is inside the file. */
+        private val PLAYER_SCRIPT = Regex("\"(/s/player/[^\"]+?/base\\.js)\"")
+
+        private const val NONCE_ALPHABET = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_"
+
+        /** The client-playback-nonce identifying one play. Every ping for that play repeats it. */
+        private fun newPlaybackNonce(): String = (1..16)
+            .map { NONCE_ALPHABET[kotlin.random.Random.nextInt(NONCE_ALPHABET.length)] }
+            .joinToString("")
     }
+}
+
+/** A play the service will not register for this track. Asking again gets the same answer. */
+internal class HistoryUnavailable(message: String) : IOException(message)
+
+/** The three URLs one player response offers for a single play. */
+internal data class PlaybackTracking(
+    val playbackUrl: HttpUrl,
+    val watchtimeUrl: HttpUrl?,
+    val atrUrl: HttpUrl?
+)
+
+/**
+ * The player revision, read out of the player script. Pure so the shape can be pinned by a test:
+ * the field has moved between plain assignments and object literals over the years.
+ */
+internal fun parseSignatureTimestamp(script: String): Int? =
+    Regex("""signatureTimestamp"?\s*[:=]\s*(\d{4,6})""").find(script)?.groupValues?.get(1)?.toIntOrNull()
+
+/** The watched segment, as the web client reports it when a play closes. */
+private fun HttpUrl.Builder.watchtime(seconds: Long) {
+    setQueryParameter("st", "0")
+    setQueryParameter("et", seconds.toString())
+    // Where the playhead is, as distinct from how much was heard: `et` bounds a segment, `cmt` is
+    // a position, and the web client sends both.
+    setQueryParameter("cmt", seconds.toString())
+    setQueryParameter("state", "paused")
+    setQueryParameter("final", "1")
 }

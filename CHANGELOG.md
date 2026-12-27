@@ -5,6 +5,10 @@ This project adheres to [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+### Account
+- **Your plays reach your YouTube Music history again.** The app asked the service for the block of tracking URLs it needs to register a play without quoting the player revision, and the service answers that with HTTP 200 and no tracking block at all — so every play was quietly dropped, and retried forever. It now asks the way a browser asks, and reports a play as one play: the entry, the "this actually happened" ping a few seconds in, and how much of the track was heard.
+
+
 ## [v1.0.0-beta.20] - 2026-12-27
 
 ### Notes

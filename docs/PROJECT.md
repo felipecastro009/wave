@@ -8,6 +8,47 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ## Estado atual
 
+### Histórico do YouTube Music volta a receber as reproduções (2026-12-27, `fix/historico-ytm`)
+
+- **O relato, de um usuário no Reddit:** curtidas e o resto sincronizam, o histórico de audição não.
+  Ele testou no BitChord e lá o YouTube Music sabe o que está tocando; no Wave, não. O sintoma tem
+  duas causas independentes, e a primeira atinge todo mundo.
+- **Medido contra o serviço antes de mexer em código** (WEB_REMIX anônimo, `/youtubei/v1/player`
+  com o mesmo corpo que o app mandava — só o `videoId`): HTTP 200, `playabilityStatus: UNPLAYABLE`,
+  motivo *"A página precisa ser atualizada"*, e **nenhum `playbackTracking`**. Com
+  `playbackContext.contentPlaybackContext.signatureTimestamp` = `20802` (lido do `base.js` que a
+  página de watch aponta), `html5Preference` e `referer`: `OK`, e o bloco vem com as três URLs —
+  playback, watchtime e atr. Comparado cliente a cliente: `WEB_REMIX` sem revisão → sem bloco;
+  `ANDROID` devolve bloco sem revisão, mas com `c=ANDROID`, que não é o caminho do histórico de música.
+- **A causa:** sem o bloco, `registerPlayback` lançava `"History unavailable"` e nada era registrado.
+  E como era uma `IOException` comum, o outbox tratava como falha passageira: retentava para sempre,
+  uma linha por reprodução, sem nunca conseguir.
+- **A correção:** o `player` passa a ser pedido como um navegador pede — `playbackContext` com a
+  revisão do player, `html5Preference` e `referer`. A revisão é lida do `base.js` (a página de watch
+  aponta o arquivo; o padrão `signatureTimestamp:NNNNN` está dentro dele) e fica em cache por 12 h,
+  porque a leitura custa ~2,9 MB. Revisão que envelheceu se manifesta exatamente como ausência de
+  bloco, então o caminho relê **uma vez** antes de desistir. Uma reprodução passa a ser as três
+  batidas de um cliente real, com o mesmo `cpn` de 16 caracteres: playback (cria a entrada), atr
+  (separa "começou" de "aconteceu") e watchtime com `st`/`et`/`cmt` e `final=1` (é o que faz a
+  reprodução contar). Só a batida de playback pode derrubar a escrita; atr e watchtime são melhor
+  esforço, como no cliente real. `HistoryUnavailable` passa a ser falha **permanente** no outbox.
+- **O tempo ouvido vai junto:** o outbox guarda `videoId|segundos` no campo `value`, codificado ali
+  para não exigir migração de esquema, e uma linha antiga sem os segundos continua lendo como uma
+  reprodução sem tempo.
+- **A segunda causa, que o código não resolve:** no Wave a escrita do histórico exige
+  **"Sincronização automática"** ligada *e* "Sincronizar histórico" (`SyncController`, o gate do
+  outbox). A curtida não passa por ali, e é por isso que "curtidas funcionam, histórico não" também
+  descreve quem está com a sincronização automática desligada. Fica registrado como decisão de
+  produto pendente — não mexi no gate sem sua direção.
+- **Portões:** `:app:testDebugUnitTest` → **1 127 testes em 199 suítes, 0 falhas, 0 ignorados**
+  (eram 1 117; os dez novos são `HistoryReportingTest`) e `:app:lintDebug` → **0 erros, 402 avisos**,
+  o mesmo total da linha de base.
+- **O que os testes provam e o que não provam:** provam a forma — revisão citada no `player`, as três
+  batidas com um nonce só, `final=1`, URL fora do YouTube recusada, revisão relida uma vez e falha
+  permanente — sobre um serviço falso que registra cada requisição. **Não provam** que o Google aceita
+  as batidas na conta de alguém: isso exige sessão real, e é a prova combinada com Felipe — eu rodo
+  no emulador, ele confere no YouTube Music do celular.
+
 ### Playlist de mais de 100 faixas volta a ter todas as faixas (2026-12-26, `main` e `fix/playlists-acima-de-100`)
 
 - **O que Felipe viu:** na beta.18, uma playlist do YouTube parava nas **primeiras 100 faixas**. Não
