@@ -76,6 +76,15 @@ data class Playback(
 interface PlaybackController {
     val playback: StateFlow<Playback>
     val progress: StateFlow<Float>
+
+    /**
+     * Length of the media the player actually loaded, in milliseconds, or 0 while it is not known.
+     *
+     * A card from the home or the search screen carries no duration in its metadata, but the player
+     * knows the real one the moment the stream is loaded. This is where the listening session and the
+     * scrobbler read it, instead of deciding on a length they were never told.
+     */
+    val durationMs: StateFlow<Long>
     fun foreground(active: Boolean)
     fun play(tracks: List<Track>, track: Track? = null)
     fun playEntries(entries: List<TrackEntry>, entryId: String? = null)
@@ -110,6 +119,8 @@ internal class SimulatedPlaybackEngine(
     override val playback = _playback.asStateFlow()
     private val _progress = MutableStateFlow(0f)
     override val progress = _progress.asStateFlow()
+    private val _durationMs = MutableStateFlow(0L)
+    override val durationMs = _durationMs.asStateFlow()
     private var clock: Job? = null
     private var elapsedMs = 0L
     private var lastTick = nowMs()
@@ -239,7 +250,9 @@ internal class SimulatedPlaybackEngine(
     private fun simulatedDurationMs() = (_playback.value.queue.getOrNull(_playback.value.index)?.seconds?.takeIf { it > 0 } ?: 180) * 1000L
 
     private fun publishPosition() {
-        _progress.value = (elapsedMs / simulatedDurationMs().toFloat()).coerceIn(0f, 1f)
+        val duration = simulatedDurationMs()
+        _durationMs.value = duration
+        _progress.value = (elapsedMs / duration.toFloat()).coerceIn(0f, 1f)
     }
 
     override fun shuffle() = _playback.update {
@@ -375,6 +388,9 @@ internal class TransportPlaybackEngine(
 ) : PlaybackController by queue {
     private val _progress = MutableStateFlow(0f)
     override val progress = _progress.asStateFlow()
+    // Same value the fraction is computed from, so the two can never disagree.
+    private val _durationMs = MutableStateFlow(0L)
+    override val durationMs = _durationMs.asStateFlow()
     private var loaded: String? = null
     private val qaTimeline = if (BuildConfig.RC_PRIVATE || (BuildConfig.DEBUG && BuildConfig.QA_AUDIT)) transport as? QaLocalTimelineTransport else null
     private var clock: Job? = null
@@ -1379,6 +1395,7 @@ internal class TransportPlaybackEngine(
         if (queue.playback.value.phase == PlaybackPhase.Ended || !transportOwnsSelection()) return
         val duration = transport.durationMs
         val pos = transport.positionMs
+        _durationMs.value = duration.coerceAtLeast(0L)
         val pendingFraction = pendingSeekFraction
         if (pendingFraction != null && duration > 0L) {
             val target = (pendingFraction * duration).toLong()

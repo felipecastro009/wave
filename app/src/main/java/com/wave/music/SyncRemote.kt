@@ -44,7 +44,7 @@ internal interface SyncApi {
     suspend fun create(title: String): String
     suspend fun delete(id: String)
     suspend fun read(id: String): ManagedPlaylist
-    suspend fun history(videoId: String)
+    suspend fun history(videoId: String, playedSeconds: Long)
 }
 
 internal class SyncRemote(
@@ -193,8 +193,8 @@ internal class SyncRemote(
         ManagedPlaylist(title, entries)
     }
 
-    override suspend fun history(videoId: String): Unit = withContext(Dispatchers.IO) {
-        client.registerPlayback(videoId, cookie, lease)
+    override suspend fun history(videoId: String, playedSeconds: Long): Unit = withContext(Dispatchers.IO) {
+        client.registerPlayback(videoId, playedSeconds, cookie, lease)
     }
 }
 

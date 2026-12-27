@@ -5,6 +5,16 @@ This project adheres to [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+## [v1.0.0-beta.21] - 2026-12-27
+
+### Account
+- **Your plays reach your YouTube Music history again.** The app asked the service for the block of tracking URLs it needs to register a play without quoting the player revision, and the service answers that with HTTP 200 and no tracking block at all — so every play was quietly dropped, and retried forever. It now asks the way a browser asks, and reports a play as one play: the entry, the "this actually happened" ping a few seconds in, and how much of the track was heard.
+- **A play that started from a card on Home or Search now counts.** Those cards arrive without a length, and the app read a missing length as a one-second track: the entry closed after 0.85 s of audio and the history refused it. A missing length is now treated as missing, and what decides is what was heard.
+- **The player's own track length is what the app decides with.** The player always knew how long the loaded stream was; it just never told the parts that needed it, so history, the end-of-track close and Last.fm all worked from metadata that was often empty.
+- **Scrobbling works for tracks whose length is unknown** — four minutes heard is a scrobble, which is Last.fm's own rule for that case.
+
+
+
 ## [v1.0.0-beta.20] - 2026-12-27
 
 ### Notes

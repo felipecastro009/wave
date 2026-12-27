@@ -253,7 +253,8 @@ internal class SyncController(
         if (dao.hasSafetyHold(account, 0, entry) || dao.pendingFor(account, SyncKind.HISTORY, entry) != null || !valid(auth)) return false
         dao.insertOutbox(SyncOutboxRow(
             accountScope = account, kind = SyncKind.HISTORY, targetId = entry,
-            value = outcome.track.id.removePrefix(YTM_PREFIX), createdAtMs = now()
+            value = historyValue(outcome.track.id.removePrefix(YTM_PREFIX), outcome.playedMs),
+            createdAtMs = now()
         ))
         wake()
         return true
@@ -1045,8 +1046,11 @@ internal class SyncController(
         val reference = (failure as? SyncConflict)?.reference?.let(::encodableReference)
         val conflict = conflictFailure && reference != null
         val reReference = conflictFailure && reference == null
-        val permanent = failure is SyncPermanent || (failure is SyncHttpException && failure.statusCode in 400..499 &&
-            failure.statusCode != 408 && failure.statusCode != 429)
+        // A history write the service will not register is a verdict, not a hiccup: retrying it
+        // forever fills the outbox with plays that can never land.
+        val permanent = failure is SyncPermanent || failure is HistoryUnavailable ||
+            (failure is SyncHttpException && failure.statusCode in 400..499 &&
+                failure.statusCode != 408 && failure.statusCode != 429)
         val expired = failure is SyncExpired || (failure is SyncHttpException && failure.statusCode == 401)
         val event = when {
             expired -> "SESSION_EXPIRED"
@@ -1103,7 +1107,10 @@ internal class SyncController(
             SyncKind.LIKE -> remote.rate(row.targetId, row.value == "true")
             SyncKind.ALBUM -> remote.album(row.targetId, row.value == "true")
             SyncKind.ARTIST -> remote.artist(row.targetId, row.value == "true")
-            SyncKind.HISTORY -> remote.history(row.value.orEmpty())
+            SyncKind.HISTORY -> {
+                val (videoId, playedSeconds) = parseHistoryValue(row.value.orEmpty())
+                remote.history(videoId, playedSeconds)
+            }
             SyncKind.PLAYLIST_DELETE -> {
                 val remoteId = row.remotePlaylistId ?: throw SyncPermanent("Remote playlist missing")
                 val link = dao.link(row.localPlaylistId) ?: throw SyncPermanent(OWNERSHIP_UNVERIFIED)
@@ -1562,4 +1569,19 @@ internal class SyncController(
         private val SAFE_SET_VIDEO_ID = Regex("^[A-Za-z0-9_-]{1,64}$")
         private val SAFE_PLAYLIST_ID = Regex("^[A-Za-z0-9_-]{8,64}$")
     }
+}
+
+/**
+ * One outbox row carries the video id and how much of the track was actually heard: the watchtime
+ * ping is what makes a play count, and the outbox is written when the play is over. Encoded into the
+ * existing `value` column, so no schema change is needed, and a row written before the seconds rode
+ * along still reads back as a play with no seconds.
+ */
+internal fun historyValue(videoId: String, playedMs: Long): String =
+    "$videoId|${(playedMs / 1_000L).coerceAtLeast(0L)}"
+
+internal fun parseHistoryValue(value: String): Pair<String, Long> {
+    val videoId = value.substringBefore('|')
+    val seconds = value.substringAfter('|', "").toLongOrNull() ?: 0L
+    return videoId to seconds
 }

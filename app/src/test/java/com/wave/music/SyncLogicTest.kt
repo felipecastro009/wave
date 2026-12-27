@@ -39,8 +39,10 @@ class SyncLogicTest {
         assertFalse(SyncHistoryPolicy.eligible(base.copy(track = track.copy(id = "local:1")), true))
         val shortTrack = track.copy(seconds = 20)
         assertFalse(SyncHistoryPolicy.eligible(base.copy(track = shortTrack, durationMs = 20_000L, playedMs = 20_000L), true))
+        // A card with no duration reports it as zero, not as a one-second track.
         val unknownDuration = track.copy(seconds = 0)
-        assertFalse(SyncHistoryPolicy.eligible(base.copy(track = unknownDuration, durationMs = 1_000L, playedMs = 1_000L), true))
+        assertFalse(SyncHistoryPolicy.eligible(base.copy(track = unknownDuration, durationMs = 0L, playedMs = 1_000L), true))
+        assertTrue(SyncHistoryPolicy.eligible(base.copy(track = unknownDuration, durationMs = 0L, playedMs = 30_000L), true))
     }
 
     @Test fun historyCountsMonotonicPlayedTimeNotSeekPosition() {

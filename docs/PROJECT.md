@@ -8,6 +8,78 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ## Estado atual
 
+### Histórico do YouTube Music volta a receber as reproduções (2026-12-27, `fix/historico-ytm`)
+
+- **O relato, de um usuário no Reddit:** curtidas e o resto sincronizam, o histórico de audição não.
+  Ele testou no BitChord e lá o YouTube Music sabe o que está tocando; no Wave, não. O sintoma tem
+  duas causas independentes, e a primeira atinge todo mundo.
+- **Medido contra o serviço antes de mexer em código** (WEB_REMIX anônimo, `/youtubei/v1/player`
+  com o mesmo corpo que o app mandava — só o `videoId`): HTTP 200, `playabilityStatus: UNPLAYABLE`,
+  motivo *"A página precisa ser atualizada"*, e **nenhum `playbackTracking`**. Com
+  `playbackContext.contentPlaybackContext.signatureTimestamp` = `20802` (lido do `base.js` que a
+  página de watch aponta), `html5Preference` e `referer`: `OK`, e o bloco vem com as três URLs —
+  playback, watchtime e atr. Comparado cliente a cliente: `WEB_REMIX` sem revisão → sem bloco;
+  `ANDROID` devolve bloco sem revisão, mas com `c=ANDROID`, que não é o caminho do histórico de música.
+- **A causa:** sem o bloco, `registerPlayback` lançava `"History unavailable"` e nada era registrado.
+  E como era uma `IOException` comum, o outbox tratava como falha passageira: retentava para sempre,
+  uma linha por reprodução, sem nunca conseguir.
+- **A correção:** o `player` passa a ser pedido como um navegador pede — `playbackContext` com a
+  revisão do player, `html5Preference` e `referer`. A revisão é lida do `base.js` (a página de watch
+  aponta o arquivo; o padrão `signatureTimestamp:NNNNN` está dentro dele) e fica em cache por 12 h,
+  porque a leitura custa ~2,9 MB. Revisão que envelheceu se manifesta exatamente como ausência de
+  bloco, então o caminho relê **uma vez** antes de desistir. Uma reprodução passa a ser as três
+  batidas de um cliente real, com o mesmo `cpn` de 16 caracteres: playback (cria a entrada), atr
+  (separa "começou" de "aconteceu") e watchtime com `st`/`et`/`cmt` e `final=1` (é o que faz a
+  reprodução contar). Só a batida de playback pode derrubar a escrita; atr e watchtime são melhor
+  esforço, como no cliente real. `HistoryUnavailable` passa a ser falha **permanente** no outbox.
+- **O tempo ouvido vai junto:** o outbox guarda `videoId|segundos` no campo `value`, codificado ali
+  para não exigir migração de esquema, e uma linha antiga sem os segundos continua lendo como uma
+  reprodução sem tempo.
+- **A segunda causa, que o código não resolve:** no Wave a escrita do histórico exige
+  **"Sincronização automática"** ligada *e* "Sincronizar histórico" (`SyncController`, o gate do
+  outbox). A curtida não passa por ali, e é por isso que "curtidas funcionam, histórico não" também
+  descreve quem está com a sincronização automática desligada. Fica registrado como decisão de
+  produto pendente — não mexi no gate sem sua direção.
+- **A causa principal só apareceu no aparelho:** com o protocolo já correto, nada era escrito mesmo
+  assim. Medido no emulador: duas reproduções reais de ~2 minutos ficaram registradas como **1,5 s e
+  3,8 s**, com `durationMs` **1000**. A cadeia é esta — um card da home não traz duração
+  (`seconds = 0`), o tracker fazia `seconds.coerceAtLeast(1)`, e a entrada se fechava aos **0,85 s**
+  de áudio; o `SyncHistoryPolicy` recusava de saída qualquer faixa com `seconds < 30`. Ou seja:
+  tocar a partir da home, da busca ou de um card nunca chegava à conta, independentemente da rede.
+- **A correção do segundo defeito:** duração desconhecida passou a ser **desconhecida**, não um
+  segundo. A entrada não fecha por limiar sem duração conhecida (fecha na troca de faixa, como já
+  acontecia), `durationMs` vai a 0 em vez de 1000, e o histórico aceita quando **30 s foram ouvidos** —
+  a mesma régua de uma faixa longa conhecida. Faixa conhecida com menos de 30 s continua recusada.
+- **Medido depois da correção, no mesmo emulador:** a reprodução de 65 s foi registrada com
+  `playedMs = 65068` e `durationMs = 0`, o outbox ficou **vazio** e o `sync_meta` marcou sucesso às
+  **07:07:20**, exatamente quando a sessão fechou (07:06:17 + 65 s), sem `lastError`.
+- **Release beta.21:** `versionCode 38`, `versionName 1.0.0-beta.21`, carregando as três peças —
+  protocolo, duração desconhecida e a duração do player com o scrobble. **Sem prova de aparelho
+  própria:** a prova de ponta a ponta do histórico é a do item acima, feita no build anterior; a
+  fiação nova da duração foi validada em JVM (`UnknownDurationPlayTest`) e o smoke de reprodução no
+  emulador desta rodada não rodou com rede — o emulador perdeu conectividade e caiu no catálogo
+  simulado. Registrado como `NOT_RUN`, não como aprovado.
+- **Prova na conta, feita com Felipe:** ele conferiu no **Histórico do YouTube Music** do celular
+  (`07:09`) e a faixa estava lá, em **"Hoje"**: "Colado a Ti (Ao Vivo) — Songs Five Music e Rafael
+  Silva", a mesma que tocou no emulador às 07:06 e fechou às 07:07. É a primeira prova de ponta a
+  ponta deste caminho — até aqui, o que existia era medida de protocolo e de parser.
+- **Terceira peça, o scrobble e a duração real:** `TransportPlaybackEngine` já lia
+  `transport.durationMs` para calcular a fração de progresso, mas a duração não saía de lá. Agora
+  `PlaybackController` publica `durationMs`, os dois motores a preenchem (o simulado com a própria
+  duração, o real com a do transporte, no mesmo ponto em que a fração é calculada) e o tracker a
+  prefere ao metadado. Com isso o `durationMs` do `ListeningSessionOutcome` fica correto para toda
+  faixa: `SyncHistoryPolicy`, `LastFmScrobbler` e o fechamento aos 85% passam a decidir com número.
+  Onde ainda não há duração nenhuma, valem as redes: **30 s** para o histórico e a regra do próprio
+  Last.fm — **4 minutos** — para o scrobble, que antes nunca acontecia nesse caso.
+- **Portões:** `:app:testDebugUnitTest` → **1 136 testes em 200 suítes, 0 falhas, 0 ignorados**
+  (eram 1 117; os dezenove novos são `HistoryReportingTest` e `UnknownDurationPlayTest`) e `:app:lintDebug` → **0 erros, 402 avisos**,
+  o mesmo total da linha de base.
+- **O que os testes provam e o que não provam:** provam a forma — revisão citada no `player`, as três
+  batidas com um nonce só, `final=1`, URL fora do YouTube recusada, revisão relida uma vez e falha
+  permanente — sobre um serviço falso que registra cada requisição. **Não provam** que o Google aceita
+  as batidas na conta de alguém: isso exige sessão real, e é a prova combinada com Felipe — eu rodo
+  no emulador, ele confere no YouTube Music do celular.
+
 ### Playlist de mais de 100 faixas volta a ter todas as faixas (2026-12-26, `main` e `fix/playlists-acima-de-100`)
 
 - **O que Felipe viu:** na beta.18, uma playlist do YouTube parava nas **primeiras 100 faixas**. Não

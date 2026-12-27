@@ -28,6 +28,9 @@ internal object LastFmScrobbler {
         .build()
 
     internal fun shouldScrobble(playedMs: Long, durationMs: Long): Boolean {
+        // Last.fm's own rule for a track whose length nobody knows: four minutes heard is a scrobble
+        // whatever the length. It is also the case of every card that arrives without a duration.
+        if (durationMs <= 0L) return playedMs >= 240_000L
         if (durationMs < 30_000L) return false
         val thresholdMs = minOf(durationMs / 2L, 240_000L)
         return playedMs >= thresholdMs

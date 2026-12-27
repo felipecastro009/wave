@@ -53,7 +53,7 @@ class SyncSequenceTest {
         override suspend fun rate(videoId: String, liked: Boolean) = Unit
         override suspend fun artist(channelId: String, follow: Boolean) = Unit
         override suspend fun album(id: String, like: Boolean) = Unit
-        override suspend fun history(videoId: String) = Unit
+        override suspend fun history(videoId: String, playedSeconds: Long) = Unit
 
         override suspend fun read(id: String): ManagedPlaylist {
             if (failReads) throw java.io.IOException("sem rede")

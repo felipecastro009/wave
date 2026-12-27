@@ -43,6 +43,8 @@ internal class ListeningSessionTracker {
     private var sawPlayback = false
     private var privateSeen = false
     private var flushed = false
+    /** What the player loaded, which beats a metadata duration the cards usually do not carry. */
+    private var mediaDurationMs = 0L
     private var currentProviderIsYoutube: Boolean? = null
     private var youtubePlayedMs = 0L
     private var otherPlayedMs = 0L
@@ -60,6 +62,7 @@ internal class ListeningSessionTracker {
         sawPlayback = false
         privateSeen = privateMode
         flushed = false
+        mediaDurationMs = 0L
         currentProviderIsYoutube = youtubePlayback
         youtubePlayedMs = 0L
         otherPlayedMs = 0L
@@ -85,7 +88,8 @@ internal class ListeningSessionTracker {
         if (currentProviderIsYoutube == true) youtubePlayedMs += deltaMs else otherPlayedMs += deltaMs
     }
 
-    fun onProgress(fraction: Float, playing: Boolean, nowMs: Long) {
+    fun onProgress(fraction: Float, playing: Boolean, nowMs: Long, durationMs: Long = 0L) {
+        if (durationMs > 0L) mediaDurationMs = durationMs
         if (flushed) return
         if (lastTickMs != 0L && wasPlaying && nowMs > lastTickMs) {
             val delta = nowMs - lastTickMs
@@ -100,12 +104,26 @@ internal class ListeningSessionTracker {
         }
     }
 
+    /**
+     * True once the entry can be closed early because it has been heard through.
+     *
+     * Only a known duration can answer that. A card from the home or the search screen carries no
+     * duration, and treating "unknown" as one second closed the entry after 0.85 s of audio — every
+     * such play was recorded as a one-second skip and reached no destination that requires a real
+     * listen. Without a duration the entry simply stays open until the track changes or playback
+     * stops, which is where it is closed anyway.
+     */
     fun reachedThreshold(): Boolean {
         val track = activeTrack ?: return false
         if (flushed) return false
-        val durationMs = track.seconds.coerceAtLeast(1) * 1_000L
+        val durationMs = effectiveDurationMs(track)
+        if (durationMs <= 0L) return false
         return playedMs >= durationMs * .85
     }
+
+    /** The player's own length wins over the metadata, which a home or search card leaves empty. */
+    private fun effectiveDurationMs(track: Track): Long =
+        mediaDurationMs.takeIf { it > 0L } ?: (track.seconds * 1_000L).takeIf { it > 0L } ?: 0L
 
     /** Closes the active entry once; callers publish only the destinations returned as true. */
     fun finish(nowMs: Long, lastEndedTrackId: String?): ListeningSessionOutcome? {
@@ -118,8 +136,11 @@ internal class ListeningSessionTracker {
             playedMs += delta
             addProviderTime(delta)
         }
-        val durationMs = (track.seconds.coerceAtLeast(1) * 1_000L)
-        val heardFraction = (playedMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+        // No duration is not a one-second duration: it is "the metadata did not say". Reporting it
+        // as zero keeps the destinations that need a real length out of the way instead of feeding
+        // them a fake one.
+        val durationMs = effectiveDurationMs(track)
+        val heardFraction = if (durationMs > 0L) (playedMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else 0f
         val skippedEarly = playedMs in 1_000L until 30_000L && heardFraction < .50f
         val eligible = !privateSeen
         val hadPlayback = sawPlayback || playedMs > 0L
