@@ -1673,9 +1673,7 @@ class MusicModel @JvmOverloads constructor(
      * first name: the catalog can list a duo as one string or as two artists, and only the full
      * credit folds to the same key in both shapes.
      */
-    private fun historyArtistLabel(track: Track): String =
-        track.artists.filter { it.isNotBlank() }.joinToString(" ").trim()
-            .ifBlank { track.artistLabel.trim() }
+    private fun historyArtistLabel(track: Track): String = DiversityEngine.artistCreditText(track)
 
     fun isArtistExcluded(name: String): Boolean =
         artistExclusionKey(name).let { it.isNotBlank() && it in _excludedArtistKeys.value }

@@ -4738,3 +4738,19 @@ que existe teto.
 **O que continua `NOT_RUN`**: nenhum teste unitário cobre o caminho novo — `MusicModel` é
 `AndroidViewModel` e nenhum teste o instancia. Provar exige instrumentação ou emulador: exportar logo
 após abertura fria, exportar depois de apagar o perfil, e exportar com a leitura falhando.
+
+## Histórico e ranker compartilham a mesma junção de crédito (2026-12-27)
+
+Primeiro bloqueio da terceira revisão do PR #4. `historyArtistLabel` gravava o crédito juntando os
+artistas com um espaço, enquanto `artistIdentity` junta com `", "` antes de deduplicar. Um crédito
+repetido — `["Zé Neto", "Zé Neto", "Cristiano"]` — virava `ze neto ze neto cristiano` no histórico e
+`ze neto cristiano` no ranker, e a afinidade daquela faixa voltava a zero. A mesma falha do primeiro
+bloqueio da primeira rodada, por uma fenda mais estreita.
+
+**Decisão**: as duas pontas passaram a usar uma função só, `DiversityEngine.artistCreditText(track)`.
+Quem guarda um crédito para dobrar depois não escolhe a própria junção; a junção mora onde o fold
+acontece.
+
+**Prova em teste**: `theCreditTheHistoryStoresFoldsToTheKeyTheRankerQueries` fixa as duas metades — a
+junção com espaço produz chave diferente da do ranker, e a junção compartilhada produz a mesma — então
+falha se `artistCreditText` voltar a juntar com espaço.

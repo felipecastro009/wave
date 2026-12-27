@@ -52,8 +52,16 @@ internal object DiversityEngine {
      * Not interchangeable with [primaryArtistKey]: the profile filed the full credit and the ranker
      * queried the first name, so every act billed with an `&` or a `feat.` scored zero familiarity.
      */
-    internal fun artistIdentity(track: Track): String =
-        artistIdentity(track.artists.filter { it.isNotBlank() }.joinToString(", ").ifBlank { track.artistLabel })
+    internal fun artistIdentity(track: Track): String = artistIdentity(artistCreditText(track))
+
+    /**
+     * The credit as one string, in the exact shape [artistIdentity] splits: artists joined by
+     * `", "`, falling back to the label. Anything that stores a credit for later folding — the play
+     * history does — must store this, not its own join, or the stored text and the ranker's key
+     * drift apart and the affinity silently reads zero.
+     */
+    internal fun artistCreditText(track: Track): String =
+        track.artists.filter { it.isNotBlank() }.joinToString(", ").ifBlank { track.artistLabel.trim() }
 
     /** Same fold as [artistIdentity] for a name that arrives as text, such as a stored exclusion. */
     internal fun artistIdentity(rawName: String): String {

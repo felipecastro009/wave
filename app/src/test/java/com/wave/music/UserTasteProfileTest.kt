@@ -1,6 +1,7 @@
 package com.wave.music
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -226,6 +227,29 @@ class UserTasteProfileTest {
         assertEquals(separators, repeated)
         // Blocking the collaboration is about the collaboration, not about the singer alone.
         assertEquals("ze neto cristiano", DiversityEngine.artistIdentity("Zé Neto feat. Cristiano"))
+    }
+
+    @Test
+    fun theCreditTheHistoryStoresFoldsToTheKeyTheRankerQueries() {
+        // The history stored the credit with its own join, a bare space. A repeated credit then
+        // folded to "ze neto ze neto cristiano" while the ranker queried "ze neto cristiano", and
+        // the affinity for that track silently read zero. Storing and querying share one join now.
+        val repeated = track("a", listOf("Zé Neto", "Zé Neto", "Cristiano"))
+        val withSpace = repeated.artists.joinToString(" ")
+        assertNotEquals(
+            DiversityEngine.artistIdentity(repeated),
+            DiversityEngine.artistIdentity(withSpace)
+        )
+        listOf(
+            repeated,
+            track("b", listOf("Zé Neto", "Cristiano")),
+            track("c", listOf("Zé Neto & Cristiano"))
+        ).forEach { t ->
+            assertEquals(
+                DiversityEngine.artistIdentity(t),
+                DiversityEngine.artistIdentity(DiversityEngine.artistCreditText(t))
+            )
+        }
     }
 
     @Test
