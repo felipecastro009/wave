@@ -1259,6 +1259,16 @@ class MusicModel @JvmOverloads constructor(
          */
         const val PROFILE_SEED_WAIT_MS = 3_000L
 
+        private const val EXCLUDED_ARTISTS = "excluded_artists"
+
+        /**
+         * Marks the stored exclusions as already folded. Without it every start folds the keys a
+         * second time, and a folded key is not always a fixed point: `R.E.M.` folds to `r e m`,
+         * which folds again to `r m`.
+         */
+        private const val EXCLUDED_ARTISTS_VERSION = "excluded_artists_version"
+        private const val EXCLUDED_ARTISTS_FOLDED = 1
+
         /**
          * How long a new drain waits for the previous one to finish unwinding.
          *
@@ -1669,14 +1679,31 @@ class MusicModel @JvmOverloads constructor(
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val dislikedTrackIds = library.dislikedTrackIds().map { it.toSet() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
-    private val _excludedArtistKeys = MutableStateFlow(
-        // Sets saved before this fix hold raw lowercase names, or the first name of the credit;
-        // folding on load migrates them without losing any exclusion the user already made.
-        homePreferences.getStringSet("excluded_artists", emptySet()).orEmpty()
-            .map { DiversityEngine.artistIdentity(it) }
-            .filter { it.isNotBlank() }
-            .toSet()
-    )
+    /**
+     * The stored exclusions, folded **once**.
+     *
+     * Sets written before this fix hold raw names, or the first name of the credit, and have to be
+     * folded on load. Sets written since hold folded keys, and folding those again is not a no-op:
+     * `"R.E.M."` folds to `r e m`, whose standalone `e` reads as a credit separator on the second
+     * pass and turns the key into `r m` — the block then matches no candidate and the artist comes
+     * back. The version marker is what tells the two kinds apart.
+     */
+    private val _excludedArtistKeys = MutableStateFlow(loadExcludedArtistKeys())
+
+    private fun loadExcludedArtistKeys(): Set<String> {
+        val stored = homePreferences.getStringSet(EXCLUDED_ARTISTS, emptySet()).orEmpty()
+        if (stored.isEmpty()) return emptySet()
+        val folded = DiversityEngine.foldStoredExclusions(
+            stored,
+            alreadyFolded = homePreferences.getInt(EXCLUDED_ARTISTS_VERSION, 0) >= EXCLUDED_ARTISTS_FOLDED
+        )
+        if (folded == stored) return folded
+        homePreferences.edit()
+            .putStringSet(EXCLUDED_ARTISTS, folded)
+            .putInt(EXCLUDED_ARTISTS_VERSION, EXCLUDED_ARTISTS_FOLDED)
+            .apply()
+        return folded
+    }
     val excludedArtistKeys = _excludedArtistKeys.asStateFlow()
 
     /**
@@ -1703,7 +1730,10 @@ class MusicModel @JvmOverloads constructor(
         if (key.isBlank()) return false
         val nowExcluded = key !in _excludedArtistKeys.value
         _excludedArtistKeys.update { if (nowExcluded) it + key else it - key }
-        homePreferences.edit().putStringSet("excluded_artists", _excludedArtistKeys.value).apply()
+        homePreferences.edit()
+            .putStringSet(EXCLUDED_ARTISTS, _excludedArtistKeys.value)
+            .putInt(EXCLUDED_ARTISTS_VERSION, EXCLUDED_ARTISTS_FOLDED)
+            .apply()
         runtime?.updateAutoplayFilters(dislikedTrackIds.value, sessionEarlySkippedIds.value, _excludedArtistKeys.value)
         return nowExcluded
     }

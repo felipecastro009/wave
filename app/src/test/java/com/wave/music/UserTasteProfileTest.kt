@@ -278,6 +278,18 @@ class UserTasteProfileTest {
     }
 
     @Test
+    fun aStoredExclusionIsFoldedOnceAndOnlyOnce() {
+        // "R.E.M." folds to "r e m" — and that key is not a fixed point: the lone "e" reads as a
+        // credit separator on a second pass and becomes "r m", which matches no candidate, so the
+        // blocked artist came back after every restart.
+        val legacy = setOf("R.E.M.")
+        val folded = DiversityEngine.foldStoredExclusions(legacy, alreadyFolded = false)
+        assertEquals(setOf("r e m"), folded)
+        assertEquals("r m", DiversityEngine.artistIdentity("r e m"))
+        assertEquals(folded, DiversityEngine.foldStoredExclusions(folded, alreadyFolded = true))
+    }
+
+    @Test
     fun newestPlayDecidesTheCreditOfTheTrack() {
         val now = 1_750_000_000_000L
         // Rows written before the credit stopped being cut at the first artist say "Zé Neto" for a

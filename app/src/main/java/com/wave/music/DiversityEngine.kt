@@ -84,6 +84,18 @@ internal object DiversityEngine {
         return if (literal.isBlank()) "" else SYMBOLIC_PREFIX + literal
     }
 
+    /**
+     * The exclusion set as it comes out of storage, folded **once**.
+     *
+     * Sets written before the folding fix hold raw names — sometimes only the first name of the
+     * credit — and have to be folded on load. Sets written since already hold keys and must be
+     * taken as they are, because the fold is not idempotent: `R.E.M.` folds to `r e m`, whose lone
+     * `e` reads as a credit separator on a second pass, leaving `r m` and matching no candidate.
+     */
+    internal fun foldStoredExclusions(stored: Set<String>, alreadyFolded: Boolean): Set<String> =
+        if (alreadyFolded) stored.filter { it.isNotBlank() }.toSet()
+        else stored.map { artistIdentity(it) }.filter { it.isNotBlank() }.toSet()
+
     /** The credit split into names: separators and `feat.`-style words, blanks dropped, deduplicated. */
     private fun creditParts(rawName: String): List<String> =
         rawName.split(creditWords)

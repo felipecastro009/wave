@@ -4882,3 +4882,19 @@ compartilhado entre a thread de teste e a Main), o comentário que invertia a or
 entrou `anOvertakenRequestCannotReplaceTheQueueThatAlreadyInstalled`, a ordem que o ouvinte de fato
 encontra — o pedido novo instala primeiro e o velho responde depois. O predicado `until` de um dos
 testes havia ficado com o `var` antigo e passava sem esperar nada; corrigido para ler a referência.
+
+## As exclusões gravadas são dobradas uma vez só (2026-12-27)
+
+Segundo bloqueio da quarta revisão, e a metade que faltava do conserto anterior. A idempotência que eu
+tinha dado valia só para a chave `sym:`. Para um nome como `R.E.M.`, a chave gravada é `r e m`, e a
+releitura a cada início via o `e` sozinho como separador de crédito e a transformava em `r m` — que não
+casa com candidato nenhum. O bloqueio morria no reinício, exatamente o defeito que a rodada anterior
+tinha apontado como fechado.
+
+**Decisão**: a primeira dobra passou a ser explícita e única. `excluded_artists_version` marca que o
+conjunto gravado já está dobrado; conjuntos antigos são dobrados uma vez e reescritos com a marca. A
+lógica ficou em `DiversityEngine.foldStoredExclusions(stored, alreadyFolded)`, testável fora do modelo.
+
+**Prova em teste**: `aStoredExclusionIsFoldedOnceAndOnlyOnce` fixa as três metades — a dobra de
+`R.E.M.` dá `r e m`, a segunda dobra daria `r m`, e a leitura de um conjunto já marcado devolve o que
+está gravado. A dobra dupla é o que o teste proíbe.
