@@ -2330,24 +2330,65 @@ class MusicModel @JvmOverloads constructor(
     /**
      * LGPD-compliant profile & library export (strictly excludes session cookies and API keys).
      *
-     * Scope is the **entire** listening history, not the period picked on the statistics screen:
-     * "export my data" means everything the app holds about the listener. `listeningInsights` is
-     * period-independent for that reason, and the JSON says so in `scope` instead of leaving the
-     * reader to guess.
+     * Scope is the **entire** listening history the app stores, not the period picked on the
+     * statistics screen — "export my data" means everything the app holds about the listener. The
+     * JSON declares that in `scope` and the retention caps in `limits`, so the reader is not left to
+     * guess how much "everything" is.
+     *
+     * The snapshot is read here, from the database, instead of taking the engine's `StateFlow`: that
+     * flow can still be the empty placeholder on a cold start, or carry the profile a wipe just
+     * removed, and the export would have claimed `entireHistory` while shipping neither.
      */
-    internal fun exportProfileJson(): String {
-        val snap = listeningInsights.value
+    internal suspend fun exportProfileJson(): String {
+        val snap = withContext(Dispatchers.Default) {
+            try {
+                profileOf(library.recentPlayEvents(10_000), null, System.currentTimeMillis())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+        }
+        return buildExportJson(
+            snap = snap,
+            favoritesCount = saved.value.size,
+            historyCount = listeningHistory.value.size,
+            playlistsCount = playlists.value.size,
+            nowMs = System.currentTimeMillis()
+        )
+    }
+
+    private fun buildExportJson(
+        snap: ListeningInsightsSnapshot?,
+        favoritesCount: Int,
+        historyCount: Int,
+        playlistsCount: Int,
+        nowMs: Long
+    ): String {
         val root = org.json.JSONObject()
-            .put("scope", "entireHistory")
-            .put("exportedAtMs", System.currentTimeMillis())
+            .put("scope", "entireStoredHistory")
+            .put(
+                "limits",
+                org.json.JSONObject()
+                    .put("playEvents", 10_000)
+                    .put("topArtists", 25)
+                    .put("historyEntries", 50)
+            )
+            .put("exportedAtMs", nowMs)
+        if (snap == null) {
+            // A read that failed is reported as a failed read. Exporting zeros with a scope of
+            // "entire history" would be worse than exporting nothing.
+            return root.put("error", "historyUnreadable").toString(2)
+        }
+        root
             .put("totalListeningMs", snap.totalListeningMs)
             .put("totalPlays", snap.totalPlays)
             .put("completedPlays", snap.completedPlays)
             .put("uniqueArtists", snap.uniqueArtists)
             .put("peakHourBucket", snap.peakHourBucket)
-            .put("favoritesCount", saved.value.size)
-            .put("historyCount", listeningHistory.value.size)
-            .put("playlistsCount", playlists.value.size)
+            .put("favoritesCount", favoritesCount)
+            .put("historyCount", historyCount)
+            .put("playlistsCount", playlistsCount)
         val artistsArr = org.json.JSONArray()
         snap.topArtists.forEach { a: ArtistAffinity ->
             artistsArr.put(

@@ -4713,3 +4713,28 @@ ponta a ponta não pegava, porque o `RadioGenerator` pré-filtra).
 **O que continua `NOT_RUN`**: a guarda de geração do rádio e o caminho novo da exportação não têm
 teste unitário — `MusicModel` é `AndroidViewModel` e nenhum teste desta árvore o instancia. A guarda
 está provada por leitura do código, não por execução; prová-la exige emulador ou instrumentação.
+
+## A exportação lê o banco no momento do export (2026-12-27)
+
+Segundo bloqueio da revisão do PR #4. `exportProfileJson()` montava o JSON a partir de
+`listeningInsights.value`, que é uma coleta independente da que a tela usa (`displayInsights`). Três
+estados ficavam errados justamente para quem mais precisa do export: numa abertura fria a tela podia
+terminar a consulta antes da semente do motor e o arquivo saía com `totalPlays = 0` declarando
+`entireHistory`; depois de apagar o perfil, a coleta do motor podia manter o instantâneo anterior e o
+export saía com os artistas recém-apagados; e uma leitura que falhava publicava o perfil vazio e
+marcava a carga como pronta. O botão estava disponível em todos esses estados.
+
+**Decisão**: o export deixou de usar a foto do motor e passou a ler o banco na hora, fora da thread
+principal — é uma leitura consistente, no instante em que o usuário pediu. A função virou `suspend` e a
+tela a chama numa corrotina, com o botão desabilitado enquanto trabalha. Falha de leitura deixa de
+virar zeros: o JSON sai com `"error": "historyUnreadable"`, porque um arquivo vazio dizendo cobrir o
+histórico inteiro é pior que um erro declarado.
+
+**A declaração de alcance ficou honesta.** `scope` passou a ser `entireStoredHistory` e o JSON declara
+em `limits` o que o app realmente guarda: 10 mil eventos de reprodução (o banco poda acima disso), 25
+artistas no topo e 50 entradas na lista de histórico. Antes o campo dizia "histórico inteiro" sem dizer
+que existe teto.
+
+**O que continua `NOT_RUN`**: nenhum teste unitário cobre o caminho novo — `MusicModel` é
+`AndroidViewModel` e nenhum teste o instancia. Provar exige instrumentação ou emulador: exportar logo
+após abertura fria, exportar depois de apagar o perfil, e exportar com a leitura falhando.

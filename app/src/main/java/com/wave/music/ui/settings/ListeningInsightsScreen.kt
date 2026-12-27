@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,6 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /**
@@ -96,6 +98,8 @@ internal fun ListeningInsightsScreen(
     val accent = Neutral.accent
     val exportSubject = stringResource(R.string.insights_export_subject)
     var confirmClear by remember { mutableStateOf(false) }
+    var exporting by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
     val totalFormatted = insightTimeLabel(insights.totalListeningMs)
     val peakHourLabel = insights.peakHourDisplayRange()
@@ -407,15 +411,22 @@ internal fun ListeningInsightsScreen(
             ) {
                 FilledTonalButton(
                     onClick = {
-                        val json = model.exportProfileJson()
-                        val intent = Intent(Intent.ACTION_SEND).apply {
-                            type = "application/json"
-                            putExtra(Intent.EXTRA_SUBJECT, exportSubject)
-                            putExtra(Intent.EXTRA_TEXT, json)
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        // The export reads the database instead of the screen's snapshot, so it is
+                        // a suspend call and the button reports that it is working.
+                        exporting = true
+                        scope.launch {
+                            val json = model.exportProfileJson()
+                            exporting = false
+                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                type = "application/json"
+                                putExtra(Intent.EXTRA_SUBJECT, exportSubject)
+                                putExtra(Intent.EXTRA_TEXT, json)
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            runCatching { context.startActivity(Intent.createChooser(intent, null)) }
                         }
-                        runCatching { context.startActivity(Intent.createChooser(intent, null)) }
                     },
+                    enabled = !exporting,
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                 ) {
                     Icon(Icons.Default.Share, null, Modifier.size(18.dp))
