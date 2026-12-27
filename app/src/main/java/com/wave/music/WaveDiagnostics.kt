@@ -42,13 +42,15 @@ internal object WaveDiagnostics {
     /** A bracketed IPv6 literal, the form both a URL and a socket message carry. */
     private val ipv6Pattern = Regex("""\[[0-9A-Fa-f:]{2,}\]""")
     /**
-     * A run that could be an IPv6 literal — hex digits and colons, four characters or more.
+     * A run that could be an IPv6 literal — hex digits, colons, and the dots of an IPv4 tail.
      *
-     * This only narrows the candidates; [isIpv6Literal] decides. Keeping the decision in code is
-     * what makes it readable: a single regex expressive enough to tell `fe80::1` from `std::move`
-     * and from the ring's own `14:53:04` is a line nobody can check.
+     * This only narrows the candidates; [isIpv6Literal] decides. The lookahead requires two colons in
+     * the run, which is what keeps dotted names and bare IPv4 out of this pass: an address and a
+     * version number are the same characters, and only the colons tell them apart.
      */
-    private val ipv6CandidatePattern = Regex("""(?<![0-9A-Fa-f:])[0-9A-Fa-f:]{4,}(?![0-9A-Fa-f:])""")
+    private val ipv6CandidatePattern = Regex(
+        """(?<![0-9A-Fa-f:.])(?=[0-9A-Fa-f:.]*:[0-9A-Fa-f:.]*:)[0-9A-Fa-f:.]{4,}(?![0-9A-Fa-f:.])"""
+    )
     /**
      * `HSID=…`, `SAPISID=…`, `visitor_data=…`: a value that identifies the session by itself.
      *
@@ -113,46 +115,88 @@ internal object WaveDiagnostics {
         out = jwtPattern.replace(out, "<token>")
         out = longTokenPattern.replace(out, "<token>")
         out = mediaIdPattern.replace(out, "<token>")
+        // The literal first, and the tail after: redacting `192.0.2.1` inside a mixed address left
+        // the six groups in front of it followed by a colon, which the group count then rejected —
+        // and the whole prefix reached the export.
+        out = ipv6CandidatePattern.replace(out) { match ->
+            val candidate = match.value
+            if (!isIpv6Literal(candidate)) {
+                candidate
+            } else {
+                // The colon that belongs to the sentence is given back: `host:` and `…: falhou` keep
+                // their punctuation, which the match swallowed along with the address.
+                val core = trimIpv6Punctuation(candidate)
+                val lead = if (candidate.startsWith(core)) "" else ":"
+                val trail = if (candidate.endsWith(core)) "" else ":"
+                lead + "<ip>" + trail
+            }
+        }
         out = ipv4Pattern.replace(out, "<ip>")
         out = ipv6Pattern.replace(out, "<ip>")
-        out = ipv6CandidatePattern.replace(out) { match ->
-            if (isIpv6Literal(match.value)) "<ip>" else match.value
-        }
         return out.take(MAX_LINE_CHARS)
     }
 
     /**
      * Whether a candidate run is an IPv6 literal, and not the clock, a C++ scope or a hex word.
      *
-     * An IPv6 group is sixteen bits, so no group is longer than four digits. Compression is the only
-     * way a literal carries as few as two colons — `fe80::1` — and that form has to bring at least
-     * three hex digits, which keeps `a::b` out. Without compression it takes four groups or more,
-     * which keeps the `14:53:04` that opens every line of the ring out. The bare loopback `::1`
-     * does not qualify, and identifies nobody.
+     * An IPv6 group is sixteen bits, so no group is longer than four digits. Without compression a
+     * literal has exactly eight of them — that number is the whole test, and it is what tells
+     * `2001:db8:0:0:0:0:0:1` from the ring's own `14:53:04`, which has four groups of two. With
+     * compression it takes at least three hex digits, which keeps `a::b` and `::1` out. A trailing
+     * IPv4 address is legal and counts as the last two groups — `::ffff:192.0.2.1` is the form a
+     * dual-stack socket prints.
      *
-     * Two further conditions come from the log rather than from the address: an empty group is only
-     * legal either side of the `::`, and only once, and it may not sit at one end alone.
+     * Two conditions come from the log rather than from the address: a single colon at either end is
+     * the sentence's punctuation (`host:…`, `…: connection refused`) and is dropped before the count,
+     * while two colons are compression and are kept.
      *
-     * **The candidate rule is deliberately greedy, and that costs readability.** Tightening it so a
-     * C++ scope stopped matching — `std::bad_alloc` came out as `st<ip>_alloc` — also stopped
-     * `host:2001:db8::1` from matching, and that is a real address preceded by a label and a colon,
-     * which is the commonest shape a socket error takes. The fix for a cosmetic complaint leaked
-     * addresses into the one file that exists to stop them. Redaction is a contract; a mangled scope
-     * name is an inconvenience. When the two conflict, the contract wins.
+     * **The previous rule accepted four groups without compression**, and that number was the defect:
+     * it let the clock through as an address (`time:14:53:04` came out `tim<ip>`) while rejecting
+     * every uncompressed address that had a label or a punctuation mark beside it — the leak the
+     * greedy candidate was supposed to close. Counting eight groups closes both. What is deliberately
+     * still not covered is a zone (`fe80::1%eth0`), whose suffix names an interface and not a host.
      */
     private fun isIpv6Literal(candidate: String): Boolean {
-        val groups = candidate.split(':')
-        if (groups.any { it.length > 4 }) return false
-        val compressed = candidate.contains("::")
+        val core = trimIpv6Punctuation(candidate)
+        if (core.isEmpty()) return false
+
+        val parts = core.split(':').toMutableList()
+        var embedded = 0
+        parts.lastOrNull()?.takeIf { '.' in it }?.let { tail ->
+            if (!isIpv4Tail(tail)) return false
+            parts.removeAt(parts.lastIndex)
+            embedded = 2
+        }
+        if (parts.any { it.length > 4 }) return false
+
+        val compressed = core.contains("::")
         if (compressed) {
             // `::` exactly once, and never a third colon beyond it.
-            if (candidate.split("::").size != 2) return false
-        } else if (groups.any { it.isEmpty() }) {
-            // A lone colon at either end is punctuation, not compression.
+            if (core.split("::").size != 2) return false
+        } else if (parts.any { it.isEmpty() }) {
             return false
         }
-        val hex = candidate.count { it != ':' }
-        return if (compressed) hex >= 3 else groups.size >= 4
+        val groups = parts.count { it.isNotEmpty() } + embedded + if (compressed) 2 else 0
+        if (groups > 8) return false
+        val hex = core.count { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }
+        return if (compressed) hex >= 3 else groups == 8
+    }
+
+    /** The candidate without the punctuation colon at either end; compression keeps its colons. */
+    private fun trimIpv6Punctuation(candidate: String): String {
+        var core = candidate
+        if (!core.startsWith("::")) core = core.removePrefix(":")
+        if (!core.endsWith("::")) core = core.removeSuffix(":")
+        return core
+    }
+
+    /** The dotted tail of a mixed literal, which has to be four octets to be an address. */
+    private fun isIpv4Tail(text: String): Boolean {
+        val octets = text.split('.')
+        if (octets.size != 4) return false
+        return octets.all { octet ->
+            octet.isNotEmpty() && octet.length <= 3 && octet.all(Char::isDigit) && octet.toInt() <= 255
+        }
     }
 
     @Synchronized
@@ -206,6 +250,9 @@ internal object WaveDiagnostics {
         // keep both, and writing the ring alone threw the earlier one away.
         val earlier = runCatching { if (file.isFile) file.readLines() else emptyList() }
             .getOrDefault(emptyList())
+            // Written by a previous run, under whatever rule existed then. Re-exporting it as it
+            // lies is how an address the current rule hides still leaves the device.
+            .map(::redact)
         val alreadyRestored = earlier.isNotEmpty() && run {
             val seen = earlier.toHashSet()
             current.any { it in seen }
@@ -229,6 +276,8 @@ internal object WaveDiagnostics {
                     if (!file.isFile) return@synchronized
                     val previous = runCatching { file.readLines().takeLast(MAX_LINES) }
                         .getOrDefault(emptyList())
+                        // Whatever rule wrote it, the current one decides what leaves the device.
+                        .map(::redact)
                     // Consumed under the same lock that reads it: the crash handler writes this file
                     // from another thread while the process dies, and a delete racing that write
                     // either threw away the crash it had just written or left the old one behind.

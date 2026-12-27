@@ -64,24 +64,30 @@ class WaveDiagnosticsRedactTest {
         // Two colons is not an address: the ring's own timestamp and a C++ scope both have two, and
         // a rule that took them would rewrite every line of the file it is written to protect.
         //
-        // What has to survive is the shape the ring actually writes: `MM-dd HH:MM:SS.mmm`, then the
-        // message. A timestamp inside a labelled field is not that shape, and it is not what this
-        // rule is protecting the log from.
+        // The labelled clock is here because it was the case the greedy rule gave away — `time:` and
+        // `14:53:04` came out as `tim<ip>`, and this test had quietly stopped checking it. The rule
+        // now counts eight groups without compression, which is what a literal has and a clock does
+        // not, so the same rule serves both cases instead of trading one for the other.
         listOf(
             "12-26 14:53:04.123 download batch total=120",
             "12-26 14:53:04.123 at MediaCodec.decode",
-            "12-26 14:53:04.123 httpStatus=403 java.io.IOException"
+            "12-26 14:53:04.123 httpStatus=403 java.io.IOException",
+            "time:14:53:04",
+            "std::move"
         ).forEach { line ->
             assertEquals(line, WaveDiagnostics.redact(line))
         }
+        // One scope is still taken, and this pins it rather than pretending otherwise: `bad` is
+        // hexadecimal, so `d::bad` reads as a compressed literal, and no rule that keeps `fe80::1`
+        // can tell the two apart from the text. The band is narrower than it was — `std::move`
+        // above used to be eaten too — and the price is unchanged: a mangled scope name is an
+        // inconvenience, a leaked address is a breach.
+        assertEquals("st<ip>_alloc", WaveDiagnostics.redact("std::bad_alloc"))
     }
 
     @Test
     fun anAddressAfterAColonIsStillAnAddress() {
-        // The rule is greedy on purpose. Making it stop eating `std::bad_alloc` also stopped it
-        // eating these — a real address preceded by a label and a colon, which is how a socket
-        // error prints a peer. The trade is stated in the source: a mangled scope name is an
-        // inconvenience, a leaked address is a breach.
+        // A real address preceded by a label and a colon, which is how a socket error prints a peer.
         listOf(
             "host:2001:db8::1",
             "peer:fe80::1",
@@ -93,6 +99,29 @@ class WaveDiagnosticsRedactTest {
             assertFalse(line, redacted.contains("fe80::1"))
             assertFalse(line, redacted.contains("2606:4700"))
         }
+    }
+
+    @Test
+    fun anUncompressedAddressIsStillAnAddress() {
+        // The leak the greedy rule did not close. Without `::` the old test wanted four groups and
+        // rejected every literal that had a label, a punctuation mark, a surface form of eight digits
+        // or an IPv4 tail beside it — so the commonest spelling of an address went out whole.
+        listOf(
+            "host:2001:db8:0:0:0:0:0:1" to "2001:db8",
+            "falhou 2001:db8:0:0:0:0:0:1: conexão recusada" to "2001:db8",
+            "peer 2001:0db8:0000:0000:0000:0000:0000:0001, ok" to "2001:0db8",
+            "dual 2001:db8:1234:abcd:1:2:192.0.2.1 ok" to "2001:db8",
+            "mapped ::ffff:192.0.2.1 ok" to "::ffff"
+        ).forEach { (line, gone) ->
+            val redacted = WaveDiagnostics.redact(line)
+            assertFalse(line, redacted.contains(gone))
+            assertTrue(line, redacted.contains("<ip>"))
+        }
+        // And the sentence keeps its punctuation on both sides.
+        assertEquals(
+            "host:<ip> falhou",
+            WaveDiagnostics.redact("host:2001:db8:0:0:0:0:0:1 falhou")
+        )
     }
 
     @Test
