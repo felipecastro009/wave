@@ -38,9 +38,19 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 - **Portões:** `./gradlew :app:testDebugUnitTest` → **1 165 testes em 202 suítes, 0 falhas,
   0 ignorados** (eram 1 162; os três novos são os casos acima) e `:app:lintDebug` → **0 erros,
   402 avisos**, o mesmo total da linha de base, nenhum nos arquivos alterados.
-- **O que isso não prova:** nada foi aberto no aparelho. A playlist de mais de 100 faixas não foi
-  rolada no OPPO nem no emulador depois da correção; a prova é de rede e de parser. Validação física
-  do fluxo segue `NOT_RUN`.
+- **Prova no emulador, no commit publicado:** APK debug do commit `92a904dd` instalado em
+  `emulator-5554` (API 34, `sdk_gphone64_arm64`), a mesma playlist de 191 faixas: ao abrir, o
+  cabeçalho dizia **`100 tracks`** — o defeito — e, depois de rolar até o fim, **`191 tracks`**, com
+  a lista terminando na faixa **191**, "Kerli - The Lucky Ones". Ou seja: a paginação passou da
+  primeira página e parou exatamente no fim real da playlist.
+- **O que o emulador não prova:** a variante é **debug**, não a release com R8; e nada foi rolado
+  no OPPO. A prova física no aparelho de Felipe segue `NOT_RUN` e continua registrada como pendência.
+- **Achado lateral da prova:** o `com.wave.music` daquele emulador tinha banco em schema **6** (dos
+  commits locais ainda não publicados) e o beta.19 é schema **5** — o app morreu no
+  `onDowngrade` do Room (`A migration from 6 to 5 was required but not found`). Foi preciso
+  `pm clear` para a prova rodar. Nenhuma build pública teve o schema 6, então não há usuário
+  afetado; fica registrado porque instalar uma candidata antiga sobre um build local novo derruba
+  o app, e quem for publicar os commits das rodadas precisa saber disso.
 - **Publicação:** a correção foi publicada sozinha na branch `fix/playlists-acima-de-100`
   (`2b2330fa`, `origin/main` mais este patch), para não levar junto os outros commits locais da
   `main`. A `main` local guarda o commit equivalente (`a76457d4` e o merge `01657865`).
@@ -48,9 +58,19 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
   seção `[v1.0.0-beta.19]` no CHANGELOG, num commit de bump sobre o branch — que é `origin/main`
   mais este patch. O fast-forward `fix/playlists-acima-de-100` → `main` publica **apenas** esta
   correção; os commits das rodadas 7 a 12 continuam fora do remoto, e é por isso que a candidata
-  não os carrega. **Publicada por instrução de Felipe, sem prova no aparelho:** rolar uma
-  playlist de mais de 100 faixas no OPPO segue pendente e fica registrado como pendência, não
-  como aprovado.
+  não os carrega. Publicada por instrução de Felipe, antes de qualquer prova no aparelho.
+- **Resultado da release:** tag anotada `v1.0.0-beta.19` em `92a904dd`, run 52034136743 — `build`
+  e `draft` verdes (testes, lint, `assembleRelease`, assinatura e o `prepare-release.py verify`).
+  O `draft` esperou a aprovação do ambiente `wave-release` e foi aprovado por instrução de Felipe.
+  Release **publicada como pré-release** em
+  https://github.com/felipecastro009/wave/releases/tag/v1.0.0-beta.19.
+- **Artefato conferido antes de publicar:** `wave-1.0.0-beta.19.apk`, 10 214 005 bytes, sha256
+  `5d88bb6197c17f73a450b83fb6c77a24be6718a7b4958ef61b5f54792dbb6110`, igual ao `.sha256` do próprio
+  release; `aapt2` confirma `com.wave.music`, `versionCode 36`, `versionName 1.0.0-beta.19`,
+  `minSdk 26`; `apksigner` mostra `CN=Wave Release, O=Wave, C=BR` com digest
+  `d3923fb27b74a31087dc45cc452ec20b562464f25d1e83b1b056a3596f32932d`, o mesmo da beta.18, que é o
+  que permite a atualização sobre a instalação anterior. Baixado de novo sem credenciais, o hash
+  público confere com o local.
 
 ### O picker e a correção de sync entram na main, com revisão cruzada (2026-12-25, `main`)
 
