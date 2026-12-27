@@ -71,6 +71,9 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
   `d3923fb27b74a31087dc45cc452ec20b562464f25d1e83b1b056a3596f32932d`, o mesmo da beta.18, que é o
   que permite a atualização sobre a instalação anterior. Baixado de novo sem credenciais, o hash
   público confere com o local.
+- **beta.20, por instrução de Felipe:** como o registro ganhou tag própria, `versionCode 37` e
+  `versionName 1.0.0-beta.20` num commit que não muda código — a release carrega **o mesmo app da
+  beta.19** e o CHANGELOG diz exatamente isso, para ninguém instalar esperando mudança.
 
 ### O picker e a correção de sync entram na main, com revisão cruzada (2026-12-25, `main`)
 

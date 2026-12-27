@@ -5,6 +5,13 @@ This project adheres to [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+## [v1.0.0-beta.20] - 2026-12-27
+
+### Notes
+- **This release carries the same app as 1.0.0-beta.19.** Nothing in the build changed between the two: the only commit added here is the project record of that release, with the measured proof and the artifact hashes. If you are already on 1.0.0-beta.19 you have this app.
+- **A playlist with more than 100 tracks no longer stops at the first page**, which is what 1.0.0-beta.19 brought: every page after the first arrives without a shelf around it, and the app used to discard it and call the playlist finished. Measured on a 191-track playlist — 100 rows on the first page, then 91 more — and confirmed in the app, where the playlist went from showing 100 tracks to showing all 191.
+
+
 ## [v1.0.0-beta.19] - 2026-12-26
 
 ### Playlists
