@@ -3759,3 +3759,70 @@ pôde ser extraído para peça pura foi (`DrainRoster`, `handOver`, `collectionN
 `phaseForEmptyQueue`), mas o encadeamento entre elas ainda é guardado por asserção sobre o fonte, e
 foi exatamente esse tipo de prova que ficou verde com a C2 morta. Enquanto a coordenação morar num
 `ViewModel`, o ALTO 1 e o ALTO 3 voltam a ser invisíveis para os testes se alguém os desfizer.
+
+## Décima segunda rodada: minhas correções viraram os próximos defeitos, de novo (2026-12-26, `main`)
+
+Revisão independente (Gemini Neon, `xhigh`) sobre `b87bdfaf..e6ae15a6`. Veredito **NO-GO**: três
+altos, três médios, dois baixos. Verifiquei os altos e o médio de privacidade no código; todos se
+sustentam.
+
+O revisor também respondeu a pergunta que o brief fez — se cada alto da décima primeira fechou ou
+mudou de lugar — e a resposta é: **os três fecharam no caso que apontaram e abriram outro na mesma
+fiação.**
+
+### Os três altos, e todos nasceram na etapa 12
+
+**1. A guarda de geração virou inalcançável.** `completeLikedTracks()` passou a devolver `null` numa
+troca de conta, e `runLikesOfflineBatch` faz `val liked = completeLikedTracks() ?: return
+IncompleteList` **antes** da checagem de época e geração que eu escrevi na linha seguinte. Numa troca
+de conta a função sai por ali, e a guarda nunca roda — o catch-up espera 4 s e tenta de novo sobre a
+conta nova. Na tela, um pedido cancelado durante a leitura devolve `IncompleteList` e o cartão mostra
+erro genérico para um pedido que ninguém está mais fazendo.
+
+**2. `resumeLikesOfflineOnWifi` abandona a fila.** Troquei a condição de "fila vazia" por
+`collectionNeedsAsking` e mantive o `return`. Antes, o `return` só rodava com a fila vazia; agora ele
+roda com uma curtida avulsa na fila também — e se a leitura da lista falhar, o método retorna sem
+chamar `pump()`. A faixa fica presa na fila com o aparelho no Wi-Fi, violando o invariante que a etapa
+5 estabeleceu. O irmão: `requestLikesOfflineBatch` escreve `WAITING_LIST` com `token = null` enquanto
+um dreno está em `DRAINING`, apagando a barra e o Pausar de um lote que continua baixando.
+
+**3. `drainBatchIds` sem dono.** Eu troquei a lista de cancelamento por `drainBatchIds` para corrigir
+o baixo 1 da rodada anterior e escrevi `drainBatchIds = emptySet()` sem conferir a posse. Um dreno
+antigo que perdeu a posse e terminou depois do limite de cinco segundos apaga os ids do dreno novo —
+que então não aborta nada quando alguém cancela. É o mesmo defeito de posse que o Modelo C existia
+para eliminar, reintroduzido por mim numa linha.
+
+### O médio que mais dói
+
+**A correção do IPv6 abriu um vazamento.** Mudei o lookbehind de `(?<![0-9A-Fa-f:])` para
+`(?<![A-Za-z0-9_:])` para não comer `std::bad_alloc`. Com isso, `host:2001:db8::1` — um endereço
+precedido por rótulo e dois-pontos, o formato mais comum num log de socket — não casa mais: o
+candidato começaria num `:` precedido de letra, e num dígito precedido de `:`. O endereço sai
+intacto no arquivo compartilhado. Na árvore anterior ele era redigido. Ou seja: a correção de um
+baixo de ruído produziu um vazamento de privacidade, que é a única coisa que aquele arquivo existe
+para impedir.
+
+### O que o revisor viu nos meus testes
+
+O teste que eu mesmo desconfiei ao escrever — `everyDrainStillUnwindingIsWaitedForNotJustTheLastOne`
+— **não cancelava nada**, e o comentário dele descrevia um cenário que o corpo não monta. Passaria
+verde com o código antigo. Os dois testes do `DrainRoster` têm corrida de agendamento e um deles
+vaza duas corrotinas em `NonCancellable`. E a guarda estrutural, ao deixar de congelar a contagem,
+perdeu a exigência sobre os três caminhos originais de `stopDrain`.
+
+É a quarta rodada seguida em que um teste meu passa por acidente. Não é azar: é o método. Eu escrevo
+o teste a partir do cenário que tenho na cabeça e nunca o executo contra o código que ele deveria
+reprovar — exceto quando lembro de reverter, e mesmo então reverto só a linha que acabei de escrever.
+
+### O que isto pede, e não é mais um remendo
+
+Doze rodadas, e a décima segunda encontrou três altos criados pela décima primeira. A conclusão não
+é "mais cuidado": é que **este componente não tem como ser provado no formato atual**. A coordenação
+do dreno mora em métodos privados de um `ViewModel`, e o que existe como prova são asserções sobre o
+texto do fonte — que já ficaram verdes com a C2 morta e agora ficaram verdes com a guarda de geração
+inalcançável.
+
+A próxima peça não é corrigir estes oito achados um a um. É extrair `pump`, `stopDrain`,
+`settleEmptyQueue`, `requestLikesOfflineBatch` e o estado do pedido para um componente com
+dispatcher de teste, escrever as transições como testes, e só então corrigir os oito dentro dele —
+porque corrigidos no lugar atual eles voltam na décima terceira.
