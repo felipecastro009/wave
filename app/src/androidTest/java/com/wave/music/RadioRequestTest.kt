@@ -139,6 +139,31 @@ class RadioRequestTest {
     }
 
     @Test
+    fun anOvertakenRequestIsNeverSentToTheCatalog() {
+        val only = Step().apply { result = listOf(track("never", "Never Artist")) }
+        val model = modelOnMainThread(ScriptedCatalog(listOf(only)))
+        val result = AtomicReference<Int?>(null)
+
+        // The account changes while the request is still preparing its seeds, before it reaches the
+        // catalog. The provider resolves the session lazily, so sending it would carry one account's
+        // seeds under another account's credentials — and a guard after the call cannot undo it.
+        main {
+            model.startSmartRadio(
+                seeds = listOf(seed),
+                mode = RadioGenerator.RadioMode.Favorites,
+                sourceLabel = "t",
+                recordingNovelty = true
+            ) { result.set(it) }
+            model.onAccountScopeChanged()
+        }
+        only.gate.complete(Unit)
+
+        until("the request to give up") { result.get() != null }
+        assertEquals(0, result.get())
+        assertFalse("the request must not reach the catalog", only.started.isCompleted)
+    }
+
+    @Test
     fun aRequestSurvivesTheQueueChangingWhileItGenerates() {
         val only = Step().apply { result = listOf(track("kept", "Kept Artist")) }
         val model = modelOnMainThread(ScriptedCatalog(listOf(only)))

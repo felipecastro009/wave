@@ -4948,3 +4948,29 @@ foram copiados para o registro privado do ciclo.
 **Continua `NOT_RUN`**: término automático real da faixa, os três caminhos de cancelamento manual
 (`play`, `playEntries`, `playQueued`), atomicidade entre as consultas do export e o `historyUnreadable`.
 A prova física no OPPO segue pendente e bloqueia publicação.
+
+## O pedido obsoleto não chega a ser enviado (2026-12-27)
+
+Bloqueio P1 da sétima revisão. A guarda do rádio era verificada só **depois** de gerar. A espera pela
+semente dura até `PROFILE_SEED_WAIT_MS`, e o provedor resolve a sessão preguiçosamente: um pedido
+ultrapassado durante essa espera ainda era enviado, com as sementes de uma conta e as credenciais da
+conta que estivesse ativa naquele instante. A guarda posterior impedia instalar a fila, mas não desfaz
+uma chamada que já saiu.
+
+**Decisão**: a checagem passou a valer também antes de gerar. Duas guardas, o mesmo contador — uma
+antes da requisição, outra antes de instalar a fila.
+
+**Prova em teste**: `anOvertakenRequestIsNeverSentToTheCatalog` troca a conta enquanto o pedido prepara
+as sementes e exige que o catálogo nunca seja tocado. Confirmado por ablação no emulador: sem a
+pré-checagem, falha com "the request must not reach the catalog".
+
+## A contagem de convergência foi zerada por erro meu (2026-12-27)
+
+Registro de método, não de código. O `ENGINEERING-LOOP.md` exige duas rodadas finais consecutivas sobre
+o mesmo SHA e os mesmos APKs, e diz para não criar commits de relatório entre as rodadas. Este arquivo
+recebeu um commit registrando a aprovação **entre** as rodadas 5 e 6, o que mudou o SHA de `834adf50`
+para `8e12b9ad` e reiniciou a contagem. As duas aprovações obtidas estão em SHAs diferentes e não formam
+par pela regra.
+
+O registro desta rodada está sendo feito **antes** de recomeçar o par, não entre as duas rodadas. As
+duas rodadas finais passam a correr sobre o SHA deste commit, sem nada gravado entre elas.

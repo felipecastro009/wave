@@ -2370,6 +2370,15 @@ class MusicModel @JvmOverloads constructor(
                 withTimeoutOrNull(PROFILE_SEED_WAIT_MS) { profileSeeded.await() }
                 listeningInsights.value
             }
+            // Checked before the request, not only after it. The wait above can last up to
+            // [PROFILE_SEED_WAIT_MS], and the provider resolves the session lazily, so a request
+            // that was overtaken while waiting would still be sent — with the seeds of one account
+            // and the credentials of whichever account is current now. The guard below cannot undo a
+            // call that already left.
+            if (radioRequestId.get() != request) {
+                onComplete?.invoke(0)
+                return@launch
+            }
             val generated = RadioGenerator.generate(
                 seeds = seeds,
                 mode = mode,
