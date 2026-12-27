@@ -87,4 +87,46 @@ class PlaylistSuggestionShelfTest {
             InnerTubeParser.parseCollectionPage("LM", res, membershipOnly = true).entries.map { it.track.id }
         )
     }
+
+    /**
+     * Every playlist page after the first comes with no shelf around it: WEB_REMIX answers a
+     * playlist continuation with appendContinuationItemsAction.continuationItems holding the member
+     * rows bare. Reading only shelves ended a playlist on its first page — 100 rows, measured
+     * against the live service — while the playlist kept going.
+     */
+    private fun bareContinuationPage(rows: String, trailing: String = "") = Json.parseToJsonElement("""{
+      "onResponseReceivedActions":[{"appendContinuationItemsAction":{"continuationItems":[$rows$trailing]}}]
+    }""").jsonObject
+
+    @Test fun aPlaylistContinuationWithoutAShelfIsStillMembership() {
+        val res = bareContinuationPage(
+            rows = listOf(row("p101", "Centésima primeira", true), row("p102", "Centésima segunda", true)).joinToString(","),
+            trailing = """,{"continuationItemRenderer":{"continuationEndpoint":{"continuationCommand":{"token":"next"}}}}"""
+        )
+        assertEquals(
+            listOf("ytm:p101", "ytm:p102"),
+            InnerTubeParser.parseCollectionPage("PLU9nLMpvFMiE", res, offset = 100, membershipOnly = true).entries.map { it.track.id }
+        )
+    }
+
+    @Test fun bareRowsThatAreNotMembersAreRefused() {
+        // A suggestion offered bare (no playlistItemData) is still an offer, not a member.
+        val res = bareContinuationPage(listOf(row("s1", "Sugestão 1", false), row("s2", "Sugestão 2", false)).joinToString(","))
+        assertEquals(
+            emptyList<String>(),
+            InnerTubeParser.parseCollectionPage("PLU9nLMpvFMiE", res, membershipOnly = true).entries.map { it.track.id }
+        )
+    }
+
+    @Test fun aTitledShelfBesideTheBareRowsIsNotRead() {
+        // The action is read row by row, so a suggestions shelf carried alongside never gets in.
+        val res = bareContinuationPage(
+            rows = row("p101", "Membro", true) + ",",
+            trailing = """{"musicShelfRenderer":{"title":{"runs":[{"text":"Sugestões"}]},"contents":[${row("x1", "Sugestão", false)}]}}"""
+        )
+        assertEquals(
+            listOf("ytm:p101"),
+            InnerTubeParser.parseCollectionPage("PLU9nLMpvFMiE", res, offset = 100, membershipOnly = true).entries.map { it.track.id }
+        )
+    }
 }
