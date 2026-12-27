@@ -148,6 +148,19 @@ android {
             buildConfigField("boolean", "YTM_PILOT", ytmPilot.toString())
         }
     }
+    sourceSets {
+        // The exported schemas are an asset of the instrumented tests: `MigrationTestHelper` reads
+        // the version being migrated *from* here, and without the directory it cannot open a past
+        // version at all.
+        getByName("androidTest").assets.srcDir("$projectDir/schemas")
+    }
+}
+
+ksp {
+    // Room exports the schema it compiles, version by version. Without it there is no artifact of
+    // the past, and a migration can only be tested against a database built by today's entities —
+    // which is exactly the hole the 5→6 test had to work around in words.
+    arg("room.schemaLocation", "$projectDir/schemas")
 }
 
 dependencies {

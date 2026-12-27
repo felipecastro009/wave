@@ -216,7 +216,7 @@ internal abstract class LibraryDao {
         PlaylistFolderRow::class,
         PlaylistFolderItemRow::class
     ],
-    version = 6, exportSchema = false
+    version = 6, exportSchema = true
 )
 internal abstract class LocalLibrary : RoomDatabase() {
     abstract fun dao(): LibraryDao
