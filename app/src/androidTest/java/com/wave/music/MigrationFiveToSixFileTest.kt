@@ -4,6 +4,7 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -193,6 +194,71 @@ class MigrationFiveToSixFileTest {
         }
     }
 
+    /**
+     * The same upgrade, on a file a version 5 build actually wrote.
+     *
+     * `wave-library-v5.db` was created by the last commit that shipped `version = 5`
+     * (`15908260`, the parent of the migration), launched on the emulator, and then filled with the
+     * rows version 5 could produce. It is the artifact this test used to have to assume: its
+     * `room_master_table` carries `e50d32ba6283ebc5c716f4714bee40a6`, the same identity hash this
+     * build compiles, which is what makes Room accept the file and run the version migration instead
+     * of treating it as a foreign database.
+     *
+     * The whole upgrade was run through the installer first — `adb install -r` of this build over the
+     * version 5 app, on the emulator — and the file below is what came out of it.
+     */
+    @Test
+    fun aFileWrittenByVersionFiveUpgradesAndConvertsItsRows() = runBlocking {
+        copyAsset("wave-library-v5.db")
+        assertEquals("o fixture tem de estar na versão 5", 5, userVersionOf())
+
+        val db = openDatabase()
+        try {
+            assertEquals("o Room subiu o arquivo", 6, db.openHelper.readableDatabase.version)
+            // Exactly what the upgrade produced on the emulator, row by row.
+            val rows = mutableListOf<String>()
+            db.openHelper.readableDatabase.query(
+                "SELECT localPlaylistId, kind, state, lastError FROM sync_outbox " +
+                    "WHERE accountScope = ? ORDER BY id",
+                arrayOf(FIXTURE_SCOPE)
+            ).use { cursor ->
+                while (cursor.moveToNext()) {
+                    rows += "${cursor.getLong(0)}|${cursor.getString(1)}|" +
+                        "${cursor.getString(2)}|${cursor.getString(3)}"
+                }
+            }
+            assertEquals(
+                "as cinco linhas, convertidas como a migração promete",
+                listOf(
+                    "42|playlist_sync|HELD|SYNC_RESULT_UNKNOWN",
+                    "0|history|HELD|AUTHORIZATION_INTERRUPTED",
+                    "43|playlist_sync|RETRY|CONFLICT_REREFERENCE",
+                    "44|playlist_sync|CONFLICT|CONFLICT",
+                    "45|playlist_sync|PENDING|null"
+                ),
+                rows
+            )
+            assertEquals(
+                "a marca do vínculo rebaixado sai, a do que continua pergunta fica",
+                listOf(43L to null, 44L to "CONFLICT"),
+                db.syncDao().links(FIXTURE_SCOPE).sortedBy { it.localPlaylistId }
+                    .map { it.localPlaylistId to it.lastError }
+            )
+        } finally {
+            db.close()
+        }
+        assertEquals(6, userVersionOf())
+    }
+
+    /** Puts the asset where Room can open it. */
+    private fun copyAsset(name: String) {
+        val target = File(context.getDatabasePath(databaseName).path)
+        target.parentFile?.mkdirs()
+        InstrumentationRegistry.getInstrumentation().context.assets.open(name).use { input ->
+            target.outputStream().use { output -> input.copyTo(output) }
+        }
+    }
+
     /** The app's own configuration, pointed at the test file. */
     private fun openDatabase(): LocalLibrary =
         Room.databaseBuilder(context, LocalLibrary::class.java, databaseName)
@@ -249,5 +315,8 @@ class MigrationFiveToSixFileTest {
 
     private companion object {
         const val SCOPE = "scope-fixture"
+
+        /** The scope the shipped fixture was seeded under, when it was still a version 5 file. */
+        const val FIXTURE_SCOPE = "scope-migracao"
     }
 }
