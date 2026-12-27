@@ -231,7 +231,13 @@ internal object InnerTubeParser {
             thumbnail = thumb,
             artistId = artists.firstNotNullOfOrNull { it.second },
             albumId = album?.second ?: fallbackRecord?.id?.takeIf { it.startsWith("MPREb_") },
-            setVideoId = r.str("playlistItemData", "setVideoId")
+            // The same extraction the sync reader uses, and it has to stay the same: the screen
+            // offers the removal with this id, and the engine matches it against its own read. The
+            // key is `playlistSetVideoId` — reading `setVideoId` here found nothing, so every row
+            // arrived with a null occurrence and the removal fell back to matching the video, which
+            // is the behaviour it was supposed to replace.
+            setVideoId = r.str("playlistItemData", "playlistSetVideoId")?.takeIf(String::isNotBlank)
+                ?: r.findFirst("setVideoId")?.str()?.takeIf(String::isNotBlank)
         )
     }
 

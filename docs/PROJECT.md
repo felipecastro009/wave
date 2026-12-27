@@ -4049,6 +4049,39 @@ remoção que tinha funcionado, sempre que sobrava uma segunda cópia. Sem a oco
 linha casando, nada é enviado: a resposta é `Rejected`. `removalTargets` é função pura e tem teste
 próprio.
 
+**A ocorrência não chegava à tela.** O parágrafo acima descrevia a intenção, não o que o código fazia:
+o `parseSong` lia `playlistItemData.setVideoId`, e a chave da resposta é
+`playlistItemData.playlistSetVideoId`. Todo `TrackEntry` saía com ocorrência nula, a tela mandava
+`null` e o controlador voltava a casar pelo vídeo — a proteção contra apagar duas cópias estava
+inerte, e nenhum teste percebeu, porque ocorrência nula só significa "case pelo vídeo". Nenhum erro,
+nenhum aviso: o defeito vivia no silêncio que a correção tinha vindo remover. Apareceu na conta real,
+quando a remoção de "Maniac" em "wave-teste" não aconteceu. O parser passou a usar a **mesma extração
+do leitor do motor** — `playlistSetVideoId`, com queda para `findFirst("setVideoId")` — e o teste novo
+alimenta a mesma página nos dois leitores e exige que eles nomeiem as mesmas ocorrências. Essa é a
+invariante que faltava; medida, ela falha com a chave antiga (`occurrenceId` continuava achando
+`occ-a`/`occ-b` e a tela devolvia `null`).
+
+**A remoção na conta, medida.** Com o build `rcIntegrated` (chave de depuração, sessão de conta
+mantida por cima da instalação anterior), "wave-teste" tinha 2 faixas. A primeira remoção de "Maniac"
+foi reportada como sucesso, a linha saiu da tela, e uma releitura nova dez segundos depois trouxe a
+faixa **de volta**, agora na posição 2. A segunda remoção, no mesmo build, ficou: releituras frescas
+em 0 s, 30 s e 90 s mostram "1 faixa", sem "Maniac". O app não tem cache de browse, então o vaivém da
+primeira rodada é do lado do servidor — está registrado como medido, não como explicado. A faixa foi
+devolvida depois pelo mesmo build, pelo caminho de adicionar à playlist: busca por "80s Hits Night",
+o master de 4:19, "Adicionar à playlist" → "wave-teste"; a releitura fresca, 20 s depois, mostra as
+2 faixas de novo, com "Maniac" na posição 2 em vez da 1. A ordem não foi refeita.
+
+Essa rodada também fecha a fiação que faltava. Só `Removed` fecha a folha e tira a linha da tela; e
+`Removed` exige que `removalTargets` tenha achado **exatamente uma** ocorrência igual à que a tela
+mandou, e que a leitura de confirmação não ache mais aquela ocorrência. Com a tela mandando `null`, o
+casamento era pelo vídeo e a folha fechava do mesmo jeito — mas com a tela mandando o id, a folha só
+fecha se o id da tela for o mesmo id que o motor leu. Fechou. A ocorrência agora viaja mesmo.
+
+**O que continua sem prova.** A guarda de duas cópias não pode ser exercitada nesta conta: o YouTube
+Music recusou a segunda cópia de um mesmo vídeo numa playlist particular, então não existe playlist
+com duas ocorrências para remover. O caminho de ocorrência única foi medido no aparelho; o de duas
+ocorrências continua provado só pelos testes.
+
 **Caixa 2, segundo item — o IPv6.** A regra aceitava quatro grupos sem compressão, e esse número era o
 defeito: deixava passar o relógio (`time:14:53:04` saía `tim<ip>`) e rejeitava todo endereço por
 extenso com rótulo, pontuação ou cauda IPv4 ao lado. Agora a contagem é a do endereço — oito grupos sem
