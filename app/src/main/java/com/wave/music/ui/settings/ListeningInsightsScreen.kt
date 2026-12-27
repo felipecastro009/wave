@@ -55,7 +55,8 @@ internal fun ListeningInsightsScreen(
     openExplore: () -> Unit = {},
     back: () -> Unit
 ) {
-    val insights by model.listeningInsights.collectAsStateWithLifecycle()
+    // The engine profile is period-independent; this screen shows the period the user picked.
+    val insights by model.displayInsights.collectAsStateWithLifecycle(UserTasteProfile.compute(emptyList()))
     val period by model.insightPeriod.collectAsStateWithLifecycle()
     val history by model.listeningHistory.collectAsStateWithLifecycle()
     val savedTracks by model.savedTracks.collectAsStateWithLifecycle()
@@ -319,7 +320,7 @@ internal fun ListeningInsightsScreen(
                         )
                     )
                     Text(
-                        artist.artistKey.replaceFirstChar { it.uppercase() },
+                        artist.displayLabel.replaceFirstChar { it.uppercase() },
                         color = ink,
                         style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
                         maxLines = 1,

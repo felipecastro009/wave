@@ -4322,3 +4322,138 @@ da release. **Rascunho, não publicação** — publicar continua sendo decisão
 toma. A validação exige tag anotada, `versionName` igual ao da tag, `versionCode` maior que o de todas
 as tags anteriores e uma seção de CHANGELOG para a versão.
 
+## Investigação do motor de recomendação — Fase 0 (2026-12-27, branch `feat/curtidas-offline`)
+
+Auditoria, pesquisa externa e um experimento, sem alterar o app. Entregáveis em
+`docs/research/recommendation-engine/` (23 documentos numerados e um índice em `README.md`). Nada foi
+commitado, publicado ou instalado; o único artefato executável é
+`experiments/ranker_sim.py`, um porte fiel de `UserTasteProfile.compute`/`rankCandidates` e
+`DiversityEngine.selectBatch` para Python sem dependências.
+
+**Os dois defeitos críticos encontrados, ambos confirmados por análise estática com linha e ainda
+sem prova em aparelho:**
+
+1. **Toda afinidade de artista com acento é descartada.** `play_events.artistKey` é gravado como
+   `trim().lowercase()` (`MusicModel.kt:1652-1653`, idem `:1590`), mas `rankCandidates` consulta a
+   afinidade com `DiversityEngine.primaryArtistKey`, que remove diacrítico (`DiversityEngine.kt:26-39`).
+   "Zé Ramalho" é gravado `zé ramalho` e consultado `ze ramalho`: nunca casa, e a familiaridade vira
+   zero — o mesmo que artista nunca ouvido. Num app que toca catálogo brasileiro, isso é a maior
+   parte do gosto fora do modelo.
+2. **O perfil chega vazio no rádio.** `listeningInsights` é `StateFlow` com
+   `SharingStarted.WhileSubscribed(5_000)` e valor inicial `compute(emptyList())`
+   (`MusicModel.kt:1925-1935`); o único coletor do app é a tela de estatísticas
+   (`ListeningInsightsScreen.kt:58`), e `startSmartRadio` lê `.value` (`MusicModel.kt:2014`). Sem a
+   tela aberta, o rádio ranqueia com perfil vazio. Medido no experimento: skip 23,3 % contra 8,0 %,
+   conclusão 72,9 % contra 89,6 %, com pool de candidatos e sorteios idênticos.
+
+**O que o experimento mostrou, e o que ele refutou.** A primeira versão deste parecer dizia que
+memória de sessão era a melhoria mais valiosa. A ablação derrubou a afirmação: somar perfil de
+sessão isolado melhora 1,3 pp no gosto estável e **piora** 2,7 pp quando o gosto muda (a sessão
+chega atrasada, porque no instante da virada os últimos 20 eventos ainda são do gosto antigo). O
+que move a deriva é a definição de novidade: medir novidade contra o histórico inteiro leva o skip
+pós-mudança de ~56 % para ~37 %, ao custo de cair de ~90 % para ~65 % de conclusão no gosto
+estável. O pacote dos dois é pior que o ranqueador atual no agregado (29,9 % contra 27,8 %). O
+ganho inequívoco do experimento é o perfil vazio: 23,3 % contra 7,6 % de skip. O experimento não
+prova satisfação real e não testa a fonte de candidatos real; está declarado em
+`16-experiments-and-benchmarks.md`.
+
+**Revisão independente (outro provedor, antes da entrega).** Vinte apontamentos; os que
+sobreviveram à conferência no código mudaram o plano em cinco pontos: a atribuição do ganho à
+sessão (refeita com ablação), a semântica de `WhileSubscribed` — o `StateFlow` **preserva** o
+último valor, então o defeito pós-estatísticas é perfil congelado e não vazio —, a chave de
+gravação que a Fase 0 prometia sem ter onde gravar, o rollback por binário depois de migrar o
+banco (inviável: Room v5 sem fallback destrutivo, reverter o APK pode impedir a abertura) e as
+faixas de política que quebravam os modos atuais do Smart Radio (0,20 e 0,85).
+
+**Decisão registrada: o motor fica no app, sem back-end.** O que só um servidor faria — coocorrência
+entre pessoas — exige histórico individual fora do aparelho, contra a premissa do projeto; com base
+pequena rende menos que a heurística local. O argumento completo e as três condições que mudariam a
+decisão estão em `14-proposed-architecture.md §9`.
+
+**Achados de terceiros que mudam decisão de produto:** a API do Last.fm passou a exigir assinatura
+Pro para novas chaves desde 2026-12-01, e o Wave não embarca chave — cada usuário depende da própria
+conta. O scrobbling precisa de decisão (avaliar ListenBrainz como destino principal). MERT e MuQ são
+CC BY-NC, portanto incompatíveis com distribuição GPL pública. Dos clientes open source do
+ecossistema, só o Echo-Music tem motor próprio.
+
+**Estado:** nenhum código alterado, nenhum gate rodado nesta etapa. A fila proposta está em
+`20-implementation-roadmap.md` (seis fases, ~29 pessoa-dias), começando por quatro correções de
+uma linha a duas horas.
+
+## Fase 0 do motor de recomendação executada (2026-12-27, branch `feat/curtidas-offline`)
+
+Felipe autorizou apenas a Fase 0 do `docs/research/recommendation-engine/20-implementation-roadmap.md`
+e decidiu, para a Q5, o escopo **neutro** na Fase 1: a coluna de conta será gravada com o escopo da
+conta ativa, sem separar o passado — a decisão entre perfil do aparelho e perfil da conta fica para
+depois, e assim o banco não precisa migrar duas vezes.
+
+**1. A chave de artista passou a casar consigo mesma.** O evento gravava
+`trim().lowercase()` e o ranqueador consultava com a chave sem diacrítico, então "Zé Ramalho" era
+gravado `zé ramalho` e procurado como `ze ramalho`: a afinidade virava zero, igual a artista nunca
+ouvido. `UserTasteProfile.compute` passou a normalizar **na leitura**, com memo por artista
+distinto, o que faz o histórico antigo voltar a contar **sem migração**;
+`InsightMetrics.discoveredArtists` idem. A gravação continua guardando o nome como o artista se
+escreve — não a chave dobrada — porque nada além do perfil lê `play_events.artistKey` e a tela de
+estatísticas precisa do acento. A exclusão de artista foi alinhada na mesma dobra:
+`artistExclusionKey` usa `normalizeText`, o set salvo em preferências é normalizado ao carregar, e
+`RadioGenerator` compara com `primaryArtistKey` em vez do rótulo cru — era o motivo de o bloqueio
+funcionar no rádio e falhar no autoplay para o mesmo artista.
+
+**2. O perfil do motor deixou de depender de um coletor.** `listeningInsights` era um `StateFlow`
+com `SharingStarted.WhileSubscribed(5_000)` e valor inicial vazio: o único coletor do app é a tela
+de estatísticas, então o rádio aberto a frio ranqueava com `topArtists = []`. Agora o perfil é
+semeado do banco (`recentPlayEvents`) no `init`, coletado dali em diante com
+`flowOn(Dispatchers.Default)` e exposto por `MutableStateFlow` — sem `WhileSubscribed`. O
+`_insightPeriod` saiu desse fluxo: a tela de estatísticas passou a usar `displayInsights`, que
+respeita o período escolhido, e escolher "Semana" não muda mais a fila do rádio.
+
+**Testes acrescentados**: `accentedArtistKeyMergesWithTheFoldedKeyTheRankerQueries`,
+`accentedArtistAffinityIsVisibleToTheRanker`,
+`artistKeyIsFoldedForMatchingButKeepsItsSpellingForDisplay` e
+`excludedArtistKeyStillMatchesWhenTheNameHasAccents`. Um fixture antigo precisou perder o
+underscore: `artist_a` dobra para `artist a`, que é exatamente o que o ranqueador consulta.
+
+**A chave dobrada perde acento, e isso apareceu na tela.** `ListeningInsightsScreen` mostrava
+`artistKey`, então a correção trocaria "Zé ramalho" por "Ze ramalho" na tela de estatísticas.
+`ArtistAffinity` ganhou `displayLabel`, com uma escolha de rótulo que pontua informação real:
+nome com diacrítico (2) e com caixa mista (2) vence, chave dobrada e caixa alta de prateleira
+valem 0. Sem essa pontuação, o primeiro rótulo em caixa alta que aparecesse ganhava — e foi
+exatamente o que aconteceu na primeira execução no emulador.
+
+**Primeira prova em aparelho virtual (não é o OPPO).** AVD `wave_api34_qa`, API 34, headless,
+`com.wave.music` código 34 recém-instalado. Histórico semeado direto no `play_events` com
+`sqlite3` via `run-as`: seis linhas no formato antigo (`zé ramalho`), duas em `ze ramalho` e uma
+em `ZE RAMALHO` — quatro grafias cruas na tabela. Resultado na tela de estatísticas, em abertura
+fria e sem nunca ter semeado nada pelo app: **2 artistas únicos** (as três grafias de Zé Ramalho
+colapsaram, com 8 reproduções no topo) e o rótulo exibido **"Zé ramalho"**, com acento. Abertura
+fria do meu build: `LaunchState: COLD`, 1,1 s, `topResumedActivity=MainActivity`, buffer de crash
+vazio.
+
+**Caminho de gravação provado em execução.** Com o banco limpo, toquei o destaque da Home e pulei
+duas faixas; o app gravou `artistKey = "Zé Neto & Cristiano"` — acento, `&` e caixa preservados.
+Antes desta fase seria `zé neto & cristiano`, e na versão intermediária do commit (que gravava a
+chave dobrada) viraria `ze neto cristiano`, apagando o acento de toda faixa nova. A tela de
+estatísticas exibiu o mesmo nome com acento.
+
+**Achado pré-existente, fora do escopo desta fase**: a tela mostra "sem histórico neste período"
+quando o tempo ouvido no período é menor que um minuto (`totalMinutes == 0`, divisão inteira em
+`ListeningInsightsScreen.kt`), mesmo havendo faixa registrada e artista listado logo abaixo. Não é
+regressão da Fase 0; fica registrado para correção futura.
+
+**O que o emulador NÃO provou**: que o rádio passa a usar o perfil semeado no `init`. Esse caminho
+não tem saída observável pela interface — a tela de estatísticas lê o banco por outro fluxo
+(`displayInsights`). Provar exige instrumentação (log do tamanho de `topArtists` no motor) ou
+medir a ordem da fila do rádio, que depende da rede e do `related` do YTM. Continua `NOT_RUN`, e
+o emulador não demonstra áudio físico nem desempenho do ColorOS.
+
+**Gates na árvore deste checkout**: `:app:testDebugUnitTest` com **1055 testes, 0 falhas**,
+`:app:lintDebug` com **0 erros** (403 avisos) e `:app:assembleDebug` montando.
+
+**O que esta fase NÃO fez, de propósito**: não tocou no banco (nenhuma coluna nova, nenhuma
+migração), não mexeu em `endReason`/impressão (Fase 1), não alterou pesos nem o ranqueador, e não
+ligou o horizonte congelado. Reverter é `git revert` deste commit, sem risco de o app deixar de
+abrir.
+
+**O que continua sem prova**: nenhum destes dois defeitos foi medido no aparelho. O efeito do
+perfil vazio (23,3 % contra 7,6 % de skip) e o valor prático da normalização de acento vêm do
+experimento sintético e da análise estática. Prova física segue `NOT_RUN`.

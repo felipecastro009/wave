@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.stateIn
@@ -1641,11 +1642,25 @@ class MusicModel @JvmOverloads constructor(
     val dislikedTrackIds = library.dislikedTrackIds().map { it.toSet() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
     private val _excludedArtistKeys = MutableStateFlow(
-        homePreferences.getStringSet("excluded_artists", emptySet()).orEmpty().toSet()
+        // Sets saved before this fix hold raw lowercase names; folding on load migrates them
+        // without losing any exclusion the user already made.
+        homePreferences.getStringSet("excluded_artists", emptySet()).orEmpty()
+            .map { DiversityEngine.normalizeText(it) }
+            .filter { it.isNotBlank() }
+            .toSet()
     )
     val excludedArtistKeys = _excludedArtistKeys.asStateFlow()
 
-    internal fun artistExclusionKey(name: String): String = name.trim().lowercase(java.util.Locale.ROOT)
+    /** Same folding the candidate filter uses, so an accented name matches what is stored. */
+    internal fun artistExclusionKey(name: String): String = DiversityEngine.normalizeText(name)
+
+    /**
+     * What the history stores: the artist's own spelling, not the folded key. `UserTasteProfile`
+     * folds it on read, which is where matching happens — so the accent survives for the display
+     * while the ranker still compares apples to apples.
+     */
+    private fun historyArtistLabel(track: Track): String =
+        (track.artists.firstOrNull { it.isNotBlank() } ?: track.artistLabel).trim()
 
     fun isArtistExcluded(name: String): Boolean =
         artistExclusionKey(name).let { it.isNotBlank() && it in _excludedArtistKeys.value }
@@ -1737,7 +1752,7 @@ class MusicModel @JvmOverloads constructor(
     fun toggleDislikeTrack(track: Track) {
         if (simulatedFixture) return
         val currentlyDisliked = track.id in dislikedTrackIds.value
-        val artistKey = (track.artists.firstOrNull()?.ifBlank { track.artistLabel } ?: track.artistLabel).trim().lowercase()
+        val artistKey = historyArtistLabel(track)
         viewModelScope.launch {
             if (currentlyDisliked) {
                 library.removeFeedback(track.id)
@@ -1799,8 +1814,8 @@ class MusicModel @JvmOverloads constructor(
                 }
                 if (outcome.recordStatistics) playStats.recordPlay(outcome.track.id)
                 if (outcome.playEvent) {
-                    val artistKey = (outcome.track.artists.firstOrNull()?.ifBlank { outcome.track.artistLabel }
-                        ?: outcome.track.artistLabel).trim().lowercase()
+                    // Stored as the artist's own spelling; the profile folds it when it reads.
+                    val artistKey = historyArtistLabel(outcome.track)
                     library.insertPlayEvent(
                         PlayEventRow(
                             trackId = outcome.track.id,
@@ -2124,8 +2139,21 @@ class MusicModel @JvmOverloads constructor(
         _insightPeriod.value = period
     }
 
+    /**
+     * Engine profile: independent of the period picked on the statistics screen and of any active
+     * collector. `WhileSubscribed` published an empty snapshot until that screen was opened, so a
+     * cold-started radio ranked against `topArtists = []`; the flow is now collected from init and
+     * seeded from the database, so `.value` is a real profile from the first read.
+     */
+    private val playEventHistory = library.observePlayEvents(10_000)
+
+    private val _listeningInsights = MutableStateFlow(UserTasteProfile.compute(emptyList()))
     internal val listeningInsights: kotlinx.coroutines.flow.StateFlow<ListeningInsightsSnapshot> =
-        combine(_insightPeriod, library.observePlayEvents(10_000), dislikedTrackIds) { period, events, disliked ->
+        _listeningInsights.asStateFlow()
+
+    /** Display-only profile: honours the period chosen on the statistics screen. */
+    internal val displayInsights: kotlinx.coroutines.flow.Flow<ListeningInsightsSnapshot> =
+        combine(_insightPeriod, playEventHistory, dislikedTrackIds) { period, events, disliked ->
             val now = System.currentTimeMillis()
             val cutoff = period.days?.let { now - it * 86_400_000L }
             val filtered = if (cutoff == null) events else events.filter { it.startedAtMs >= cutoff }
@@ -2134,7 +2162,32 @@ class MusicModel @JvmOverloads constructor(
                 discoveredArtists = InsightMetrics.discoveredArtists(events, now, period.days),
                 listeningStreakDays = InsightMetrics.currentStreakDays(events, now)
             )
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UserTasteProfile.compute(emptyList()))
+        }
+
+    init {
+        viewModelScope.launch {
+            runCatching { library.recentPlayEvents(10_000) }.getOrNull()?.let { seed ->
+                _listeningInsights.value = UserTasteProfile.compute(
+                    seed,
+                    dislikedTrackIds = dislikedTrackIds.value,
+                    currentHourBucket = hourBucketAt(System.currentTimeMillis()).coerceIn(0, 7)
+                ).copy(
+                    discoveredArtists = InsightMetrics.discoveredArtists(seed, System.currentTimeMillis(), null),
+                    listeningStreakDays = InsightMetrics.currentStreakDays(seed, System.currentTimeMillis())
+                )
+            }
+            combine(playEventHistory, dislikedTrackIds) { events, disliked ->
+                UserTasteProfile.compute(
+                    events,
+                    dislikedTrackIds = disliked,
+                    currentHourBucket = hourBucketAt(System.currentTimeMillis()).coerceIn(0, 7)
+                ).copy(
+                    discoveredArtists = InsightMetrics.discoveredArtists(events, System.currentTimeMillis(), null),
+                    listeningStreakDays = InsightMetrics.currentStreakDays(events, System.currentTimeMillis())
+                )
+            }.flowOn(kotlinx.coroutines.Dispatchers.Default).collect { _listeningInsights.value = it }
+        }
+    }
 
     private val _rcLabStatus = MutableStateFlow("")
     internal val rcLabStatus = _rcLabStatus.asStateFlow()
