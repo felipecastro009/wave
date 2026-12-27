@@ -100,10 +100,20 @@ internal class ListeningSessionTracker {
         }
     }
 
+    /**
+     * True once the entry can be closed early because it has been heard through.
+     *
+     * Only a known duration can answer that. A card from the home or the search screen carries no
+     * duration, and treating "unknown" as one second closed the entry after 0.85 s of audio — every
+     * such play was recorded as a one-second skip and reached no destination that requires a real
+     * listen. Without a duration the entry simply stays open until the track changes or playback
+     * stops, which is where it is closed anyway.
+     */
     fun reachedThreshold(): Boolean {
         val track = activeTrack ?: return false
         if (flushed) return false
-        val durationMs = track.seconds.coerceAtLeast(1) * 1_000L
+        val durationMs = track.seconds * 1_000L
+        if (durationMs <= 0L) return false
         return playedMs >= durationMs * .85
     }
 
@@ -118,8 +128,11 @@ internal class ListeningSessionTracker {
             playedMs += delta
             addProviderTime(delta)
         }
-        val durationMs = (track.seconds.coerceAtLeast(1) * 1_000L)
-        val heardFraction = (playedMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+        // No duration is not a one-second duration: it is "the metadata did not say". Reporting it
+        // as zero keeps the destinations that need a real length out of the way instead of feeding
+        // them a fake one.
+        val durationMs = track.seconds * 1_000L
+        val heardFraction = if (durationMs > 0L) (playedMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else 0f
         val skippedEarly = playedMs in 1_000L until 30_000L && heardFraction < .50f
         val eligible = !privateSeen
         val hadPlayback = sawPlayback || playedMs > 0L

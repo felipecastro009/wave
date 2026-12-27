@@ -44,16 +44,29 @@ internal object SyncAntiWipeGuard {
     }
 }
 
-/** Eligibility for the optional YouTube Music history write. Time is monotonic playing time. */
+/**
+ * Eligibility for the optional YouTube Music history write. Time is monotonic playing time.
+ *
+ * A track whose metadata carries no duration — the ordinary shape of a home or search card — used
+ * to be refused outright, so those plays never reached the account no matter how long they played.
+ * What decides now is what was heard: half a minute is a play, the same threshold a known long
+ * track gets, and a known duration still closes the verdict earlier for short ones.
+ */
 internal object SyncHistoryPolicy {
+    private const val UNKNOWN_DURATION_THRESHOLD_MS = 30_000L
+
     fun eligible(outcome: ListeningSessionOutcome, syncEnabled: Boolean): Boolean {
         if (!syncEnabled) return false
         if (outcome.privateSession || !outcome.recordHistory) return false
         val track = outcome.track
         if (track.isPodcast || !track.id.startsWith(YTM_PREFIX)) return false
-        // Short clips and entries with unknown duration are never worth a history write.
-        if (track.seconds < 30 || outcome.durationMs < 30_000L) return false
-        val threshold = min(30_000L, outcome.durationMs / 2L).coerceAtLeast(1_000L)
+        // A known duration under half a minute is a clip, and a clip is never worth a history write.
+        if (track.seconds in 1..29) return false
+        val knownDurationMs = outcome.durationMs.takeIf { it > 0L }
+            ?: (track.seconds * 1_000L).takeIf { it > 0L }
+        val threshold = knownDurationMs
+            ?.let { min(30_000L, it / 2L).coerceAtLeast(1_000L) }
+            ?: UNKNOWN_DURATION_THRESHOLD_MS
         return outcome.playedMs >= threshold
     }
 }

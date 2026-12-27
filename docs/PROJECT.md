@@ -40,8 +40,21 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
   outbox). A curtida não passa por ali, e é por isso que "curtidas funcionam, histórico não" também
   descreve quem está com a sincronização automática desligada. Fica registrado como decisão de
   produto pendente — não mexi no gate sem sua direção.
-- **Portões:** `:app:testDebugUnitTest` → **1 127 testes em 199 suítes, 0 falhas, 0 ignorados**
-  (eram 1 117; os dez novos são `HistoryReportingTest`) e `:app:lintDebug` → **0 erros, 402 avisos**,
+- **A causa principal só apareceu no aparelho:** com o protocolo já correto, nada era escrito mesmo
+  assim. Medido no emulador: duas reproduções reais de ~2 minutos ficaram registradas como **1,5 s e
+  3,8 s**, com `durationMs` **1000**. A cadeia é esta — um card da home não traz duração
+  (`seconds = 0`), o tracker fazia `seconds.coerceAtLeast(1)`, e a entrada se fechava aos **0,85 s**
+  de áudio; o `SyncHistoryPolicy` recusava de saída qualquer faixa com `seconds < 30`. Ou seja:
+  tocar a partir da home, da busca ou de um card nunca chegava à conta, independentemente da rede.
+- **A correção do segundo defeito:** duração desconhecida passou a ser **desconhecida**, não um
+  segundo. A entrada não fecha por limiar sem duração conhecida (fecha na troca de faixa, como já
+  acontecia), `durationMs` vai a 0 em vez de 1000, e o histórico aceita quando **30 s foram ouvidos** —
+  a mesma régua de uma faixa longa conhecida. Faixa conhecida com menos de 30 s continua recusada.
+- **Medido depois da correção, no mesmo emulador:** a reprodução de 65 s foi registrada com
+  `playedMs = 65068` e `durationMs = 0`, o outbox ficou **vazio** e o `sync_meta` marcou sucesso às
+  **07:07:20**, exatamente quando a sessão fechou (07:06:17 + 65 s), sem `lastError`.
+- **Portões:** `:app:testDebugUnitTest` → **1 133 testes em 200 suítes, 0 falhas, 0 ignorados**
+  (eram 1 117; os dezesseis novos são `HistoryReportingTest` e `UnknownDurationPlayTest`) e `:app:lintDebug` → **0 erros, 402 avisos**,
   o mesmo total da linha de base.
 - **O que os testes provam e o que não provam:** provam a forma — revisão citada no `player`, as três
   batidas com um nonce só, `final=1`, URL fora do YouTube recusada, revisão relida uma vez e falha
