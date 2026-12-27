@@ -6,9 +6,14 @@ This project adheres to [Semantic Versioning](https://semver.org/lang/pt-BR/).
 ## [Unreleased]
 
 ### Radio
-- **The radio knows your taste from the first track after opening the app.** The profile was empty until the insights screen had been opened once, because nothing else collected it; a cold-started radio ranked against an empty profile. It is now loaded from the database at startup.
+- **The radio knows your taste from the first track after opening the app.** The profile was empty until the insights screen had been opened once, because nothing else collected it; a cold-started radio ranked against an empty profile. It is now read from the database at startup, off the main thread, and a radio started first waits for it instead of ranking against the placeholder.
 - **Artists with accents stop scoring zero.** The engine looked up the folded name (no accents, no case) while the history stored the raw one, so "Zé Ramalho" never matched its own plays and lost its familiarity weight. Both sides now fold the same way, and history already on the device is fixed on read, without a migration.
+- **Duos and featured artists stop scoring zero.** The profile filed the whole credit while the ranker looked it up by the first name only, cutting at `&`, `,` and `feat.` — so the billing most of the library uses lost its familiarity weight. History, exclusion and ranking now agree on the whole credit, and a duo the catalog lists as one string or as two artists lands on the same key.
+- **Blocking a duo blocks the duo, and only the duo.** The exclusion was stored by the full name and compared against the first name, so a blocked duo kept playing while the screen showed it as blocked. The singer's solo work stays available.
 - **Blocking an artist holds in autoplay too.** The exclusion compared the folded name against a raw list, so it worked in the radio and silently failed in autoplay.
+
+### Your data
+- **"Export JSON" now says what it exports.** The file covers the entire listening history — not the period selected on the statistics screen — and declares that in a `scope` field. Artist names come back the way they are spelled, not as the engine's folded key.
 
 ### Listening insights
 - **A short listen no longer reads as "no history".** The screen hid the whole summary behind an empty card whenever the period's listening time rounded down to zero minutes, even with a track and an artist listed right below. The play count decides now, and the time reads "<1m" when a listen happened but did not reach a minute.
