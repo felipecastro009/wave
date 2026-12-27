@@ -11,6 +11,21 @@ androidComponents {
     }
 }
 
+/** Where a real release is published. Anything else in `waveUpdaterRepo` is a QA channel. */
+val PRODUCTION_UPDATER_REPO = "felipecastro009/wave"
+
+/**
+ * The repository the in-app updater reads releases from.
+ *
+ * Production by default; a QA build points at a throwaway channel with
+ * `-PwaveUpdaterRepo=owner/name`, and the download allowlist follows it.
+ */
+val updaterRepo: String = providers.gradleProperty("waveUpdaterRepo").orNull
+    ?.takeIf { it.matches(Regex("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")) }
+    ?: PRODUCTION_UPDATER_REPO
+
+val isProductionChannel = updaterRepo == PRODUCTION_UPDATER_REPO
+
 android {
     namespace = "com.wave.music"
     compileSdk = 37
@@ -38,11 +53,7 @@ android {
         buildConfigField("boolean", "RC_PRIVATE", "false")
         buildConfigField("boolean", "QA_FAULTS", "false")
         buildConfigField("boolean", "IN_APP_UPDATER_ENABLED", "false")
-        // Repository the in-app updater reads releases from. Production default; QA builds can point
-        // at a throwaway channel with `-PwaveUpdaterRepo=owner/name`. The download allowlist follows it.
-        val updaterRepo = providers.gradleProperty("waveUpdaterRepo").orNull
-            ?.takeIf { it.matches(Regex("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")) }
-            ?: "felipecastro009/wave"
+        // Repository the in-app updater reads releases from, resolved at the top of this file.
         buildConfigField("String", "UPDATER_REPO", "\"$updaterRepo\"")
     }
     buildFeatures { buildConfig = true }
@@ -58,15 +69,52 @@ android {
     val releaseStorePassword = providers.environmentVariable("WAVE_RELEASE_STORE_PASSWORD").orNull
     val releaseKeyAlias = providers.environmentVariable("WAVE_RELEASE_KEY_ALIAS").orNull
     val releaseKeyPassword = providers.environmentVariable("WAVE_RELEASE_KEY_PASSWORD").orNull
+    // The QA channel key is a *different* key with *different* variable names, on purpose. Signing a
+    // public release with the test key is not recoverable: whoever installs that APK can never be
+    // updated by a correctly signed one. Sharing the variable names made that a single sourced
+    // environment away, so the two can no longer be confused.
+    val qaStoreFile = providers.environmentVariable("WAVE_QA_STORE_FILE").orNull
+    val qaStorePassword = providers.environmentVariable("WAVE_QA_STORE_PASSWORD").orNull
+    val qaKeyAlias = providers.environmentVariable("WAVE_QA_KEY_ALIAS").orNull
+    val qaKeyPassword = providers.environmentVariable("WAVE_QA_KEY_PASSWORD").orNull
+    val productionKeyPresent = listOf(releaseStoreFile, releaseStorePassword, releaseKeyAlias, releaseKeyPassword)
+        .none { it.isNullOrBlank() }
+    val qaKeyPresent = listOf(qaStoreFile, qaStorePassword, qaKeyAlias, qaKeyPassword)
+        .none { it.isNullOrBlank() }
+    // Only a task that actually produces a release APK is worth refusing over; blocking a unit-test
+    // run because a QA key is exported would teach people to ignore this check.
+    val buildsARelease = gradle.startParameter.taskNames.any { task ->
+        task.contains("Release", ignoreCase = true) || task.contains("publish", ignoreCase = true)
+    }
+    if (buildsARelease && !isProductionChannel && productionKeyPresent) {
+        throw GradleException(
+            "Este build é do canal de QA ($updaterRepo) e a chave de PRODUÇÃO está no ambiente. " +
+                "Assinar um APK de QA com a chave de produção, ou o contrário, não tem conserto depois. " +
+                "Remova WAVE_RELEASE_STORE_FILE, WAVE_RELEASE_STORE_PASSWORD, WAVE_RELEASE_KEY_ALIAS e " +
+                "WAVE_RELEASE_KEY_PASSWORD, e use as variáveis WAVE_QA_*."
+        )
+    }
+    if (buildsARelease && isProductionChannel && qaKeyPresent) {
+        throw GradleException(
+            "Este build é o de produção ($updaterRepo) e a chave de QA está no ambiente. " +
+                "Remova WAVE_QA_STORE_FILE, WAVE_QA_STORE_PASSWORD, WAVE_QA_KEY_ALIAS e WAVE_QA_KEY_PASSWORD."
+        )
+    }
     signingConfigs {
-        if (!releaseStoreFile.isNullOrBlank() && !releaseStorePassword.isNullOrBlank() &&
-            !releaseKeyAlias.isNullOrBlank() && !releaseKeyPassword.isNullOrBlank()
-        ) {
+        if (productionKeyPresent) {
             create("publishing") {
-                storeFile = file(releaseStoreFile)
+                storeFile = file(releaseStoreFile!!)
                 storePassword = releaseStorePassword
                 keyAlias = releaseKeyAlias
                 keyPassword = releaseKeyPassword
+            }
+        }
+        if (qaKeyPresent) {
+            create("qaPublishing") {
+                storeFile = file(qaStoreFile!!)
+                storePassword = qaStorePassword
+                keyAlias = qaKeyAlias
+                keyPassword = qaKeyPassword
             }
         }
     }
@@ -78,9 +126,14 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            // Public releases use the external publication key when configured. They never fall
-            // back to the debug key; a local/alpha build uses the separate `internal` variant.
-            signingConfig = signingConfigs.findByName("publishing")
+            // The channel decides the key, never the other way round. Public releases use the
+            // external publication key when configured and never fall back to the debug key; a
+            // build pointed at a QA channel uses the test key and nothing else.
+            signingConfig = if (isProductionChannel) {
+                signingConfigs.findByName("publishing")
+            } else {
+                signingConfigs.findByName("qaPublishing")
+            }
             buildConfigField("boolean", "IN_APP_UPDATER_ENABLED", "true")
         }
         create("internal") {

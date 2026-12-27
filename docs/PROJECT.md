@@ -4218,3 +4218,33 @@ não é versão de usuário e não vai para o repositório do projeto.
 exige que os dois APKs tenham a mesma assinatura — e o app antigo seria de outra chave. Para esse
 ensaio o caminho é outro e já foi usado: worktree no commit antigo, `assembleDebug`, instalar,
 semear, e `adb install -r` do build novo por cima (etapa 16).
+
+### Correção da etapa 17: a chave de teste não pode assinar build de produção (2026-12-27, `main`)
+
+**O erro era meu e era grave.** Ao recriar o canal de QA eu reusei os **mesmos nomes de variável** da
+chave de publicação (`WAVE_RELEASE_*`). O efeito: qualquer terminal em que `keystore.env` tivesse sido
+carregado passaria a assinar com a chave de teste qualquer build de release — inclusive um build de
+produção. Isso não tem conserto depois: quem instalasse aquele APK nunca mais conseguiria atualizar
+por um build assinado com a chave oficial. Era um `source` de distância.
+
+**O que mudou no `app/build.gradle.kts`.**
+
+1. A chave de QA tem variáveis próprias — `WAVE_QA_STORE_FILE`, `WAVE_QA_STORE_PASSWORD`,
+   `WAVE_QA_KEY_ALIAS`, `WAVE_QA_KEY_PASSWORD` — e uma configuração de assinatura própria,
+   `qaPublishing`.
+2. **O canal decide a chave, nunca o contrário.** `waveUpdaterRepo` passou a ser resolvido no topo do
+   arquivo; se aponta para o repositório de produção, a release usa `publishing`; se aponta para
+   qualquer outro, usa `qaPublishing`. Sem chave configurada, o APK sai sem assinatura, como antes.
+3. **A mistura é recusada com erro**, nos dois sentidos, e só quando a tarefa pedida realmente produz
+   release — travar um `testDebugUnitTest` porque uma chave de QA está exportada ensinaria a ignorar o
+   aviso.
+
+**Medido, quatro casos.** Canal de QA com a chave de produção no ambiente → build recusado com a
+mensagem que diz o que remover. Produção com a chave de QA no ambiente → recusado. Teste unitário com
+a chave de QA exportada → roda normal, `BUILD SUCCESSFUL`. E o caminho bom: `assembleRelease` com
+`-PwaveUpdaterRepo=felipecastro009/wave-updater-test` e as `WAVE_QA_*` produziu o APK assinado com o
+certificado de teste (`55:CE:24:F3:…:84:EA:C2:37`), reconstruído às 08:42 e conferido com `apksigner`.
+
+**O que isto não muda.** A chave de produção continua não estando nesta máquina, e é assim que tem de
+ser: build de produção é assinado onde a chave oficial está. O release já publicado no canal de QA
+continua válido — a chave é a mesma, só mudou a forma de fornecê-la.
