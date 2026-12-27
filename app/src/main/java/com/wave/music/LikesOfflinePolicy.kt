@@ -80,6 +80,40 @@ internal object LikesOfflinePolicy {
         batchBlocker(enabled = true, network = network, listComplete = listComplete)
 
     /**
+     * What a returned collection read is worth, decided in one place and in an order that is the
+     * point.
+     *
+     * Every defect this had was an ordering one. The result was tested before the epoch, so the guard
+     * was unreachable exactly on the account switch it existed for — `completeLikedTracks` returns
+     * null *because* the account changed. And the automatic catch-up was then exempted from the epoch
+     * altogether, which let a cancelled read queue the whole collection on its return.
+     *
+     * @param answerCurrent whether the ticket the read was issued with is still the live epoch.
+     * @param missing how many liked tracks still need a file; only meaningful with a complete list.
+     */
+    fun batchDecision(
+        automatic: Boolean,
+        answerCurrent: Boolean,
+        generationChanged: Boolean,
+        modeOn: Boolean,
+        listComplete: Boolean,
+        collectionEnqueued: Boolean,
+        missing: Int
+    ): LikesOfflineStart = when {
+        // The withdrawal comes first, for both callers: a read that outlived its question says
+        // nothing about the collection, complete or not.
+        !answerCurrent -> LikesOfflineStart.NothingToDo
+        generationChanged -> LikesOfflineStart.NothingToDo
+        automatic && !modeOn -> LikesOfflineStart.NothingToDo
+        !listComplete -> LikesOfflineStart.IncompleteList
+        // A second ask while the collection is already queued must not enqueue it twice. The
+        // automatic path never asks, so it has no request of its own to avoid repeating.
+        !automatic && collectionEnqueued -> LikesOfflineStart.NothingToDo
+        missing == 0 -> LikesOfflineStart.NothingToDo
+        else -> LikesOfflineStart.Started
+    }
+
+    /**
      * The likes that still need a file, in the order they were liked. Already downloaded ones are
      * skipped, and so are unavailable ones: the download gate would reject them anyway, and a queue
      * full of tracks that can never succeed would keep the batch alive forever.

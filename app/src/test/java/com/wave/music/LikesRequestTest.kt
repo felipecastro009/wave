@@ -79,4 +79,38 @@ class LikesRequestTest {
         val ticket = request.ticket()
         assertFalse("sem pedido, a resposta não vale", request.isLive(ticket))
     }
+
+    @Test
+    fun aTicketExpiresEvenWhenNobodyAsked() {
+        // `isLive` folds two facts — the epoch is current, and a request stands — and the automatic
+        // catch-up only has the first. Reading the epoch through `isLive` exempted that path from the
+        // cancellation entirely: a read that outlived a cancel queued the whole collection anyway.
+        val request = LikesRequest()
+        val ticket = request.ticket()
+        assertTrue("o automático não pede, mas a época vale", request.isCurrent(ticket))
+        assertFalse("e não há pedido de pé", request.isLive(ticket))
+
+        request.cancel()
+        assertFalse("cancelado vence a leitura em curso", request.isCurrent(ticket))
+    }
+
+    @Test
+    fun aServedCollectionIsNotOneThatIsStillQueued() {
+        // The second ask found the collection already queued, answered "nothing to do", and the
+        // caller settled the request — while the batch that had just been queued went on
+        // downloading. The card lost its Cancelar and the queue resumed on its own at the next Wi-Fi.
+        val request = LikesRequest()
+        request.ask()
+        request.markEnqueued()
+        assertFalse("enfileirada não é servida", request.settleIfNotQueued())
+        assertTrue("o pedido continua de pé", request.requested)
+        assertTrue("e a coleção continua na fila", request.enqueued)
+
+        // Without a queue, the same answer does mean served.
+        val other = LikesRequest()
+        other.ask()
+        assertTrue(other.settleIfNotQueued())
+        assertFalse(other.requested)
+        assertFalse(other.needsAsking())
+    }
 }

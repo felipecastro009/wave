@@ -2659,7 +2659,10 @@ class MusicModel @JvmOverloads constructor(
             // Never a phase written straight: with a drain running, the phase belongs to it, and a
             // `WAITING_LIST` here hid the progress bar of a batch that went on downloading.
             LikesOfflineStart.NotOnWifi, LikesOfflineStart.IncompleteList -> pump()
-            LikesOfflineStart.NothingToDo -> { likesRequest.settle(); pump() }
+            // "Already in the queue" is not "served". Settling here dropped the request while the
+            // batch that had just been queued was still downloading: the card lost its Cancelar, and
+            // a Wi-Fi drop resumed the queue with nobody asking for it any more.
+            LikesOfflineStart.NothingToDo -> { likesRequest.settleIfNotQueued(); pump() }
             // Started already queued and pumped; Disabled cannot happen for the manual path.
             else -> Unit
         }
@@ -2722,19 +2725,25 @@ class MusicModel @JvmOverloads constructor(
         val epoch = likesRequest.ticket()
         val generation = remoteGeneration
         val liked = completeLikedTracks()
+        val missing = liked
+            ?.let { LikesOfflinePolicy.missingLikes(it, downloaded.value) }
+            .orEmpty()
         // Reading the collection is a suspension on the network, and everything decided above it can
         // have moved while it ran: the person cancelled, the account changed, the switch went off.
-        // Checked before the null, and that order is the whole finding: `completeLikedTracks`
-        // returns null *because* the account changed, so testing the result first made this guard
-        // unreachable exactly in the case it exists for.
-        if (!likesRequest.isLive(epoch) && !automatic) return LikesOfflineStart.NothingToDo
-        if (generation != remoteGeneration) return LikesOfflineStart.NothingToDo
-        if (automatic && !_likesOfflineEnabled.value) return LikesOfflineStart.NothingToDo
-        if (liked == null) return LikesOfflineStart.IncompleteList
-        // A second ask while the collection is already queued would enqueue the whole thing again.
-        if (!automatic && likesRequest.enqueued) return LikesOfflineStart.NothingToDo
-        val missing = LikesOfflinePolicy.missingLikes(liked, downloaded.value)
-        if (missing.isEmpty()) return LikesOfflineStart.NothingToDo
+        // The order of the checks is the whole of that finding, so it lives in a function with a
+        // test. And the epoch does not expire with the request: the automatic catch-up takes a
+        // ticket without asking, and exempting it from the epoch — which is what the previous guard
+        // did — let a cancelled read queue the whole collection on its return.
+        val decision = LikesOfflinePolicy.batchDecision(
+            automatic = automatic,
+            answerCurrent = likesRequest.isCurrent(epoch),
+            generationChanged = generation != remoteGeneration,
+            modeOn = _likesOfflineEnabled.value,
+            listComplete = liked != null,
+            collectionEnqueued = likesRequest.enqueued,
+            missing = missing.size
+        )
+        if (decision != LikesOfflineStart.Started) return decision
         // Before the queue, not after: enqueueing pumps, the pump runs on Main.immediate, and a
         // drain that reaches the empty queue inside that call would read the flag as still false.
         likesRequest.markEnqueued()
@@ -2933,8 +2942,13 @@ class MusicModel @JvmOverloads constructor(
         // account's liked pages cannot be read at all. Wait briefly for it, then carry on: someone
         // who is signed out simply catches up on the local favorites.
         withTimeoutOrNull(8_000L) { ytmSession?.signedIn?.first { it } }
+        // One catch-up, one ticket. A fresh ticket per attempt let a cancel in the four-second
+        // interval be adopted by the next attempt, and the collection downloaded anyway.
+        val epoch = likesRequest.ticket()
+        val generation = remoteGeneration
         repeat(3) { attempt ->
             if (attempt > 0) delay(4_000L)
+            if (!likesRequest.isCurrent(epoch) || generation != remoteGeneration) return
             if (startLikesOfflineBatch() != LikesOfflineStart.IncompleteList) return
         }
     }
