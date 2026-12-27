@@ -48,6 +48,7 @@ class ProfileExportTest {
     private fun clear() = runBlocking {
         dao.clearPlayEvents()
         dao.clearTrackFeedback()
+        dao.clearHistory()
     }
 
     @Before fun setUp() = clear()
@@ -79,6 +80,34 @@ class ProfileExportTest {
         // is asked, not a snapshot the engine froze earlier in the session.
         dao.clearPlayEvents()
         assertEquals(0, JSONObject(model.exportProfileJson()).getInt("totalPlays"))
+    }
+
+    @Test
+    fun theStoredHistoryIsCountedInFullNotAsTheFiftyRowPage() = runBlocking {
+        // The screen reads the history through a query capped at 50 rows. Counting that page and
+        // calling it historyCount under-reported the file for anyone past 50 listens.
+        val now = System.currentTimeMillis()
+        repeat(60) { index ->
+            val track = Track(
+                id = "ytm:history-$index",
+                title = "Track $index",
+                record = Record("rec-$index", "Album", "Ana Castela", "Pop", ArtKey.Focus),
+                seconds = 180,
+                artists = listOf("Ana Castela")
+            )
+            dao.recordPlayback(
+                LibraryHistory(
+                    id = track.id,
+                    snapshot = track.librarySnapshot(),
+                    playedAt = now - index * 60_000L
+                )
+            )
+        }
+        val model = modelOnMainThread()
+
+        val json = JSONObject(model.exportProfileJson())
+        assertTrue(json.getInt("historyCount") > 50)
+        assertEquals(dao.historyCount(), json.getInt("historyCount"))
     }
 
     @Test

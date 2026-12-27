@@ -100,6 +100,13 @@ internal abstract class LibraryDao {
     @Query("SELECT * FROM listening_history ORDER BY playedAt DESC, id LIMIT 50")
     abstract fun history(): Flow<List<LibraryHistory>>
 
+    /** The stored total. `history()` is capped at 50 rows for the screen, so its size is not this. */
+    @Query("SELECT COUNT(*) FROM listening_history")
+    abstract suspend fun historyCount(): Int
+
+    @Query("DELETE FROM listening_history")
+    abstract suspend fun clearHistory()
+
     @Query("SELECT * FROM playlists ORDER BY id DESC")
     abstract fun playlists(): Flow<List<LocalPlaylist>>
 

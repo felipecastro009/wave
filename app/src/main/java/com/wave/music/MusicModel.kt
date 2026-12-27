@@ -2426,7 +2426,7 @@ class MusicModel @JvmOverloads constructor(
                     // stored favorites would drop the listener's most recent likes from their own
                     // export. `saved` is the app's live count, the same one the screen shows.
                     favoritesCount = saved.value.size,
-                    historyCount = library.history().first().size,
+                    historyCount = library.historyCount(),
                     playlistsCount = library.playlists().first().size
                 )
             } catch (e: CancellationException) {

@@ -4898,3 +4898,17 @@ lógica ficou em `DiversityEngine.foldStoredExclusions(stored, alreadyFolded)`, 
 **Prova em teste**: `aStoredExclusionIsFoldedOnceAndOnlyOnce` fixa as três metades — a dobra de
 `R.E.M.` dá `r e m`, a segunda dobra daria `r m`, e a leitura de um conjunto já marcado devolve o que
 está gravado. A dobra dupla é o que o teste proíbe.
+
+## O histórico é contado pelo total gravado (2026-12-27)
+
+Terceiro bloqueio da quarta revisão. `historyCount` vinha de `library.history().first().size`, e essa
+consulta tem `LIMIT 50` porque é a página que a tela mostra. Com 80 audições guardadas, o arquivo
+declarava 50 — um número errado, sem aviso, num documento que existe para dizer ao ouvinte o que o app
+guarda dele.
+
+**Decisão**: o contador passou a vir de `SELECT COUNT(*) FROM listening_history`. A página de 50
+continua sendo o que a tela lê; o total deixou de ser confundido com ela.
+
+**Prova em teste**: `theStoredHistoryIsCountedInFullNotAsTheFiftyRowPage` grava 60 entradas e exige que
+o arquivo reporte mais de 50 e igual ao `COUNT(*)`. Confirmado por ablação no emulador: voltando a
+contar a página, o teste falha.
