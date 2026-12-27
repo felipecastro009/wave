@@ -4482,3 +4482,23 @@ provocá-lo exigiria apagar o banco do app.
 **Gates**: `:app:testDebugUnitTest` com **1058 testes, 0 falhas**, `:app:lintDebug` com
 **0 erros** e `:app:assembleDebug` montando. Reverter é `git revert` deste commit; nada no banco
 mudou.
+
+## O subtítulo de "faixas mais ouvidas" volta a mostrar o nome do artista com acento (2025-12-27)
+
+A correção anterior deu ao artista seu rótulo de exibição (`ArtistAffinity.displayLabel`), mas a
+lista de faixas continuava caindo na chave dobrada quando o artista não vinha do catálogo: a linha
+mostrava `ze neto cristiano` em vez de `Zé Neto & Cristiano`. Era regressão da própria Fase 0, e a
+prova no emulador pegou.
+
+**Decisão**: `TrackAffinity` ganhou `artistLabel`, preenchido com o mesmo rótulo de exibição do
+artista (`displayLabels[chave]`, com queda para a chave quando não há rótulo melhor). A tela lê
+`affinity.artistLabel` em vez de `affinity.artistKey`. A chave dobrada fica onde ela serve — na
+comparação — e o texto exibido carrega a grafia humana. Nada muda no banco nem no ranqueador.
+
+**Prova no emulador (não é o OPPO)**: AVD `wave_api34_qa`, API 34, código 34. A mesma tela que
+mostrava `curta / ze neto cristiano` passou a mostrar `curta / Zé Neto & Cristiano`, com acento e
+`&`, tanto no cartão de artistas quanto no de faixas.
+
+**Gates**: `:app:testDebugUnitTest` com **1058 testes, 0 falhas** (inclui as asserções novas de
+`topTracks.artistLabel`), `:app:lintDebug` com **0 erros** e `:app:assembleDebug` montando.
+Reverter é `git revert` deste commit.

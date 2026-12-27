@@ -109,14 +109,15 @@ class UserTasteProfileTest {
         assertEquals("ze ramalho", folded.displayLabel)
 
         // An all-caps label from a shelf must not beat the mixed-case spelling of the same artist.
-        val mixed = UserTasteProfile.compute(
+        val mixedProfile = UserTasteProfile.compute(
             listOf(
                 event("ytm:c", "ZE RAMALHO", daysAgo = 1, nowMs = now),
                 event("ytm:d", "Zé Ramalho", daysAgo = 2, nowMs = now),
                 event("ytm:e", "zé ramalho", daysAgo = 3, nowMs = now)
             ),
             nowMs = now
-        ).topArtists.first()
+        )
+        val mixed = mixedProfile.topArtists.first()
         assertEquals(1, UserTasteProfile.compute(
             listOf(
                 event("ytm:c", "ZE RAMALHO", daysAgo = 1, nowMs = now),
@@ -127,6 +128,9 @@ class UserTasteProfileTest {
         assertEquals("ze ramalho", mixed.artistKey)
         assertEquals("Zé Ramalho", mixed.displayLabel)
         assertEquals(3, mixed.playCount)
+        // The "most played tracks" subtitle reads this, so it must not lose the accent either.
+        assertEquals("Zé Ramalho", mixedProfile.topTracks.first().artistLabel)
+        assertEquals("ze ramalho", mixedProfile.topTracks.first().artistKey)
     }
 
     @Test

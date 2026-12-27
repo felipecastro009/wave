@@ -28,7 +28,9 @@ internal data class TrackAffinity(
     val longTerm: Float,
     val combined: Float,
     val playCount: Int,
-    val lastPlayedAtMs: Long
+    val lastPlayedAtMs: Long,
+    /** Same spelling as [ArtistAffinity.displayLabel], for the track's artist subtitle. */
+    val artistLabel: String = artistKey
 )
 
 internal enum class InsightPeriod(val days: Long?) {
@@ -223,7 +225,10 @@ internal object UserTasteProfile {
                 longTerm = l,
                 combined = (s * 0.55f + l * 0.45f),
                 playCount = trackCount[id] ?: 0,
-                lastPlayedAtMs = trackLast[id] ?: 0L
+                lastPlayedAtMs = trackLast[id] ?: 0L,
+                artistLabel = trackArtist[id]?.let { key ->
+                    displayLabels[key]?.takeIf(String::isNotBlank) ?: key
+                }.orEmpty()
             )
         }.sortedByDescending { it.combined }
 

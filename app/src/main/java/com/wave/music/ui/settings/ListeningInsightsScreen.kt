@@ -364,7 +364,7 @@ internal fun ListeningInsightsScreen(
                 InsightRankedRow(
                     rank = idx + 1,
                     title = track?.title ?: affinity.trackId.removePrefix("ytm:"),
-                    subtitle = track?.artistLabel ?: affinity.artistKey,
+                    subtitle = track?.artistLabel ?: affinity.artistLabel,
                     count = affinity.playCount,
                     cardBg = cardBg,
                     ink = ink,
