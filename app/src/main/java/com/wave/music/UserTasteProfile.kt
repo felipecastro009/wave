@@ -151,6 +151,7 @@ internal object UserTasteProfile {
         val trackCount = HashMap<String, Int>()
         val trackLast = HashMap<String, Long>()
         val trackArtist = HashMap<String, String>()
+        val trackArtistAt = HashMap<String, Long>()
 
         val buckets = IntArray(8)
         var totalMs = 0L
@@ -192,7 +193,14 @@ internal object UserTasteProfile {
                 if (richerDisplayLabel(displayLabels[artistKey], e.artistKey, artistKey)) {
                     displayLabels[artistKey] = e.artistKey
                 }
-                trackArtist[e.trackId] = artistKey
+                // The newest play describes the track's credit best: a row written before the
+                // credit stopped being cut at the first artist says "Zé Neto" for a duo. Compared
+                // by timestamp, so the order the rows come back in cannot decide it.
+                val knownAt = trackArtistAt[e.trackId]
+                if (knownAt == null || e.startedAtMs >= knownAt) {
+                    trackArtist[e.trackId] = artistKey
+                    trackArtistAt[e.trackId] = e.startedAtMs
+                }
             }
 
             trackShort[e.trackId] = (trackShort[e.trackId] ?: 0.0) + sW

@@ -214,6 +214,52 @@ class UserTasteProfileTest {
     }
 
     @Test
+    fun featAndRepeatedCreditsFoldToTheSameIdentity() {
+        // The catalog spells a collaboration three ways; all three describe the same act.
+        val separators = DiversityEngine.artistIdentity(track("a", listOf("Zé Neto & Cristiano")))
+        val feat = DiversityEngine.artistIdentity(track("b", listOf("Zé Neto feat. Cristiano")))
+        val ft = DiversityEngine.artistIdentity(track("c", listOf("Zé Neto ft. Cristiano")))
+        val repeated = DiversityEngine.artistIdentity(track("d", listOf("Zé Neto", "Zé Neto", "Cristiano")))
+        assertEquals("ze neto cristiano", separators)
+        assertEquals(separators, feat)
+        assertEquals(separators, ft)
+        assertEquals(separators, repeated)
+        // Blocking the collaboration is about the collaboration, not about the singer alone.
+        assertEquals("ze neto cristiano", DiversityEngine.artistIdentity("Zé Neto feat. Cristiano"))
+    }
+
+    @Test
+    fun symbolOnlyArtistKeepsItsOwnIdentity() {
+        // Folding strips every character of a name made only of symbols. Returning the empty key
+        // made all of those artists one another and dropped their exclusion on load.
+        val bang = DiversityEngine.artistIdentity("!!!")
+        val dagger = DiversityEngine.artistIdentity("†††")
+        assertTrue(bang.isNotBlank())
+        assertEquals("sym:!!!", bang)
+        assertTrue(bang != dagger)
+        // A name that folds to nothing at all is still nothing.
+        assertEquals("", DiversityEngine.artistIdentity(""))
+    }
+
+    @Test
+    fun newestPlayDecidesTheCreditOfTheTrack() {
+        val now = 1_750_000_000_000L
+        // Rows written before the credit stopped being cut at the first artist say "Zé Neto" for a
+        // duo. The newest row describes the track best, and the answer must not depend on the order
+        // the rows come back in.
+        val old = event("ytm:t", "Zé Neto", daysAgo = 30, nowMs = now)
+        val new = event("ytm:t", "Zé Neto & Cristiano", daysAgo = 1, nowMs = now)
+        assertEquals(
+            "ze neto cristiano",
+            UserTasteProfile.compute(listOf(old, new), nowMs = now).topTracks.first().artistKey
+        )
+        assertEquals(
+            "ze neto cristiano",
+            UserTasteProfile.compute(listOf(new, old), nowMs = now).topTracks.first().artistKey
+        )
+    }
+
+    @Test
     fun accentedArtistAffinityIsVisibleToTheRanker() {
         val now = 1_750_000_000_000L
         val events = (1..6).map { day ->

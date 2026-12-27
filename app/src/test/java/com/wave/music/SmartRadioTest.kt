@@ -102,4 +102,18 @@ class SmartRadioTest {
         assertFalse(generated.any { it.id == duo.id })
         assertTrue(generated.any { it.id == solo.id })
     }
+
+    @Test fun selectBatchFiltersTheBlockedDuoAndKeepsTheSolo() {
+        // The radio pre-filters in RadioGenerator, so a regression in the batch's own filter — the
+        // one the autoplay path relies on — would not show up in the end-to-end test above.
+        val duo = ytmTrack("duo", "Zé Neto & Cristiano")
+        val solo = ytmTrack("solo", "Zé Neto")
+        val kept = DiversityEngine.selectBatch(
+            candidates = listOf(duo, solo),
+            existingQueue = emptyList(),
+            excludedArtistKeys = setOf(DiversityEngine.artistIdentity("Zé Neto & Cristiano"))
+        )
+        assertFalse(kept.any { it.id == duo.id })
+        assertTrue(kept.any { it.id == solo.id })
+    }
 }

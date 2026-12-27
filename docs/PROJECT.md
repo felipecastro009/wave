@@ -4673,3 +4673,43 @@ divergido.
 
 **O que continua sem prova**: que a espera não atrase o início do rádio na prática. A leitura é uma
 passada indexada sobre no máximo 10 mil linhas; não medi o tempo em aparelho. É `NOT_RUN`.
+
+## Identidade de artista fecha as pontas soltas e a geração obsoleta deixa de sobrescrever a escolha (2026-12-27)
+
+Segunda rodada da revisão independente do PR #4. Dois bloqueios e dois "deveria corrigir" aceitos.
+
+**Identidade de artista, agora com o crédito partido.** A chave é o crédito inteiro dobrado, mas
+dobrar o texto inteiro ainda deixava `"A feat. B"` diferente de `["A", "B"]`: o `feat.` sobrevivia na
+primeira forma. Agora a identidade é montada a partir das partes do crédito — os mesmos separadores
+que `primaryArtistKey` já usava (`&`, vírgula, `;`, `e`, `and`, `y`, `feat.`, `ft.`, `part.`), nomes
+repetidos removidos. `"Zé Neto & Cristiano"`, `["Zé Neto", "Cristiano"]`, `"Zé Neto feat. Cristiano"`
+e `["Zé Neto", "Zé Neto", "Cristiano"]` caem todos em `ze neto cristiano`, e o solo `Zé Neto` continua
+sendo outro artista. Bloquear a participação bloqueia a participação, não o cantor sozinho.
+
+**Nome só de símbolos deixa de perder a identidade.** `normalizeText("!!!")` devolvia vazio, então
+`!!!` e `†††` viravam o mesmo artista, a exclusão dele sumia ao carregar as preferências, e a
+afinidade da chave vazia podia beneficiar candidato sem crédito. Nome que sobra vazio na dobra mas
+tinha conteúdo ganha a chave `sym:` mais o texto dobrado sem remover pontuação. Nome realmente vazio
+continua vazio — não há artista ali.
+
+**O crédito mais recente da faixa manda.** `compute` guardava a chave do artista por faixa com a
+última linha lida, e o DAO entrega do mais recente para o mais antigo — então a linha **mais antiga**
+vencia. Com o histórico antigo gravando só o primeiro artista, uma faixa de dupla podia continuar
+atribuída ao cantor solo mesmo depois de uma reprodução nova com o crédito completo. Passa a comparar
+por `startedAtMs`, o que também torna o resultado independente da ordem das linhas.
+
+**Geração de rádio obsoleta não sobrescreve mais a escolha do ouvinte.** `startSmartRadio` capturava a
+identidade da seleção e só a comparava no modo de laboratório (`recordingNovelty`), então pedir um
+rádio, voltar e tocar outra coisa deixava o rádio antigo substituir a fila quando as recomendações
+chegassem — e o `onStarted` padrão ainda dava `popBackStack()`. A espera de até 3 s introduzida nesta
+branch alargava essa janela. A comparação vale agora para todos os modos: se a seleção mudou, o
+pedido é descartado e o callback recebe zero.
+
+**Prova em teste**: `featAndRepeatedCreditsFoldToTheSameIdentity`, `symbolOnlyArtistKeepsItsOwnIdentity`,
+`newestPlayDecidesTheCreditOfTheTrack` e `selectBatchFiltersTheBlockedDuoAndKeepsTheSolo` (este último
+falha se o filtro do lote voltar a comparar com `primaryArtistKey` — confirmado por ablação; o teste
+ponta a ponta não pegava, porque o `RadioGenerator` pré-filtra).
+
+**O que continua `NOT_RUN`**: a guarda de geração do rádio e o caminho novo da exportação não têm
+teste unitário — `MusicModel` é `AndroidViewModel` e nenhum teste desta árvore o instancia. A guarda
+está provada por leitura do código, não por execução; prová-la exige emulador ou instrumentação.

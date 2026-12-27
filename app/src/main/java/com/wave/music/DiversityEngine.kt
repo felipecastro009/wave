@@ -14,6 +14,7 @@ internal object DiversityEngine {
 
     private val combiningMarks = Regex("\\p{InCombiningDiacriticalMarks}+")
     private val nonWord = Regex("[^\\p{L}\\p{N}]+")
+    private val whitespaceRun = Regex("\\s+")
     private val creditWords = Regex(
         """\s*[,;&、]\s*|\s+(?:feat\.?|ft\.?|part\.?|participa[cç][aã]o|e|and|y)\s+""",
         RegexOption.IGNORE_CASE
@@ -43,19 +44,34 @@ internal object DiversityEngine {
     }
 
     /**
-     * Who the taste profile and the artist exclusion are about. The **whole** credit, folded, so
-     * that the same act gets the same key however the catalog spells it: a credit held as
-     * `"Zé Neto & Cristiano"` and one split into `["Zé Neto", "Cristiano"]` both fold to
+     * Who the taste profile and the artist exclusion are about. The **whole** credit, folded, with
+     * the credit split on the same separators [primaryArtistKey] uses and repeated names removed:
+     * `"Zé Neto & Cristiano"`, `["Zé Neto", "Cristiano"]` and `"Zé Neto feat. Cristiano"` all fold to
      * `ze neto cristiano`, while a solo `Zé Neto` stays a different artist.
      *
-     * Not interchangeable with [primaryArtistKey]: the profile used the full credit and the ranker
+     * Not interchangeable with [primaryArtistKey]: the profile filed the full credit and the ranker
      * queried the first name, so every act billed with an `&` or a `feat.` scored zero familiarity.
      */
     internal fun artistIdentity(track: Track): String =
-        artistIdentity(track.artists.filter { it.isNotBlank() }.joinToString(" ").ifBlank { track.artistLabel })
+        artistIdentity(track.artists.filter { it.isNotBlank() }.joinToString(", ").ifBlank { track.artistLabel })
 
     /** Same fold as [artistIdentity] for a name that arrives as text, such as a stored exclusion. */
-    internal fun artistIdentity(rawName: String): String = normalizeText(rawName)
+    internal fun artistIdentity(rawName: String): String {
+        val folded = normalizeText(creditParts(rawName).joinToString(" "))
+        if (folded.isNotBlank()) return folded
+        // A name made only of symbols — "!!!", "†††" — loses every character to the fold above.
+        // Returning the empty key collapsed those artists into one another and silently dropped
+        // their exclusion; keeping the punctuation makes each of them its own identity.
+        val literal = foldAscii(rawName).replace(whitespaceRun, " ").trim()
+        return if (literal.isBlank()) "" else "sym:$literal"
+    }
+
+    /** The credit split into names: separators and `feat.`-style words, blanks dropped, deduplicated. */
+    private fun creditParts(rawName: String): List<String> =
+        rawName.split(creditWords)
+            .map { it.trim() }
+            .filter { it.isNotBlank() }
+            .distinctBy { normalizeText(it) }
 
     internal fun canonicalTitle(rawTitle: String): String = recordingTitleForText(rawTitle)
 

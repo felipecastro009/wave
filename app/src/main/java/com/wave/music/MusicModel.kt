@@ -2314,7 +2314,9 @@ class MusicModel @JvmOverloads constructor(
                 excludedArtistKeys = excludedArtistKeys.value,
                 recordingNoveltyOptIn = recordingNovelty
             )
-            if (recordingNovelty && selected != rcSelectionIdentity()) {
+            if (selected != rcSelectionIdentity()) {
+                // Something played while this request was waiting for the profile or the catalog:
+                // the listener moved on, and installing this queue would replace what they chose.
                 onComplete?.invoke(0)
                 return@launch
             }
