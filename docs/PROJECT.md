@@ -4080,3 +4080,49 @@ pós-timeout do `handOver`, a corrida entre `clearOfflineDownloads` e o dreno, o
 `refused`, a marca de cancelamento em faixa que só estava na fila, e a fila que entra em espera com o
 Wi-Fi de volta. A coordenação (`pump`, `stopDrain`, `settleEmptyQueue`) continua no `MusicModel`. E a
 prova física no aparelho nunca foi feita.
+
+### Etapa 15 executada: a migração do banco passa a ser provada num arquivo (2026-12-27, `main`)
+
+**O que existia não provava o que importava.** O teste da 5→6 montava um banco **em memória já na
+versão 6** e chamava `MIGRATION_5_6.migrate()` na mão. Isso prova que os três `UPDATE` fazem o que o
+comentário deles diz. Não prova a única coisa que machucaria: que um arquivo parado na versão 5 no
+celular de alguém abre, converte, valida e volta utilizável. `exportSchema = false`, sem
+`app/schemas`, sem `MigrationTestHelper` no projeto — nenhuma versão do banco tinha deixado artefato.
+
+**`MigrationFiveToSixFileTest`** grava o arquivo em disco, marca `user_version = 5` e abre pelo
+caminho de produção: a cadeia inteira de migrações no `databaseBuilder`. É o Room que decide subir,
+roda a migração, valida o schema resultante contra o compilado no app e só então entrega o banco.
+Três coisas ficam afirmadas — a versão vai a 6; as três conversões acontecem nas linhas reais,
+incluindo a terceira, que depende de subconsulta correlacionada entre `sync_outbox` e `playlist_sync`;
+e a estrutura não muda, comparada antes e depois.
+
+**A premissa está escrita e tem guarda.** O arquivo é montado pelo próprio Room, e isso é premissa,
+não atalho: o commit que introduziu a migração (`21798f78`) trocou duas linhas — `version = 5` por
+`version = 6` e a migração. Nenhuma entidade, índice ou coluna mudou, então as tabelas de um arquivo
+da versão 5 são estas mesmas. A comparação de schema no fim é o que mantém a premissa honesta: no dia
+em que as duas divergirem, o teste falha em vez de simular o passado errado.
+
+**Discriminação medida, duas vezes.** Com o primeiro `UPDATE` neutralizado (`HELD` → `HELD-NOOP`), o
+teste falha em `um hold continua hold`. Com a reconciliação do vínculo desligada, falha em `a marca do
+vínculo cuja linha foi rebaixada sai`. Nenhuma das duas mutações deixa o teste verde.
+
+**`exportSchema` passou a `true`**, com `app/schemas` gravado a cada build e o diretório como asset dos
+testes instrumentados — é de onde o `MigrationTestHelper` lê a versão de origem. O `6.json` fica
+versionado: a próxima migração tem de onde partir.
+
+**Prova.** L1: **1200 testes, 0 falhas** (19 vieram do merge de `origin/main` que entrou no meio desta
+etapa, com `HistoryReportingTest`). Lint: **0 erros**. L2 completo na variante `waveSyncTest`, no
+`wave_api34_qa`: **159 testes, 134 verdes, 23 falhas, 2 pulados** — as mesmas sete classes ambientais
+da etapa 14 (`QaSeekHttpsTest` sem o laboratório HTTPS, e as de interface afirmando rótulos em
+português num app que este emulador renderiza em inglês). As quatro classes que interessam estão
+verdes na mesma execução: `SyncStoreTest` 17, `SyncSequenceTest` 23, `OfflineDownloadBatchTest` 3,
+`MigrationFiveToSixFileTest` 1.
+
+**Um achado novo, medido.** A suíte completa abortou numa das execuções: o processo morreu em
+`SyncSequenceTest.anAnswerBoundToAQuestionNobodyAskedAnyMoreIsNotApplied` com `attempt to re-open an
+already-closed object: SQLiteDatabase: :memory:` dentro de `observeLinks`. É a corrida de fixture já
+registrada, reproduzida antes destes commits — e agora se sabe que é **intermitente**: rodei a classe
+três vezes e duas passaram (23 testes) e uma derrubou o processo. Quando ela cai, o Android encerra a
+instrumentação e **todas as classes seguintes não rodam** — foi o que fez a primeira execução fechar em
+111 testes em vez de 159. Enquanto esse fixture não for corrigido, uma execução verde da suíte inteira
+é sorte, não garantia.
