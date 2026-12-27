@@ -3938,3 +3938,73 @@ e o dreno, o `control.clear` do ramo `refused`, a validação de `:::` no `isIpv
 `likesOfflineOriginated` que virou escrita sem leitor, e os quatro testes que o revisor mostrou
 passarem por acidente. Cada um deles está nomeado no registro da rodada anterior; nenhum foi
 silenciado.
+
+### Etapa 14 executada: o descarte da caixa 3, os dois altos da etapa 13 e a caixa 2 (2026-12-27, `main`)
+
+**Primeiro o descarte, porque ele reduz superfície antes de qualquer correção.** `OfflineBatchGateTest`
+saiu inteiro: cinco testes que liam o texto do fonte, quebraram três vezes por texto que eu mesmo
+mudei e não pegaram nenhum defeito real — o próprio cabeçalho do arquivo já admitia que uma versão
+anterior ficou verde com o comportamento errado. `likesOfflineOriginated` também saiu: escrito em dois
+lugares, limpo em dois, removido em um, e **zero leitores**. A proveniência de verdade é o `origin` do
+registro de download, que ainda cobre o caso que o conjunto nunca cobriu (curtida enfileirada e nunca
+baixada).
+
+**A reversão da etapa 13 não foi feita, e a razão é numérica.** Reverter `60e6a9fd` inteiro traria de
+volta os três altos da décima segunda — inclusive a guarda de época que era inalcançável na troca de
+conta — e levaria embora a regra gulosa do IPv6 de que a caixa 2 depende. Trocaria três altos por três
+altos. O certo era cirúrgico, e foi o que se fez.
+
+**Os dois altos, na raiz.** O primeiro: `!isLive(epoch) && !automatic` isentava o catch-up automático
+da época, porque `isLive` exige um pedido de pé e o automático nunca pede. Uma leitura cancelada
+(limpar os downloads, trocar de conta) voltava e enfileirava a coleção toda. Agora são duas perguntas —
+`isCurrent` e `isLive` — e a automática usa a primeira. O catch-up também passou a guardar **um**
+ticket para as três tentativas: um por tentativa deixava o cancelamento do intervalo de 4 s ser
+adotado pela seguinte. O segundo: o `NothingToDo` de "a coleção já está na fila" caía no mesmo ramo de
+"não faltava nada", e o ramo fazia `settle()` — duas respostas para a mesma pergunta e a segunda
+apagava o pedido enquanto o lote da primeira baixava.
+
+As duas guardas viraram **uma tabela**: `LikesOfflinePolicy.batchDecision`, com sete testes que
+percorrem as linhas, incluindo a que a implementação anterior satisfazia (resposta vencida no caminho
+automático). Era o padrão da série: provar a unidade e não a fiação.
+
+**Caixa 2, primeiro item — a remoção que apagava duas cópias.** A paginação passou a ler as páginas
+inteiras e a playlist com o mesmo vídeo duas vezes virou duas linhas na tela; a confirmação dizia "a
+faixa será removida", no singular, e o controlador filtrava por `videoId` e removia todas as
+ocorrências na conta. A identidade da ocorrência (`setVideoId`) já vinha na resposta e era descartada
+pelo `TrackEntry`. Agora ela viaja do parser até a remoção, a remoção usa a ocorrência quando a tem, e
+a leitura de confirmação pergunta pela ocorrência — perguntar pelo vídeo reportava falha para uma
+remoção que tinha funcionado, sempre que sobrava uma segunda cópia. Sem a ocorrência e com mais de uma
+linha casando, nada é enviado: a resposta é `Rejected`. `removalTargets` é função pura e tem teste
+próprio.
+
+**Caixa 2, segundo item — o IPv6.** A regra aceitava quatro grupos sem compressão, e esse número era o
+defeito: deixava passar o relógio (`time:14:53:04` saía `tim<ip>`) e rejeitava todo endereço por
+extenso com rótulo, pontuação ou cauda IPv4 ao lado. Agora a contagem é a do endereço — oito grupos sem
+compressão, três dígitos hexadecimais com compressão, cauda IPv4 valendo os dois últimos — os dois
+pontos de pontuação são removidos antes e devolvidos depois, e o literal é substituído **antes** do
+IPv4 para o endereço misto não perder a cauda. A restauração do diário passou a redigir o que lê do
+disco: uma linha escrita sob a regra antiga era reexportada como estava. O escopo cujo sufixo é
+hexadecimal (`std::bad_alloc` → `st<ip>_alloc`) continua sendo comido, e o teste **fixa** isso em vez
+de negar; `std::move` voltou a sobreviver.
+
+**Prova.** L1: **1181 testes, 0 falhas**. Lint: **0 erros**. L2, suíte instrumentada inteira na
+variante `waveSyncTest`, no `wave_api34_qa`: **158 testes, 135 verdes, 23 falhas, 2 pulados**. As 23
+falhas estão em sete classes que estes commits não tocam — `QaSeekHttpsTest` (9, exige o laboratório
+HTTPS isolado, que não estava no ar), `PrototypeNavigationTest` (6), `CatalogNavigationTest` (2),
+`LocalMediaSessionGateTest` (2), `PrivateEditorialGateTest` (2), `CollapsingHeaderTest` (1),
+`SearchTrackV7Test` (1). **A causa foi medida, não suposta**: essas classes afirmam rótulos em
+português (`Buscar`, `Biblioteca`) e o app neste emulador renderiza em inglês mesmo depois de o
+`persist.sys.locale` virar `pt-BR` e de os dados do app serem limpos — a lacuna é o idioma do app, não
+estes commits. As três classes que cobrem o que mudou rodaram verdes na mesma execução: `SyncStoreTest`
+(17), `SyncSequenceTest` (23), `OfflineDownloadBatchTest` (3). APK de debug instalado e aberto:
+`MainActivity` em primeiro plano, `crash buffer` vazio.
+
+**O que continua fora.** A migração 5→6 continua provada só na lógica: o teste monta um banco **em
+memória na versão 6** e chama `MIGRATION_5_6.migrate()` na mão. `exportSchema = false`, não há
+`app/schemas`, e `MigrationTestHelper` não aparece no projeto — então nada prova que um arquivo de
+banco real na versão 5 abre como versão 6, que é a falha que impediria o app de abrir para quem
+atualiza. É o próximo item de risco, e não é desta série de commits. Seguem também abertos a colisão
+pós-timeout do `handOver`, a corrida entre `clearOfflineDownloads` e o dreno, o `control.clear` do ramo
+`refused`, a marca de cancelamento em faixa que só estava na fila, e a fila que entra em espera com o
+Wi-Fi de volta. A coordenação (`pump`, `stopDrain`, `settleEmptyQueue`) continua no `MusicModel`. E a
+prova física no aparelho nunca foi feita.
