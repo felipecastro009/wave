@@ -4181,3 +4181,40 @@ controlador antes de fechar o pool, numa porta só, com teto de 10 s. Depois dis
 vezes seguidas verde. Mas a corrida também não reproduziu nas 6 vezes sem a espera: o que está medido
 é que o fechamento ficou determinístico, **não** que esta era a causa do aborto. A suíte completa
 voltou a completar em duas execuções seguidas.
+
+### Etapa 17 executada: o canal de QA do atualizador, recriado e verificado de ponta a ponta (2026-12-27, `main`)
+
+**Por que teve de ser recriado.** O canal de QA do atualizador — o repositório público
+`felipecastro009/wave-updater-test`, que guarda apenas APKs assinados com chave de teste — dependia de
+uma chave que **não existe mais nesta máquina**. Sem ela, nada assina com a mesma assinatura dos APKs
+já publicados, e o verificador de atualizações do app recusa o download por divergência de
+certificado. O canal estava morto na prática, mesmo com o repositório no ar.
+
+**O que foi refeito.** Nova chave de teste no diretório privado do loop de engenharia (`qa-updater/`,
+fora do Git), alias `waveupdatertest`, RSA 2048, validade de 10 000 dias, com as senhas em
+`keystore.env` (600) e um `README.md` com o ciclo build → assinar → conferir → publicar. Certificado
+novo, SHA-256:
+
+```
+55:CE:24:F3:F2:D7:FD:3A:87:43:EF:DC:7A:CE:ED:3E:28:D0:DA:CB:99:57:CD:01:4F:59:BB:33:84:EA:C2:37
+```
+
+**O ciclo foi percorrido inteiro, não só montado.** `assembleRelease` com
+`-PwaveUpdaterRepo=felipecastro009/wave-updater-test` e as quatro variáveis de assinatura; o APK
+resultante verificado com `apksigner` (é o certificado acima) e o `BuildConfig` conferido apontando
+para o repositório de QA, não para o de produção. Publicado como pré-release `v1.0.0-beta.21`, com
+`wave-1.0.0-beta.21.apk` e o `.sha256` ao lado; o `digest` que o próprio GitHub calcula bateu com o
+hash local. Baixado de volta, o sha256 é o mesmo e a assinatura é a da chave nova. Instalado no
+`wave_api34_qa`, abriu em `MainActivity` sem exceção, e a tela **Configurações → Sobre → Atualizações**
+respondeu *"You are on the latest version"* — ou seja: o app alcançou o repositório de QA, leu o
+release e comparou com a própria versão.
+
+**A consequência, dita sem rodeio.** Trocou a assinatura, então qualquer build do canal antigo não
+atualiza para este: é preciso instalar o primeiro APK do canal à mão, uma vez, e daí em diante o ciclo
+volta a funcionar sozinho. O APK publicado é um build da árvore atual, **assinado com chave de teste**;
+não é versão de usuário e não vai para o repositório do projeto.
+
+**O que continua fora.** O canal de QA não serve para ensaiar **atualização de banco**, porque isso
+exige que os dois APKs tenham a mesma assinatura — e o app antigo seria de outra chave. Para esse
+ensaio o caminho é outro e já foi usado: worktree no commit antigo, `assembleDebug`, instalar,
+semear, e `adb install -r` do build novo por cima (etapa 16).
