@@ -24,6 +24,14 @@ class ProfileExportTest {
         InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as Application
     private val dao get() = LocalLibrary.get(app, emptySet()).dao()
 
+    /**
+     * These tests wipe the database they run against. That is only acceptable in the isolated QA
+     * package (`-PwaveSyncTest=true`), never in the debug build that shares the listener's data, so
+     * the whole class is skipped anywhere else — and [clear] refuses to run there either, because
+     * JUnit runs `@After` even when `@Before` skips.
+     */
+    private val isolated = app.packageName.endsWith(".synctest")
+
     private fun event(trackId: String, artistKey: String, minutesAgo: Long) = PlayEventRow(
         trackId = trackId,
         artistKey = artistKey,
@@ -45,13 +53,22 @@ class ProfileExportTest {
         return created
     }
 
-    private fun clear() = runBlocking {
-        dao.clearPlayEvents()
-        dao.clearTrackFeedback()
-        dao.clearHistory()
+    private fun clear() {
+        if (!isolated) return
+        runBlocking {
+            dao.clearPlayEvents()
+            dao.clearTrackFeedback()
+            dao.clearHistory()
+        }
     }
 
-    @Before fun setUp() = clear()
+    @Before fun setUp() {
+        org.junit.Assume.assumeTrue(
+            "skipped outside the isolated QA package: these tests wipe the database",
+            isolated
+        )
+        clear()
+    }
 
     @After fun tearDown() = clear()
 

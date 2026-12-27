@@ -4912,3 +4912,16 @@ continua sendo o que a tela lê; o total deixou de ser confundido com ela.
 **Prova em teste**: `theStoredHistoryIsCountedInFullNotAsTheFiftyRowPage` grava 60 entradas e exige que
 o arquivo reporte mais de 50 e igual ao `COUNT(*)`. Confirmado por ablação no emulador: voltando a
 contar a página, o teste falha.
+
+## O teste da exportação só limpa o banco no pacote isolado (2026-12-27)
+
+Quarto bloqueio da quarta revisão, e um defeito sério do meu teste: `ProfileExportTest` apagava eventos
+e rejeições do banco do aplicativo alvo antes e depois de cada teste. Rodado no build de debug comum,
+esse banco é o do próprio ouvinte — o teste destruía dado real para se provar.
+
+**Decisão**: a classe só roda no pacote isolado (`-PwaveSyncTest=true`, id `com.wave.music.synctest`);
+fora dele é pulada por `Assume`, e a limpeza tem guarda própria porque o JUnit executa o `@After` mesmo
+quando o `@Before` pula.
+
+**Prova em execução**: rodando o build comum, 7 testes, 0 falhas e 3 pulados — os três da exportação.
+No pacote isolado, os 7 executam e passam.
