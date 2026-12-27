@@ -7,6 +7,9 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -1237,6 +1240,13 @@ class MusicModel @JvmOverloads constructor(
         const val ACCOUNT_LIBRARY_REFRESH_MS = 15L * 60L * 1_000L
 
         /**
+         * How long a radio start waits for the taste profile to come back from the database. The
+         * read is one indexed pass over at most 10k rows, so it lands in milliseconds; the cap only
+         * exists so a wedged database cannot hold playback itself.
+         */
+        const val PROFILE_SEED_WAIT_MS = 3_000L
+
+        /**
          * How long a new drain waits for the previous one to finish unwinding.
          *
          * Longer than any handover that is going to happen — the transfers of a cancelled drain are
@@ -2150,7 +2160,8 @@ class MusicModel @JvmOverloads constructor(
      * Engine profile: independent of the period picked on the statistics screen and of any active
      * collector. `WhileSubscribed` published an empty snapshot until that screen was opened, so a
      * cold-started radio ranked against `topArtists = []`; the flow is now collected from init and
-     * seeded from the database, so `.value` is a real profile from the first read.
+     * seeded from the database. [profileSeeded] marks the moment `.value` stops being the empty
+     * placeholder, and a radio start waits for it.
      */
     private val playEventHistory = library.observePlayEvents(10_000)
 
@@ -2158,41 +2169,60 @@ class MusicModel @JvmOverloads constructor(
     internal val listeningInsights: kotlinx.coroutines.flow.StateFlow<ListeningInsightsSnapshot> =
         _listeningInsights.asStateFlow()
 
+    /** Completed once the database read has been folded into [listeningInsights]. */
+    private val profileSeeded = CompletableDeferred<Unit>()
+
+    /**
+     * One place that turns events into a snapshot: the engine profile, the period-scoped display
+     * profile and the startup seed all differ only in the window and the now-clock. Computing in
+     * three copies is how the seed and the live flow drifted apart before.
+     */
+    private fun profileOf(
+        events: List<PlayEventRow>,
+        days: Long?,
+        nowMs: Long
+    ): ListeningInsightsSnapshot {
+        val cutoff = days?.let { nowMs - it * 86_400_000L }
+        val filtered = if (cutoff == null) events else events.filter { it.startedAtMs >= cutoff }
+        return UserTasteProfile.compute(
+            filtered,
+            dislikedTrackIds = dislikedTrackIds.value,
+            currentHourBucket = hourBucketAt(nowMs).coerceIn(0, 7)
+        ).copy(
+            discoveredArtists = InsightMetrics.discoveredArtists(events, nowMs, days),
+            listeningStreakDays = InsightMetrics.currentStreakDays(events, nowMs)
+        )
+    }
+
     /** Display-only profile: honours the period chosen on the statistics screen. */
     internal val displayInsights: kotlinx.coroutines.flow.Flow<ListeningInsightsSnapshot> =
-        combine(_insightPeriod, playEventHistory, dislikedTrackIds) { period, events, disliked ->
-            val now = System.currentTimeMillis()
-            val cutoff = period.days?.let { now - it * 86_400_000L }
-            val filtered = if (cutoff == null) events else events.filter { it.startedAtMs >= cutoff }
-            val hourBucket = hourBucketAt(now).coerceIn(0, 7)
-            UserTasteProfile.compute(filtered, dislikedTrackIds = disliked, currentHourBucket = hourBucket).copy(
-                discoveredArtists = InsightMetrics.discoveredArtists(events, now, period.days),
-                listeningStreakDays = InsightMetrics.currentStreakDays(events, now)
-            )
-        }
+        combine(_insightPeriod, playEventHistory, dislikedTrackIds) { period, events, _ ->
+            // Folding up to 10k events is not main-thread work, and this flow is collected by the
+            // statistics screen, which lives there.
+            profileOf(events, period.days, System.currentTimeMillis())
+        }.flowOn(Dispatchers.Default)
 
     init {
         viewModelScope.launch {
-            runCatching { library.recentPlayEvents(10_000) }.getOrNull()?.let { seed ->
-                _listeningInsights.value = UserTasteProfile.compute(
-                    seed,
-                    dislikedTrackIds = dislikedTrackIds.value,
-                    currentHourBucket = hourBucketAt(System.currentTimeMillis()).coerceIn(0, 7)
-                ).copy(
-                    discoveredArtists = InsightMetrics.discoveredArtists(seed, System.currentTimeMillis(), null),
-                    listeningStreakDays = InsightMetrics.currentStreakDays(seed, System.currentTimeMillis())
-                )
+            // The database read and the fold both belong off the main thread: at 10k events this is
+            // the heaviest thing the view model does at startup.
+            val seed = withContext(Dispatchers.Default) {
+                try {
+                    profileOf(library.recentPlayEvents(10_000), null, System.currentTimeMillis())
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // A read that fails must not leave the radio waiting on a signal that never
+                    // comes: publish the empty profile and let the live flow fill it in once the
+                    // database answers again.
+                    UserTasteProfile.compute(emptyList())
+                }
             }
-            combine(playEventHistory, dislikedTrackIds) { events, disliked ->
-                UserTasteProfile.compute(
-                    events,
-                    dislikedTrackIds = disliked,
-                    currentHourBucket = hourBucketAt(System.currentTimeMillis()).coerceIn(0, 7)
-                ).copy(
-                    discoveredArtists = InsightMetrics.discoveredArtists(events, System.currentTimeMillis(), null),
-                    listeningStreakDays = InsightMetrics.currentStreakDays(events, System.currentTimeMillis())
-                )
-            }.flowOn(kotlinx.coroutines.Dispatchers.Default).collect { _listeningInsights.value = it }
+            _listeningInsights.value = seed
+            profileSeeded.complete(Unit)
+            combine(playEventHistory, dislikedTrackIds) { events, _ ->
+                profileOf(events, null, System.currentTimeMillis())
+            }.flowOn(Dispatchers.Default).collect { _listeningInsights.value = it }
         }
     }
 
@@ -2273,7 +2303,13 @@ class MusicModel @JvmOverloads constructor(
                 UserTasteProfile.compute(library.observePlayEvents(10_000).first(),
                     dislikedTrackIds = dislikedTrackIds.value,
                     currentHourBucket = hourBucketAt(System.currentTimeMillis()))
-            } else listeningInsights.value
+            } else {
+                // `.value` is the empty placeholder until the database read lands. Ranking against
+                // it was the original defect, so a radio started first waits for the seed instead of
+                // trusting that it got there in time.
+                withTimeoutOrNull(PROFILE_SEED_WAIT_MS) { profileSeeded.await() }
+                listeningInsights.value
+            }
             val generated = RadioGenerator.generate(
                 seeds = seeds,
                 mode = mode,

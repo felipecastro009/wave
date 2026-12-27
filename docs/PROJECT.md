@@ -4608,3 +4608,23 @@ Os nomes de artista saem por `displayLabel`, a grafia humana.
 **O que isso muda para quem já exportou**: nada de formato quebrado — só um campo novo e nomes com
 acento. Quem comparar dois exports de versões diferentes vai ver o `scope` aparecer e os nomes
 mudarem de `ze neto cristiano` para `Zé Neto & Cristiano`.
+
+## A semente do perfil sai da thread principal e o rádio espera por ela (2026-12-27)
+
+Terceiro achado da revisão do PR #4. A correção anterior tirou o perfil da dependência da tela de
+estatísticas, mas deixou dois problemas: `recentPlayEvents(10_000)` e o `compute` rodavam dentro do
+`viewModelScope`, ou seja, na thread principal, logo na abertura do app; e como o `init` é
+assíncrono, um rádio iniciado nos primeiros instantes ainda podia ler `.value` antes da semente
+chegar e ranquear contra o perfil vazio — o defeito que a correção dizia ter resolvido.
+
+**Decisão**: a leitura e a dobra vão para `Dispatchers.Default`; `displayInsights` ganha
+`flowOn(Default)` pelo mesmo motivo, já que é a tela que o coleta. Um `CompletableDeferred`
+(`profileSeeded`) marca o instante em que `.value` deixa de ser o espaço reservado, e
+`startSmartRadio` espera por ele com teto de 3 s — o teto existe para um banco travado não segurar a
+reprodução, não porque a leitura demore. A falha da leitura distingue cancelamento de erro: o
+cancelamento propaga, o erro publica o perfil vazio e deixa o fluxo vivo preencher depois. As três
+cópias da mesma conta viraram uma função só, `profileOf`, que é onde a semente e o fluxo vivo tinham
+divergido.
+
+**O que continua sem prova**: que a espera não atrase o início do rádio na prática. A leitura é uma
+passada indexada sobre no máximo 10 mil linhas; não medi o tempo em aparelho. É `NOT_RUN`.
