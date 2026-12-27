@@ -41,9 +41,16 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 - **O que isso não prova:** nada foi aberto no aparelho. A playlist de mais de 100 faixas não foi
   rolada no OPPO nem no emulador depois da correção; a prova é de rede e de parser. Validação física
   do fluxo segue `NOT_RUN`.
-- **Publicação:** commit local na `main` (`572b117a`); a mesma correção foi publicada sozinha na
-  branch `fix/playlists-acima-de-100`, para não levar junto os outros 69 commits locais da `main`.
-  Sem tag e sem release; a `main` do remoto continua na beta.18.
+- **Publicação:** a correção foi publicada sozinha na branch `fix/playlists-acima-de-100`
+  (`2b2330fa`, `origin/main` mais este patch), para não levar junto os outros commits locais da
+  `main`. A `main` local guarda o commit equivalente (`a76457d4` e o merge `01657865`).
+- **Release beta.19, só com esta correção:** `versionCode 36`, `versionName 1.0.0-beta.19` e a
+  seção `[v1.0.0-beta.19]` no CHANGELOG, num commit de bump sobre o branch — que é `origin/main`
+  mais este patch. O fast-forward `fix/playlists-acima-de-100` → `main` publica **apenas** esta
+  correção; os commits das rodadas 7 a 12 continuam fora do remoto, e é por isso que a candidata
+  não os carrega. **Publicada por instrução de Felipe, sem prova no aparelho:** rolar uma
+  playlist de mais de 100 faixas no OPPO segue pendente e fica registrado como pendência, não
+  como aprovado.
 
 ### O picker e a correção de sync entram na main, com revisão cruzada (2026-12-25, `main`)
 
