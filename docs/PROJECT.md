@@ -53,6 +53,12 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 - **Medido depois da correção, no mesmo emulador:** a reprodução de 65 s foi registrada com
   `playedMs = 65068` e `durationMs = 0`, o outbox ficou **vazio** e o `sync_meta` marcou sucesso às
   **07:07:20**, exatamente quando a sessão fechou (07:06:17 + 65 s), sem `lastError`.
+- **Release beta.21:** `versionCode 38`, `versionName 1.0.0-beta.21`, carregando as três peças —
+  protocolo, duração desconhecida e a duração do player com o scrobble. **Sem prova de aparelho
+  própria:** a prova de ponta a ponta do histórico é a do item acima, feita no build anterior; a
+  fiação nova da duração foi validada em JVM (`UnknownDurationPlayTest`) e o smoke de reprodução no
+  emulador desta rodada não rodou com rede — o emulador perdeu conectividade e caiu no catálogo
+  simulado. Registrado como `NOT_RUN`, não como aprovado.
 - **Prova na conta, feita com Felipe:** ele conferiu no **Histórico do YouTube Music** do celular
   (`07:09`) e a faixa estava lá, em **"Hoje"**: "Colado a Ti (Ao Vivo) — Songs Five Music e Rafael
   Silva", a mesma que tocou no emulador às 07:06 e fechou às 07:07. É a primeira prova de ponta a
