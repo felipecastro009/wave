@@ -8,6 +8,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -205,5 +206,39 @@ class EventCollectorTest {
         assertEquals(row.describe(), PlaySurface.SEARCH, row.surface)
         assertEquals("search", row.playOrigin)
         assertEquals(PlayStrategy.MANUAL, row.strategyId)
+    }
+
+    /**
+     * A private entry writes nothing — and it must not edit the row that came before it either.
+     *
+     * The row id used to be kept on its own. The skip published at its close and left that id open;
+     * the next entry took the milestone without writing anything, because it was private, and its
+     * close stamped the skipped row with the reason that ended the private one: a skip recorded as a
+     * completion, keeping `skippedEarly = 1`. Bound to the entry that wrote it, a row can only receive
+     * the reason of its own entry.
+     */
+    @Test
+    fun aPrivateEntryThatReachesTheMilestoneLeavesTheRowBeforeItAlone() {
+        val skipped = track("wave-event-before-$run.wav", "Antes da privada", seconds = 8)
+        val hidden = track("wave-event-private-$run.wav", "Privada", seconds = 3)
+        val after = track("wave-event-after-$run.wav", "Depois da privada", seconds = 8)
+        withModel { model ->
+            inst.runOnMainSync {
+                model.playFrom(PlayingFrom("Busca de teste", route = "search"), listOf(skipped, hidden, after), skipped)
+            }
+            waitForProgress(model, .20f)
+            // The skip writes its row at its close, and is what leaves a row id open.
+            inst.runOnMainSync { model.next() }
+            until("a linha da entrada pulada") { row(skipped.id) != null }
+            // From here on the entry writes nothing, not even when it reaches the milestone.
+            inst.runOnMainSync { model.setPrivateSession(true) }
+            until("a entrada privada terminar e a seguinte começar; linha=${row(skipped.id)?.describe()}") {
+                model.playback.value.track.id == after.id
+            }
+        }
+        val row = requireNotNull(row(skipped.id))
+        assertEquals(row.describe(), PlayEndReason.USER_SKIP, row.endReason)
+        assertTrue("um pulo continua sendo um pulo", row.skippedEarly)
+        assertNull("uma entrada privada não escreve linha", row(hidden.id))
     }
 }

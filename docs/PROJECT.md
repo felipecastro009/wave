@@ -5611,3 +5611,33 @@ navigation graph` — a exceção que a revisão previu, observada. Suíte JVM *
    conferido com as mudanças em stash. Não é regressão deste commit, e não foi consertado aqui.
 
 **Continua `NOT_RUN`**: nada novo. O que este commit removeu era um defeito, não uma pendência.
+
+## A linha aberta pertence à entrada que a abriu (2026-12-28)
+
+Commit 14: o segundo achado da revisão, e o que corrompia número em silêncio. O coletor guardava o id
+da linha do marco numa variável só (`openEventRowId`); o fechamento a usava e a limpava. O buraco é a
+entrada que **publica no próprio fechamento** — um pulo grava a linha ali e deixa o id para trás. Se a
+entrada seguinte for privada, ela chega ao marco sem gravar nada, herda aquele id, e o seu fechamento
+escreve o motivo **na linha da anterior**: o pulo de 23 % virava `COMPLETED` mantendo
+`skippedEarly = 1`. Isso viola as invariantes 1 (pulo não é conclusão), 2 (conclusão exige ter ouvido)
+e 5 (uma linha, um desfecho) de uma vez.
+
+1. **O id passou a viajar com a entrada.** `openEventRow` é um par `(chave da entrada, id da linha)`, e
+   o fechamento só edita a linha quando a chave é a da entrada que está fechando — `entryId` do
+   rastreador, lido antes de `finish` porque é ele que diz de quem é o fechamento.
+2. **A correção é de dono, não de ordem.** Limpar a variável no `begin` também resolveria este caso,
+   mas por acidente de sequência: enquanto o id não souber de quem é, a próxima mudança de ordem
+   reabre o defeito.
+3. **Escrita nenhuma mudou.** O que muda é de quem é a linha editada; o conjunto de linhas gravadas
+   continua o mesmo, e a entrada privada continua não gravando nada.
+
+**Prova**: `EventCollectorTest` 4/4 no pacote isolado, no emulador `wave_api34_qa` — o teste novo pula
+uma faixa, liga a sessão privada, deixa a faixa privada chegar ao fim e exige a linha do pulo intacta
+(`USER_SKIP`, `skippedEarly`) e nenhuma linha para a privada. Ablação: voltar a usar o id sem a chave
+derruba o teste com a linha observada —
+`reason=COMPLETED skip=true ratio=0.232625 played=1861 duration=8000`, o pulo gravado como conclusão.
+Suíte JVM **1282 testes / 0 falhas**; `:app:lintDebug` 0 erros (403 avisos); `:app:assembleDebug` monta.
+
+**Continua `NOT_RUN`**: os demais achados da revisão — as invariantes 1 e 2 no cálculo do motivo
+(`countsAsRejection` aceitando `QUEUE_REPLACED`, conclusão por fim natural abaixo de 80 %), o carimbo
+que vaza entre entradas, a retenção das impressões e a flag `EVENT_V2` fora do `debug`.

@@ -1993,8 +1993,16 @@ class MusicModel @JvmOverloads constructor(
         if (transport != null && !simulatedFixture) viewModelScope.launch {
             var lastEndedTrackId: String? = null
             var eventsSincePrune = 0
-            /** The row the milestone wrote, so the close can say why the entry ended. */
-            var openEventRowId: Long? = null
+            /**
+             * The row the milestone wrote, and the entry that wrote it.
+             *
+             * The id alone was not enough. An entry that published at its close — a skip — leaves its
+             * id behind, and the next entry that reaches the milestone without writing anything, a
+             * private one, took that id for its own: its close rewrote the skipped entry's reason
+             * with the reason of an entry whose row does not exist. Bound to the entry, a row can
+             * only receive the reason of the entry that opened it.
+             */
+            var openEventRow: Pair<String, Long>? = null
             /**
              * Where the open entry started. Captured at `begin`, never at the close: by then the
              * route may be another one, the account may have changed and the session may be a
@@ -2026,7 +2034,7 @@ class MusicModel @JvmOverloads constructor(
                     // Stored as the artist's own spelling; the profile folds it when it reads.
                     val artistKey = historyArtistLabel(outcome.track)
                     val entry = openEntry
-                    openEventRowId = library.insertPlayEvent(
+                    val rowId = library.insertPlayEvent(
                         PlayEventRow(
                             trackId = outcome.track.id,
                             artistKey = artistKey,
@@ -2053,6 +2061,8 @@ class MusicModel @JvmOverloads constructor(
                                 ?: PlayStrategy.UNKNOWN
                         )
                     )
+                    // Open for the entry that just wrote it, and for no other.
+                    openEventRow = listeningSession.entryId?.let { it to rowId }
                     lastEndedTrackId = outcome.track.id
                     if (outcome.scrobble) scrobbleCompleted(outcome.track, outcome.startedAtMs)
                     if (++eventsSincePrune >= 25) {
@@ -2077,6 +2087,9 @@ class MusicModel @JvmOverloads constructor(
             }
 
             suspend fun flushActiveSession(nowMs: Long) {
+                // Read before the close: it is the entry this close belongs to, and the only one
+                // whose row it may edit.
+                val closingEntry = listeningSession.entryId
                 val outcome = listeningSession.finish(nowMs, lastEndedTrackId) ?: return
                 // The state that replaced the entry is what says how it ended, and the stamp is what
                 // the caller knew before it ended. Both are read here, once.
@@ -2085,8 +2098,8 @@ class MusicModel @JvmOverloads constructor(
                     completionRatio = outcome.completionRatio,
                     stamped = pendingEndReason.getAndSet(null)
                 )
-                val row = openEventRowId
-                openEventRowId = null
+                val row = openEventRow?.takeIf { (entry, _) -> entry == closingEntry }?.second
+                openEventRow = null
                 listeningSessions.entryClosed(nowMs)
                 if (listeningSession.milestoneTaken) {
                     // The row exists, published at the milestone. Only the reason is written: the
