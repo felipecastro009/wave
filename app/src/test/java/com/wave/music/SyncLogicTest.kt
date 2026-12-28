@@ -29,12 +29,15 @@ class SyncLogicTest {
         val base = ListeningSessionOutcome(
             "entry", track, 1L, 1L, 45_000L, 180_000L, .25f, false, false,
             recordHistory = true, recordStatistics = true, playEvent = true, earlySkip = false,
-            scrobble = false, repeated = false, audioFromYoutube = true
+            scrobble = false, repeated = false, audioFromYoutube = true, audioFromLocalFile = false
         )
         assertTrue(SyncHistoryPolicy.eligible(base, syncEnabled = true))
         assertFalse(SyncHistoryPolicy.eligible(base, syncEnabled = false))
         assertFalse(SyncHistoryPolicy.eligible(base.copy(privateSession = true), true))
         assertFalse(SyncHistoryPolicy.eligible(base.copy(playedMs = 5_000L), true))
+        // Only audio from a file imported into the device keeps a play out of the account.
+        assertFalse(SyncHistoryPolicy.eligible(base.copy(audioFromLocalFile = true), true))
+        assertTrue(SyncHistoryPolicy.eligible(base.copy(audioFromYoutube = false), true))
         assertFalse(SyncHistoryPolicy.eligible(base.copy(track = track.copy(isPodcast = true)), true))
         assertFalse(SyncHistoryPolicy.eligible(base.copy(track = track.copy(id = "local:1")), true))
         val shortTrack = track.copy(seconds = 20)

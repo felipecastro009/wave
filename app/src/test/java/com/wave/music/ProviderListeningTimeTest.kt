@@ -12,7 +12,7 @@ class ProviderListeningTimeTest {
             begin("entry", track, startedAtMs = 1_000L, privateMode = false, youtubePlayback = true)
             onProgress(.05f, playing = true, nowMs = 1_000L)
             onProgress(.10f, playing = true, nowMs = 11_000L)
-            onAudioProvider(track.id, isYoutube = false, nowMs = 21_000L)
+            onAudioProvider(track.id, AudioSourceId.Qobuz, nowMs = 21_000L)
             onProgress(.20f, playing = true, nowMs = 31_000L)
             finish(nowMs = 31_000L, lastEndedTrackId = null)!!.let { out ->
                 assertEquals(30_000L, out.playedMs)

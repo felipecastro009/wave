@@ -4367,6 +4367,40 @@ unitária completa verde e `lintDebug` com 0 erros.
 YouTube Music. Isso depende de instalar a próxima candidata com sessão de conta e fica para a rodada
 seguinte.
 
+### Etapa 20: toda fonte que não é arquivo importado entra no histórico da conta (2026-12-28, `main`)
+
+**A decisão é de Felipe, tomada nesta data:** "se a origem é o YouTube e a busca vem de lá, mesmo que
+a fonte de reprodução seja outra, deve sincronizar". A regra deixa de ser sobre os bytes e passa a ser
+sobre a faixa: quando o id é `ytm:` — a busca, a conta, a playlist — a reprodução conta, qualquer que
+seja a fonte que entregou o áudio. A única exceção é arquivo importado do aparelho, que foi casado por
+título e artista e não é o áudio da conta.
+
+**A auditoria que motivou a mudança.** Toda reprodução passa por um ponto só: o runtime entrega a
+operação de áudio a `MusicModel.onCurrentAudioUriLoaded`, que resolve a fonte (`resolvedAudioFor` como
+autoridade, `providerForUri` como reserva) e a reporta ao rastreador; e a escrita na conta
+(`registerPlayback`) só precisa do id do vídeo, não da fonte. A fiação já suportava a decisão de
+Felipe; o único portão que barrava Qobuz e MuzoData era `isYoutubeMusicAudio`. Três fontes de reprodução
+existem de fato (Qobuz, MuzoData, além de stream e download), `Palv` não existe — é valor de enum e um
+contrato que a mantém indisponível —, e `LocalFiles` casa faixa `ytm:` com arquivo do aparelho, o que é
+exatamente o caso que deve ficar fora.
+
+**O que mudou.** `AudioSourceId.belongsToAccountPlayback` é a regra nova: tudo o que não é
+`LocalFiles` pode ser reportado, inclusive provider não resolvido — `providerForUri` devolve nulo
+exatamente para https que não sabe atribuir, e https nunca é arquivo importado. O rastreador ganhou
+`audioFromLocalFile` (um segundo de arquivo importado, ou a entrada terminar nele, tira a reprodução
+inteira da conta) e manteve `audioFromYoutube` como fato separado, porque ele rotula o evento local: um
+play de Qobuz entra no histórico **e** continua marcado como áudio que não veio do provider do YouTube.
+Sem essa separação, inverter o predicado teria reescrito a estatística local como `HOME`/`SEARCH`.
+
+**Provado:** `AccountHistorySourceTest` (7 testes) cobre o mapa das seis fontes mais o nulo, as cinco
+fontes que passam na política, o arquivo importado que não passa e as duas trocas de fonte no meio da
+entrada; `SyncLogicTest` ganhou a política pura nos dois sentidos. Com o predicado antigo restaurado, 2
+dos 7 testes falham — é a prova de que eles pegariam a decisão antiga. Suíte unitária completa verde
+(1211 testes em 208 classes, 0 falhas) e `lintDebug` sem erros.
+
+**Não provado:** que o Google aceite a escrita dessas fontes. É rodada no aparelho, com a próxima
+candidata e sessão de conta; nada foi medido por ADB nesta etapa.
+
 ## Investigação do motor de recomendação — Fase 0 (2026-12-27, branch `feat/curtidas-offline`)
 
 Auditoria, pesquisa externa e um experimento, sem alterar o app. Entregáveis em

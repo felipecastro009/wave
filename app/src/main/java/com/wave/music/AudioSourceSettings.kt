@@ -31,15 +31,43 @@ internal enum class AudioSourceId(val key: String) {
  * Whether audio from this source *is* a YouTube Music track playing.
  *
  * A download is the app's own copy of the very track the account holds, so a play from it is a
- * YouTube Music play — the file is how that track sounds, not another recording of it. A file
- * imported from the device, or a paid third-party source, is a different piece of audio and must
- * never be reported to the account as one of its videos.
+ * YouTube Music play — the file is how that track sounds, not another recording of it.
  *
  * Answering "YouTube only for the stream" is what kept every listened download out of the account's
  * history while the same track reached it whenever it was not downloaded.
+ *
+ * The account's rule is [belongsToAccountPlayback], not this: these two sources are the account's
+ * own audio, and that is a narrower fact than "the account may be told about this play".
  */
 internal val AudioSourceId?.isYoutubeMusicAudio: Boolean
     get() = this == AudioSourceId.YouTubeMusic || this == AudioSourceId.Downloads
+
+/**
+ * Whether audio from this source is a file the person put on the device.
+ *
+ * An imported file is a different piece of audio from the account's track — it was matched by title
+ * and artist, not provided by the account — so a play from it is not a play the account can be told
+ * about. This is the only exclusion left.
+ */
+internal val AudioSourceId?.isLocalFileAudio: Boolean
+    get() = this == AudioSourceId.LocalFiles
+
+/**
+ * Whether a play from this source may be reported to the account's history.
+ *
+ * The rule is the owner's, and it is about the track, not about the bytes: when the track's origin
+ * is YouTube Music — the search, the account, a playlist — the play counts, whichever source
+ * delivered the audio. A paid source that served that same track is how it sounded here, not another
+ * piece of music; the earlier rule excluded it and then the same play vanished from the account for
+ * everyone who had a better source enabled.
+ *
+ * An unresolved provider is not a local file: `providerForUri` answers null exactly for the https
+ * URLs it cannot attribute, and an https stream is never a file imported from the device, so it
+ * counts. The policy still requires a `ytm:` track, so a catalogue or podcast row from any source
+ * stays out.
+ */
+internal val AudioSourceId?.belongsToAccountPlayback: Boolean
+    get() = !isLocalFileAudio
 
 internal fun ensureQobuzBeforeYouTube(order: List<AudioSourceId>): List<AudioSourceId> {
     val qIdx = order.indexOf(AudioSourceId.Qobuz)

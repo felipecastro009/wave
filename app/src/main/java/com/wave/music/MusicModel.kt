@@ -889,10 +889,10 @@ class MusicModel @JvmOverloads constructor(
     ) {
         audioInfoOperation = operation
         val provider = resolved?.provider ?: playbackResolver.providerForUri(uri)
-        // The tracker answers for the destinations: an entry whose audio never came from a YouTube
-        // Music source (streamed or downloaded) writes no history. The play itself is still counted
-        // locally, so the app's own statistics keep the "played from a file" fact.
-        listeningSession.onAudioProvider(track.id, provider.isYoutubeMusicAudio, System.currentTimeMillis())
+        // The tracker answers for the destinations: it accumulates which source delivered each
+        // second, and the account's rule reads that fact. The play itself is counted locally
+        // whatever the source, so the app's own statistics keep the "played from a file" fact.
+        listeningSession.onAudioProvider(track.id, provider, System.currentTimeMillis())
         if (resolved != null) publishResolvedAudioInfo(track, resolved)
         else _currentAudioInfo.value = AudioStreamInfo(
             codec = "", bitrateKbps = 0, trackId = track.id, provider = provider?.key,

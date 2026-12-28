@@ -19,9 +19,17 @@ internal data class ListeningSessionOutcome(
     val repeated: Boolean,
     /**
      * Whether every second of this entry came from a YouTube Music source — the stream or the app's
-     * own download of that track. The account is only told about plays whose audio it provided.
+     * own download of that track. This labels the local play event; the account's rule is
+     * [audioFromLocalFile].
      */
     val audioFromYoutube: Boolean,
+    /**
+     * Whether any second of this entry came from a file the person imported into the device.
+     *
+     * That is the only audio the account is not told about. A paid source that served the same
+     * YouTube Music track is that track playing, so it does not appear here.
+     */
+    val audioFromLocalFile: Boolean,
     val youtubePlayedMs: Long = 0L,
     val otherPlayedMs: Long = 0L
 )
@@ -51,8 +59,10 @@ internal class ListeningSessionTracker {
     /** What the player loaded, which beats a metadata duration the cards usually do not carry. */
     private var mediaDurationMs = 0L
     private var currentProviderIsYoutube: Boolean? = null
+    private var currentProviderIsLocalFile: Boolean? = null
     private var youtubePlayedMs = 0L
     private var otherPlayedMs = 0L
+    private var localFilePlayedMs = 0L
 
     val entryId: String? get() = activeEntryId
 
@@ -69,8 +79,10 @@ internal class ListeningSessionTracker {
         flushed = false
         mediaDurationMs = 0L
         currentProviderIsYoutube = youtubePlayback
+        currentProviderIsLocalFile = null
         youtubePlayedMs = 0L
         otherPlayedMs = 0L
+        localFilePlayedMs = 0L
     }
 
     /** Once true for the active entry, remains true until [begin]; turning private off does not clear it. */
@@ -78,7 +90,15 @@ internal class ListeningSessionTracker {
         if (enabled && activeTrack != null && !flushed) privateSeen = true
     }
 
-    fun onAudioProvider(trackId: String, isYoutube: Boolean, nowMs: Long) {
+    /**
+     * Reports which source is delivering the audio now.
+     *
+     * The source arrives once per loaded URI, so the entry keeps the last answer until the next one,
+     * and the time up to this report belongs to the source that was playing before it. A null source
+     * is "https the resolver could not attribute", which counts for the account: it is never a file
+     * imported from the device.
+     */
+    fun onAudioProvider(trackId: String, source: AudioSourceId?, nowMs: Long) {
         if (flushed || activeTrack?.id != trackId) return
         if (lastTickMs != 0L && wasPlaying && nowMs > lastTickMs) {
             val delta = nowMs - lastTickMs
@@ -86,11 +106,13 @@ internal class ListeningSessionTracker {
             addProviderTime(delta)
             lastTickMs = nowMs
         }
-        currentProviderIsYoutube = isYoutube
+        currentProviderIsYoutube = source.isYoutubeMusicAudio
+        currentProviderIsLocalFile = source.isLocalFileAudio
     }
 
     private fun addProviderTime(deltaMs: Long) {
         if (currentProviderIsYoutube == true) youtubePlayedMs += deltaMs else otherPlayedMs += deltaMs
+        if (currentProviderIsLocalFile == true) localFilePlayedMs += deltaMs
     }
 
     fun onProgress(fraction: Float, playing: Boolean, nowMs: Long, durationMs: Long = 0L) {
@@ -169,6 +191,9 @@ internal class ListeningSessionTracker {
             // moved to a YouTube one is not a play the account provided. A provider that was never
             // reported keeps the entry's seed, which is the caller's `begin` answer.
             audioFromYoutube = otherPlayedMs == 0L && currentProviderIsYoutube != false,
+            // Read the same way, and for the opposite reason: one second of imported audio, or an
+            // entry that ends on one, is enough to keep the whole play out of the account.
+            audioFromLocalFile = localFilePlayedMs > 0L || currentProviderIsLocalFile == true,
             youtubePlayedMs = youtubePlayedMs,
             otherPlayedMs = otherPlayedMs
         )
