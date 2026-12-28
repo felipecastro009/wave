@@ -13,7 +13,7 @@ import org.junit.Test
  * dropped, including the ones the offline-likes batch downloads by itself, while the same track
  * reached the history whenever it was streamed.
  *
- * The owner settled the rule on 2026-12-28, and it is about the track, not the bytes: when the
+ * The owner settled the rule on 2026-12-27, and it is about the track, not the bytes: when the
  * origin is YouTube Music — the search, the account, a playlist — the play counts whichever source
  * delivered the audio. The stream, the app's own download and a paid source that served that very
  * track are all that track playing; only a file the person imported into the device, matched by

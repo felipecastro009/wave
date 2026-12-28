@@ -4365,9 +4365,9 @@ unitária completa verde e `lintDebug` com 0 erros.
 
 **Não provado:** a fiação no aparelho — tocar um download e ver a linha no histórico oficial do
 YouTube Music. Isso depende de instalar a próxima candidata com sessão de conta e fica para a rodada
-seguinte.
+seguinte. *(Medido na etapa 20, em 27/12: a linha apareceu.)*
 
-### Etapa 20: toda fonte que não é arquivo importado entra no histórico da conta (2026-12-28, `main`)
+### Etapa 20: toda fonte que não é arquivo importado entra no histórico da conta (2026-12-27, `main`)
 
 **A decisão é de Felipe, tomada nesta data:** "se a origem é o YouTube e a busca vem de lá, mesmo que
 a fonte de reprodução seja outra, deve sincronizar". A regra deixa de ser sobre os bytes e passa a ser
@@ -4406,8 +4406,21 @@ ganhou a política pura nos dois sentidos. Com o predicado antigo restaurado, 2 
 prova de que eles pegariam a decisão antiga. Suíte unitária completa verde (1211 testes em 208 classes,
 0 falhas) e `lintDebug` sem erros.
 
-**Não provado:** que o Google aceite a escrita dessas fontes. É rodada no aparelho, com a próxima
-candidata e sessão de conta; nada foi medido por ADB nesta etapa.
+**Medido no OPPO, 2026-12-27 21:13–21:20, `rcIntegrated` (versionCode 27, `1.0.0-beta.22-rc.1`,
+instalado por cima com os dados preservados), com autorização de Felipe e sessão de conta:**
+
+- Faixa **baixada** "à espreita de Ti" (Emanuelle Carvalho, ONE-Sounds): a folha de qualidade do app
+  dizia `Fonte: Downloads`, `OFFLINE · OPUS`, 48 kHz. Tocou 1:20, depois "Próxima faixa" e pausa. A
+  leitura fresca do Histórico do YouTube Music mostrou a faixa em primeiro lugar em "Hoje".
+- Faixa **em stream** "Mostra-Me Tua Face (part. Samuel Mendes)" (Vitohria Sounds): o mini player não
+  trazia `OFFLINE`. Tocou 49,5 s e foi pausada. Apareceu em primeiro lugar em "Hoje".
+- **Controle negativo:** "bendita esperança" tocou 6,1 s, apareceu no "Voltar a ouvir" do app (o
+  registro local não tem limiar) e **não** apareceu no Histórico do YouTube Music — o limiar da
+  política é o que separa os dois destinos.
+
+**Não provado:** Qobuz e MuzoData no aparelho. Os dois passam na política nos testes, mas a rodada
+gastaria quota compartilhada do addon e crédito do Muzo, então não foi feita. Também não foi medida a
+recusa da conta, porque não houve recusa.
 
 ## Investigação do motor de recomendação — Fase 0 (2026-12-27, branch `feat/curtidas-offline`)
 
