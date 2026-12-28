@@ -39,11 +39,17 @@ internal data class ListeningSessionOutcome(
  *
  * Time is monotonic playing time, not the progress fraction: seeking to 90% after one second
  * cannot make the entry look 90% listened. Pauses and buffering do not accumulate because the
- * collector only feeds the playing state. The private flag is an OR over the whole entry; turning
- * private off does not make the current entry eligible again.
+ * collector only feeds the playing state. The private flag is an OR over the entry up to the
+ * milestone; turning private off does not make the current entry eligible again.
  *
  * The caller must pass a key that combines the queue generation and entry id, so two selections
  * that both produce `play:0` are distinct entries.
+ *
+ * **Two facts, not one.** [reachedThreshold] is the eligibility milestone: the destinations may be
+ * written, and [takeMilestone] hands them the numbers once. [finish] is the definitive close: the
+ * entry ended, and the numbers it returns are the final ones. Keeping them apart is what lets the
+ * close know why the entry ended — a natural end, an advance at 90% and a source failure at 95% used
+ * to leave exactly the same row behind, because the milestone took everything and dropped the rest.
  */
 internal class ListeningSessionTracker {
     private var activeEntryId: String? = null
@@ -55,7 +61,17 @@ internal class ListeningSessionTracker {
     private var wasPlaying = false
     private var sawPlayback = false
     private var privateSeen = false
-    private var flushed = false
+    /**
+     * The entry crossed the eligibility milestone and the caller already published it.
+     *
+     * It used to be one flag with [closed], and that is what kept the tracker from ever learning why
+     * an entry ended: once the milestone was taken, every report after it was dropped, so a natural
+     * end, an advance at 90 % and a source failure at 95 % all left the same row behind. The two
+     * facts are separate now — the milestone says the destinations may be written, the close says the
+     * entry ended — and only the close stops the clock.
+     */
+    private var milestoneWasTaken = false
+    private var closed = false
     /** What the player loaded, which beats a metadata duration the cards usually do not carry. */
     private var mediaDurationMs = 0L
     private var currentProviderIsYoutube: Boolean? = null
@@ -76,6 +92,9 @@ internal class ListeningSessionTracker {
 
     val entryId: String? get() = activeEntryId
 
+    /** Whether the milestone was already published for the active entry; read by the caller at close. */
+    val milestoneTaken: Boolean get() = milestoneWasTaken
+
     fun begin(entryId: String, track: Track, startedAtMs: Long, privateMode: Boolean, youtubePlayback: Boolean = true) {
         activeEntryId = entryId
         activeTrack = track
@@ -86,7 +105,8 @@ internal class ListeningSessionTracker {
         wasPlaying = false
         sawPlayback = false
         privateSeen = privateMode
-        flushed = false
+        milestoneWasTaken = false
+        closed = false
         mediaDurationMs = 0L
         // A report for this track that arrived just before the entry opened is this entry's
         // beginning. Only a fresh one: an old answer for the same track, from an earlier play, says
@@ -105,7 +125,10 @@ internal class ListeningSessionTracker {
 
     /** Once true for the active entry, remains true until [begin]; turning private off does not clear it. */
     fun onPrivateModeChanged(enabled: Boolean) {
-        if (enabled && activeTrack != null && !flushed) privateSeen = true
+        // Frozen at the milestone, not at the close: once the milestone published the entry, the
+        // destinations it reached are already out, and marking it private afterwards would describe
+        // a play the account was never told about — the same reason the flag is an OR up to here.
+        if (enabled && activeTrack != null && !milestoneWasTaken) privateSeen = true
     }
 
     /**
@@ -121,7 +144,7 @@ internal class ListeningSessionTracker {
     fun onAudioProvider(trackId: String, source: AudioSourceId?, nowMs: Long) {
         lastReport = trackId to source
         lastReportAtMs = nowMs
-        if (flushed || activeTrack?.id != trackId) return
+        if (closed || activeTrack?.id != trackId) return
         if (lastTickMs != 0L && wasPlaying && nowMs > lastTickMs) {
             val delta = nowMs - lastTickMs
             playedMs += delta
@@ -139,7 +162,9 @@ internal class ListeningSessionTracker {
 
     fun onProgress(fraction: Float, playing: Boolean, nowMs: Long, durationMs: Long = 0L) {
         if (durationMs > 0L) mediaDurationMs = durationMs
-        if (flushed) return
+        // Only the close stops the clock. After the milestone the entry keeps counting, because the
+        // close is where the reason and the final numbers come from.
+        if (closed) return
         if (lastTickMs != 0L && wasPlaying && nowMs > lastTickMs) {
             val delta = nowMs - lastTickMs
             playedMs += delta
@@ -154,17 +179,20 @@ internal class ListeningSessionTracker {
     }
 
     /**
-     * True once the entry can be closed early because it has been heard through.
+     * True once the entry can be counted because it has been heard through.
      *
      * Only a known duration can answer that. A card from the home or the search screen carries no
      * duration, and treating "unknown" as one second closed the entry after 0.85 s of audio — every
      * such play was recorded as a one-second skip and reached no destination that requires a real
      * listen. Without a duration the entry simply stays open until the track changes or playback
      * stops, which is where it is closed anyway.
+     *
+     * This is the eligibility milestone, not the end: it says the destinations may be written, and it
+     * can be reached once. The entry keeps running until [finish].
      */
     fun reachedThreshold(): Boolean {
         val track = activeTrack ?: return false
-        if (flushed) return false
+        if (milestoneWasTaken || closed) return false
         val durationMs = effectiveDurationMs(track)
         if (durationMs <= 0L) return false
         return playedMs >= durationMs * .85
@@ -174,12 +202,35 @@ internal class ListeningSessionTracker {
     private fun effectiveDurationMs(track: Track): Long =
         mediaDurationMs.takeIf { it > 0L } ?: (track.seconds * 1_000L).takeIf { it > 0L } ?: 0L
 
-    /** Closes the active entry once; callers publish only the destinations returned as true. */
+    /**
+     * Takes the milestone once: the caller publishes the destinations from what comes back here.
+     *
+     * Returns null after the milestone was taken or the entry was closed, which is what makes the
+     * call safe to repeat every time playback reaches the threshold.
+     */
+    fun takeMilestone(nowMs: Long, lastEndedTrackId: String?): ListeningSessionOutcome? {
+        if (milestoneWasTaken || closed) return null
+        milestoneWasTaken = true
+        return outcomeAt(nowMs, lastEndedTrackId)
+    }
+
+    /**
+     * Closes the active entry once, whether or not the milestone was reached.
+     *
+     * The caller publishes only the destinations returned as true, and only when [milestoneTaken] is
+     * false — an entry that already published at the milestone returns the final numbers here, for
+     * whatever the close wants to do with them, without writing a second row.
+     */
     fun finish(nowMs: Long, lastEndedTrackId: String?): ListeningSessionOutcome? {
+        if (closed) return null
+        val outcome = outcomeAt(nowMs, lastEndedTrackId) ?: return null
+        closed = true
+        return outcome
+    }
+
+    private fun outcomeAt(nowMs: Long, lastEndedTrackId: String?): ListeningSessionOutcome? {
         val track = activeTrack ?: return null
-        if (flushed) return null
         val entryId = activeEntryId ?: return null
-        flushed = true
         if (lastTickMs != 0L && wasPlaying && nowMs > lastTickMs) {
             val delta = nowMs - lastTickMs
             playedMs += delta

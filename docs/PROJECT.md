@@ -5230,3 +5230,37 @@ estrutura inteira agora muda de propósito.
 escrita das colunas novas pelos caminhos de play (commit seguinte) e a varredura de retenção das
 impressões.
 
+## O marco e o encerramento deixam de ser o mesmo fato (2026-12-27)
+
+Commit 4 da Fase 1: a separação que torna possível registrar por que a entrada terminou. Antes,
+`flushed` era um só — ao atingir 85 % da duração o evento era escrito e **tudo o que vinha depois era
+descartado**, então uma conclusão natural, um avanço aos 90 % e uma falha de fonte aos 95 % deixavam a
+mesma linha: sem como distinguir, e sem número para aprender.
+
+O que mudou:
+
+- `ListeningSessionTracker` passa a ter dois fatos: o **marco de elegibilidade** (`reachedThreshold` +
+  `takeMilestone`, uma vez por entrada) e o **encerramento** (`finish`, uma vez, com os números
+  finais). Só o encerramento para o relógio.
+- `MusicModel` publica no marco, exatamente onde publicava antes, e no encerramento **não escreve
+  nada** quando o marco já publicou. O commit é neutro por construção: o que chega ao Room é o mesmo
+  de antes.
+- A elegibilidade continua congelada no marco: um intervalo privado depois dele não reescreve a
+  entrada, e há teste para isso.
+
+**Prova**: `SessionLifecycleTest` (4 testes novos) no JVM; suíte inteira 1232 testes / 0 falhas;
+`:app:lintDebug` 0 erros. Ablação: devolver a guarda antiga ao `onAudioProvider` faz
+`theEntryKeepsBeingObservedAfterTheMilestone` falhar — o encerramento volta a não ver a fonte que
+terminou a entrada.
+
+**Um teste meu passou por motivo errado e foi reescrito.** A primeira versão afirmava que o
+encerramento veria mais tempo que o marco. Ela passa nas duas versões: o `finish` recupera o delta
+desde o último tick, então derrubar os progressos intermediários não perde tempo. O que a separação
+muda de fato é o que o encerramento **enxerga** — a troca de fonte depois do marco. O teste passou a
+afirmar isso, e só então a ablação ficou vermelha.
+
+**Continua `NOT_RUN`**: a fiação do marco e do encerramento no `MusicModel` não tem prova de execução.
+O coletor que escreve eventos só roda com transporte real (`transport != null && !simulatedFixture`), e
+o catálogo simulado dos testes de ViewModel não instala transporte. O que tem prova é o rastreador, por
+teste unitário; o modelo, por leitura de código e pela suíte existente.
+

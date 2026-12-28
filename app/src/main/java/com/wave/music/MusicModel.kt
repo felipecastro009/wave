@@ -1854,8 +1854,7 @@ class MusicModel @JvmOverloads constructor(
             var lastEndedTrackId: String? = null
             var eventsSincePrune = 0
 
-            suspend fun flushActiveSession(nowMs: Long) {
-                val outcome = listeningSession.finish(nowMs, lastEndedTrackId) ?: return
+            suspend fun publish(outcome: ListeningSessionOutcome) {
                 // No destination is written for an entry that saw any private interval. History
                 // and statistics are committed here, not at the first progress, so a later
                 // private toggle cannot leave a partial public record behind.
@@ -1903,6 +1902,25 @@ class MusicModel @JvmOverloads constructor(
                 }
             }
 
+            /**
+             * The milestone: the entry has been heard through, so the destinations are written now,
+             * exactly where they were written before this split. Nothing here decides why the entry
+             * ends — that is the close's job, and it is the reason the two facts were separated.
+             */
+            suspend fun publishMilestone(nowMs: Long) {
+                val outcome = listeningSession.takeMilestone(nowMs, lastEndedTrackId) ?: return
+                publish(outcome)
+            }
+
+            suspend fun flushActiveSession(nowMs: Long) {
+                val outcome = listeningSession.finish(nowMs, lastEndedTrackId) ?: return
+                // An entry that already published at the milestone keeps the row it already has. The
+                // close is where the reason will be written; this commit still writes nothing here,
+                // so what reaches Room is byte for byte what reached it before the split.
+                if (listeningSession.milestoneTaken) return
+                publish(outcome)
+            }
+
             combine(playback, progress, engine.durationMs) { state, fraction, durationMs ->
                 Triple(state, fraction, durationMs)
             }.collect { (state, fraction, mediaDurationMs) ->
@@ -1921,7 +1939,7 @@ class MusicModel @JvmOverloads constructor(
                     listeningHistoryEnabledAtStart = _syncHistoryEnabled.value
                 }
                 listeningSession.onProgress(fraction, state.playing, now, mediaDurationMs)
-                if (listeningSession.reachedThreshold()) flushActiveSession(now)
+                if (listeningSession.reachedThreshold()) publishMilestone(now)
             }
         }
     }
