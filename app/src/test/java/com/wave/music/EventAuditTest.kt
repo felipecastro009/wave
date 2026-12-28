@@ -1,0 +1,161 @@
+package com.wave.music
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * The audit that close the phase: how much of what this version wrote it cannot explain, and the
+ * rates that carry the denominator they divide by.
+ */
+class EventAuditTest {
+    private fun event(
+        id: Int,
+        surface: String = PlaySurface.SMART_RADIO,
+        reason: String = PlayEndReason.COMPLETED,
+        skippedEarly: Boolean = false,
+        completion: Float = .95f,
+        session: String = "s:1",
+        trackId: String = "ytm:$id"
+    ) = PlayEventRow(
+        trackId = trackId, artistKey = "artista", startedAtMs = id * 1_000L,
+        playedMs = 180_000L, durationMs = 200_000L, completionRatio = completion,
+        skippedEarly = skippedEarly, repeated = false, hourBucket = 10, sourceType = "RADIO",
+        endReason = reason, surface = surface, sessionId = session
+    )
+
+    private fun impression(session: String, trackId: String, position: Int = 0) = PlayImpressionRow(
+        sessionId = session, strategyId = PlayStrategy.radio(RadioGenerator.RadioMode.Favorites),
+        queuePosition = position, trackId = trackId, shownAtMs = 0L, generationLatencyMs = 1_200L
+    )
+
+    @Test fun theLegacyRowsAreOutsideBothSidesOfEveryNumber() {
+        val report = auditEvents(
+            events = listOf(
+                event(1, reason = PlayEndReason.UNKNOWN_LEGACY),
+                event(2, reason = PlayEndReason.UNKNOWN_LEGACY),
+                event(3, reason = PlayEndReason.UNKNOWN),
+                event(4)
+            ),
+            v2 = true
+        )
+        assertEquals(2, report.events)
+        assertEquals(2, report.legacyEvents)
+        // Dividing by all four would blame the new version for reasons nobody observed in the old.
+        assertEquals(.5f, report.unknownShare!!, .001f)
+    }
+
+    @Test fun aSurfaceThatCannotExplainItselfShowsUpByItself() {
+        val report = auditEvents(
+            events = listOf(
+                event(1, reason = PlayEndReason.UNKNOWN),
+                event(2, reason = PlayEndReason.UNKNOWN),
+                event(3, reason = PlayEndReason.UNKNOWN),
+                event(4),
+                event(5, surface = PlaySurface.LIBRARY),
+                event(6, surface = PlaySurface.LIBRARY)
+            ),
+            v2 = true
+        )
+        assertEquals(.5f, report.unknownShare!!, .001f)
+        assertEquals(listOf(PlaySurface.SMART_RADIO, PlaySurface.LIBRARY), report.bySurface.map { it.surface })
+        assertEquals(.75f, report.bySurface[0].unknownShare!!, .001f)
+        assertEquals(0f, report.bySurface[1].unknownShare!!, .001f)
+    }
+
+    @Test fun theBudgetIsFivePercentOfWhatThisVersionWrote() {
+        val atTheEdge = auditEvents(events = (1..20).map { event(it, reason = if (it == 1) PlayEndReason.UNKNOWN else PlayEndReason.COMPLETED) }, v2 = true)
+        assertTrue(atTheEdge.withinUnknownBudget!!)
+        assertEquals(.05f, atTheEdge.unknownShare!!, .001f)
+
+        val overTheEdge = auditEvents(events = (1..20).map { event(it, reason = if (it <= 2) PlayEndReason.UNKNOWN else PlayEndReason.COMPLETED) }, v2 = true)
+        assertFalse(overTheEdge.withinUnknownBudget!!)
+    }
+
+    @Test fun withTheFlagOffNothingThatDependsOnTheNewColumnsIsReported() {
+        // The rollback build keeps writing and stops reading. It must not report a zero that looks
+        // like a measurement.
+        val report = auditEvents(
+            events = listOf(event(1, reason = PlayEndReason.UNKNOWN, skippedEarly = true), event(2)),
+            impressions = listOf(impression("s:1", "ytm:1")),
+            v2 = false
+        )
+        assertEquals(2, report.events)
+        assertNull(report.unknownShare)
+        assertNull(report.shownEarlySkipRate)
+        assertNull(report.shown)
+        assertNull(report.tried)
+        assertNull(report.acceptanceRate)
+        assertNull(report.withinUnknownBudget)
+        assertTrue(report.bySurface.isEmpty())
+        // What the old columns answer keeps being answered.
+        assertEquals(.5f, report.earlySkipRate!!, .001f)
+        // Both rows were heard through; only the skip differs.
+        assertEquals(1f, report.completionRate!!, .001f)
+    }
+
+    @Test fun m1CarriesTheDenominatorItDividesBy() {
+        val report = auditEvents(
+            events = listOf(
+                event(1, skippedEarly = true),
+                event(2, skippedEarly = true),
+                event(3)
+            ),
+            impressions = listOf(impression("s:1", "ytm:1"), impression("s:1", "ytm:3")),
+            v2 = true
+        )
+        // Started: everything the listener played. Shown: only what a generator had offered, which
+        // is the population that leaves their own choices out.
+        assertEquals(2f / 3f, report.earlySkipRate!!, .001f)
+        assertEquals(.5f, report.shownEarlySkipRate!!, .001f)
+    }
+
+    @Test fun acceptanceCountsDistinctPairsNotQueuePositions() {
+        val report = auditEvents(
+            events = listOf(event(1)),
+            impressions = listOf(
+                // The same track offered twice in one queue is one offer; an entry started answers
+                // for both positions.
+                impression("s:1", "ytm:1", position = 0),
+                impression("s:1", "ytm:1", position = 5),
+                impression("s:1", "ytm:2", position = 1)
+            ),
+            v2 = true
+        )
+        assertEquals(2, report.shown)
+        assertEquals(1, report.tried)
+        assertEquals(.5f, report.acceptanceRate!!, .001f)
+    }
+
+    @Test fun theSameTrackInAnotherSessionIsAnotherOffer() {
+        val report = auditEvents(
+            events = listOf(
+                event(1, session = "s:1", trackId = "ytm:1"),
+                event(2, session = "s:2", trackId = "ytm:1")
+            ),
+            impressions = listOf(impression("s:1", "ytm:1"), impression("s:2", "ytm:1")),
+            v2 = true
+        )
+        assertEquals(2, report.shown)
+        assertEquals(2, report.tried)
+        assertEquals(1f, report.acceptanceRate!!, .001f)
+    }
+
+    @Test fun nothingMeasuredIsNotZero() {
+        val report = auditEvents(events = emptyList(), v2 = true)
+        assertEquals(0, report.events)
+        assertNull(report.unknownShare)
+        assertNull(report.earlySkipRate)
+        assertNull(report.completionRate)
+        assertNull(report.acceptanceRate)
+        assertNull(report.withinUnknownBudget)
+        assertTrue(report.bySurface.isEmpty())
+        // And a zero worth reporting is still a zero.
+        val answered = auditEvents(events = listOf(event(1)), impressions = listOf(impression("s:1", "ytm:1")), v2 = true)
+        assertNotNull(answered.unknownShare)
+        assertEquals(0f, answered.unknownShare!!, .001f)
+    }
+}

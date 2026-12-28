@@ -5474,3 +5474,41 @@ o baseline); `:app:assembleDebug` monta. Ablações: sem o portão de sessão pr
 **Continua `NOT_RUN`**: nada novo desta vez — a impressão é o primeiro item da fase que roda de ponta a
 ponta no emulador. Seguem de antes a escrita do evento no `flush` (transporte real) e a migração num
 arquivo real do OPPO.
+
+## O relatório do que a versão não sabe explicar (2026-12-27)
+
+Commit 10: a leitura. `EventAudit` calcula, a partir dos eventos e das impressões, a fatia de
+`UNKNOWN` geral e por superfície, com as taxas que declaram o denominador. É o número que o aceite da
+fase cobra (≤ 5 % depois de uma semana) e o único leitor que as colunas novas têm.
+
+1. **A flag entrou junto com o leitor, e é de build.** `EVENT_V2` é `buildConfigField`, ligada por
+   padrão; `WAVE_EVENT_V1=1` gera o build de rollback com ela desligada — esquema 7, colunas sendo
+   escritas, leitura antiga. Conferido nos dois sentidos no `BuildConfig` gerado. Um campo de build sem
+   consumidor seria a flag morta que o commit 3 recusou criar.
+2. **O leitor é o export.** É o único caminho existente em que números saem do aparelho sem direção
+   visual nova — e direção visual se aprova antes, não depois. O bloco `engineAudit` é **derivado** dos
+   mesmos eventos que o arquivo já leva, não uma cópia do banco.
+3. **`null` não é `0`.** Taxa sem denominador sai `null` no relatório e no JSON: "nenhum skip" e "não
+   medido" são coisas diferentes, e a segunda já foi a primeira versão deste documento.
+4. **Cada taxa diz por quanto divide.** `earlySkipRate` divide por iniciados — é o que a mantém
+   comparável com o histórico inteiro. `shownEarlySkipRate` divide só pelos iniciados que um gerador
+   havia exibido, que é a população que a impressão comprou. `acceptanceRate` divide pares
+   `(sessão, faixa)` distintos por nada mais: duas posições da mesma faixa numa fila são uma oferta só.
+5. **As linhas legadas ficam fora dos dois lados**, numerador e denominador. Contá-las cobraria da
+   versão nova um motivo que ninguém observou antes dela.
+
+**Prova**: `EventAuditTest` (8 testes); `ProfileExportTest` no pacote isolado (`-PwaveSyncTest=true`,
+`.synctest`) 4/4 — incluindo o teste novo que lê o `engineAudit` do JSON exportado: 2 eventos, 1
+legado, `unknownShare` 0,5, fora do orçamento, uma superfície, um par exibido e tentado. Na suíte
+compartilhada do emulador, 24 testes / 0 falhas (os 4 do export pulam por desenho). Suíte JVM **1277
+testes / 0 falhas**; `:app:lintDebug` 0 erros (403 avisos, o baseline); `:app:assembleDebug` monta.
+Ablações: contar as legadas derruba `theLegacyRowsAreOutsideBothSidesOfEveryNumber`; dividir M1 pelo
+total derruba `m1CarriesTheDenominatorItDividesBy`; ignorar a flag derruba
+`withTheFlagOffNothingThatDependsOnTheNewColumnsIsReported`.
+
+**Ressalva de execução**: dois testes meus nasceram vermelhos por erro de teste — esperei conclusão
+0,5 de duas linhas que foram ambas até o fim, e esqueci de fixar o `trackId` no teste de duas sessões.
+Ambos corrigidos no teste, não no código.
+
+**Continua `NOT_RUN`**: a escrita do evento no `flush` (transporte real) e a migração num arquivo real
+do OPPO. O relatório, ao contrário do que a fase inteira vinha declarando, roda de ponta a ponta.

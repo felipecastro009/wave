@@ -59,6 +59,8 @@ class ProfileExportTest {
             dao.clearPlayEvents()
             dao.clearTrackFeedback()
             dao.clearHistory()
+            // The audit reads the impressions, so isolation has to include them.
+            dao.pruneImpressions(Long.MAX_VALUE)
         }
     }
 
@@ -140,5 +142,49 @@ class ProfileExportTest {
         val names = List(artists.length()) { artists.getJSONObject(it).getString("artist") }
         assertTrue(names.contains("Zé Neto & Cristiano"))
         assertFalse(names.contains("Artista Rejeitado"))
+    }
+
+    @Test
+    fun theAuditReportsWhatThisVersionCouldNotExplainAboutItsOwnEvents() = runBlocking {
+        // This is the reader the v2 columns exist for, and the switch the rollback build turns off.
+        org.junit.Assume.assumeTrue("skipped in a build with the v2 reading off", BuildConfig.EVENT_V2)
+        dao.insertPlayEvent(
+            event("ytm:a", "Ana Castela", 1).copy(
+                surface = PlaySurface.SMART_RADIO, endReason = PlayEndReason.COMPLETED, sessionId = "s:1"
+            )
+        )
+        dao.insertPlayEvent(
+            event("ytm:b", "Ana Castela", 2).copy(
+                surface = PlaySurface.SMART_RADIO, endReason = PlayEndReason.UNKNOWN, sessionId = "s:1"
+            )
+        )
+        // A row the migration stamped is not this version's answer to give.
+        dao.insertPlayEvent(
+            event("ytm:c", "Ana Castela", 3).copy(endReason = PlayEndReason.UNKNOWN_LEGACY)
+        )
+        dao.insertImpressions(
+            listOf(
+                PlayImpressionRow(
+                    sessionId = "s:1", strategyId = "radio/v1/favorites", queuePosition = 0,
+                    trackId = "ytm:a", shownAtMs = 1_000L, generationLatencyMs = 1_400L
+                )
+            )
+        )
+        val model = modelOnMainThread()
+
+        val audit = JSONObject(model.exportProfileJson()).getJSONObject("engineAudit")
+        assertEquals(2, audit.getInt("events"))
+        assertEquals(1, audit.getInt("legacyEvents"))
+        assertEquals(.5, audit.getDouble("unknownShare"), .001)
+        assertFalse(audit.getBoolean("withinUnknownBudget"))
+        assertEquals(.05, audit.getDouble("unknownBudget"), .001)
+        // Of the one pair a generator showed, one was tried.
+        assertEquals(1, audit.getInt("shown"))
+        assertEquals(1, audit.getInt("tried"))
+        assertEquals(1.0, audit.getDouble("acceptanceRate"), .001)
+        val surfaces = audit.getJSONArray("bySurface")
+        assertEquals(1, surfaces.length())
+        assertEquals(PlaySurface.SMART_RADIO, surfaces.getJSONObject(0).getString("surface"))
+        assertEquals(.5, surfaces.getJSONObject(0).getDouble("unknownShare"), .001)
     }
 }

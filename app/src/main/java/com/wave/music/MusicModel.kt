@@ -2713,7 +2713,14 @@ class MusicModel @JvmOverloads constructor(
                     // export. `saved` is the app's live count, the same one the screen shows.
                     favoritesCount = saved.value.size,
                     historyCount = library.historyCount(),
-                    playlistsCount = library.playlists().first().size
+                    playlistsCount = library.playlists().first().size,
+                    // Derived from the same events this export already ships, not stored anywhere.
+                    // It is what makes the v2 columns have a reader — and the flag's switch.
+                    audit = auditEvents(
+                        events = library.recentPlayEvents(10_000),
+                        impressions = if (BuildConfig.EVENT_V2) library.recentImpressions() else emptyList(),
+                        v2 = BuildConfig.EVENT_V2
+                    )
                 )
             } catch (e: CancellationException) {
                 throw e
@@ -2728,7 +2735,8 @@ class MusicModel @JvmOverloads constructor(
         val profile: ListeningInsightsSnapshot,
         val favoritesCount: Int,
         val historyCount: Int,
-        val playlistsCount: Int
+        val playlistsCount: Int,
+        val audit: EventAuditReport
     )
 
     private fun buildExportJson(
@@ -2773,6 +2781,7 @@ class MusicModel @JvmOverloads constructor(
             )
         }
         root.put("topArtists", artistsArr)
+        root.put("engineAudit", snapshot.audit.toJson())
         return root.toString(2)
     }
 

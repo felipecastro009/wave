@@ -1,0 +1,172 @@
+package com.wave.music
+
+/**
+ * The audit the phase's acceptance criterion asks for: how much of what this version wrote it cannot
+ * explain, broken down by the surface the listener was on.
+ *
+ * It reads, and only reads. The flag [BuildConfig.EVENT_V2] turns the reading off — the columns stay
+ * written, so a bad reading is undone by shipping a build with the flag off instead of by discarding
+ * data. With it off there is no unknown share, no surface breakdown and no impression numbers to
+ * report, and every one of those fields is `null` rather than zero: a number nobody measured is not a
+ * number that came out as zero.
+ *
+ * Every rate here divides by something it names, because the contract's worst failure mode is a
+ * report that says "taxa de skip" and leaves the denominator to the reader's imagination:
+ *
+ * - [EventAuditReport.earlySkipRate] divides by **started** entries, which is what keeps it
+ *   comparable with the history written before this phase;
+ * - [EventAuditReport.shownEarlySkipRate] divides by the started entries a generated queue had
+ *   **shown** — the population the impression bought, and the one that leaves out what the listener
+ *   chose for themselves;
+ * - [EventAuditReport.acceptanceRate] divides **distinct shown pairs** by nothing else: of what a
+ *   generator put in front of the listener, how much was ever tried at all.
+ *
+ * The legacy rows the 6→7 migration stamped are outside every number below, numerator and
+ * denominator both. They are history this version did not write; counting them would charge the new
+ * ones with a reason nobody observed.
+ */
+internal data class EventAuditReport(
+    /** Entries read, excluding [legacyEvents]. */
+    val events: Int,
+    /** Rows the migration stamped [PlayEndReason.UNKNOWN_LEGACY]; excluded from every number here. */
+    val legacyEvents: Int,
+    /** [PlayEndReason.UNKNOWN] over [events], or `null` when the v2 columns are not read. */
+    val unknownShare: Float?,
+    /** One row per surface, biggest first. Empty when the v2 columns are not read. */
+    val bySurface: List<SurfaceAudit>,
+    /** `skippedEarly` over [events]. The figure that stays comparable across the phase. */
+    val earlySkipRate: Float?,
+    /** `skippedEarly` over the started entries a generated queue had shown. */
+    val shownEarlySkipRate: Float?,
+    /** `completionRatio >= 0,80` over [events]. */
+    val completionRate: Float?,
+    /** Distinct `(sessionId, trackId)` pairs a generated queue showed. */
+    val shown: Int?,
+    /** How many of those pairs ever had an entry started. */
+    val tried: Int?,
+    /** [tried] over [shown]. */
+    val acceptanceRate: Float?,
+    /** Whether the phase's ≤ [UNKNOWN_BUDGET] holds for what this version wrote. */
+    val withinUnknownBudget: Boolean?
+)
+
+/** One surface's slice of the audit. Its rates divide by the surface's own entries, not by the total. */
+internal data class SurfaceAudit(
+    val surface: String,
+    val events: Int,
+    val unknown: Int,
+    val unknownShare: Float?,
+    val earlySkipRate: Float?,
+    val completionRate: Float?
+)
+
+/** The phase's gate: at most this much of what the new version wrote may end without a reason. */
+internal const val UNKNOWN_BUDGET = .05f
+
+/** A ratio, or `null` when there was nothing to divide by. `0/0` is not `0`. */
+private fun ratio(numerator: Int, denominator: Int): Float? =
+    if (denominator <= 0) null else numerator.toFloat() / denominator
+
+/**
+ * Computes the report.
+ *
+ * [v2] is passed in rather than read from the flag so both behaviours are testable without rebuilding:
+ * with it off, everything that depends on `surface`, `sessionId`, `endReason` or the impressions is
+ * absent from the result.
+ */
+internal fun auditEvents(
+    events: List<PlayEventRow>,
+    impressions: List<PlayImpressionRow> = emptyList(),
+    v2: Boolean = BuildConfig.EVENT_V2
+): EventAuditReport {
+    val legacy = events.count { it.endReason == PlayEndReason.UNKNOWN_LEGACY }
+    // A row the migration stamped carries no reason this version can account for; the contract puts
+    // it outside both the numerator and the denominator.
+    val current = events.filterNot { it.endReason == PlayEndReason.UNKNOWN_LEGACY }
+    val started = current.size
+    val skipped = current.count { it.skippedEarly }
+    val completed = current.count { it.completionRatio >= .80f }
+    if (!v2) {
+        return EventAuditReport(
+            events = started,
+            legacyEvents = legacy,
+            unknownShare = null,
+            bySurface = emptyList(),
+            earlySkipRate = ratio(skipped, started),
+            shownEarlySkipRate = null,
+            completionRate = ratio(completed, started),
+            shown = null,
+            tried = null,
+            acceptanceRate = null,
+            withinUnknownBudget = null
+        )
+    }
+
+    // Distinct pairs, not positions: the same track offered twice in one queue is one offer to the
+    // listener, and an entry started for it answers for both.
+    val shownPairs = impressions.mapTo(HashSet()) { it.sessionId to it.trackId }
+    val shownEntries = current.filter { (it.sessionId to it.trackId) in shownPairs }
+    val triedPairs = current.mapNotNullTo(HashSet()) { event ->
+        (event.sessionId to event.trackId).takeIf { it in shownPairs }
+    }
+    val unknown = current.count { it.endReason == PlayEndReason.UNKNOWN }
+    val unknownShare = ratio(unknown, started)
+    return EventAuditReport(
+        events = started,
+        legacyEvents = legacy,
+        unknownShare = unknownShare,
+        bySurface = current.groupBy { it.surface }
+            .map { (surface, rows) ->
+                val surfaceUnknown = rows.count { it.endReason == PlayEndReason.UNKNOWN }
+                SurfaceAudit(
+                    surface = surface,
+                    events = rows.size,
+                    unknown = surfaceUnknown,
+                    unknownShare = ratio(surfaceUnknown, rows.size),
+                    earlySkipRate = ratio(rows.count { it.skippedEarly }, rows.size),
+                    completionRate = ratio(rows.count { it.completionRatio >= .80f }, rows.size)
+                )
+            }
+            .sortedWith(compareByDescending<SurfaceAudit> { it.events }.thenBy { it.surface }),
+        earlySkipRate = ratio(skipped, started),
+        shownEarlySkipRate = ratio(shownEntries.count { it.skippedEarly }, shownEntries.size),
+        completionRate = ratio(completed, started),
+        shown = shownPairs.size,
+        tried = triedPairs.size,
+        acceptanceRate = ratio(triedPairs.size, shownPairs.size),
+        withinUnknownBudget = unknownShare?.let { it <= UNKNOWN_BUDGET }
+    )
+}
+
+/**
+ * The report as the export writes it. A rate that was not measured is `null` in the JSON, never `0`:
+ * whoever reads the file has to be able to tell "no skips" from "not read".
+ */
+internal fun EventAuditReport.toJson(): org.json.JSONObject = org.json.JSONObject()
+    .put("events", events)
+    .put("legacyEvents", legacyEvents)
+    .put("unknownBudget", UNKNOWN_BUDGET.toDouble())
+    .put("unknownShare", unknownShare?.toDouble() ?: org.json.JSONObject.NULL)
+    .put("withinUnknownBudget", withinUnknownBudget ?: org.json.JSONObject.NULL)
+    .put("earlySkipRate", earlySkipRate?.toDouble() ?: org.json.JSONObject.NULL)
+    .put("shownEarlySkipRate", shownEarlySkipRate?.toDouble() ?: org.json.JSONObject.NULL)
+    .put("completionRate", completionRate?.toDouble() ?: org.json.JSONObject.NULL)
+    .put("shown", shown ?: org.json.JSONObject.NULL)
+    .put("tried", tried ?: org.json.JSONObject.NULL)
+    .put("acceptanceRate", acceptanceRate?.toDouble() ?: org.json.JSONObject.NULL)
+    .put(
+        "bySurface",
+        org.json.JSONArray().apply {
+            bySurface.forEach { surface ->
+                put(
+                    org.json.JSONObject()
+                        .put("surface", surface.surface)
+                        .put("events", surface.events)
+                        .put("unknown", surface.unknown)
+                        .put("unknownShare", surface.unknownShare?.toDouble() ?: org.json.JSONObject.NULL)
+                        .put("earlySkipRate", surface.earlySkipRate?.toDouble() ?: org.json.JSONObject.NULL)
+                        .put("completionRate", surface.completionRate?.toDouble() ?: org.json.JSONObject.NULL)
+                )
+            }
+        }
+    )

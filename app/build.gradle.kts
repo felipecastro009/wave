@@ -45,6 +45,10 @@ android {
         buildConfigField("boolean", "QA_BLOCK_MUZO", "false")
         buildConfigField("boolean", "QA_BLOCK_GEMINI", "false")
         buildConfigField("boolean", "QA_AUDIT", "false")
+        // The read switch of the event v2 columns (Fase 1 do motor). Off is the rollback: the build
+        // still declares schema 7 and keeps writing the columns, and only stops reading them. See
+        // `docs/research/recommendation-engine/20-implementation-roadmap.md`.
+        buildConfigField("boolean", "EVENT_V2", "true")
         // Diagnostic lines under the WaveAudio tag for a build that is not `debug`. On in release:
         // the changelog promises the shipped build records a download, and the only way that is true
         // is to compile it in. The lines carry no URL, IP, token, cookie or raw media id, and they
@@ -199,6 +203,9 @@ android {
             // YouTube Music provider, anonymous path only (DEC-RAES-016/017): debug only and opt-in, false in release.
             val ytmPilot = providers.environmentVariable("WAVE_YTM_PILOT").orElse("").get() == "1"
             buildConfigField("boolean", "YTM_PILOT", ytmPilot.toString())
+            // Rollback build: `WAVE_EVENT_V1=1` turns the v2 reading off without touching the schema.
+            val eventV1 = providers.environmentVariable("WAVE_EVENT_V1").orElse("").get() == "1"
+            buildConfigField("boolean", "EVENT_V2", (!eventV1).toString())
         }
     }
     sourceSets {
