@@ -5168,3 +5168,24 @@ Decisões registradas:
 **Estado**: contrato de migração escrito, esquema não alterado. O próximo commit é o esquema 6→7.
 Continua `NOT_RUN` tudo o que depende de execução.
 
+## A Fase 0 está na main por conteúdo, não pelo SHA citado (2026-12-27)
+
+Felipe perguntou se a Fase 0 do motor já estava na `main`. A resposta honesta é: **o conteúdo sim, o
+commit citado não.** `git branch -a --contains 0f3f4206` não devolve nada — o commit está fora de toda
+branch, e o reflog mostra que ele nasceu na `feat/curtidas-offline` em 27/12 e desapareceu dali no
+`git reset --hard` que usei para separar os commits de rádio e exportação, quando o `--amend` tinha
+reescrito o commit errado.
+
+O trabalho foi refeito e chegou à `main` em outros dois commits: `99f6ba1a` (a semente do perfil sai
+da thread principal e o rádio espera por ela) e `ab11e1fc` (histórico e ranker com a mesma junção de
+crédito). Conferido no código da `main`: `profileSeeded` e `PROFILE_SEED_WAIT_MS` existem, o perfil do
+motor é independente do período da tela de estatísticas, e a identidade de artista é dobrada na
+leitura pela mesma junção usada pelo ranqueador. Os três itens da Fase 0 estão lá; o commit que os
+continha, não.
+
+O roadmap passou a citar os commits certos e a registrar o órfão no lugar da afirmação antiga.
+
+**Erro de método registrado**: o SHA citado no roadmap era falso para a `main` desde o reset, e passou
+batido porque a afirmação nunca foi conferida com `git merge-base --is-ancestor`. SHA é uma afirmação
+verificável — verifica-se antes de entrar no documento, não depois.
+

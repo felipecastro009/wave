@@ -106,7 +106,7 @@ precisa ser decisão explícita de Felipe, com o banco copiado de antemão, e n�
 
 É a parte do plano que protege o aparelho de quem usa.
 
-## Fase 0 — Estancar — **EXECUTADA em 2026-12-27** (commit `0f3f4206`)
+## Fase 0 — Estancar — **EXECUTADA em 2026-12-27**
 
 **Objetivo**: eliminar defeitos que não exigem desenho novo.
 
@@ -115,6 +115,13 @@ precisa ser decisão explícita de Felipe, com o banco copiado de antemão, e n�
 | perfil sempre populado | `MusicModel.kt:1925-1935` | hidratar do Room e não depender de coletor; `flowOn(Default)` |
 | período não vaza para o motor | `MusicModel.kt:1926` | tirar `_insightPeriod` do fluxo que alimenta o rádio |
 | normalização de artista | `MusicModel.kt:1590`, `:1652` | usar `DiversityEngine.primaryArtistKey`, com normalização também na leitura para o histórico legado |
+
+**Está na `main`, mas não pelo commit que esta seção citava.** O SHA original (`0f3f4206`) ficou
+órfão: era um commit na `feat/curtidas-offline`, e o `git reset --hard` que usei para separar os
+commits de rádio e exportação o deixou fora de toda branch — `git branch -a --contains` não devolve
+nada para ele. O conteúdo foi refeito e chegou à `main` em `99f6ba1a` (a semente do perfil fora da
+thread principal, com o rádio esperando por ela) e `ab11e1fc` (histórico e ranker com a mesma junção
+de crédito). Os três itens da tabela estão no código da `main`; o commit que os continha, não.
 
 **Fora de escopo, de propósito**: agregar o perfil por chave de gravação. `PlayEventRow` guarda
 apenas `trackId` e `artistKey` (`LocalLibrary.kt:52-64`), sem título nem versão, e
