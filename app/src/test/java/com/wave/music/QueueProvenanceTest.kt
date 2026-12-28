@@ -87,6 +87,38 @@ class QueueProvenanceTest {
         assertEquals(EntryOrigin(PlayStrategy.AUTOPLAY, 2), provenance.originOf(4L, "c"))
     }
 
+    @Test fun aDeclarationInFlightIsWhatTheFirstEntrySees() {
+        // The collector is resumed inside the install, so the first entry of a queue is read before
+        // the engine has even assigned the generation. The declaration has to be there already.
+        val provenance = QueueProvenance()
+        val strategy = PlayStrategy.radio(RadioGenerator.RadioMode.TrackSeed)
+        provenance.declaring(strategy, mapOf("radio:0" to 4, "radio:1" to 9))
+
+        assertEquals(EntryOrigin(strategy, 4), provenance.originOf(7L, "radio:0"))
+        assertEquals(EntryOrigin(strategy, 9), provenance.originOf(7L, "radio:1"))
+        // And the entry the listener opened with its declaration consumed is not re-declared later.
+        provenance.settle(7L)
+        assertEquals(EntryOrigin(strategy, 4), provenance.originOf(7L, "radio:0"))
+    }
+
+    @Test fun aDeclarationForAQueueThatWasNotInstalledIsDropped() {
+        // Nothing playable: the engine kept the current queue, and the declaration belongs to a queue
+        // that never existed. Keeping it would label the next real install with the wrong policy.
+        val provenance = QueueProvenance()
+        provenance.declaring(PlayStrategy.radio(RadioGenerator.RadioMode.Discovery), mapOf("radio:0" to 1))
+        provenance.settle(null)
+        assertEquals(EntryOrigin.Unknown, provenance.originOf(8L, "radio:0"))
+    }
+
+    @Test fun aDeclarationNobodyReadIsAppliedWhenTheInstallSettles() {
+        val provenance = QueueProvenance()
+        val strategy = PlayStrategy.AUTOPLAY
+        provenance.declaring(strategy, mapOf("e1" to 2))
+        provenance.settle(6L)
+        assertEquals(EntryOrigin(strategy, 2), provenance.originOf(6L, "e1"))
+        assertEquals(EntryOrigin(strategy, -1), provenance.originOf(6L, "e2"))
+    }
+
     @Test fun everyStrategyLabelIsNonBlankAndVersioned() {
         // Invariante 4 do contrato: todo evento escrito pela versão nova tem `strategyId` não vazio.
         val labels = listOf(

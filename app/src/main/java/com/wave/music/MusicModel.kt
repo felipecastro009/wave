@@ -1340,25 +1340,40 @@ class MusicModel @JvmOverloads constructor(
         _playingFrom.value = source
         runtime?.updatePlayingFrom(source?.label, source?.route)
     }
-    internal fun playFrom(source: PlayingFrom?, tracks: List<Track>, track: Track? = null) {
-        play(tracks, track)
-        setPlayingFrom(source)
-    }
-    internal fun playEntriesFrom(source: PlayingFrom?, entries: List<TrackEntry>, entryId: String? = null) {
-        playEntries(entries, entryId)
-        setPlayingFrom(source)
-    }
-    override fun play(tracks: List<Track>, track: Track?) {
+    internal fun playFrom(source: PlayingFrom?, tracks: List<Track>, track: Track? = null) =
+        installSelection(source) { engine.play(tracks, track) }
+    internal fun playEntriesFrom(source: PlayingFrom?, entries: List<TrackEntry>, entryId: String? = null) =
+        installSelection(source) { engine.playEntries(entries, entryId) }
+    override fun play(tracks: List<Track>, track: Track?) =
+        installSelection(null) { engine.play(tracks, track) }
+    override fun playEntries(entries: List<TrackEntry>, entryId: String?) =
+        installSelection(null) { engine.playEntries(entries, entryId) }
+
+    /**
+     * Declares where the selection came from, then installs it.
+     *
+     * The order is the whole point, and it used to be the other way round: the playback state is a
+     * `StateFlow` collected on `Dispatchers.Main.immediate`, so a value written while the main thread
+     * is busy resumes the listening collector **inside** the install, on the same thread. Reading the
+     * route after installing therefore read the previous one, and every queue that declared a source
+     * — the radio, the search, the library — recorded `surface = unknown` on its first entry. Writing
+     * the declaration first is what makes the entry the same call installs be born with its context.
+     */
+    private inline fun installSelection(
+        source: PlayingFrom?,
+        strategyId: String = PlayStrategy.MANUAL,
+        ranks: Map<String, Int> = emptyMap(),
+        install: () -> Unit
+    ) {
         radioRequestId.incrementAndGet()
         stampEndReason(PlayEndReason.QUEUE_REPLACED)
-        setPlayingFrom(null)
-        installQueue(PlayStrategy.MANUAL) { engine.play(tracks, track) }
-    }
-    override fun playEntries(entries: List<TrackEntry>, entryId: String?) {
-        radioRequestId.incrementAndGet()
-        stampEndReason(PlayEndReason.QUEUE_REPLACED)
-        setPlayingFrom(null)
-        installQueue(PlayStrategy.MANUAL) { engine.playEntries(entries, entryId) }
+        setPlayingFrom(source)
+        queueProvenance.declaring(strategyId, ranks)
+        val before = playback.value.queueGeneration
+        install()
+        val after = playback.value.queueGeneration
+        // An install with nothing playable keeps the current queue, and with it its provenance.
+        queueProvenance.settle(if (after != before) after else null)
     }
     override fun playQueued(entryId: String): Unit {
         radioRequestId.incrementAndGet()
@@ -1367,20 +1382,6 @@ class MusicModel @JvmOverloads constructor(
         // The same queue selected again. Choosing an entry does not make the radio that produced it
         // — or the autoplay that appended it — any less its producer.
         queueProvenance.selectionMoved(playback.value.queueGeneration)
-    }
-
-    /**
-     * Installs a queue and records who produced it — for the queue the engine actually installed.
-     *
-     * The generation is read on both sides because an install with nothing playable leaves the
-     * current queue untouched, and labelling the entries that are still playing with the strategy of
-     * a queue that never existed would rewrite their history.
-     */
-    private inline fun installQueue(strategyId: String, install: () -> Unit) {
-        val before = playback.value.queueGeneration
-        install()
-        val after = playback.value.queueGeneration
-        if (after != before) queueProvenance.installed(after, strategyId)
     }
 
     /**
@@ -1394,18 +1395,13 @@ class MusicModel @JvmOverloads constructor(
     private fun playGenerated(source: PlayingFrom?, sourced: List<SourcedTrack>, requestedAtMs: Long) {
         val strategyId = sourced.firstOrNull()?.strategyId ?: return
         val entries = sourced.mapIndexed { index, value -> TrackEntry("radio:$index", value.track) }
-        val selected = entries.first().id
-        installQueue(strategyId) { playEntriesFrom(source, entries, selected) }
-        val state = playback.value
         val byId = sourced.mapIndexed { index, value -> "radio:$index" to value }.toMap()
-        val installed = state.entryIds.filter { it in byId }
-        byId.forEach { (id, value) ->
-            // Only the entries that survived the availability filter and the shuffle are in the
-            // queue; recording the rest would leave origins for ids nobody will play.
-            if (id !in installed) return@forEach
-            queueProvenance.record(state.queueGeneration, id, EntryOrigin(strategyId, value.sourceRank))
-        }
-        recordImpressions(state, installed, byId, strategyId, requestedAtMs)
+        // The ranks travel with the declaration, before the install, for the same reason the source
+        // does: the first entry of the queue is read while the install is still running.
+        val ranks = byId.mapValues { (_, value) -> value.sourceRank }
+        installSelection(source, strategyId, ranks) { engine.playEntries(entries, entries.first().id) }
+        val state = playback.value
+        recordImpressions(state, state.entryIds.filter { it in byId }, byId, strategyId, requestedAtMs)
     }
 
     /**

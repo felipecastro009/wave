@@ -34,19 +34,46 @@ internal data class EntryOrigin(val strategyId: String, val sourceRank: Int) {
  * the choices the interface made.
  */
 internal class QueueProvenance(private val capacity: Int = CAPACITY) {
+    /** What a queue install declares about itself: the policy and the rank of each entry it brings. */
+    private data class Declaration(val strategyId: String, val ranks: Map<String, Int>)
+
     private var generation = 0L
     private var defaultOrigin = EntryOrigin.Unknown
+    private var declaration: Declaration? = null
     // Insertion-ordered so the ceiling drops the oldest entry, not an arbitrary one.
     private val origins = LinkedHashMap<String, EntryOrigin>()
 
     /** The generation these origins belong to. */
     val installedGeneration: Long get() = generation
 
-    /** A queue the engine installed: nothing known about the previous one is still true. */
+    /**
+     * Declares the queue that is *about to* be installed, before the engine gives it a generation.
+     *
+     * This exists because of an ordering fact that cost a real defect: the playback state is a
+     * `StateFlow` collected on `Dispatchers.Main.immediate`, so the listening collector is resumed
+     * *inside* the install, on the thread that called it. It reads the origin at that moment, and a
+     * declaration made after the engine call arrives one entry too late — the first entry of the
+     * queue, which is the one the listener is hearing.
+     */
+    fun declaring(strategyId: String, ranks: Map<String, Int> = emptyMap()) {
+        declaration = Declaration(strategyId, ranks)
+    }
+
+    /**
+     * The engine call returned: [generation] when it replaced the queue, `null` when it did not
+     * install anything (nothing playable) and the previous queue keeps its provenance.
+     */
+    fun settle(generation: Long?) {
+        val pending = declaration
+        declaration = null
+        if (generation == null || generation == this.generation) return
+        apply(generation, pending)
+    }
+
+    /** A queue installed outside the model: nothing known about the previous one is still true. */
     fun installed(generation: Long, strategyId: String) {
-        this.generation = generation
-        defaultOrigin = EntryOrigin(strategyId, -1)
-        origins.clear()
+        declaration = null
+        apply(generation, Declaration(strategyId, emptyMap()))
     }
 
     /** The same queue selected again: the ids and their origins survive, the generation does not. */
@@ -54,13 +81,10 @@ internal class QueueProvenance(private val capacity: Int = CAPACITY) {
         this.generation = generation
     }
 
-    /** Declares one entry. A generation this object was not told about is adopted as unknown. */
+    /** Declares one entry. A generation this object was not told about is adopted. */
     fun record(generation: Long, entryId: String, origin: EntryOrigin) {
         adopt(generation)
-        // Re-inserting moves the entry to the end, so the ceiling evicts by last touch, not by first.
-        origins.remove(entryId)
-        origins[entryId] = origin
-        if (origins.size > capacity) origins.remove(origins.keys.first())
+        put(entryId, origin)
     }
 
     /** The origin of [entryId] in [generation], or the queue's default when nothing declared it. */
@@ -71,9 +95,25 @@ internal class QueueProvenance(private val capacity: Int = CAPACITY) {
 
     private fun adopt(generation: Long) {
         if (generation == this.generation) return
+        val pending = declaration
+        declaration = null
+        apply(generation, pending)
+    }
+
+    private fun apply(generation: Long, declaration: Declaration?) {
         this.generation = generation
-        defaultOrigin = EntryOrigin.Unknown
+        defaultOrigin = declaration?.let { EntryOrigin(it.strategyId, -1) } ?: EntryOrigin.Unknown
         origins.clear()
+        declaration?.ranks?.forEach { (entryId, rank) ->
+            put(entryId, EntryOrigin(declaration.strategyId, rank))
+        }
+    }
+
+    private fun put(entryId: String, origin: EntryOrigin) {
+        // Re-inserting moves the entry to the end, so the ceiling evicts by last touch, not by first.
+        origins.remove(entryId)
+        origins[entryId] = origin
+        if (origins.size > capacity) origins.remove(origins.keys.first())
     }
 
     companion object {

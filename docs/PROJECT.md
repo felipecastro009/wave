@@ -5528,3 +5528,48 @@ A ordem de leitura dos números ficou explícita porque a fase tem três pergunt
 fatia de `UNKNOWN` dos eventos novos, a mesma fatia por superfície, e a taxa de aceitação das filas
 geradas. Se a primeira estourar, a resposta é a reconciliação de processo morto que a fase deixou de
 fora de propósito, não um motivo inventado.
+
+## O coletor roda no emulador, e encontrou dois defeitos (2026-12-27)
+
+Commit 12: a escrita do evento deixou de ser `NOT_RUN`. `EventCollectorTest` toca WAVs gerados pelo
+próprio teste através do `MusicModel`, resolvedor, fila e transporte reais, e lê a linha que o coletor
+gravou — o pacote é o isolado (`-PwaveSyncTest=true`), então nada disso encosta em dado de ninguém.
+
+**O primeiro uso encontrou dois defeitos, e os dois são do commit 6.** A raiz é a mesma: o estado de
+reprodução é um `StateFlow` observado em `Dispatchers.Main.immediate`, então o coletor é retomado
+**dentro** da instalação, na mesma thread que a chamou.
+
+1. **A origem era declarada depois da instalação.** `playFrom` instalava a fila e só então gravava a
+   rota; o coletor lia a rota anterior. Toda fila que declara origem — rádio, busca, biblioteca —
+   nascia com `surface = unknown` e `playOrigin` vazio, exatamente o campo que a fase existe para medir.
+   Agora a declaração vem antes, e `play`/`playEntries` passam pelo mesmo caminho.
+2. **A procedência era registrada depois da instalação.** Mesmo com a rota certa, `strategyId` da
+   primeira entrada vinha `unknown` e `sourceRank` `-1`, porque o índice só era atualizado no fim da
+   chamada. `QueueProvenance` ganhou uma **declaração em voo**: o modelo declara estratégia e ranks
+   antes de instalar, e `settle` confirma (ou descarta, quando nada foi instalado) depois.
+
+**Decisões:**
+
+1. **A declaração em voo é o conserto, não um contorno no teste.** Se a leitura acontece durante a
+   instalação, quem precisa existir antes é o dado, não a leitura.
+2. **O teste força o modo offline**, como o harness de fila local que já existia. Ele mede o coletor,
+   não o resolvedor; sem isso o caminho de rede decide o resultado e o teste fica dependente da máquina.
+3. **Os nomes dos fixtures carregam o horário da execução.** O banco isolado sobrevive à execução: uma
+   linha de uma rodada anterior satisfazia a primeira asserção e não provava nada.
+
+**Prova**: `EventCollectorTest` 3/3 no emulador `wave_api34_qa` — conclusão ouvida até o fim vira
+`COMPLETED` sem rejeição, pulo precoce vira `USER_SKIP` com `skippedEarly = true` e entra no conjunto
+que o autoplay consulta, e troca de fila vira `QUEUE_REPLACED` **mantendo a superfície com que a
+entrada abriu** (a captura no `begin` do commit 6, provada aqui pela primeira vez). A suíte da fase
+inteira no pacote isolado: 27 testes, 0 falhas. Suíte JVM **1280 testes / 0 falhas**;
+`:app:lintDebug` 0 erros (403 avisos); `:app:assembleDebug` monta. Ablações: devolver a declaração
+para depois da instalação derruba a troca de fila com `surface = unknown` e `playOrigin` vazio; tirar
+a declaração prévia derruba duas das três com `strategyId = unknown`.
+
+**Ressalva honesta**: a ablação da ordem não derruba as três — o defeito é uma corrida, e em um dos
+caminhos a emissão combinada chega depois da declaração. O que é determinístico é a falha da
+procedência, e é ela que sustenta a afirmação de que a ordem importa.
+
+**Continua `NOT_RUN`**: a migração num arquivo real do OPPO — a primeira abertura de esquema 7 na
+instalação principal — e o áudio físico com a conta de verdade. O coletor, que era o maior buraco da
+fase, agora tem prova de execução.

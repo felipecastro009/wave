@@ -1,0 +1,209 @@
+package com.wave.music
+
+import android.content.Intent
+import android.os.SystemClock
+import androidx.lifecycle.ViewModelProvider
+import androidx.test.core.app.ActivityScenario
+import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+
+/**
+ * Execution proof for the listening collector — the one part of Fase 1 that only exists when there is
+ * a transport, and the reason eight commits in a row declared it `NOT_RUN`.
+ *
+ * It plays generated WAV files through the real `MusicModel`, resolver, queue engine and Media3
+ * transport, and then reads the row the collector wrote. No network, no account, no listener data:
+ * the files are sine tones written into `filesDir/audio` by the test itself, and the database is the
+ * isolated one of the `com.wave.music.synctest` package. It runs with `-PwaveSyncTest=true`.
+ *
+ * What it can prove here: the reason each entry ended, that the milestone no longer closes the entry,
+ * that a skip is a rejection while a natural end is not, and that `surface` and `playOrigin` come
+ * from the moment the entry opened — not from the queue that replaced it.
+ */
+class EventCollectorTest {
+    private val inst = InstrumentationRegistry.getInstrumentation()
+    private val app get() = inst.targetContext
+    private val dao get() = LocalLibrary.get(app, emptySet()).dao()
+
+    /**
+     * These tests write rows, so they only run in the isolated QA package
+     * (`-PwaveSyncTest=true`, `com.wave.music.synctest`), never against a database somebody is using.
+     */
+    private val isolated = app.packageName.endsWith(".synctest")
+
+    private fun wav(name: String, seconds: Int): File {
+        val dir = File(app.filesDir, "audio").apply { if (!isDirectory) check(mkdirs()) }
+        val rate = 48_000
+        val frames = rate * seconds
+        val pcm = ByteBuffer.allocate(frames * 2).order(ByteOrder.LITTLE_ENDIAN).apply {
+            for (index in 0 until frames) {
+                val envelope = minOf(index, frames - 1 - index, 320).toDouble() / 320
+                putShort((kotlin.math.sin(2 * Math.PI * 330 * index / rate) * 1024 * envelope).toInt().toShort())
+            }
+        }.array()
+        val header = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN).apply {
+            put("RIFF".toByteArray()); putInt(36 + pcm.size); put("WAVEfmt ".toByteArray())
+            putInt(16); putShort(1); putShort(1); putInt(rate); putInt(rate * 2)
+            putShort(2); putShort(16); put("data".toByteArray()); putInt(pcm.size)
+        }.array()
+        return File(dir, name).apply {
+            outputStream().use { it.write(header); it.write(pcm) }
+        }
+    }
+
+    private fun track(name: String, title: String, seconds: Int): Track {
+        val file = wav(name, seconds)
+        val record = Record("wave-event-record", "Fase 1", "Wave Lab", "", ArtKey.Night)
+        return Track(file.name, title, record, seconds, listOf("Wave Lab"))
+    }
+
+    /**
+     * Names carry the run, because the isolated database outlives the test run: a row written by a
+     * previous execution would satisfy the first assertion and prove nothing.
+     */
+    private val run = System.currentTimeMillis().toString()
+
+    private fun rows(): List<PlayEventRow> = runBlocking { dao.recentPlayEvents(400) }
+
+    private fun PlayEventRow.describe(): String =
+        "track=$trackId reason=$endReason surface=$surface origin=$playOrigin strategy=$strategyId " +
+            "pos=$queuePosition rank=$sourceRank skip=$skippedEarly ratio=$completionRatio " +
+            "session=$sessionId scope=$accountScope played=$playedMs duration=$durationMs"
+
+
+    private fun row(trackId: String): PlayEventRow? = rows().firstOrNull { it.trackId == trackId }
+
+    private fun until(what: String, timeoutMs: Long = 30_000L, condition: () -> Boolean) {
+        val deadline = SystemClock.elapsedRealtime() + timeoutMs
+        while (SystemClock.elapsedRealtime() < deadline) {
+            if (condition()) return
+            SystemClock.sleep(50L)
+        }
+        throw AssertionError("tempo esgotado esperando $what")
+    }
+
+    /**
+     * The first play of a process pays the whole resolver: source chain, cache, network timeouts on
+     * the sources this build does not have. Later ones are warm, which is why the deadline is wide.
+     */
+    private fun waitForProgress(model: MusicModel, fraction: Float, timeoutMs: Long = 120_000L) {
+        until("a entrada tocar ${(fraction * 100).toInt()} %", timeoutMs) {
+            model.playback.value.playing && model.progress.value >= fraction
+        }
+    }
+
+    /** Launches the real app entry so the process-scoped runtime, engine and transport exist. */
+    private fun withModel(block: (MusicModel) -> Unit) {
+        org.junit.Assume.assumeTrue("só no pacote isolado de QA", isolated)
+        var scenario: ActivityScenario<MainActivity>? = null
+        try {
+            val activity = ActivityScenario.launch<MainActivity>(
+                Intent(app, MainActivity::class.java).putExtra("wave.fixture", "home-empty")
+            )
+            scenario = activity
+            lateinit var model: MusicModel
+            activity.onActivity { context ->
+                model = ViewModelProvider(context)[MusicModel::class.java]
+                assertTrue("esta prova precisa do transporte real", model.realPlayback)
+                model.setPrivateSession(false)
+                model.setCrossfadeSeconds(0)
+                // The same knobs the local-queue harness uses: the file has to be the source this
+                // build resolves, so the test measures the collector and not the resolver's chain.
+                model.setOfflineOnlyMode(true)
+                model.setNormalizeLoudness(false)
+                model.setSkipSilence(false)
+            }
+            block(model)
+        } finally {
+            scenario?.close()
+        }
+    }
+
+    @Test
+    fun anEntryHeardToTheEndIsRecordedAsACompletion() {
+        val track = track("wave-event-complete-$run.wav", "Conclusão", seconds = 3)
+        withModel { model ->
+            inst.runOnMainSync {
+                model.playFrom(PlayingFrom("Busca de teste", route = "search"), listOf(track), track)
+            }
+            until(
+                "o evento da entrada concluída; linha=${row(track.id)?.describe()} " +
+                    "fase=${model.playback.value.phase} progresso=${model.progress.value} " +
+                    "playing=${model.playback.value.playing} " +
+                    "problema=${model.playbackResolver.resolutionIssueFor(track.id)}"
+            ) {
+                row(track.id)?.endReason == PlayEndReason.COMPLETED
+            }
+        }
+        val row = requireNotNull(row(track.id))
+        assertEquals(row.describe(), PlayEndReason.COMPLETED, row.endReason)
+        assertFalse("uma conclusão não é rejeição", row.skippedEarly)
+        assertTrue("conclusão exige ter ouvido", row.completionRatio >= .80f)
+        // The provenance read at `begin`: it was opened from the search route…
+        assertEquals(row.describe(), PlaySurface.SEARCH, row.surface)
+        assertEquals("search", row.playOrigin)
+        // …by the listener's own choice, with no rank from any catalog.
+        assertEquals(PlayStrategy.MANUAL, row.strategyId)
+        assertEquals(-1, row.sourceRank)
+        assertEquals(0, row.queuePosition)
+        assertEquals(eventRecordingKey(track), row.recordingKey)
+        assertTrue("a entrada pertence a uma sessão", row.sessionId.isNotBlank())
+        assertEquals("sem conta, o escopo é vazio", "", row.accountScope)
+    }
+
+    @Test
+    fun anEntrySkippedEarlyIsRecordedAsASkipAndCountsAsARejection() {
+        val first = track("wave-event-skipped-$run.wav", "Pulada", seconds = 8)
+        val second = track("wave-event-next-$run.wav", "Seguinte", seconds = 8)
+        var rejected: Set<String> = emptySet()
+        withModel { model ->
+            inst.runOnMainSync {
+                model.playFrom(PlayingFrom("Busca de teste", route = "search"), listOf(first, second), first)
+            }
+            waitForProgress(model, .20f)
+            inst.runOnMainSync { model.next() }
+            until("o evento da entrada pulada") { row(first.id) != null }
+            // The rejection set the autoplay reads is written by the same publish, on the main thread.
+            until(
+                "o conjunto de rejeitados; linha=${row(first.id)?.describe()} " +
+                    "conjunto=${model.sessionEarlySkippedIds.value}"
+            ) { first.id in model.sessionEarlySkippedIds.value }
+            rejected = model.sessionEarlySkippedIds.value
+        }
+        val row = requireNotNull(row(first.id))
+        // The stamp the caller left before the entry changed, not a guess from the completion ratio:
+        // an advance at 99 % and a natural end look identical from the numbers alone.
+        assertEquals(row.describe(), PlayEndReason.USER_SKIP, row.endReason)
+        assertTrue("pular cedo é rejeição", row.skippedEarly)
+        assertTrue("o pulo precoce alimenta o conjunto que o autoplay consulta", first.id in rejected)
+    }
+
+    @Test
+    fun anEntryReplacedByANewSelectionKeepsTheSurfaceItOpenedWith() {
+        val interrupted = track("wave-event-replaced-$run.wav", "Interrompida", seconds = 8)
+        val other = track("wave-event-other-$run.wav", "Outra", seconds = 8)
+        withModel { model ->
+            inst.runOnMainSync {
+                model.playFrom(PlayingFrom("Busca de teste", route = "search"), listOf(interrupted), interrupted)
+            }
+            waitForProgress(model, .15f)
+            // The new selection clears the declared source and installs another queue. The entry that
+            // was open has to keep the context it opened with, which is why the collector captured it
+            // at `begin` instead of reading the route at the close.
+            inst.runOnMainSync { model.play(listOf(other), other) }
+            until("o evento da entrada substituída") { row(interrupted.id) != null }
+        }
+        val row = requireNotNull(row(interrupted.id))
+        assertEquals(row.describe(), PlayEndReason.QUEUE_REPLACED, row.endReason)
+        assertEquals(row.describe(), PlaySurface.SEARCH, row.surface)
+        assertEquals("search", row.playOrigin)
+        assertEquals(PlayStrategy.MANUAL, row.strategyId)
+    }
+}
