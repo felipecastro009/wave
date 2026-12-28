@@ -9,23 +9,102 @@ foi incorporado depois da revisão independente:
 
 Esforço estimado: **~20 pessoa-dias** nas fases comprometidas.
 
-## Contrato de migração e rollback (vale para todas as fases)
+## Contrato de migração e rollback
 
-O banco está na versão 5, com migrações explícitas e **sem** fallback destrutivo
-(`LocalLibrary.kt:219`, `MIGRATION_1_2`…`MIGRATION_4_5`). Isso muda o que "rollback" pode
-significar:
+**Estado**: banco na **versão 6**, com seis migrações explícitas (`MIGRATION_1_2` a `MIGRATION_5_6`,
+`LocalLibrary.kt:236-444`) e `addMigrations(…)` sem fallback destrutivo (`LocalLibrary.kt:447`) — o
+`fallbackToDestructiveMigration` nunca foi ligado, e a regra é que continue assim. Os esquemas são
+exportados (`app/schemas/com.wave.music.LocalLibrary/1..6.json`) e entregues como asset dos testes
+instrumentados.
 
-- **Reverter o APK depois de o banco ter migrado não é seguro.** O Room recusa abrir um banco com
-  esquema mais novo, e o app que roda todos os dias deixaria de abrir. Rollback de binário não é
-  uma opção depois da Fase 1.
-- **O rollback real é por comportamento, não por binário.** Toda mudança de motor entra atrás de
-  flag; desligar a flag devolve o comportamento antigo **com o esquema novo**. O esquema só é
-  removido numa versão posterior, quando a flag já não existe há tempo suficiente.
-- **Migração é aditiva e testada no upgrade**, a partir de um banco gerado pela versão anterior
-  com dados reais anonimizados ou fixtures representativas — não só do banco vazio.
+### Por que reverter o APK deixa de ser seguro
 
-Esse contrato precisa existir antes da primeira coluna nova. É a parte do plano que protege o
-aparelho de quem usa.
+O Room guarda a versão e a identidade do esquema no próprio arquivo. Um arquivo em 7 aberto por um
+build que declara 6 não é ignorado: a abertura lança exceção, e sem fallback destrutivo o app não
+abre. No celular que Felipe usa todos os dias isso não é um teste que falhou — é o app parado.
+
+Daí três regras, e a primeira é a que muda hábito:
+
+- **Rollback é por comportamento.** Um build que continua declarando 7, com a flag de leitura
+  (`EVENT_V2`) desligada, devolve o comportamento antigo com o esquema novo.
+- **Nunca instalar um build que declare menos que 7** num aparelho onde 7 já rodou. Isso inclui
+  reinstalar a beta.24 publicada: ela não abre mais ali sem desinstalar e perder o banco.
+- **Remover esquema é migração futura**, uma 7→8 que descarta colunas — nunca uma volta de número de
+  versão.
+
+### O que a 6→7 faz, nominalmente
+
+Aditiva e só aditiva. Nenhum `DROP`, nenhum rename, e o único `UPDATE` em dado existente é o carimbo
+do legado.
+
+```sql
+ALTER TABLE `play_events` ADD COLUMN `endReason` TEXT NOT NULL DEFAULT 'UNKNOWN'
+ALTER TABLE `play_events` ADD COLUMN `playOrigin` TEXT NOT NULL DEFAULT ''
+ALTER TABLE `play_events` ADD COLUMN `surface` TEXT NOT NULL DEFAULT 'unknown'
+ALTER TABLE `play_events` ADD COLUMN `sessionId` TEXT NOT NULL DEFAULT ''
+ALTER TABLE `play_events` ADD COLUMN `accountScope` TEXT NOT NULL DEFAULT ''
+ALTER TABLE `play_events` ADD COLUMN `recordingKey` TEXT NOT NULL DEFAULT ''
+ALTER TABLE `play_events` ADD COLUMN `queuePosition` INTEGER NOT NULL DEFAULT -1
+ALTER TABLE `play_events` ADD COLUMN `sourceRank` INTEGER NOT NULL DEFAULT -1
+ALTER TABLE `play_events` ADD COLUMN `strategyId` TEXT NOT NULL DEFAULT 'unknown'
+
+CREATE TABLE IF NOT EXISTS `play_impressions` (
+    `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    `sessionId` TEXT NOT NULL,
+    `strategyId` TEXT NOT NULL,
+    `queuePosition` INTEGER NOT NULL,
+    `trackId` TEXT NOT NULL,
+    `shownAtMs` INTEGER NOT NULL,
+    `generationLatencyMs` INTEGER NOT NULL
+)
+CREATE INDEX IF NOT EXISTS `index_play_impressions_shownAtMs` ON `play_impressions` (`shownAtMs`)
+CREATE INDEX IF NOT EXISTS `index_play_impressions_sessionId` ON `play_impressions` (`sessionId`)
+
+UPDATE `play_events` SET `endReason` = 'UNKNOWN_LEGACY'
+```
+
+**O default precisa existir dos dois lados.** Cada campo novo da entidade leva
+`@ColumnInfo(defaultValue = …)` idêntico ao DDL. Com default só no Kotlin, o Room espera a coluna sem
+default e a validação pós-migração falha; com default só no DDL, a entidade compila uma coluna sem
+default e falha igual. É o detalhe que custa uma tarde quando descoberto no teste.
+
+**Sem índice novo em `play_events`.** O relatório filtra por `surface` e ordena por `startedAtMs`, que
+já tem índice; `surface` tem cardinalidade baixa e um índice nela só ocuparia espaço.
+
+### Como a migração é provada
+
+O atalho da 5→6 não serve aqui: lá a migração não mudava esquema, e o teste podia montar o arquivo v5
+com as entidades de hoje. Agora as entidades são as de 7, e o passado tem de vir do `6.json`
+exportado.
+
+`MigrationSixToSevenTest`, com `MigrationTestHelper`: cria o banco em 6 a partir do esquema exportado,
+insere uma fixture representativa (eventos, favorito, playlist com entradas, feedback e uma linha do
+outbox), abre pelo caminho de produção (o `addMigrations` completo) e assere: abre, valida, preserva
+as contagens, carimba `UNKNOWN_LEGACY` **só** nas linhas antigas e deixa os defaults nas colunas
+novas.
+
+**Dependência que falta**: `androidx.room:room-testing` não está declarado no build. O comentário em
+`app/build.gradle.kts:203-207` diz que os schemas são asset do `MigrationTestHelper`, mas a
+dependência não existe — o `MigrationFiveToSixFileTest` contornou por texto, como ele mesmo registra.
+Entra como `androidTestImplementation` na mesma versão do runtime (2.8.5). A alternativa — montar o
+banco 6 lendo o `createSql` do JSON com um helper próprio — é mais uma peça para ficar errada.
+
+### Portas de mão única
+
+A variante de laboratório (`-PwaveSyncTest=true`, sufixo `.synctest`) tem pacote e banco próprios: é
+onde a migração roda primeiro, sem risco para a instalação principal. A primeira execução do esquema 7
+**no aparelho**, porém, fecha a porta — a partir dali a beta.24 publicada não abre mais ali. Isso
+precisa ser decisão explícita de Felipe, com o banco copiado de antemão, e não efeito colateral de um
+`connectedAndroidTest`.
+
+### Regras que valem para as fases seguintes
+
+1. Toda coluna nova é aditiva, com default, e escrita independentemente da flag.
+2. A flag governa a leitura; desligar devolve o comportamento antigo sem tocar no esquema.
+3. O esquema só encolhe numa migração própria, quando a flag já não existir há tempo suficiente.
+4. Todo upgrade é provado a partir do esquema exportado anterior, com fixture — nunca do banco vazio.
+
+É a parte do plano que protege o aparelho de quem usa.
 
 ## Fase 0 — Estancar — **EXECUTADA em 2026-12-27** (commit `0f3f4206`)
 

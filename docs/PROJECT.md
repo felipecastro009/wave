@@ -5140,3 +5140,31 @@ colunas antigas não precisam.
 rollback; só depois dele o esquema 6→7. Continua `NOT_RUN` tudo o que depende de execução — gates,
 emulador e prova física no OPPO.
 
+## O contrato de migração 6→7 (2026-12-27)
+
+Segundo commit da Fase 1 do motor, de novo só documentação: o "Contrato de migração e rollback" do
+roadmap saiu de "o banco está na versão 5" para o estado real — **versão 6**, seis migrações
+explícitas, `addMigrations` sem fallback destrutivo — e ganhou o que faltava antes da primeira coluna
+nova: o DDL nominal da 6→7, o motivo pelo qual reverter o APK deixa de ser seguro, como o upgrade é
+provado e quais são as portas de mão única.
+
+Decisões registradas:
+
+1. **Rollback é por comportamento**, com um build que continua declarando 7 e a flag `EVENT_V2`
+   desligada. Nunca um build que declare menos que 7 num aparelho onde 7 já rodou — nem a beta.24.
+2. **`@ColumnInfo(defaultValue = …)` dos dois lados.** Default só no Kotlin faz o Room esperar coluna
+   sem default e a validação pós-migração falhar; o inverso falha igual.
+3. **Sem índice em `surface`**: cardinalidade baixa, e `startedAtMs` já cobre a ordem do relatório.
+4. **`androidx.room:room-testing` entra** como `androidTestImplementation` na versão do runtime
+   (2.8.5). O build já afirmava, em comentário, que os schemas são asset do `MigrationTestHelper`, mas
+   a dependência não estava declarada — documentação apontando para ferramenta ausente.
+5. **O teste da 6→7 não pode usar o atalho da 5→6.** Lá o esquema não mudava e o arquivo antigo podia
+   ser montado pelas entidades de hoje; agora as entidades são as de 7 e o passado tem de vir do
+   `6.json`.
+6. **A primeira execução do esquema 7 no OPPO é porta de mão única.** O laboratório `.synctest` tem
+   banco próprio e é onde a migração roda primeiro; no aparelho, copiar o banco antes e tratar como
+   decisão, não como efeito de teste.
+
+**Estado**: contrato de migração escrito, esquema não alterado. O próximo commit é o esquema 6→7.
+Continua `NOT_RUN` tudo o que depende de execução.
+
