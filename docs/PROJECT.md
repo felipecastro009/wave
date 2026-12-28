@@ -5409,3 +5409,28 @@ ablação ficava verde. O caso que separa é o candidato recusado antes de dois 
 **Continua `NOT_RUN`**: o hook `onAutoplayAppended` disparando pelo runtime — precisa de transporte real
 —, a escrita das três colunas no `flush`, a migração num arquivo real do OPPO, `recordingKey` (commit 8)
 e as impressões (commit 9).
+
+## A gravação ouvida tem identidade própria (2026-12-27)
+
+Commit 8: `recordingKey` passa a ser escrito, com a identidade de gravação que o app **já** usa para
+dobrar uploads e versões (`DiversityEngine.canonicalTrackKey`). Nenhuma segunda definição de "mesma
+gravação" foi criada.
+
+1. **Uma definição, dois leitores.** Se o evento usasse uma regra própria, ela divergiria da que o
+   ranqueador usa, e a métrica estaria consolidando por uma regra que nada mais no app obedece.
+2. **A chave não é o `trackId`.** Duas cópias da coluna dariam a impressão de medir algo; o teste que
+   fixa isso derruba a implementação que devolve o id.
+3. **Sem título ou sem crédito, a chave cai para o id da própria faixa.** A coluna tem default `''`;
+   agrupar todo arquivo sem crédito num balde só faria o número afirmar uma gravação ouvida N vezes.
+4. **Computada na publicação, não capturada no `begin`.** Rota e fila mudam durante a entrada — a faixa
+   não. Guardar mais um campo no `EntryProvenance` só repetiria o que `outcome.track` já diz.
+
+**Prova**: `EventRecordingKeyTest` (3 testes); o teste novo de ida-e-volta da linha inteira em
+`LocalLibraryTest`, no emulador `wave_api34_qa` (5/5) — as nove colunas escritas e lidas de volta, o que
+a migração não cobre, porque ela só prova existência e default. Suíte JVM **1263 testes / 0 falhas**;
+`:app:lintDebug` 0 erros (403 avisos, o baseline); `:app:assembleDebug` monta. Ablações: a chave
+devolvendo o id derruba `twoUploadsOfTheSameRecordingShareTheEventKey`; chave vazia para faixa sem
+crédito derruba `anUncreditedTrackDoesNotShareOneEmptyKeyWithEveryOther`.
+
+**Continua `NOT_RUN`**: a escrita da coluna no `flush` do coletor — depende de transporte real —, a
+migração num arquivo real do OPPO e as impressões (commit 9).

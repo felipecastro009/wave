@@ -2009,6 +2009,10 @@ class MusicModel @JvmOverloads constructor(
                             surface = entry?.surface ?: PlaySurface.UNKNOWN,
                             sessionId = entry?.sessionId.orEmpty(),
                             accountScope = entry?.accountScope.orEmpty(),
+                            // Computed from the entry's own track, so it needs no capture at
+                            // `begin`: unlike the route and the queue, the track an entry plays does
+                            // not change while it plays.
+                            recordingKey = eventRecordingKey(outcome.track),
                             queuePosition = entry?.queuePosition ?: -1,
                             sourceRank = entry?.sourceRank ?: -1,
                             strategyId = entry?.strategyId?.takeIf { it.isNotBlank() }

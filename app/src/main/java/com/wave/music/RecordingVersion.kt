@@ -64,6 +64,19 @@ internal fun recordingKeys(track: Track): RecordingKeys {
 internal fun recordingTitleForText(rawTitle: String): String = parseTitle(rawTitle, emptySet()).title
 
 /**
+ * The identity a listening event stores in `play_events.recordingKey`.
+ *
+ * It is deliberately the same key the engine already folds uploads and versions with. A second
+ * definition of "same recording" would drift from the one the ranker uses, and the metric would then
+ * be consolidating by a rule nothing else in the app obeys — a number measured against a phantom.
+ *
+ * When the title or the credit is missing the key falls back to the track id, so the row becomes its
+ * own recording. Grouping every uncredited file under one empty key would be worse than not grouping
+ * it: the count would claim a single recording heard N times.
+ */
+internal fun eventRecordingKey(track: Track): String = DiversityEngine.canonicalTrackKey(track)
+
+/**
  * True when two distinct IDs carry the same recording. Known durations act as a secondary check;
  * an unknown duration never blocks a title/artist/version match.
  */

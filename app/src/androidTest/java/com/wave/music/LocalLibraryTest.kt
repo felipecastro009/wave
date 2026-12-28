@@ -80,6 +80,39 @@ class LocalLibraryTest {
         }
     }
 
+    @Test fun theWholeEventRoundTripsThroughThePhaseOneColumns() = runBlocking {
+        // The migration proves the columns exist with the right defaults; this proves the entity
+        // writes each value into its own column and reads it back. Room maps by name, so a swap or a
+        // forgotten field would only surface in the metric — reading the row is what catches it.
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = Room.inMemoryDatabaseBuilder(context, LocalLibrary::class.java).build()
+        try {
+            val dao = db.dao()
+            dao.insertPlayEvent(PlayEventRow(
+                trackId = "ytm:a", artistKey = "artista", startedAtMs = 2_000L,
+                playedMs = 190_000L, durationMs = 200_000L, completionRatio = .95f,
+                skippedEarly = false, repeated = false, hourBucket = 10, sourceType = "RADIO",
+                endReason = PlayEndReason.COMPLETED,
+                playOrigin = "station", surface = PlaySurface.SMART_RADIO,
+                sessionId = "s:2000", accountScope = "acct-1",
+                recordingKey = "horizonte|boogarins|", queuePosition = 3,
+                sourceRank = 0, strategyId = PlayStrategy.radio(RadioGenerator.RadioMode.Favorites)
+            ))
+            val stored = dao.recentPlayEvents().single()
+            assertEquals(PlayEndReason.COMPLETED, stored.endReason)
+            assertEquals("station", stored.playOrigin)
+            assertEquals(PlaySurface.SMART_RADIO, stored.surface)
+            assertEquals("s:2000", stored.sessionId)
+            assertEquals("acct-1", stored.accountScope)
+            assertEquals("horizonte|boogarins|", stored.recordingKey)
+            assertEquals(3, stored.queuePosition)
+            assertEquals(0, stored.sourceRank)
+            assertEquals(PlayStrategy.radio(RadioGenerator.RadioMode.Favorites), stored.strategyId)
+        } finally {
+            db.close()
+        }
+    }
+
     @Test fun theReasonAnEntryEndedIsWrittenAfterTheFact() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val db = Room.inMemoryDatabaseBuilder(context, LocalLibrary::class.java).build()
