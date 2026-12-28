@@ -63,6 +63,16 @@ internal class ListeningSessionTracker {
     private var youtubePlayedMs = 0L
     private var otherPlayedMs = 0L
     private var localFilePlayedMs = 0L
+    /**
+     * The last source the player reported, and when, kept even when it arrived before its entry.
+     *
+     * A transition reports the new track's source in the same turn the queue changes, so the report
+     * can reach the tracker before the caller opens the entry for that track. Dropping it made the
+     * entry depend on the opening order: it inherited `begin`'s seed instead of the source that was
+     * actually delivering the audio.
+     */
+    private var lastReport: Pair<String, AudioSourceId?>? = null
+    private var lastReportAtMs = 0L
 
     val entryId: String? get() = activeEntryId
 
@@ -78,8 +88,16 @@ internal class ListeningSessionTracker {
         privateSeen = privateMode
         flushed = false
         mediaDurationMs = 0L
-        currentProviderIsYoutube = youtubePlayback
-        currentProviderIsLocalFile = null
+        // A report for this track that arrived just before the entry opened is this entry's
+        // beginning. Only a fresh one: an old answer for the same track, from an earlier play, says
+        // nothing about the audio that is starting now.
+        val adopted = lastReport
+            ?.takeIf { (trackId, _) -> trackId == track.id }
+            ?.takeIf { startedAtMs - lastReportAtMs in 0..ADOPTION_WINDOW_MS }
+        // A reported source may be null — https the resolver could not attribute — and that answer
+        // must be kept, so the fallback is chosen by "was there a report", not by its nullability.
+        currentProviderIsYoutube = if (adopted != null) adopted.second.isYoutubeMusicAudio else youtubePlayback
+        currentProviderIsLocalFile = if (adopted != null) adopted.second.isLocalFileAudio else null
         youtubePlayedMs = 0L
         otherPlayedMs = 0L
         localFilePlayedMs = 0L
@@ -97,8 +115,12 @@ internal class ListeningSessionTracker {
      * and the time up to this report belongs to the source that was playing before it. A null source
      * is "https the resolver could not attribute", which counts for the account: it is never a file
      * imported from the device.
+     *
+     * A report for a track the tracker is not on yet is kept, not dropped: see [lastReport].
      */
     fun onAudioProvider(trackId: String, source: AudioSourceId?, nowMs: Long) {
+        lastReport = trackId to source
+        lastReportAtMs = nowMs
         if (flushed || activeTrack?.id != trackId) return
         if (lastTickMs != 0L && wasPlaying && nowMs > lastTickMs) {
             val delta = nowMs - lastTickMs
@@ -197,5 +219,16 @@ internal class ListeningSessionTracker {
             youtubePlayedMs = youtubePlayedMs,
             otherPlayedMs = otherPlayedMs
         )
+    }
+
+    private companion object {
+        /**
+         * How old a report may be and still describe the entry that is opening.
+         *
+         * The gap this covers is between the transport reporting a loaded URI and the collector
+         * opening the entry, which is a dispatcher hop. Anything older belongs to an earlier play of
+         * the same track, and adopting it would contradict the audio that just started.
+         */
+        const val ADOPTION_WINDOW_MS = 10_000L
     }
 }

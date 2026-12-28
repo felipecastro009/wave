@@ -4392,11 +4392,19 @@ inteira da conta) e manteve `audioFromYoutube` como fato separado, porque ele ro
 play de Qobuz entra no histórico **e** continua marcado como áudio que não veio do provider do YouTube.
 Sem essa separação, inverter o predicado teria reescrito a estatística local como `HOME`/`SEARCH`.
 
-**Provado:** `AccountHistorySourceTest` (7 testes) cobre o mapa das seis fontes mais o nulo, as cinco
-fontes que passam na política, o arquivo importado que não passa e as duas trocas de fonte no meio da
-entrada; `SyncLogicTest` ganhou a política pura nos dois sentidos. Com o predicado antigo restaurado, 2
-dos 7 testes falham — é a prova de que eles pegariam a decisão antiga. Suíte unitária completa verde
-(1211 testes em 208 classes, 0 falhas) e `lintDebug` sem erros.
+**A ordem de chegada deixou de importar.** O transporte reporta a fonte da faixa nova no mesmo passo em
+que a fila muda, e o coletor que abre a entrada roda num despacho seguinte — a entrada podia nascer
+depois do report e herdar a semente de `begin` em vez da fonte real. O rastreador agora guarda o último
+report e o adota ao abrir a entrada, com janela de 10 s para não herdar a resposta de uma reprodução
+anterior da mesma faixa. É a garantia de que tudo o que toca passa pelo fluxo, e não pela ordem do
+escalonador.
+
+**Provado:** `AccountHistorySourceTest` (9 testes) cobre o mapa das seis fontes mais o nulo, as cinco
+fontes que passam na política, o arquivo importado que não passa, as duas trocas de fonte no meio da
+entrada, o report anterior à abertura da entrada e o report velho que não é adotado; `SyncLogicTest`
+ganhou a política pura nos dois sentidos. Com o predicado antigo restaurado, 2 dos 9 testes falham — é a
+prova de que eles pegariam a decisão antiga. Suíte unitária completa verde (1211 testes em 208 classes,
+0 falhas) e `lintDebug` sem erros.
 
 **Não provado:** que o Google aceite a escrita dessas fontes. É rodada no aparelho, com a próxima
 candidata e sessão de conta; nada foi medido por ADB nesta etapa.

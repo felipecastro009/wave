@@ -116,6 +116,35 @@ class AccountHistorySourceTest {
         assertFalse(SyncHistoryPolicy.eligible(outcome, syncEnabled = true))
     }
 
+    @Test
+    fun aReportThatArrivesBeforeItsEntryStillCounts() {
+        // The transport reports the new track's source in the same turn the queue changes, and the
+        // collector that opens the entry runs on the next dispatcher hop. The entry must not depend
+        // on that order.
+        val tracker = ListeningSessionTracker()
+        tracker.onAudioProvider(track.id, AudioSourceId.LocalFiles, nowMs = 1_000L)
+        tracker.begin("entry", track, startedAtMs = 1_010L, privateMode = false)
+        tracker.onProgress(.05f, playing = true, nowMs = 1_010L)
+        tracker.onProgress(.20f, playing = true, nowMs = 41_010L)
+        val outcome = tracker.finish(nowMs = 41_010L, lastEndedTrackId = null)!!
+        assertTrue(outcome.audioFromLocalFile)
+        assertFalse(SyncHistoryPolicy.eligible(outcome, syncEnabled = true))
+    }
+
+    @Test
+    fun anOldReportForTheSameTrackIsNotAdopted() {
+        // A different play of the same track, a minute earlier. It says nothing about the audio that
+        // is starting now, so the entry falls back to its seed instead of inheriting it.
+        val tracker = ListeningSessionTracker()
+        tracker.onAudioProvider(track.id, AudioSourceId.LocalFiles, nowMs = 1_000L)
+        tracker.begin("entry", track, startedAtMs = 61_000L, privateMode = false)
+        tracker.onProgress(.05f, playing = true, nowMs = 61_000L)
+        tracker.onProgress(.30f, playing = true, nowMs = 106_000L)
+        val outcome = tracker.finish(nowMs = 106_000L, lastEndedTrackId = null)!!
+        assertFalse(outcome.audioFromLocalFile)
+        assertTrue(SyncHistoryPolicy.eligible(outcome, syncEnabled = true))
+    }
+
     /** Plays 45 s of a 200 s track through [source], which is over the policy's 30 s threshold. */
     private fun listened(source: AudioSourceId?): ListeningSessionOutcome {
         val tracker = ListeningSessionTracker()
