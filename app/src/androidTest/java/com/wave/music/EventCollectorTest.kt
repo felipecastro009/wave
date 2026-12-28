@@ -203,6 +203,9 @@ class EventCollectorTest {
         }
         val row = requireNotNull(row(interrupted.id))
         assertEquals(row.describe(), PlayEndReason.QUEUE_REPLACED, row.endReason)
+        // Invariant 1 at the collector: it left early, but it is not a rejection — the listener chose
+        // another queue, not another track.
+        assertFalse("trocar de fila não é rejeição", row.skippedEarly)
         assertEquals(row.describe(), PlaySurface.SEARCH, row.surface)
         assertEquals("search", row.playOrigin)
         assertEquals(PlayStrategy.MANUAL, row.strategyId)

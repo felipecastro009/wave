@@ -211,6 +211,15 @@ próxima leitura não precise deduzir do código:
   espera do perfil, que é tempo sentido e não tempo de rede.
 - **A taxa de aceitação divide pares `(sessão, faixa)` distintos**: a mesma faixa em duas posições de
   uma fila é uma oferta só, e uma entrada iniciada responde pelas duas.
+- **O marcador de estado diz como a entrada saiu, não se ela foi ouvida.** `Ended` e
+  `advancedAutomatically` só valem `COMPLETED` com `completionRatio ≥ 0,80`; abaixo disso a linha é
+  `UNKNOWN`. É a invariante 2 lida ao pé da letra: um seek para os últimos segundos termina a faixa no
+  player e deixa 4 % de escuta. O preço é a entrada sem duração conhecida — sem razão, ela não pode
+  afirmar conclusão —, e é o orçamento de `UNKNOWN` que paga.
+- **"rejeitado" é `USER_SKIP`, e só ele.** `skippedEarly = 1` exige `endReason = USER_SKIP`: trocar de
+  fila, trocar de conta ou falhar a fonte são entradas que saíram cedo, não faixas recusadas. Era o
+  que a invariante 1 já dizia; até a correção, a coluna era escrita por qualquer motivo que não fosse
+  falha de fonte.
 
 ### O que a fase não mede
 

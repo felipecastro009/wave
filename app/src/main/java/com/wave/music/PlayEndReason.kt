@@ -30,6 +30,17 @@ internal object PlayEndReason {
      * paths where the marker never arrived (an entry restored from a checkpoint, for instance).
      */
     const val COMPLETION_RATIO = .95f
+
+    /**
+     * Below this no entry is a completion, whatever the state says — invariant 2 of the contract:
+     * `endReason = COMPLETED` implies `completionRatio ≥ 0,80`.
+     *
+     * The state's markers answer *how* the entry left, not *whether it was heard*: a seek to the last
+     * seconds ends the track in the player and leaves an entry with 4 % of listening. The marker says
+     * the end was the engine's; only the numbers say the entry was heard, so the numbers gate it. An
+     * entry with no known duration has no ratio at all, and therefore cannot claim a completion.
+     */
+    const val COMPLETION_FLOOR = .80f
 }
 
 /**
@@ -39,7 +50,9 @@ internal object PlayEndReason {
  * else, changed account — and it wins, because the state cannot tell a manual advance at 99 % from
  * the end of the track while the caller can. Without a stamp the state answers: a failed source
  * [PlayEndReason.SOURCE_ERROR], the queue running out or an advance the engine made by itself
- * [PlayEndReason.COMPLETED], and otherwise nothing observed [PlayEndReason.UNKNOWN].
+ * [PlayEndReason.COMPLETED] — both only when the entry's own numbers clear
+ * [PlayEndReason.COMPLETION_FLOOR], because the state says how the entry left, not whether it was
+ * heard — and otherwise nothing observed [PlayEndReason.UNKNOWN].
  *
  * [playback] is the state that replaced the entry, not the entry itself: it carries the phase and the
  * transition marker that say how the previous one ended.
@@ -47,8 +60,10 @@ internal object PlayEndReason {
 internal fun endReasonFor(playback: Playback, completionRatio: Float, stamped: String?): String = when {
     stamped != null -> stamped
     playback.phase == PlaybackPhase.Failed -> PlayEndReason.SOURCE_ERROR
-    playback.phase == PlaybackPhase.Ended -> PlayEndReason.COMPLETED
-    playback.advancedAutomatically == true -> PlayEndReason.COMPLETED
+    playback.phase == PlaybackPhase.Ended && completionRatio >= PlayEndReason.COMPLETION_FLOOR ->
+        PlayEndReason.COMPLETED
+    playback.advancedAutomatically == true && completionRatio >= PlayEndReason.COMPLETION_FLOOR ->
+        PlayEndReason.COMPLETED
     completionRatio >= PlayEndReason.COMPLETION_RATIO -> PlayEndReason.COMPLETED
     else -> PlayEndReason.UNKNOWN
 }
@@ -56,10 +71,11 @@ internal fun endReasonFor(playback: Playback, completionRatio: Float, stamped: S
 /**
  * Whether the entry counts against the track.
  *
- * A source that failed is not the listener rejecting the track: it is the network, the account or the
- * extractor refusing. Counting it as a rejection teaches the ranker to avoid a track nobody disliked,
- * and does it hardest on exactly the tracks a retry would have fixed — which is why the failure
- * window (1 s to 30 s, below half the track) is where this rule earns its keep.
+ * A rejection is a skip the listener made — invariant 1 of the contract: `skippedEarly = 1` implies
+ * `endReason = USER_SKIP`. An entry that left early because the source failed, because the listener
+ * chose another queue or because the account changed is an entry that left early, not a track
+ * refused; counting any of them as a rejection teaches the ranker to avoid a track nobody disliked,
+ * and does it hardest on exactly the tracks a retry would have fixed.
  */
 internal fun countsAsRejection(outcome: ListeningSessionOutcome, reason: String): Boolean =
-    outcome.earlySkip && reason != PlayEndReason.SOURCE_ERROR
+    outcome.earlySkip && reason == PlayEndReason.USER_SKIP

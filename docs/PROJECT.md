@@ -5641,3 +5641,39 @@ Suíte JVM **1282 testes / 0 falhas**; `:app:lintDebug` 0 erros (403 avisos); `:
 **Continua `NOT_RUN`**: os demais achados da revisão — as invariantes 1 e 2 no cálculo do motivo
 (`countsAsRejection` aceitando `QUEUE_REPLACED`, conclusão por fim natural abaixo de 80 %), o carimbo
 que vaza entre entradas, a retenção das impressões e a flag `EVENT_V2` fora do `debug`.
+
+## As invariantes 1 e 2 passam a valer no motivo calculado (2026-12-28)
+
+Commit 15: dois achados da revisão que descreviam o mesmo problema — as colunas do evento não obedeciam
+às invariantes que o contrato escreveu para elas. Vão juntos porque ambos decidem as mesmas duas
+colunas (`skippedEarly`, `endReason`), e separá-los deixaria a árvore num estado em que uma delas
+ainda mente.
+
+1. **`skippedEarly` era escrito por qualquer motivo que não fosse falha de fonte.** A regra era
+   `earlySkip && reason != SOURCE_ERROR`, então trocar de fila aos 5 s ou trocar de conta gravava
+   "rejeitado" com `endReason = QUEUE_REPLACED`: invariante 1 quebrada, e o autoplay aprendendo que uma
+   faixa foi recusada quando o ouvinte trocou de contexto. Agora a rejeição exige `USER_SKIP` — quem
+   saiu foi o ouvinte, e ele saiu da faixa.
+2. **`COMPLETED` saía de um marcador de estado, sem olhar os números.** `phase == Ended` e
+   `advancedAutomatically == true` bastavam: um seek para os últimos segundos da faixa a marcava como
+   concluída com 4 % de escuta, e uma falha de fonte seguida de avanço automático fazia o mesmo com a
+   entrada anterior. Os marcadores continuam valendo — dizem como a entrada saiu —, mas só com
+   `completionRatio ≥ 0,80`; abaixo disso a linha é `UNKNOWN`.
+
+**A decisão que o contrato não tinha tomado**: a entrada **sem duração conhecida** não tem razão
+nenhuma, e portanto não pode afirmar conclusão — ela cai no orçamento de `UNKNOWN`. É o preço de a
+invariante 2 ser verificável sem exceção, e é pequeno: o resolvedor devolve a duração do próprio áudio
+quando existe. Registrado em `17-evaluation-metrics.md`, seção "O que a implementação fixou", para a
+próxima leitura não precisar deduzir do código.
+
+**Prova**: `PlayEndReasonTest` 7/7 na JVM — os três casos que fixavam o comportamento antigo foram
+reescritos para o caso que o contrato descreve, e há um teste para cada invariante. `EventCollectorTest`
+4/4 no pacote isolado, no emulador, agora com a invariante 1 conferida de ponta a ponta: a entrada
+trocada por uma nova fila grava `QUEUE_REPLACED` **e** `skippedEarly = false`. Suíte JVM **1282 testes /
+0 falhas**; `:app:lintDebug` 0 erros (403 avisos); `:app:assembleDebug` monta. Ablações: devolver
+`reason != SOURCE_ERROR` derruba `onlyASkipTheListenerMadeCountsAgainstTheTrack`; devolver os marcadores
+sem o piso derruba os dois testes de conclusão.
+
+**Continua `NOT_RUN`**: o carimbo de motivo que vaza entre entradas, o retry que não é rastreado de
+novo, a procedência apagada por um coletor atrasado, a retenção das impressões, a flag `EVENT_V2` fora
+do `debug` e as definições do relatório.
