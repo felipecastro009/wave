@@ -4403,8 +4403,9 @@ escalonador.
 fontes que passam na política, o arquivo importado que não passa, as duas trocas de fonte no meio da
 entrada, o report anterior à abertura da entrada e o report velho que não é adotado; `SyncLogicTest`
 ganhou a política pura nos dois sentidos. Com o predicado antigo restaurado, 2 dos 9 testes falham — é a
-prova de que eles pegariam a decisão antiga. Suíte unitária completa verde (1211 testes em 208 classes,
-0 falhas) e `lintDebug` sem erros.
+prova de que eles pegariam a decisão antiga. Suíte unitária completa verde (1228 testes em 208 classes,
+0 falhas, medida depois de rebasear sobre a `main` que já tinha a rodada do rádio) e `lintDebug` sem
+erros.
 
 **Medido no OPPO, 2026-12-27 21:13–21:20, `rcIntegrated` (versionCode 27, `1.0.0-beta.22-rc.1`,
 instalado por cima com os dados preservados), com autorização de Felipe e sessão de conta:**
