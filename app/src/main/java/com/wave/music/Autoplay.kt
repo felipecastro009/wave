@@ -25,6 +25,12 @@ internal suspend fun PlaybackController.keepAutoplayFilled(
     dislikedIds: () -> Set<String> = { emptySet() },
     earlySkippedIds: () -> Set<String> = { emptySet() },
     excludedArtistKeys: () -> Set<String> = { emptySet() },
+    /**
+     * Called for every entry the autoplay appends, with the position the seed's response offered the
+     * track at. The batch's own filter and its ordering come after that number, so `additions`' index
+     * is not the rank — it is what we kept, not what the catalog proposed.
+     */
+    onAppended: (entryId: String, sourceRank: Int) -> Unit = { _, _ -> },
     recommendations: suspend (String) -> List<Track>
 ) {
     combine(playback, offlineOnly) { state, offline -> state.autoplaySeed(offline) }
@@ -50,7 +56,15 @@ internal suspend fun PlaybackController.keepAutoplayFilled(
                     // Revalidate immediately before appending: another response or origin change
                     // must not extend a queue that no longer ends at this seed.
                     if (playback.value.autoplaySeed(offlineOnly.value) != seed) return@collectLatest
-                    additions.forEach(::enqueue)
+                    // The first offer wins: a track the seed's response repeats keeps the position
+                    // it was first offered at, not the position of a repeat nobody sees.
+                    val sourceRanks = HashMap<String, Int>()
+                    recommendationsForSeed.forEachIndexed { index, track ->
+                        if (track.id !in sourceRanks) sourceRanks[track.id] = index
+                    }
+                    additions.forEach { track ->
+                        enqueue(track)?.let { id -> onAppended(id, sourceRanks[track.id] ?: -1) }
+                    }
                     return@collectLatest
                 }
                 if (attempt == 1) delay(1_500)

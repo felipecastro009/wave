@@ -28,6 +28,8 @@ internal interface WavePlaybackUiHooks {
     fun onPlayingFromChanged(label: String?, route: String?)
     /** The runtime rebuilt the queue from the checkpoint: its entries have ids, not origins. */
     fun onQueueRestored() = Unit
+    /** The autoplay appended an entry, with the position the seed's response offered it at. */
+    fun onAutoplayAppended(entryId: String, sourceRank: Int) = Unit
     fun autoplayFilters(): Pair<Set<String>, Set<String>> = emptySet<String>() to emptySet()
     fun excludedArtistKeys(): Set<String> = emptySet()
     fun onToggleCurrentLike(): Boolean = false
@@ -398,7 +400,8 @@ internal class WavePlaybackRuntime private constructor(
                 offlineOnly = offlineOnly,
                 dislikedIds = { dislikedIds },
                 earlySkippedIds = { earlySkippedIds },
-                excludedArtistKeys = { excludedArtistKeys }
+                excludedArtistKeys = { excludedArtistKeys },
+                onAppended = { entryId, sourceRank -> ui?.onAutoplayAppended(entryId, sourceRank) }
             ) { trackId -> resolver.recommendations(trackId) }
         }
     }

@@ -109,7 +109,8 @@ interface PlaybackController {
     fun repeat()
     fun move(from: Int, to: Int)
     fun clearUpcoming()
-    fun enqueue(track: Track)
+    /** Appends the track and returns the entry's id, or null when nothing was appended. */
+    fun enqueue(track: Track): String?
     fun remove(index: Int)
 }
 
@@ -285,11 +286,12 @@ internal class SimulatedPlaybackEngine(
     override fun move(from: Int, to: Int) = _playback.update { it.moveUpcoming(from, to) }
     override fun clearUpcoming() = _playback.update(Playback::clearUpcoming)
 
-    override fun enqueue(track: Track) {
-        if (!track.available) return
+    override fun enqueue(track: Track): String? {
+        if (!track.available) return null
         val id = UUID.randomUUID().toString()
         originalOrder = originalOrder + id
         _playback.update { it.copy(queue = it.queue + track, entryIds = it.entryIds + id) }
+        return id
     }
     override fun remove(index: Int) = _playback.update {
         if (index <= it.index || index !in it.queue.indices) it
@@ -849,7 +851,11 @@ internal class TransportPlaybackEngine(
     override fun shuffle() { qaTimeline?.discardLocalQaPair(); clearPendingUpcoming(); queue.shuffle() }
     override fun move(from: Int, to: Int) { qaTimeline?.discardLocalQaPair(); clearPendingUpcoming(); queue.move(from, to) }
     override fun clearUpcoming() { qaTimeline?.discardLocalQaPair(); clearPendingUpcoming(); queue.clearUpcoming() }
-    override fun enqueue(track: Track) { qaTimeline?.discardLocalQaPair(); clearPendingUpcoming(); queue.enqueue(track) }
+    override fun enqueue(track: Track): String? {
+        qaTimeline?.discardLocalQaPair()
+        clearPendingUpcoming()
+        return queue.enqueue(track)
+    }
     override fun remove(index: Int) { qaTimeline?.discardLocalQaPair(); clearPendingUpcoming(); queue.remove(index) }
 
     private fun SessionKey.key(): String = "$queueGeneration|$entryId|$trackId"

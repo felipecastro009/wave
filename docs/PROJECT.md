@@ -5379,3 +5379,33 @@ de qualquer leitura), ele passou a ficar vermelho sem a linha.
 
 **Continua `NOT_RUN`**: a escrita das três colunas no `flush` do coletor — depende de transporte real —,
 a migração num arquivo real do OPPO, `recordingKey` (commit 8) e as impressões (commit 9).
+
+## O autoplay declara a própria origem (2026-12-27)
+
+Commit 7b: a entrada que o preenchimento automático anexa passa a ser carimbada `autoplay/v1`, com o
+rank que a resposta do seed lhe deu. `enqueue` devolve o id da entrada nova — sem ele a procedência não
+teria a que se prender.
+
+1. **O rank é o da resposta do seed, não o da fila que sobrou.** Medir `additions` mediria o nosso
+   filtro e a nossa diversidade, que é justamente o que o contrato excluía. Faixa repetida na resposta
+   fica com a primeira oferta.
+2. **Anexar é `manual`, mesmo dentro de fila gerada.** É o mesmo `enqueue` que a interface usa, e uma
+   faixa que a pessoa acrescentou não foi produzida pelo gerador. Sem isso, a entrada herdaria
+   `radio/v1/<modo>` por estar na fila do rádio — o crédito errado, no sentido mais caro.
+3. **O autoplay escreve a entrada, não a fila.** A fila continua sendo de quem a instalou; só as
+   entradas anexadas mudam de produtor.
+
+**Prova**: `AutoplayProvenanceTest` (4 testes: rank por seed, primeira oferta repetida, rank que não é a
+posição no lote, e o indisponível que não é anexado nem reportado), 2 testes novos em
+`QueueProvenanceWiringTest` no emulador (5/5, e 10/10 junto com `RadioRequestTest`). Suíte JVM **1260
+testes / 0 falhas**; `:app:lintDebug` 0 erros (403 avisos, o baseline); `:app:assembleDebug` monta.
+Ablações: ler o rank do lote derruba `theRankIsNotThePositionInWhatWeKept`; tirar a gravação do
+`MusicModel.enqueue` derruba `aTrackTheListenerAppendsIsManualEvenInsideAGeneratedQueue`.
+
+**Ressalva de execução**: o primeiro par de testes do autoplay não separava "rank da resposta" de
+"posição no que sobrou" — com um lote que preserva a ordem, as duas leituras dão o mesmo número e a
+ablação ficava verde. O caso que separa é o candidato recusado antes de dois aceitos.
+
+**Continua `NOT_RUN`**: o hook `onAutoplayAppended` disparando pelo runtime — precisa de transporte real
+—, a escrita das três colunas no `flush`, a migração num arquivo real do OPPO, `recordingKey` (commit 8)
+e as impressões (commit 9).

@@ -104,4 +104,43 @@ class QueueProvenanceWiringTest {
         assertEquals(PlayStrategy.radio(RadioGenerator.RadioMode.TrackSeed), model.entryOriginOf(second).strategyId)
         assertEquals(expected, model.entryOriginOf(second))
     }
+
+    @Test
+    fun aTrackTheListenerAppendsIsManualEvenInsideAGeneratedQueue() {
+        val seed = track("seed", "Seed Artist")
+        val pool = (1..3).map { track("p$it", "Artist $it") }
+        val model = modelOnMainThread(FixedCatalog(pool))
+        var installed = 0
+        main {
+            model.startSmartRadio(listOf(seed), RadioGenerator.RadioMode.Favorites, "t") { installed = it }
+        }
+        until("the radio to install its queue") { installed > 0 }
+
+        // Appended to a radio queue, but not produced by the radio: inheriting the queue's strategy
+        // would credit the generator with a track the listener chose.
+        val extra = track("extra", "Artist Extra")
+        val id = model.enqueue(extra)
+
+        assertEquals(EntryOrigin(PlayStrategy.MANUAL, -1), model.entryOriginOf(id!!))
+        assertTrue(model.playback.value.queue.any { it.id == extra.id })
+    }
+
+    @Test
+    fun theAutoplayAppendIsRecordedWithTheRankTheSeedGaveIt() {
+        val seed = track("seed", "Seed Artist")
+        val model = modelOnMainThread(FixedCatalog(emptyList()))
+        val chosen = listOf(track("m1", "Artist M1"))
+        main { model.play(chosen, chosen.first()) }
+        assertEquals(EntryOrigin(PlayStrategy.MANUAL, -1), model.entryOriginOf(model.playback.value.entryIds[0]))
+
+        // The runtime hook that fires this needs a real transport; the mapping it performs is what
+        // the collector will read.
+        val appended = track("appended", "Artist Appended")
+        val id = model.enqueue(appended)!!
+        model.onAutoplayAppended(id, sourceRank = 6)
+
+        assertEquals(EntryOrigin(PlayStrategy.AUTOPLAY, 6), model.entryOriginOf(id))
+        // And the entry that was already in the queue keeps its own producer.
+        assertEquals(EntryOrigin(PlayStrategy.MANUAL, -1), model.entryOriginOf(model.playback.value.entryIds[0]))
+    }
 }

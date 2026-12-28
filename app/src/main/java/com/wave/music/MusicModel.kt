@@ -1034,6 +1034,10 @@ class MusicModel @JvmOverloads constructor(
             queueProvenance.installed(playback.value.queueGeneration, PlayStrategy.RESTORED)
         }
 
+        override fun onAutoplayAppended(entryId: String, sourceRank: Int) {
+            this@MusicModel.onAutoplayAppended(entryId, sourceRank)
+        }
+
         override fun autoplayFilters(): Pair<Set<String>, Set<String>> =
             dislikedTrackIds.value to sessionEarlySkippedIds.value
 
@@ -1500,7 +1504,15 @@ class MusicModel @JvmOverloads constructor(
     override fun repeat() = engine.repeat()
     override fun move(from: Int, to: Int) = engine.move(from, to)
     override fun clearUpcoming() = engine.clearUpcoming()
-    override fun enqueue(track: Track) = engine.enqueue(track)
+    override fun enqueue(track: Track): String? {
+        val id = engine.enqueue(track) ?: return null
+        // Appending is a choice made in the interface, whatever queue it lands in — an entry the
+        // listener added to a radio queue is not a track the radio produced.
+        queueProvenance.record(
+            playback.value.queueGeneration, id, EntryOrigin(PlayStrategy.MANUAL, -1)
+        )
+        return id
+    }
     override fun remove(index: Int) = engine.remove(index)
 
     private val preferences = application.getSharedPreferences("library", 0)
@@ -2543,6 +2555,19 @@ class MusicModel @JvmOverloads constructor(
      */
     internal fun entryOriginOf(entryId: String): EntryOrigin =
         queueProvenance.originOf(playback.value.queueGeneration, entryId)
+
+    /**
+     * The autoplay appended an entry, and this is the position the seed's response offered it at.
+     *
+     * It is the queue's producer only for the entries it appended: the queue itself keeps whatever
+     * installed it, which is why this writes one entry instead of relabelling the queue.
+     */
+    internal fun onAutoplayAppended(entryId: String, sourceRank: Int) {
+        queueProvenance.record(
+            playback.value.queueGeneration, entryId,
+            EntryOrigin(PlayStrategy.AUTOPLAY, sourceRank)
+        )
+    }
 
     internal fun startSmartRadio(
         seeds: List<Track>, mode: RadioGenerator.RadioMode, sourceLabel: String,
