@@ -127,7 +127,9 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
     var loadingMore by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     // Debug pilot: YouTube Music InnerTube answers songs, albums, artists, and playlists with official artwork.
-    val searchSource = PlayingFrom.of(query)?.let { PlayingFrom(stringResource(R.string.playing_from_search, it.label)) }
+    val searchSource = PlayingFrom.of(query)?.let {
+        PlayingFrom(stringResource(R.string.playing_from_search, it.label), route = "search")
+    }
     // Results persist across query changes while a new request is pending; each group publishes on
     // its own completion and a failed group is the only one retried on the next visit.
     var ytmTracks by remember { mutableStateOf(emptyList<Track>()) }

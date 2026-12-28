@@ -1892,6 +1892,15 @@ class MusicModel @JvmOverloads constructor(
             var eventsSincePrune = 0
             /** The row the milestone wrote, so the close can say why the entry ended. */
             var openEventRowId: Long? = null
+            /**
+             * Where the open entry started. Captured at `begin`, never at the close: by then the
+             * route may be another one, the account may have changed and the session may be a
+             * different one.
+             */
+            var openEntry: EntryProvenance? = null
+            var sessionId: String? = null
+            var sessionScope = ""
+            var lastEntryClosedAtMs = 0L
 
             suspend fun publish(outcome: ListeningSessionOutcome, reason: String) {
                 // A source that failed is not a rejection of the track — see `countsAsRejection`.
@@ -1916,6 +1925,7 @@ class MusicModel @JvmOverloads constructor(
                 if (outcome.playEvent) {
                     // Stored as the artist's own spelling; the profile folds it when it reads.
                     val artistKey = historyArtistLabel(outcome.track)
+                    val entry = openEntry
                     openEventRowId = library.insertPlayEvent(
                         PlayEventRow(
                             trackId = outcome.track.id,
@@ -1928,7 +1938,11 @@ class MusicModel @JvmOverloads constructor(
                             repeated = outcome.repeated,
                             hourBucket = currentHourBucket(outcome.startedAtMs),
                             sourceType = if (!outcome.audioFromYoutube) "local_audio" else currentSourceType(),
-                            endReason = reason
+                            endReason = reason,
+                            playOrigin = entry?.playOrigin.orEmpty(),
+                            surface = entry?.surface ?: PlaySurface.UNKNOWN,
+                            sessionId = entry?.sessionId.orEmpty(),
+                            accountScope = entry?.accountScope.orEmpty()
                         )
                     )
                     lastEndedTrackId = outcome.track.id
@@ -1965,6 +1979,7 @@ class MusicModel @JvmOverloads constructor(
                 )
                 val row = openEventRowId
                 openEventRowId = null
+                lastEntryClosedAtMs = nowMs
                 if (listeningSession.milestoneTaken) {
                     // The row exists, published at the milestone. Only the reason is written: the
                     // numbers stay as they were so the completion rate keeps being comparable with
@@ -1973,6 +1988,30 @@ class MusicModel @JvmOverloads constructor(
                     return
                 }
                 publish(outcome, reason)
+            }
+
+            /**
+             * The entry's own context, read once when it opens.
+             *
+             * The route comes from the model's own `playingFrom`: the collector runs after the call
+             * that installed the queue and declared the source, so what it reads here is that call's
+             * declaration, not a later one.
+             */
+            fun provenanceAt(nowMs: Long): EntryProvenance {
+                val scope = listeningAuthorization?.accountScope.orEmpty()
+                val newSession = sessionId == null || scope != sessionScope ||
+                    nowMs - lastEntryClosedAtMs > LISTENING_SESSION_GAP_MS
+                if (newSession) {
+                    sessionId = "s:$nowMs"
+                    sessionScope = scope
+                }
+                val route = _playingFrom.value?.route
+                return EntryProvenance(
+                    surface = surfaceOf(route),
+                    playOrigin = playOriginOf(route),
+                    sessionId = sessionId.orEmpty(),
+                    accountScope = scope
+                )
             }
 
             combine(playback, progress, engine.durationMs) { state, fraction, durationMs ->
@@ -1999,6 +2038,7 @@ class MusicModel @JvmOverloads constructor(
                     listeningSession.begin(key, state.track, now, _privateSession.value)
                     listeningAuthorization = ytmSession?.syncAuthorization()
                     listeningHistoryEnabledAtStart = _syncHistoryEnabled.value
+                    openEntry = provenanceAt(now)
                 }
                 listeningSession.onProgress(fraction, state.playing, now, mediaDurationMs)
                 if (listeningSession.reachedThreshold()) publishMilestone(now)
@@ -2480,7 +2520,7 @@ class MusicModel @JvmOverloads constructor(
                 return@launch
             }
             if (generated.isNotEmpty()) {
-                playFrom(PlayingFrom(sourceLabel), generated, generated.first())
+                playFrom(PlayingFrom(sourceLabel, route = "smart-radio"), generated, generated.first())
             }
             onComplete?.invoke(generated.size)
         }
@@ -3324,3 +3364,20 @@ internal fun typedLibraryKey(stored: String, records: List<Record>): String {
         else -> libraryKey(LibraryKind.Track, stored)
     }
 }
+
+/**
+ * The context one entry started in, captured when it opened and written when it publishes.
+ *
+ * It cannot be read at close time: by then the route may be another one, the account may have
+ * changed, and the session may be a different one.
+ */
+private data class EntryProvenance(
+    /** Where the listener was: `PlaySurface`. */
+    val surface: String,
+    /** What they asked for, without ids or search terms: `playOriginOf`. */
+    val playOrigin: String,
+    /** The listening session, measured by silence. */
+    val sessionId: String,
+    /** The same account identity the sync store uses; empty means "no account". */
+    val accountScope: String
+)

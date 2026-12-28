@@ -5308,3 +5308,33 @@ pelo mesmo motivo do commit anterior: o coletor só roda com transporte real. Fi
 escrita de `playOrigin`, `surface`, `sessionId`, `accountScope`, `recordingKey`, `queuePosition`,
 `sourceRank` e `strategyId`, que são os commits seguintes.
 
+## A entrada diz onde o ouvinte estava (2026-12-27)
+
+Commit 6: `surface`, `playOrigin`, `sessionId` e `accountScope` passam a ser escritos, capturados no
+`begin` da entrada e **não** no fechamento — lá a rota já pode ser outra, a conta pode ter mudado e a
+sessão pode ser outra.
+
+Quatro decisões:
+
+1. **`surface` é o lugar, não o produtor.** Uma entrada que o autoplay anexou numa fila da biblioteca é
+   `library`; quem a produziu é `strategyId` (commit seguinte, `autoplay/v1`). Misturar os dois faria
+   "o autoplay tem mais skip" comparar uma fila de rádio com uma playlist.
+2. **Rota sem classificação é `unknown`, não `home`.** Adivinhar jogaria uma reprodução não classificada
+   na métrica da Home.
+3. **`playOrigin` guarda o tipo da rota, nunca o que vem depois da barra.** Ids de playlist, de estação e
+   termo de busca ficam de fora: o evento mede o motor, não guarda o que a pessoa digitou.
+4. **Sessão por silêncio: 30 minutos.** O contrato fixou a coluna, não a lacuna. Reinício de processo
+   sempre abre sessão nova — medir a lacuna através dele exigiria persistir estado, e fingir o contrário
+   juntaria duas sentadas diferentes.
+
+**Duas superfícies passaram a se declarar, porque antes não se declaravam.** O rádio inteligente chamava
+`PlayingFrom(rótulo)` sem rota e a busca fazia o mesmo: as duas caíam em `AUTOPLAY` no `sourceType`, que
+é o que a métrica leria. Agora o rádio passa `route = "smart-radio"` e a busca `route = "search"`. O
+`sourceType` continua sendo escrito como antes, para a leitura antiga atrás da flag.
+
+**Prova**: `PlaySurfaceTest` (4 testes) sobre as funções puras; suíte JVM 1243 testes / 0 falhas;
+`:app:lintDebug` 0 erros; `:app:assembleDebug` monta.
+
+**`NOT_RUN`**: a fiação no `MusicModel` — captura no `begin` e escrita das quatro colunas — continua sem
+prova de execução, pelo mesmo motivo dos commits anteriores: o coletor só roda com transporte real.
+
