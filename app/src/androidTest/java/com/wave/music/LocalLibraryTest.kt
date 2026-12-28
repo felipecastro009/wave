@@ -137,4 +137,30 @@ class LocalLibraryTest {
             db.close()
         }
     }
+
+    @Test fun theImpressionSweepKeepsTheLastWeek() = runBlocking {
+        // Seven days is the contract's ceiling, and the sweep is the only thing that enforces it:
+        // the table would otherwise grow with every generation the listener ever started.
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = Room.inMemoryDatabaseBuilder(context, LocalLibrary::class.java).build()
+        try {
+            val dao = db.dao()
+            val cutoff = 10L * IMPRESSION_RETENTION_MS
+            fun impression(session: String, trackId: String, shownAtMs: Long) = PlayImpressionRow(
+                sessionId = session, strategyId = "radio/v1/favorites", queuePosition = 0,
+                trackId = trackId, shownAtMs = shownAtMs, generationLatencyMs = 1_200L
+            )
+            dao.insertImpressions(
+                listOf(
+                    impression("s:old", "ytm:old", cutoff - 1L),
+                    impression("s:edge", "ytm:edge", cutoff),
+                    impression("s:new", "ytm:new", cutoff + 1L)
+                )
+            )
+            assertEquals(1, dao.pruneImpressions(cutoff))
+            assertEquals(listOf("ytm:edge", "ytm:new"), dao.recentImpressions().map { it.trackId })
+        } finally {
+            db.close()
+        }
+    }
 }

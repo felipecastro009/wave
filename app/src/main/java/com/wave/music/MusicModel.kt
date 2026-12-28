@@ -1391,24 +1391,63 @@ class MusicModel @JvmOverloads constructor(
      * position (`play:0`), and provenance read by position breaks the moment the listener shuffles
      * or moves a track. `radio:7` still says which entry the rank belongs to after both.
      */
-    private fun playGenerated(source: PlayingFrom?, sourced: List<SourcedTrack>) {
+    private fun playGenerated(source: PlayingFrom?, sourced: List<SourcedTrack>, requestedAtMs: Long) {
         val strategyId = sourced.firstOrNull()?.strategyId ?: return
         val entries = sourced.mapIndexed { index, value -> TrackEntry("radio:$index", value.track) }
         val selected = entries.first().id
         installQueue(strategyId) { playEntriesFrom(source, entries, selected) }
         val state = playback.value
-        sourced.forEachIndexed { index, value ->
-            val id = "radio:$index"
+        val byId = sourced.mapIndexed { index, value -> "radio:$index" to value }.toMap()
+        val installed = state.entryIds.filter { it in byId }
+        byId.forEach { (id, value) ->
             // Only the entries that survived the availability filter and the shuffle are in the
             // queue; recording the rest would leave origins for ids nobody will play.
-            if (id in state.entryIds) {
-                queueProvenance.record(
-                    state.queueGeneration, id,
-                    EntryOrigin(strategyId, value.sourceRank)
-                )
-            }
+            if (id !in installed) return@forEach
+            queueProvenance.record(state.queueGeneration, id, EntryOrigin(strategyId, value.sourceRank))
+        }
+        recordImpressions(state, installed, byId, strategyId, requestedAtMs)
+    }
+
+    /**
+     * Writes what this generation put in front of the listener: one row per installed entry.
+     *
+     * Here, at the install, and not when each entry begins: the queue is what was offered, and the
+     * entry it starts with is one of it. Counting only what was played would leave the denominator
+     * equal to the numerator again — the exact defect the table exists to fix.
+     *
+     * A private session writes none, for the same reason it writes no event: the listener asked not
+     * to be recorded, and an impression is a record of what was put in front of them.
+     */
+    private fun recordImpressions(
+        state: Playback,
+        installed: List<String>,
+        byId: Map<String, SourcedTrack>,
+        strategyId: String,
+        requestedAtMs: Long
+    ) {
+        if (_privateSession.value || installed.isEmpty()) return
+        val shownAtMs = System.currentTimeMillis()
+        val sessionId = listeningSessions.idAt(shownAtMs, listeningScope())
+        val rows = installed.map { id ->
+            PlayImpressionRow(
+                sessionId = sessionId,
+                strategyId = strategyId,
+                // The position the listener sees, after the shuffle — the order the queue was
+                // presented in, not the order it was ranked.
+                queuePosition = state.entryIds.indexOf(id),
+                trackId = byId.getValue(id).track.id,
+                shownAtMs = shownAtMs,
+                generationLatencyMs = (shownAtMs - requestedAtMs).coerceAtLeast(0L)
+            )
+        }
+        viewModelScope.launch {
+            library.insertImpressions(rows)
+            library.pruneImpressions(shownAtMs - IMPRESSION_RETENTION_MS)
         }
     }
+
+    /** The account whose scope the session belongs to. Empty means "no account", never "private". */
+    private fun listeningScope(): String = ytmSession?.syncAuthorization()?.accountScope.orEmpty()
     override fun toggle() = engine.toggle()
     override fun next() {
         stampEndReason(PlayEndReason.USER_SKIP)
@@ -1867,6 +1906,8 @@ class MusicModel @JvmOverloads constructor(
     private val _privateSession = MutableStateFlow(false)
     val privateSession = _privateSession.asStateFlow()
     private val listeningSession = ListeningSessionTracker()
+    /** The session the event and the impression share; see `ListeningSessions`. */
+    private val listeningSessions = ListeningSessions()
     /** Who produced each entry of the installed queue, read when the entry opens. */
     private val queueProvenance = QueueProvenance()
     private var listeningAuthorization: SyncSessionGrant? = null
@@ -1964,9 +2005,6 @@ class MusicModel @JvmOverloads constructor(
              * different one.
              */
             var openEntry: EntryProvenance? = null
-            var sessionId: String? = null
-            var sessionScope = ""
-            var lastEntryClosedAtMs = 0L
 
             suspend fun publish(outcome: ListeningSessionOutcome, reason: String) {
                 // A source that failed is not a rejection of the track — see `countsAsRejection`.
@@ -2053,7 +2091,7 @@ class MusicModel @JvmOverloads constructor(
                 )
                 val row = openEventRowId
                 openEventRowId = null
-                lastEntryClosedAtMs = nowMs
+                listeningSessions.entryClosed(nowMs)
                 if (listeningSession.milestoneTaken) {
                     // The row exists, published at the milestone. Only the reason is written: the
                     // numbers stay as they were so the completion rate keeps being comparable with
@@ -2075,18 +2113,12 @@ class MusicModel @JvmOverloads constructor(
              */
             fun provenanceAt(nowMs: Long, state: Playback): EntryProvenance {
                 val scope = listeningAuthorization?.accountScope.orEmpty()
-                val newSession = sessionId == null || scope != sessionScope ||
-                    nowMs - lastEntryClosedAtMs > LISTENING_SESSION_GAP_MS
-                if (newSession) {
-                    sessionId = "s:$nowMs"
-                    sessionScope = scope
-                }
                 val route = _playingFrom.value?.route
                 val origin = queueProvenance.originOf(state.queueGeneration, state.entryId)
                 return EntryProvenance(
                     surface = surfaceOf(route),
                     playOrigin = playOriginOf(route),
-                    sessionId = sessionId.orEmpty(),
+                    sessionId = listeningSessions.idAt(nowMs, scope),
                     accountScope = scope,
                     strategyId = origin.strategyId,
                     sourceRank = origin.sourceRank,
@@ -2146,6 +2178,8 @@ class MusicModel @JvmOverloads constructor(
         setPlayingFrom(null)
         // The queue that leaves with the account takes its provenance with it.
         queueProvenance.installed(playback.value.queueGeneration, PlayStrategy.UNKNOWN)
+        // And its session: the next moment belongs to whichever account is current then.
+        listeningSessions.reset()
         invalidateRemoteSession()
     }
 
@@ -2561,6 +2595,20 @@ class MusicModel @JvmOverloads constructor(
         queueProvenance.originOf(playback.value.queueGeneration, entryId)
 
     /**
+     * The impressions stored so far. Internal for the instrumented test: unlike the play event, the
+     * impression is written by the install itself, which runs under the simulated catalog too.
+     */
+    internal suspend fun storedImpressions(): List<PlayImpressionRow> = library.recentImpressions()
+
+    /**
+     * Writes one impression row directly. Internal, and only the instrumented test uses it: proving
+     * the retention sweep needs a row old enough to be swept, and nothing in the app produces one.
+     */
+    internal suspend fun insertImpressionForTest(row: PlayImpressionRow) {
+        library.insertImpressions(listOf(row))
+    }
+
+    /**
      * The autoplay appended an entry, and this is the position the seed's response offered it at.
      *
      * It is the queue's producer only for the entries it appended: the queue itself keeps whatever
@@ -2583,6 +2631,10 @@ class MusicModel @JvmOverloads constructor(
         // fired the other way round: autoplay appending entries and the track ending both move the
         // state, so a radio asked for while music plays was discarded when the track finished.
         val request = radioRequestId.incrementAndGet()
+        // M5 is the wait the listener actually had: from the tap to the queue being installable,
+        // including the profile wait. Timing only the provider call would report a latency nobody
+        // experienced.
+        val requestedAtMs = System.currentTimeMillis()
         viewModelScope.launch {
             val seen = if (recordingNovelty) {
                 UserTasteProfile.compute(library.observePlayEvents(10_000).first(),
@@ -2623,7 +2675,7 @@ class MusicModel @JvmOverloads constructor(
                 return@launch
             }
             if (generated.isNotEmpty()) {
-                playGenerated(PlayingFrom(sourceLabel, route = "smart-radio"), generated)
+                playGenerated(PlayingFrom(sourceLabel, route = "smart-radio"), generated, requestedAtMs)
             }
             onComplete?.invoke(generated.size)
         }

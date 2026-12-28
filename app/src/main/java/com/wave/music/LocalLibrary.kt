@@ -95,8 +95,20 @@ internal data class PlayImpressionRow(
     val queuePosition: Int,
     val trackId: String,
     val shownAtMs: Long,
+    /**
+     * How long the queue took to be ready: the request that produced it, until it was installed.
+     * Repeated on every row of the generation — it is a property of the queue, and a second table
+     * for one number would be a second schema to keep.
+     */
     val generationLatencyMs: Long
 )
+
+/**
+ * Seven days, the shortest-lived thing the app stores. It is also the ceiling the contract declared:
+ * longer curves of exposure are not measured in this phase, so keeping them would be storage without
+ * a question.
+ */
+internal const val IMPRESSION_RETENTION_MS = 7L * 24L * 60L * 60L * 1_000L
 
 @Entity(tableName = "track_feedback")
 internal data class TrackFeedbackRow(
@@ -240,6 +252,16 @@ internal abstract class LibraryDao {
 
     @Query("DELETE FROM play_events")
     abstract suspend fun clearPlayEvents()
+
+    @Insert
+    abstract suspend fun insertImpressions(rows: List<PlayImpressionRow>)
+
+    @Query("SELECT * FROM play_impressions ORDER BY shownAtMs ASC, id ASC LIMIT :limit")
+    abstract suspend fun recentImpressions(limit: Int = 2_000): List<PlayImpressionRow>
+
+    /** The retention sweep: what a generated queue showed stops existing after [IMPRESSION_RETENTION_MS]. */
+    @Query("DELETE FROM play_impressions WHERE shownAtMs < :cutoffMs")
+    abstract suspend fun pruneImpressions(cutoffMs: Long): Int
 
     @Query("DELETE FROM track_feedback")
     abstract suspend fun clearTrackFeedback()

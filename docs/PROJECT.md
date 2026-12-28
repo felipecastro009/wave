@@ -5434,3 +5434,43 @@ crédito derruba `anUncreditedTrackDoesNotShareOneEmptyKeyWithEveryOther`.
 
 **Continua `NOT_RUN`**: a escrita da coluna no `flush` do coletor — depende de transporte real —, a
 migração num arquivo real do OPPO e as impressões (commit 9).
+
+## A fila gerada escreve o que mostrou (2026-12-27)
+
+Commit 9: a impressão é escrita **na instalação**, uma linha por entrada que a fila gerada colocou na
+frente do ouvinte, com retenção de sete dias conferida na mesma escrita. Sessão privada não escreve.
+
+1. **Na instalação, não no início de cada entrada.** O que a fila ofereceu é a fila; a entrada com que
+   ela começa é uma delas. Gravar por entrada iniciada deixaria o denominador igual ao numerador
+   outra vez — exatamente o defeito que a tabela existe para corrigir.
+2. **A sessão passou a ser um objeto compartilhado** (`ListeningSessions`). A impressão nasce antes de
+   qualquer entrada começar e M1 junta "exibido" com "iniciado": se cada lado calculasse a sessão por
+   conta própria, eles divergiriam justamente na fronteira — a instalação que abre a sessão e a
+   primeira entrada que começa nela. A lacuna continua medida a partir do **encerramento**, não do
+   início: uma faixa de quarenta minutos ainda é a mesma sentada.
+3. **Perguntar não prolonga a sessão.** Só o fim de uma entrada estende a sentada. Uma fila instalada
+   e nunca tocada não estica o silêncio que a define.
+4. **`generationLatencyMs` é a espera do ouvinte**, do toque até a fila instalável, inclusive a espera
+   do perfil. Cronometrar só a chamada do provedor reportaria uma latência que ninguém sentiu. Geração
+   que não instala nada — vazia, descartada, trocada de conta — não escreve linha, e é assim que M5
+   exclui "gerações terminadas em falha" sem uma coluna de estado.
+5. **Fila escolhida pelo ouvinte não gera impressão.** Mediria a escolha dele com a régua do motor.
+   Anexo do autoplay também não: não é instalação de fila, e o carimbo por lote é outra conversa — fica
+   declarado, não implementado.
+
+**Prova**: `ListeningSessionsTest` (6 testes); `PlayImpressionWiringTest` no emulador `wave_api34_qa`
+(4/4: uma linha por entrada, privada não escreve, fila escolhida não escreve, a varredura derruba o que
+passou de sete dias), o teste de varredura direto no DAO em `LocalLibraryTest` (6/6) e 15/15 com
+`QueueProvenanceWiringTest`. Suíte JVM **1269 testes / 0 falhas**; `:app:lintDebug` 0 erros (403 avisos,
+o baseline); `:app:assembleDebug` monta. Ablações: sem o portão de sessão privada cai
+`aPrivateSessionWritesNoImpression`; sem a varredura cai
+`theRetentionSweepDropsWhatTheLastGenerationLeftBehind`; sem a escrita na instalação caem ela e
+`aGeneratedQueueWritesOneImpressionPerEntryItShowed`.
+
+**Ressalva de execução**: um teste meu nasceu vermelho por erro de teste, não de código — usei
+`.single()` na lista de quatro linhas. Corrigido para `.first()`. E `aQueueTheListenerChoseWritesNoImpression`
+é asserção negativa: ela fixa uma decisão, não uma linha, e fica verde mesmo se a escrita nunca existir.
+
+**Continua `NOT_RUN`**: nada novo desta vez — a impressão é o primeiro item da fase que roda de ponta a
+ponta no emulador. Seguem de antes a escrita do evento no `flush` (transporte real) e a migração num
+arquivo real do OPPO.
