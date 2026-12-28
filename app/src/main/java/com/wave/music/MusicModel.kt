@@ -2607,7 +2607,13 @@ class MusicModel @JvmOverloads constructor(
      * The impressions stored so far. Internal for the instrumented test: unlike the play event, the
      * impression is written by the install itself, which runs under the simulated catalog too.
      */
-    internal suspend fun storedImpressions(): List<PlayImpressionRow> = library.recentImpressions()
+    internal suspend fun storedImpressions(): List<PlayImpressionRow> {
+        // Retention belongs to the data, not to the writing: the sweep used to run only when a new
+        // generation was installed, so a listener who stopped generating queues kept every impression
+        // the table had ever seen — and the report read them as if they were inside the window.
+        library.pruneImpressions(System.currentTimeMillis() - IMPRESSION_RETENTION_MS)
+        return library.recentImpressions()
+    }
 
     /**
      * Writes one impression row directly. Internal, and only the instrumented test uses it: proving
@@ -2727,7 +2733,7 @@ class MusicModel @JvmOverloads constructor(
                     // It is what makes the v2 columns have a reader — and the flag's switch.
                     audit = auditEvents(
                         events = library.recentPlayEvents(10_000),
-                        impressions = if (BuildConfig.EVENT_V2) library.recentImpressions() else emptyList(),
+                        impressions = if (BuildConfig.EVENT_V2) storedImpressions() else emptyList(),
                         v2 = BuildConfig.EVENT_V2
                     )
                 )
@@ -2798,6 +2804,9 @@ class MusicModel @JvmOverloads constructor(
         viewModelScope.launch {
             library.clearPlayEvents()
             library.clearTrackFeedback()
+            // What the queues showed is taste data too: leaving it behind would keep a record of
+            // what was recommended after the listener asked for the profile to be gone.
+            library.clearImpressions()
         }
     }
 

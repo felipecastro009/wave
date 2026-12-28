@@ -5677,3 +5677,41 @@ sem o piso derruba os dois testes de conclusão.
 **Continua `NOT_RUN`**: o carimbo de motivo que vaza entre entradas, o retry que não é rastreado de
 novo, a procedência apagada por um coletor atrasado, a retenção das impressões, a flag `EVENT_V2` fora
 do `debug` e as definições do relatório.
+
+## O que a impressão mostrou expira, e o rollback vira build (2026-12-28)
+
+Commit 16: quatro achados da revisão do lado da leitura. Nenhum muda o que é gravado; todos mudam o
+que o número quer dizer.
+
+1. **A leitura das impressões devolvia as mais antigas.** `recentImpressions` ordenava por `shownAtMs
+   ASC` e cortava em 2.000: passando disso, a fila mostrada um minuto antes ficava de fora e o
+   relatório lia o começo do histórico. Agora o corte pega as mais novas e a ordem devolvida continua
+   cronológica.
+2. **A retenção só rodava na escrita.** O expurgo dos sete dias acontecia ao instalar uma fila gerada;
+   quem parasse de gerar filas guardava todas as impressões que a tabela já viu, e o relatório as lia
+   como se estivessem na janela. A varredura passou a rodar também na leitura, que é o caminho do
+   relatório.
+3. **`clearTasteProfile` não limpava as impressões.** Apagar o perfil deixava para trás o registro do
+   que foi recomendado — que é dado de perfil como qualquer outro.
+4. **O rollback só existia em `debug`.** `WAVE_EVENT_V1=1` era lido dentro do bloco `debug`, então a
+   instrução de rollback do roadmap não produzia um build de release com a leitura desligada — um
+   rollback que não se pode publicar não é rollback. A leitura da variável subiu para o
+   `defaultConfig`, e a conferência foi feita nos dois sentidos no `BuildConfig` de release gerado:
+   `EVENT_V2 = true` por padrão, `false` com a variável.
+
+**Duas definições do relatório que estavam soltas:** com a flag desligada, a contagem de linhas legadas
+lia `endReason` — a coluna que a flag manda não ler — antes de checar a flag. Agora o recorte só é
+calculado quando a leitura está ligada, e `legacyEvents` sai zero porque nada foi lido, não porque não
+havia. E o piso de conclusão do relatório passou a ser a constante do contrato
+(`PlayEndReason.COMPLETION_FLOOR`), em vez de um `0,80` repetido: o relatório não pode começar a contar
+uma conclusão que a coluna de motivo se recusa a escrever.
+
+**Prova**: `EventAuditTest` 10/10 na JVM; `LocalLibraryTest` 7/7 no emulador, com o teste novo do
+corte; `BuildConfig` de release conferido nos dois sentidos da variável. Suíte JVM **1284 testes / 0
+falhas**; `:app:lintDebug` 0 erros (403 avisos); `:app:assembleDebug` monta. Ablação: devolver a
+consulta antiga derruba o teste do corte com `expected:<[ytm:3, ytm:4, ytm:5]> but was:<[ytm:1,
+ytm:2, ytm:3]>`.
+
+**Continua `NOT_RUN`**: o carimbo de motivo que vaza entre entradas, o retry que não é rastreado de
+novo, a procedência apagada por um coletor atrasado, o avanço por notificação que não passa pelo
+modelo e a queda de `surfaceOf` para `home`, que contradiz o próprio comentário.

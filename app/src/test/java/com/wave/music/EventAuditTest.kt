@@ -97,6 +97,31 @@ class EventAuditTest {
         assertEquals(1f, report.completionRate!!, .001f)
     }
 
+    @Test fun withTheFlagOffNoColumnTheFlagGuardsIsRead() {
+        // The legacy split needs `endReason`, which is exactly what the flag stops reading. Reporting
+        // a legacy count with the flag off would be reading the column the build was told to distrust.
+        val report = auditEvents(
+            events = listOf(
+                event(1, reason = PlayEndReason.UNKNOWN_LEGACY),
+                event(2, reason = PlayEndReason.USER_SKIP, skippedEarly = true)
+            ),
+            v2 = false
+        )
+        assertEquals("nada foi lido", 0, report.legacyEvents)
+        assertEquals("a linha entra no que as colunas antigas respondem", 2, report.events)
+        assertEquals(.5f, report.earlySkipRate!!, .001f)
+    }
+
+    @Test fun aCompletionIsCountedByTheContractsFloor() {
+        // The invariant's floor is the same number the reason is decided by: one constant, so the
+        // report cannot start counting a completion the reason column refuses to write.
+        val report = auditEvents(
+            events = listOf(event(1, completion = .79f), event(2, completion = .80f)),
+            v2 = true
+        )
+        assertEquals(.5f, report.completionRate!!, .001f)
+    }
+
     @Test fun m1CarriesTheDenominatorItDividesBy() {
         val report = auditEvents(
             events = listOf(

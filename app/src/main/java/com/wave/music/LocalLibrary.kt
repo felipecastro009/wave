@@ -256,12 +256,25 @@ internal abstract class LibraryDao {
     @Insert
     abstract suspend fun insertImpressions(rows: List<PlayImpressionRow>)
 
-    @Query("SELECT * FROM play_impressions ORDER BY shownAtMs ASC, id ASC LIMIT :limit")
+    /**
+     * The impressions kept, oldest first, capped at [limit] **newest** rows.
+     *
+     * The cap is what a reader can hold, not what the table keeps: taking the first [limit] rows in
+     * insertion order would hand back the oldest ones and silently drop the queue that was shown a
+     * minute ago — the only ones a fresh report is about.
+     */
+    @Query(
+        "SELECT * FROM (SELECT * FROM play_impressions ORDER BY shownAtMs DESC, id DESC LIMIT :limit) " +
+            "ORDER BY shownAtMs ASC, id ASC"
+    )
     abstract suspend fun recentImpressions(limit: Int = 2_000): List<PlayImpressionRow>
 
     /** The retention sweep: what a generated queue showed stops existing after [IMPRESSION_RETENTION_MS]. */
     @Query("DELETE FROM play_impressions WHERE shownAtMs < :cutoffMs")
     abstract suspend fun pruneImpressions(cutoffMs: Long): Int
+
+    @Query("DELETE FROM play_impressions")
+    abstract suspend fun clearImpressions()
 
     @Query("DELETE FROM track_feedback")
     abstract suspend fun clearTrackFeedback()

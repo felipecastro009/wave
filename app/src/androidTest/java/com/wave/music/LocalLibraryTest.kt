@@ -163,4 +163,25 @@ class LocalLibraryTest {
             db.close()
         }
     }
+
+    @Test fun theImpressionReadCapKeepsTheNewestNotTheOldest() = runBlocking {
+        // The cap is what a reader can hold, not what the table keeps: reading the first rows in
+        // insertion order hands back the oldest queue and silently drops the one shown a minute ago.
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = Room.inMemoryDatabaseBuilder(context, LocalLibrary::class.java).build()
+        try {
+            val dao = db.dao()
+            dao.insertImpressions(
+                (1..5).map { index ->
+                    PlayImpressionRow(
+                        sessionId = "s:$index", strategyId = "radio/v1/favorites", queuePosition = 0,
+                        trackId = "ytm:$index", shownAtMs = index.toLong(), generationLatencyMs = 1_200L
+                    )
+                }
+            )
+            assertEquals(listOf("ytm:3", "ytm:4", "ytm:5"), dao.recentImpressions(limit = 3).map { it.trackId })
+        } finally {
+            db.close()
+        }
+    }
 }

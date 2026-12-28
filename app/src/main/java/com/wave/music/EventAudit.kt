@@ -23,7 +23,9 @@ package com.wave.music
  *
  * The legacy rows the 6→7 migration stamped are outside every number below, numerator and
  * denominator both. They are history this version did not write; counting them would charge the new
- * ones with a reason nobody observed.
+ * ones with a reason nobody observed. With the flag off they cannot be told apart — the column that
+ * identifies them is the one the flag stops reading — so they stay in, which is why the rollback
+ * build reports [EventAuditReport.legacyEvents] as zero rather than as a number it did not read.
  */
 internal data class EventAuditReport(
     /** Entries read, excluding [legacyEvents]. */
@@ -79,13 +81,16 @@ internal fun auditEvents(
     impressions: List<PlayImpressionRow> = emptyList(),
     v2: Boolean = BuildConfig.EVENT_V2
 ): EventAuditReport {
-    val legacy = events.count { it.endReason == PlayEndReason.UNKNOWN_LEGACY }
+    // The flag decides what is read, and `endReason` is one of the columns it guards: with the
+    // reading off, the split is not computed at all. The count then stays zero for the honest
+    // reason — nothing looked — instead of reading a column the build was told not to trust.
+    val legacy = if (v2) events.count { it.endReason == PlayEndReason.UNKNOWN_LEGACY } else 0
     // A row the migration stamped carries no reason this version can account for; the contract puts
     // it outside both the numerator and the denominator.
-    val current = events.filterNot { it.endReason == PlayEndReason.UNKNOWN_LEGACY }
+    val current = if (v2) events.filterNot { it.endReason == PlayEndReason.UNKNOWN_LEGACY } else events
     val started = current.size
     val skipped = current.count { it.skippedEarly }
-    val completed = current.count { it.completionRatio >= .80f }
+    val completed = current.count { it.completionRatio >= PlayEndReason.COMPLETION_FLOOR }
     if (!v2) {
         return EventAuditReport(
             events = started,
@@ -124,7 +129,7 @@ internal fun auditEvents(
                     unknown = surfaceUnknown,
                     unknownShare = ratio(surfaceUnknown, rows.size),
                     earlySkipRate = ratio(rows.count { it.skippedEarly }, rows.size),
-                    completionRate = ratio(rows.count { it.completionRatio >= .80f }, rows.size)
+                    completionRate = ratio(rows.count { it.completionRatio >= PlayEndReason.COMPLETION_FLOOR }, rows.size)
                 )
             }
             .sortedWith(compareByDescending<SurfaceAudit> { it.events }.thenBy { it.surface }),
