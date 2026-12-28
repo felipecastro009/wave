@@ -79,4 +79,29 @@ class LocalLibraryTest {
             db.close()
         }
     }
+
+    @Test fun theReasonAnEntryEndedIsWrittenAfterTheFact() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = Room.inMemoryDatabaseBuilder(context, LocalLibrary::class.java).build()
+        try {
+            val dao = db.dao()
+            // The row is created at the milestone, when the entry has been heard through and the end
+            // is not known yet; that is what UNKNOWN means there.
+            val id = dao.insertPlayEvent(PlayEventRow(
+                trackId = "ytm:a", artistKey = "artista", startedAtMs = 1_000L,
+                playedMs = 170_000L, durationMs = 200_000L, completionRatio = .85f,
+                skippedEarly = false, repeated = false, hourBucket = 10, sourceType = "RADIO"
+            ))
+            assertEquals("UNKNOWN", dao.recentPlayEvents().single().endReason)
+
+            assertEquals(1, dao.setPlayEventEndReason(id, PlayEndReason.USER_SKIP))
+            val stored = dao.recentPlayEvents().single()
+            assertEquals(PlayEndReason.USER_SKIP, stored.endReason)
+            // Only the reason: the numbers stay the ones the milestone published.
+            assertEquals(.85f, stored.completionRatio, .001f)
+            assertEquals(170_000L, stored.playedMs)
+        } finally {
+            db.close()
+        }
+    }
 }

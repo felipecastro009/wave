@@ -38,7 +38,16 @@ data class Playback(
     /** True only while a recovery has taken long enough to be noticeable; cleared on the final state. */
     val reconnecting: Boolean = false,
     /** True while the selected track's audio is still being resolved and nothing is audible yet. */
-    val preparing: Boolean = false
+    val preparing: Boolean = false,
+    /**
+     * How the entry at [index] was reached, when the engine moved the index itself.
+     *
+     * `null` until the queue moves. The player knows the difference between the track ending and the
+     * listener pressing next, and the listening event cannot infer it from a completion ratio: a
+     * manual advance at 99 % looks exactly like a track heard to the end. This is the only place that
+     * difference survives — see `endReasonFor` in `PlayEndReason.kt`.
+     */
+    val advancedAutomatically: Boolean? = null
 ) {
     val playing get() = phase == PlaybackPhase.Playing
     val hasStarted get() = queue.isNotEmpty() && phase != PlaybackPhase.Idle && phase != PlaybackPhase.Ended
@@ -60,15 +69,18 @@ data class Playback(
         automatic && repeat == RepeatMode.One -> this
         index < queue.lastIndex -> copy(
             index = index + 1,
-            history = (listOf(track) + history).take(TRANSIENT_HISTORY_LIMIT)
+            history = (listOf(track) + history).take(TRANSIENT_HISTORY_LIMIT),
+            advancedAutomatically = automatic
         )
         repeat == RepeatMode.All || !automatic -> copy(
             index = 0,
-            history = (listOf(track) + history).take(TRANSIENT_HISTORY_LIMIT)
+            history = (listOf(track) + history).take(TRANSIENT_HISTORY_LIMIT),
+            advancedAutomatically = automatic
         )
         else -> copy(
             phase = PlaybackPhase.Ended,
-            history = (listOf(track) + history).take(TRANSIENT_HISTORY_LIMIT)
+            history = (listOf(track) + history).take(TRANSIENT_HISTORY_LIMIT),
+            advancedAutomatically = automatic
         )
     }
 }

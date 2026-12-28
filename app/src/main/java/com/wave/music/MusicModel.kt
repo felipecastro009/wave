@@ -850,6 +850,15 @@ class MusicModel @JvmOverloads constructor(
      */
     private val radioRequestId = java.util.concurrent.atomic.AtomicLong(0L)
 
+    /**
+     * What the caller knows about the entry that is about to end, consumed once by the close.
+     *
+     * The state cannot tell a manual advance at 99 % from a track heard to the end; the code that
+     * asked for the change can. It is an atomic because the close runs in the collector while the
+     * request may come from anywhere the UI can call from.
+     */
+    private val pendingEndReason = java.util.concurrent.atomic.AtomicReference<String?>(null)
+
     private val offlineDownloads get() = playbackResolver.offlineDownloads
     private val localAudioIndex get() = playbackResolver.localAudioIndex
     internal val audioSourceSettings get() = playbackResolver.audioSourceSettings
@@ -1329,21 +1338,49 @@ class MusicModel @JvmOverloads constructor(
     }
     override fun play(tracks: List<Track>, track: Track?) {
         radioRequestId.incrementAndGet()
+        stampEndReason(PlayEndReason.QUEUE_REPLACED)
         setPlayingFrom(null)
         engine.play(tracks, track)
     }
     override fun playEntries(entries: List<TrackEntry>, entryId: String?) {
         radioRequestId.incrementAndGet()
+        stampEndReason(PlayEndReason.QUEUE_REPLACED)
         setPlayingFrom(null)
         engine.playEntries(entries, entryId)
     }
     override fun playQueued(entryId: String): Unit {
         radioRequestId.incrementAndGet()
+        stampEndReason(PlayEndReason.QUEUE_REPLACED)
         engine.playQueued(entryId)
     }
     override fun toggle() = engine.toggle()
-    override fun next() = engine.next()
-    override fun previous() = engine.previous()
+    override fun next() {
+        stampEndReason(PlayEndReason.USER_SKIP)
+        engine.next()
+        dropStampIfTheEntrySurvived()
+    }
+    override fun previous() {
+        stampEndReason(PlayEndReason.USER_SKIP)
+        engine.previous()
+        dropStampIfTheEntrySurvived()
+    }
+
+    /** Stamps the reason only when there is an entry to end; a stamp with no entry would leak. */
+    private fun stampEndReason(reason: String) {
+        if (listeningSession.entryId != null) pendingEndReason.set(reason)
+    }
+
+    /**
+     * `previous()` before the third second seeks to the start, and `next()` at the end of a one-item
+     * queue does nothing: the entry is still the same and the stamp belongs to no end. Keeping it
+     * would label the *next* end with a skip the listener never made.
+     */
+    private fun dropStampIfTheEntrySurvived() {
+        val active = listeningSession.entryId ?: return
+        val now = playback.value
+        val key = if (now.queue.isEmpty()) null else "${now.queueGeneration}:${now.entryId}"
+        if (key == active) pendingEndReason.set(null)
+    }
     internal suspend fun generatePodcastSummary(track: Track, languageTag: String, force: Boolean): AiPodcastSummary? {
         val apiKey = geminiApiKey() ?: return null
         val key = track.id to languageTag
@@ -1853,12 +1890,16 @@ class MusicModel @JvmOverloads constructor(
         if (transport != null && !simulatedFixture) viewModelScope.launch {
             var lastEndedTrackId: String? = null
             var eventsSincePrune = 0
+            /** The row the milestone wrote, so the close can say why the entry ended. */
+            var openEventRowId: Long? = null
 
-            suspend fun publish(outcome: ListeningSessionOutcome) {
+            suspend fun publish(outcome: ListeningSessionOutcome, reason: String) {
+                // A source that failed is not a rejection of the track — see `countsAsRejection`.
+                val rejection = countsAsRejection(outcome, reason)
                 // No destination is written for an entry that saw any private interval. History
                 // and statistics are committed here, not at the first progress, so a later
                 // private toggle cannot leave a partial public record behind.
-                if (outcome.earlySkip) {
+                if (rejection) {
                     _sessionEarlySkippedIds.value =
                         (_sessionEarlySkippedIds.value + outcome.track.id).toList().takeLast(64).toSet()
                 }
@@ -1875,7 +1916,7 @@ class MusicModel @JvmOverloads constructor(
                 if (outcome.playEvent) {
                     // Stored as the artist's own spelling; the profile folds it when it reads.
                     val artistKey = historyArtistLabel(outcome.track)
-                    library.insertPlayEvent(
+                    openEventRowId = library.insertPlayEvent(
                         PlayEventRow(
                             trackId = outcome.track.id,
                             artistKey = artistKey,
@@ -1883,10 +1924,11 @@ class MusicModel @JvmOverloads constructor(
                             playedMs = outcome.playedMs,
                             durationMs = outcome.durationMs,
                             completionRatio = outcome.completionRatio,
-                            skippedEarly = outcome.skippedEarly,
+                            skippedEarly = rejection,
                             repeated = outcome.repeated,
                             hourBucket = currentHourBucket(outcome.startedAtMs),
-                            sourceType = if (!outcome.audioFromYoutube) "local_audio" else currentSourceType()
+                            sourceType = if (!outcome.audioFromYoutube) "local_audio" else currentSourceType(),
+                            endReason = reason
                         )
                     )
                     lastEndedTrackId = outcome.track.id
@@ -1904,21 +1946,33 @@ class MusicModel @JvmOverloads constructor(
 
             /**
              * The milestone: the entry has been heard through, so the destinations are written now,
-             * exactly where they were written before this split. Nothing here decides why the entry
-             * ends — that is the close's job, and it is the reason the two facts were separated.
+             * exactly where they were written before the split. It cannot know why the entry ends —
+             * that is the close's job, and it is why the two facts were separated.
              */
             suspend fun publishMilestone(nowMs: Long) {
                 val outcome = listeningSession.takeMilestone(nowMs, lastEndedTrackId) ?: return
-                publish(outcome)
+                publish(outcome, PlayEndReason.UNKNOWN)
             }
 
             suspend fun flushActiveSession(nowMs: Long) {
                 val outcome = listeningSession.finish(nowMs, lastEndedTrackId) ?: return
-                // An entry that already published at the milestone keeps the row it already has. The
-                // close is where the reason will be written; this commit still writes nothing here,
-                // so what reaches Room is byte for byte what reached it before the split.
-                if (listeningSession.milestoneTaken) return
-                publish(outcome)
+                // The state that replaced the entry is what says how it ended, and the stamp is what
+                // the caller knew before it ended. Both are read here, once.
+                val reason = endReasonFor(
+                    playback = playback.value,
+                    completionRatio = outcome.completionRatio,
+                    stamped = pendingEndReason.getAndSet(null)
+                )
+                val row = openEventRowId
+                openEventRowId = null
+                if (listeningSession.milestoneTaken) {
+                    // The row exists, published at the milestone. Only the reason is written: the
+                    // numbers stay as they were so the completion rate keeps being comparable with
+                    // the history that predates this version.
+                    row?.let { library.setPlayEventEndReason(it, reason) }
+                    return
+                }
+                publish(outcome, reason)
             }
 
             combine(playback, progress, engine.durationMs) { state, fraction, durationMs ->
@@ -1928,6 +1982,14 @@ class MusicModel @JvmOverloads constructor(
                 if (!state.hasStarted || state.track.isPodcast) {
                     // Close the music entry exactly once when playback stops or enters a podcast;
                     // the podcast itself is not a music listening event.
+                    flushActiveSession(now)
+                    return@collect
+                }
+                if (state.phase == PlaybackPhase.Failed) {
+                    // The engine gave up on this entry: the audio never arrived, or stopped arriving.
+                    // Closing here is what lets a failure be told apart from the listener leaving —
+                    // and, through `countsAsRejection`, what keeps it from teaching the ranker that
+                    // the track was refused.
                     flushActiveSession(now)
                     return@collect
                 }
@@ -1951,6 +2013,8 @@ class MusicModel @JvmOverloads constructor(
      */
     internal fun onAccountScopeChanged() {
         listeningSession.onPrivateModeChanged(true)
+        // The entry that was playing ends here, and the reason is the account, not the listener.
+        stampEndReason(PlayEndReason.ACCOUNT_CHANGED)
         when (val eng = engine) {
             is TransportPlaybackEngine -> eng.resetForAccountChange()
             is SimulatedPlaybackEngine -> eng.resetForAccountChange()

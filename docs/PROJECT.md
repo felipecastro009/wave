@@ -5264,3 +5264,47 @@ O coletor que escreve eventos só roda com transporte real (`transport != null &
 o catálogo simulado dos testes de ViewModel não instala transporte. O que tem prova é o rastreador, por
 teste unitário; o modelo, por leitura de código e pela suíte existente.
 
+## O evento passa a dizer por que terminou (2026-12-27)
+
+Commit 5 da Fase 1: o primeiro que muda o que é gravado. `endReason` passa a ser escrito com a taxonomia
+do contrato — `COMPLETED`, `USER_SKIP`, `QUEUE_REPLACED`, `SOURCE_ERROR`, `ACCOUNT_CHANGED`, `UNKNOWN` —
+e `UNKNOWN_LEGACY` continua sendo só da migração.
+
+Como a razão é decidida (`endReasonFor`, em `PlayEndReason.kt`):
+
+- o que o chamador sabe vence: pular, escolher outra coisa e trocar de conta são carimbados no modelo
+  antes de o estado mudar (`pendingEndReason`, consumido uma vez, e descartado quando o avanço não
+  trocou de entrada — `previous()` antes dos 3 s volta ao começo sem sair da faixa);
+- sem carimbo, o estado responde: fase `Failed` → `SOURCE_ERROR`; fila terminada → `COMPLETED`; avanço
+  que o motor fez sozinho → `COMPLETED`; nada disso → `UNKNOWN`;
+- **`Playback.advancedAutomatically` é novo, e existe por um motivo específico**: conclusão natural e
+  avanço manual aos 99 % têm a mesma razão de conclusão, e nenhuma métrica poderia separá-los. O rato
+  (razão ≥ 0,95) fica como reserva para quando o marcador não chega.
+
+Três decisões que precisam ficar registradas:
+
+1. **Só o `endReason` é atualizado no encerramento.** Os números ficam como o marco publicou. Reescrever
+   `completionRatio` faria a taxa de conclusão das linhas novas divergir das antigas — no meio da fase
+   que existe para medir. Corrigir isso, se for o caso, é commit próprio com evidência própria.
+2. **Falha de fonte não é rejeição** (`countsAsRejection`): o evento deixa de alimentar o conjunto de
+   pulos precoces e de gravar `skippedEarly`. Antes, uma falha de rede entre 1 s e 30 s ensinava o
+   ranqueador a evitar uma faixa que ninguém recusou — e justamente a que um retry teria salvado.
+3. **O encerramento por falha passou a existir.** Até aqui a fase `Failed` não fechava a entrada: o
+   evento só aparecia quando outra coisa mudava a fila. O coletor fecha na falha, e é isso que torna o
+   caso distinguível de um abandono.
+
+**Prova**: `PlayEndReasonTest` (7 testes) e o teste novo de escrita do motivo em `LocalLibraryTest`
+(4/4 no emulador, `wave_api34_qa`); suíte JVM 1239 testes / 0 falhas; `:app:lintDebug` 0 erros;
+`:app:assembleDebug` monta; migração 6→7, migração 5→6 e exportação seguem verdes (8 testes, 3 pulados
+pelo isolamento do pacote). Ablações: tirar o marcador automático derruba
+`theAutomaticAdvanceIsACompletion`; devolver a falha como rejeição derruba
+`aFailedSourceIsNotTheListenerRejectingTheTrack`.
+
+**Ressalva de execução**: os sete testes de `PlayEndReasonTest` cobrem a função pura. A fiação no
+`MusicModel` — carimbos, atualização da linha e o fechamento por falha — continua sem prova de execução,
+pelo mesmo motivo do commit anterior: o coletor só roda com transporte real. Fica `NOT_RUN`.
+
+**Continua `NOT_RUN`**: a migração num arquivo real do OPPO; a varredura de retenção das impressões; e a
+escrita de `playOrigin`, `surface`, `sessionId`, `accountScope`, `recordingKey`, `queuePosition`,
+`sourceRank` e `strategyId`, que são os commits seguintes.
+

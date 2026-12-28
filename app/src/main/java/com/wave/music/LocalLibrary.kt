@@ -214,8 +214,20 @@ internal abstract class LibraryDao {
         return id
     }
 
+    /** The row id, so the reason the entry ended can be written when the entry actually ends. */
     @Insert
-    abstract suspend fun insertPlayEvent(event: PlayEventRow)
+    abstract suspend fun insertPlayEvent(event: PlayEventRow): Long
+
+    /**
+     * Writes why an entry ended, after the fact.
+     *
+     * The row is created at the eligibility milestone, when the destinations are published, and the
+     * end is only known later — a natural end, a skip, a failure. This is the only column the close
+     * touches: the numbers stay as the milestone published them, so the completion rate keeps being
+     * comparable with the history written before this version.
+     */
+    @Query("UPDATE play_events SET endReason = :reason WHERE id = :id")
+    abstract suspend fun setPlayEventEndReason(id: Long, reason: String): Int
 
     @Query("DELETE FROM play_events WHERE id NOT IN (SELECT id FROM play_events ORDER BY startedAtMs DESC, id DESC LIMIT :maxRows)")
     abstract suspend fun prunePlayEvents(maxRows: Int = 10_000)

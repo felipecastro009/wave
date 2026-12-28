@@ -1,0 +1,65 @@
+package com.wave.music
+
+/**
+ * Why one playback entry ended, as stored in `play_events.endReason`.
+ *
+ * The taxonomy is the one the contract fixed in
+ * `docs/research/recommendation-engine/17-evaluation-metrics.md`. Two values are never written by
+ * this app: [UNKNOWN_LEGACY] belongs to the 6→7 migration, and `APP_CLOSED` was left out on purpose —
+ * a process the system killed writes nothing, so that case is [UNKNOWN], which is exactly what the
+ * phase's ≤ 5 % budget pays for.
+ */
+internal object PlayEndReason {
+    const val COMPLETED = "COMPLETED"
+    const val USER_SKIP = "USER_SKIP"
+    const val QUEUE_REPLACED = "QUEUE_REPLACED"
+    const val SOURCE_ERROR = "SOURCE_ERROR"
+    const val ACCOUNT_CHANGED = "ACCOUNT_CHANGED"
+
+    /** The entry ended and nothing observed why. The reason the budget measures. */
+    const val UNKNOWN = "UNKNOWN"
+
+    /** Written only by the 6→7 migration, on the rows that existed before it. */
+    const val UNKNOWN_LEGACY = "UNKNOWN_LEGACY"
+
+    /**
+     * Heard through means completed.
+     *
+     * Below this the tracker will not claim a completion on the entry's own numbers. The state's
+     * `advancedAutomatically` is the exact answer and is checked first; this is the fallback for the
+     * paths where the marker never arrived (an entry restored from a checkpoint, for instance).
+     */
+    const val COMPLETION_RATIO = .95f
+}
+
+/**
+ * The reason for the entry that is closing right now.
+ *
+ * [stamped] is what the caller knew before the entry changed — the listener skipped, chose something
+ * else, changed account — and it wins, because the state cannot tell a manual advance at 99 % from
+ * the end of the track while the caller can. Without a stamp the state answers: a failed source
+ * [PlayEndReason.SOURCE_ERROR], the queue running out or an advance the engine made by itself
+ * [PlayEndReason.COMPLETED], and otherwise nothing observed [PlayEndReason.UNKNOWN].
+ *
+ * [playback] is the state that replaced the entry, not the entry itself: it carries the phase and the
+ * transition marker that say how the previous one ended.
+ */
+internal fun endReasonFor(playback: Playback, completionRatio: Float, stamped: String?): String = when {
+    stamped != null -> stamped
+    playback.phase == PlaybackPhase.Failed -> PlayEndReason.SOURCE_ERROR
+    playback.phase == PlaybackPhase.Ended -> PlayEndReason.COMPLETED
+    playback.advancedAutomatically == true -> PlayEndReason.COMPLETED
+    completionRatio >= PlayEndReason.COMPLETION_RATIO -> PlayEndReason.COMPLETED
+    else -> PlayEndReason.UNKNOWN
+}
+
+/**
+ * Whether the entry counts against the track.
+ *
+ * A source that failed is not the listener rejecting the track: it is the network, the account or the
+ * extractor refusing. Counting it as a rejection teaches the ranker to avoid a track nobody disliked,
+ * and does it hardest on exactly the tracks a retry would have fixed — which is why the failure
+ * window (1 s to 30 s, below half the track) is where this rule earns its keep.
+ */
+internal fun countsAsRejection(outcome: ListeningSessionOutcome, reason: String): Boolean =
+    outcome.earlySkip && reason != PlayEndReason.SOURCE_ERROR
