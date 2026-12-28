@@ -1,6 +1,7 @@
 package com.wave.music
 
 import android.content.Context
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -60,7 +61,41 @@ internal data class PlayEventRow(
     val skippedEarly: Boolean,
     val repeated: Boolean,
     val hourBucket: Int,
-    val sourceType: String
+    val sourceType: String,
+    // Fase 1 do motor: docs/research/recommendation-engine/17-evaluation-metrics.md. O default mora
+    // nos dois lados — aqui e no ALTER da migração 6→7 — porque o Room compara os dois na validação
+    // logo depois do upgrade: declarar em um lugar só faz a validação falhar no aparelho de quem já
+    // tinha banco, e não no teste do banco vazio.
+    @ColumnInfo(defaultValue = "'UNKNOWN'") val endReason: String = "UNKNOWN",
+    @ColumnInfo(defaultValue = "''") val playOrigin: String = "",
+    @ColumnInfo(defaultValue = "'unknown'") val surface: String = "unknown",
+    @ColumnInfo(defaultValue = "''") val sessionId: String = "",
+    @ColumnInfo(defaultValue = "''") val accountScope: String = "",
+    @ColumnInfo(defaultValue = "''") val recordingKey: String = "",
+    @ColumnInfo(defaultValue = "-1") val queuePosition: Int = -1,
+    @ColumnInfo(defaultValue = "-1") val sourceRank: Int = -1,
+    @ColumnInfo(defaultValue = "'unknown'") val strategyId: String = "unknown"
+)
+
+/**
+ * What one generated queue put in front of the listener.
+ *
+ * `play_events` only knows what was started, so "how much of what was offered was even tried" has no
+ * denominator — the taxas de skip e de novidade aceita mediam o que foi iniciado contra o que foi
+ * iniciado. Kept for seven days, the shortest-lived thing the app stores, on purpose.
+ */
+@Entity(
+    tableName = "play_impressions",
+    indices = [Index("shownAtMs"), Index("sessionId")]
+)
+internal data class PlayImpressionRow(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val sessionId: String,
+    val strategyId: String,
+    val queuePosition: Int,
+    val trackId: String,
+    val shownAtMs: Long,
+    val generationLatencyMs: Long
 )
 
 @Entity(tableName = "track_feedback")
@@ -214,6 +249,7 @@ internal abstract class LibraryDao {
         LocalPlaylist::class,
         LocalPlaylistEntry::class,
         PlayEventRow::class,
+        PlayImpressionRow::class,
         TrackFeedbackRow::class,
         SyncOutboxRow::class,
         PlaylistSyncRow::class,
@@ -223,7 +259,7 @@ internal abstract class LibraryDao {
         PlaylistFolderRow::class,
         PlaylistFolderItemRow::class
     ],
-    version = 6, exportSchema = true
+    version = 7, exportSchema = true
 )
 internal abstract class LocalLibrary : RoomDatabase() {
     abstract fun dao(): LibraryDao
@@ -442,9 +478,61 @@ internal abstract class LocalLibrary : RoomDatabase() {
             }
         }
 
+        /**
+         * Fase 1 do motor: as colunas que fazem o evento dizer por que terminou, e a impressão que dá
+         * denominador às métricas (docs/research/recommendation-engine/17-evaluation-metrics.md).
+         *
+         * Aditiva e só aditiva — nenhum DROP, nenhum rename. O único `UPDATE` em dado existente é o
+         * carimbo do legado: sem ele, o aceite de ≤ 5 % de `endReason = UNKNOWN` já nasceria
+         * contaminado por todo o histórico escrito antes desta versão, e o número nunca poderia ser
+         * lido como "o motor novo aprendeu a fechar o evento".
+         *
+         * Os defaults repetem, literalmente, o `@ColumnInfo(defaultValue = …)` da entidade. O Room
+         * compara os dois na validação pós-upgrade; divergência aqui aparece como banco que não abre,
+         * não como teste vermelho.
+         */
+        internal val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `play_events` ADD COLUMN `endReason` TEXT NOT NULL DEFAULT 'UNKNOWN'")
+                db.execSQL("ALTER TABLE `play_events` ADD COLUMN `playOrigin` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `play_events` ADD COLUMN `surface` TEXT NOT NULL DEFAULT 'unknown'")
+                db.execSQL("ALTER TABLE `play_events` ADD COLUMN `sessionId` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `play_events` ADD COLUMN `accountScope` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `play_events` ADD COLUMN `recordingKey` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `play_events` ADD COLUMN `queuePosition` INTEGER NOT NULL DEFAULT -1")
+                db.execSQL("ALTER TABLE `play_events` ADD COLUMN `sourceRank` INTEGER NOT NULL DEFAULT -1")
+                db.execSQL("ALTER TABLE `play_events` ADD COLUMN `strategyId` TEXT NOT NULL DEFAULT 'unknown'")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `play_impressions` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `sessionId` TEXT NOT NULL,
+                        `strategyId` TEXT NOT NULL,
+                        `queuePosition` INTEGER NOT NULL,
+                        `trackId` TEXT NOT NULL,
+                        `shownAtMs` INTEGER NOT NULL,
+                        `generationLatencyMs` INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                // A retenção de sete dias varre por `shownAtMs`; a leitura da sessão filtra por id.
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_play_impressions_shownAtMs` ON `play_impressions` (`shownAtMs`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_play_impressions_sessionId` ON `play_impressions` (`sessionId`)")
+                db.execSQL("UPDATE `play_events` SET `endReason` = 'UNKNOWN_LEGACY'")
+            }
+        }
+
+        /**
+         * Uma lista só, usada pelo app e pelo teste da migração: um passo registrado em um lugar e
+         * esquecido no outro é exatamente o defeito que o teste existe para pegar.
+         */
+        internal val MIGRATIONS = arrayOf(
+            MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7
+        )
+
         @Synchronized fun get(context: Context, legacyFavorites: Set<String>): LocalLibrary =
             instance ?: Room.databaseBuilder(context.applicationContext, LocalLibrary::class.java, "wave-library.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                .addMigrations(*MIGRATIONS)
                 .addCallback(object : Callback() {
                     override fun onCreate(db: SupportSQLiteDatabase) {
                         for (id in legacyFavorites) db.execSQL("INSERT INTO favorites (id) VALUES (?)", arrayOf(id))

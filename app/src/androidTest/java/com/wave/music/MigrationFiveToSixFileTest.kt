@@ -24,15 +24,16 @@ import org.junit.Test
  * repository any more — opens, converts, validates and comes back usable.
  *
  * Here the file exists on disk, carries `user_version = 5`, and is opened through the production
- * migration chain. Room decides to upgrade, runs the migration, validates the resulting schema
+ * migration chain. Room decides to upgrade, runs the migrations, validates the resulting schema
  * against the one compiled into the app, and only then hands out the database.
  *
- * **Why the file is built by Room itself.** The commit that introduced this migration changed two
- * lines: `version = 5` became `version = 6`, and the migration was added. No entity, no index, no
- * column — version 6 exists only to run three `UPDATE`s. So the tables of a version 5 file are these
- * same tables, and building them with Room is a faithful stand-in rather than a shortcut. What keeps
- * that honest is the assertion at the end: the schema is compared before and after the upgrade, and
- * the day a change makes them differ this test fails instead of quietly simulating the wrong past.
+ * **The version 5 file is now the real artifact, emptied.** While version 6 existed, the tables of a
+ * version 5 file were the same tables today's entities build — 5→6 only runs three `UPDATE`s — so Room
+ * could build the past honestly. Version 7 ended that: today's entities already carry the columns the
+ * 6→7 step adds, so a file built by them would be a past that never existed, and the ALTER would
+ * collide. There is no `5.json` to fall back on either: schema export only started at version 6. So
+ * the synthetic test starts from the same captured file as the real one, emptied, and writes its own
+ * rows into a schema a version 5 build really produced.
  */
 class MigrationFiveToSixFileTest {
     private val context: Context
@@ -52,82 +53,47 @@ class MigrationFiveToSixFileTest {
 
     @Test
     fun aVersionFiveFileUpgradesInPlaceAndKeepsEveryRow() = runBlocking {
-        // 1. The file as version 5 left it: the rows that version 5 could produce.
+        // 1. A real version 5 file, emptied, so this test can choose the rows it wants to convert.
+        copyAsset("wave-library-v5.db")
+        assertEquals("o fixture tem de estar na versão 5", 5, userVersionOf())
         var hold = 0L
         var staleQuestion = 0L
         var liveQuestion = 0L
         var historyHold = 0L
         var untouched = 0L
-        openDatabase().let { db ->
-            try {
-                val dao = db.syncDao()
-                // `holdClaim` in version 5 was `row.copy(state = CONFLICT, lastError = reason)`, so
-                // a hold and a question looked identical from the outside. That is what this
-                // migration separates.
-                hold = dao.insertOutbox(
-                    SyncOutboxRow(
-                        accountScope = SCOPE, kind = SyncKind.PLAYLIST_SYNC, localPlaylistId = 42,
-                        createdAtMs = 1, state = SyncState.CONFLICT, lastError = SYNC_RESULT_UNKNOWN
-                    )
-                )
-                historyHold = dao.insertOutbox(
-                    SyncOutboxRow(
-                        accountScope = SCOPE, kind = SyncKind.HISTORY, targetId = "vid1",
-                        createdAtMs = 2, state = SyncState.CONFLICT,
-                        lastError = "AUTHORIZATION_INTERRUPTED", value = "vid1"
-                    )
-                )
-                // A question whose reference cannot be rebuilt: version 5 left it with no value, so
-                // every answer died in the dialog. It becomes a pass to redo, not a question.
-                staleQuestion = dao.insertOutbox(
-                    SyncOutboxRow(
-                        accountScope = SCOPE, kind = SyncKind.PLAYLIST_SYNC, localPlaylistId = 43,
-                        createdAtMs = 3, state = SyncState.CONFLICT, lastError = SyncState.CONFLICT
-                    )
-                )
-                liveQuestion = dao.insertOutbox(
-                    SyncOutboxRow(
-                        accountScope = SCOPE, kind = SyncKind.PLAYLIST_SYNC, localPlaylistId = 44,
-                        createdAtMs = 4, state = SyncState.CONFLICT, lastError = SyncState.CONFLICT,
-                        value = encodeChoice(CHOICE_PENDING, ChoiceReference("Mix", listOf("B" to "s-b")))
-                    )
-                )
-                untouched = dao.insertOutbox(
-                    SyncOutboxRow(
-                        accountScope = SCOPE, kind = SyncKind.PLAYLIST_SYNC, localPlaylistId = 45,
-                        createdAtMs = 5, state = SyncState.PENDING
-                    )
-                )
-                // The marks the third statement has to reconcile: one link whose row is demoted by
-                // the upgrade and one whose row stays a question.
-                dao.putLink(
-                    PlaylistSyncRow(
-                        localPlaylistId = 43, accountScope = SCOPE, remotePlaylistId = "PL43",
-                        ownership = PlaylistOwnership.OWNED, baseName = "Mix",
-                        lastError = SyncState.CONFLICT
-                    )
-                )
-                dao.putLink(
-                    PlaylistSyncRow(
-                        localPlaylistId = 44, accountScope = SCOPE, remotePlaylistId = "PL44",
-                        ownership = PlaylistOwnership.OWNED, baseName = "Outra",
-                        lastError = SyncState.CONFLICT
-                    )
-                )
-            } finally {
-                db.close()
-            }
+        SQLiteDatabase.openDatabase(databasePath, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
+            db.emptyEveryTable()
+            // `holdClaim` in version 5 was `row.copy(state = CONFLICT, lastError = reason)`, so a
+            // hold and a question looked identical from the outside. That is what this migration
+            // separates.
+            hold = db.insertOutbox(SCOPE, SyncKind.PLAYLIST_SYNC, SyncState.CONFLICT,
+                SYNC_RESULT_UNKNOWN, localPlaylistId = 42, value = null, createdAtMs = 1)
+            historyHold = db.insertOutbox(SCOPE, SyncKind.HISTORY, SyncState.CONFLICT,
+                "AUTHORIZATION_INTERRUPTED", localPlaylistId = 0, value = "vid1", createdAtMs = 2)
+            // A question whose reference cannot be rebuilt: version 5 left it with no value, so
+            // every answer died in the dialog. It becomes a pass to redo, not a question.
+            staleQuestion = db.insertOutbox(SCOPE, SyncKind.PLAYLIST_SYNC, SyncState.CONFLICT,
+                SyncState.CONFLICT, localPlaylistId = 43, value = null, createdAtMs = 3)
+            liveQuestion = db.insertOutbox(SCOPE, SyncKind.PLAYLIST_SYNC, SyncState.CONFLICT,
+                SyncState.CONFLICT, localPlaylistId = 44,
+                value = encodeChoice(CHOICE_PENDING, ChoiceReference("Mix", listOf("B" to "s-b"))),
+                createdAtMs = 4)
+            untouched = db.insertOutbox(SCOPE, SyncKind.PLAYLIST_SYNC, SyncState.PENDING,
+                null, localPlaylistId = 45, value = null, createdAtMs = 5)
+            // The marks the third statement has to reconcile: one link whose row is demoted by the
+            // upgrade and one whose row stays a question.
+            db.insertLink(43, "PL43", SCOPE, PlaylistOwnership.OWNED, "Mix", SyncState.CONFLICT)
+            db.insertLink(44, "PL44", SCOPE, PlaylistOwnership.OWNED, "Outra", SyncState.CONFLICT)
         }
         val schemaBefore = schemaOf(databasePath)
-        markAsVersionFive()
         assertEquals("o arquivo tem de estar na versão 5 antes da migração", 5, userVersionOf())
 
         // 2. Opened the way the app opens it — the production chain, on the file.
         val upgraded = openDatabase()
         try {
             assertEquals(
-                "o Room tem de ter subido o arquivo para a versão 6",
-                6,
+                "o Room tem de ter subido o arquivo até a versão compilada",
+                7,
                 upgraded.openHelper.readableDatabase.version
             )
             val dao = upgraded.syncDao()
@@ -177,14 +143,21 @@ class MigrationFiveToSixFileTest {
             upgraded.close()
         }
 
-        // 3. A versão foi gravada e a estrutura não mudou: esta migração move dados, não tabelas.
-        assertEquals("o arquivo ficou na versão 6", 6, userVersionOf())
-        assertEquals("a migração não pode alterar a estrutura", schemaBefore, schemaOf(databasePath))
+        // 3. A versão foi gravada, e a tabela que esta migração move continua com a mesma forma. A
+        // estrutura inteira não pode mais ser comparada: o passo seguinte (6→7) acrescenta colunas a
+        // `play_events` de propósito. O que se cobra aqui é que a 5→6 não tenha mexido em
+        // `sync_outbox`, e que a abertura tenha validado o esquema final contra o compilado.
+        assertEquals("o arquivo ficou na versão 7", 7, userVersionOf())
+        assertEquals(
+            "a migração não pode alterar a estrutura de sync_outbox",
+            schemaBefore.filter { it.split("|").getOrNull(1) == "sync_outbox" },
+            schemaOf(databasePath).filter { it.split("|").getOrNull(1) == "sync_outbox" }
+        )
 
         // 4. Abrir de novo não roda a migração outra vez, e não estraga o que ela converteu.
         val reopened = openDatabase()
         try {
-            assertEquals(6, reopened.openHelper.readableDatabase.version)
+            assertEquals(7, reopened.openHelper.readableDatabase.version)
             assertEquals(SyncState.HELD, reopened.syncDao().outboxById(hold)?.state)
             assertEquals(SyncState.RETRY, reopened.syncDao().outboxById(staleQuestion)?.state)
             // The DAO the rest of the app uses still answers, which is what "usable" means here.
@@ -199,10 +172,9 @@ class MigrationFiveToSixFileTest {
      *
      * `wave-library-v5.db` was created by the last commit that shipped `version = 5`
      * (`15908260`, the parent of the migration), launched on the emulator, and then filled with the
-     * rows version 5 could produce. It is the artifact this test used to have to assume: its
-     * `room_master_table` carries `e50d32ba6283ebc5c716f4714bee40a6`, the same identity hash this
-     * build compiles, which is what makes Room accept the file and run the version migration instead
-     * of treating it as a foreign database.
+     * rows version 5 could produce. Its `room_master_table` carries version 5's identity hash, not
+     * the one this build compiles — what makes Room accept it is the version gap, which forces the
+     * migration path; the identity is rewritten at the end of the upgrade.
      *
      * The whole upgrade was run through the installer first — `adb install -r` of this build over the
      * version 5 app, on the emulator — and the file below is what came out of it.
@@ -214,7 +186,7 @@ class MigrationFiveToSixFileTest {
 
         val db = openDatabase()
         try {
-            assertEquals("o Room subiu o arquivo", 6, db.openHelper.readableDatabase.version)
+            assertEquals("o Room subiu o arquivo até a versão compilada", 7, db.openHelper.readableDatabase.version)
             // Exactly what the upgrade produced on the emulator, row by row.
             val rows = mutableListOf<String>()
             db.openHelper.readableDatabase.query(
@@ -247,7 +219,7 @@ class MigrationFiveToSixFileTest {
         } finally {
             db.close()
         }
-        assertEquals(6, userVersionOf())
+        assertEquals(7, userVersionOf())
     }
 
     /** Puts the asset where Room can open it. */
@@ -259,26 +231,57 @@ class MigrationFiveToSixFileTest {
         }
     }
 
-    /** The app's own configuration, pointed at the test file. */
+    /** The app's own configuration, pointed at the test file — the whole migration list, not a part. */
     private fun openDatabase(): LocalLibrary =
         Room.databaseBuilder(context, LocalLibrary::class.java, databaseName)
-            .addMigrations(
-                LocalLibrary.MIGRATION_1_2,
-                LocalLibrary.MIGRATION_2_3,
-                LocalLibrary.MIGRATION_3_4,
-                LocalLibrary.MIGRATION_4_5,
-                LocalLibrary.MIGRATION_5_6
-            )
+            .addMigrations(*LocalLibrary.MIGRATIONS)
             .allowMainThreadQueries()
             .build()
 
-    private fun markAsVersionFive() {
-        val file = SQLiteDatabase.openDatabase(databasePath, null, SQLiteDatabase.OPEN_READWRITE)
-        try {
-            file.execSQL("PRAGMA user_version = 5")
-        } finally {
-            file.close()
-        }
+    /** A row of version 5's `sync_outbox`, written where the DAO cannot reach: the entity is newer. */
+    private fun SQLiteDatabase.insertOutbox(
+        scope: String,
+        kind: String,
+        state: String,
+        lastError: String?,
+        localPlaylistId: Long,
+        value: String?,
+        createdAtMs: Long
+    ): Long {
+        execSQL(
+            "INSERT INTO sync_outbox (accountScope, kind, targetId, localPlaylistId, " +
+                "remotePlaylistId, value, createdAtMs, attempt, nextAttemptAtMs, state, lastError) " +
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+            arrayOf<Any?>(scope, kind, "", localPlaylistId, null, value, createdAtMs, 0, 0L, state, lastError)
+        )
+        return rawQuery("SELECT last_insert_rowid()", null).use { it.moveToFirst(); it.getLong(0) }
+    }
+
+    private fun SQLiteDatabase.insertLink(
+        localPlaylistId: Long,
+        remotePlaylistId: String,
+        scope: String,
+        ownership: String,
+        baseName: String,
+        lastError: String?
+    ) {
+        execSQL(
+            "INSERT INTO playlist_sync (localPlaylistId, remotePlaylistId, accountScope, ownership, " +
+                "baseName, baseLocal, baseRemote, lastSyncedAtMs, syncEnabled, lastError) " +
+                "VALUES (?,?,?,?,?,?,?,?,?,?)",
+            arrayOf<Any?>(localPlaylistId, remotePlaylistId, scope, ownership, baseName, "[]", "[]", 0L, 1, lastError)
+        )
+    }
+
+    /** Empties the captured file without touching its schema, which is the version 5 part. */
+    private fun SQLiteDatabase.emptyEveryTable() {
+        val tables = mutableListOf<String>()
+        rawQuery(
+            "SELECT name FROM sqlite_master WHERE type = 'table' " +
+                "AND name NOT LIKE 'sqlite_%' AND name != 'room_master_table'",
+            null
+        ).use { cursor -> while (cursor.moveToNext()) tables += cursor.getString(0) }
+        tables.forEach { execSQL("DELETE FROM `$it`") }
     }
 
     private fun userVersionOf(): Int {

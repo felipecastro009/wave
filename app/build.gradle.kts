@@ -248,6 +248,7 @@ dependencies {
     testImplementation(libs.junit)
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
     androidTestImplementation(platform(libs.bom))
+    androidTestImplementation(libs.room.testing)
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.7.0")
     androidTestImplementation("androidx.test:runner:1.7.0")

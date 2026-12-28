@@ -5189,3 +5189,44 @@ O roadmap passou a citar os commits certos e a registrar o órfão no lugar da a
 batido porque a afirmação nunca foi conferida com `git merge-base --is-ancestor`. SHA é uma afirmação
 verificável — verifica-se antes de entrar no documento, não depois.
 
+## O esquema 6→7: as colunas do evento e a impressão (2026-12-27)
+
+Primeiro commit da Fase 1 que toca código. O banco sobe para a **versão 7** com as nove colunas
+aditivas de `play_events`, a tabela `play_impressions` (retenção de sete dias), o carimbo
+`UNKNOWN_LEGACY` nas linhas que já existiam e o `7.json` exportado. Nada lê as colunas novas ainda:
+este commit só as cria, com os defaults que o contrato marcou.
+
+O que foi verificado, e como:
+
+- **A migração tem prova de execução no emulador** (`wave_api34_qa`, API 34): `MigrationSixToSevenTest`,
+  3 testes / 0 falhas, cobrindo a abertura pelo caminho de produção com validação do esquema, as oito
+  tabelas preservadas, as linhas antigas carimbadas e as colunas novas nos defaults.
+- **Ablação**: sem `MIGRATION_6_7` na lista, os três testes falham com "A migration from 6 to 7 was
+  required but not found"; restaurada a lista, voltam a passar e a árvore fica igual.
+- **Gates**: `:app:testDebugUnitTest` 1228 testes / 0 falhas, `:app:lintDebug` 0 erros (403 avisos, o
+  mesmo baseline), `:app:assembleDebug` monta.
+
+Três decisões de implementação que o contrato não fixava:
+
+1. **`MIGRATIONS` é uma lista única**, usada pelo app e pelos testes. Foi ela que expôs o defeito do
+   teste da 5→6: o builder dele registrava só cinco migrações e, com o esquema em 7, a abertura passou a
+   exigir 5→7 e falhou. A lista única impede que um passo exista em um lugar e não no outro.
+2. **A flag `EVENT_V2` não entra aqui.** Ela governa leitura, e neste commit nada lê as colunas novas —
+   um campo de build sem consumidor é a forma mais fácil de esconder uma flag morta. Entra no commit que
+   fizer a primeira leitura (o relatório de `UNKNOWN`).
+3. **`androidx.room:room-testing` entrou** como `androidTestImplementation` na versão do runtime
+   (2.8.5), como o contrato pedia.
+
+**O teste da 5→6 teve de ser corrigido, e a correção é consequência direta deste commit.** Ele montava
+o arquivo "versão 5" com as entidades compiladas — honesto enquanto a 6 existia, porque a 5→6 só move
+dados. Com as entidades em 7, aquele arquivo já nasceria com as colunas novas e o `ALTER` colidiria. Não
+há `5.json` para servir de fonte: o export de esquema nasceu na versão 6 (`511e1d96`). A saída foi usar
+o próprio fixture real (`wave-library-v5.db`, escrito por um build de versão 5) como ponto de partida,
+esvaziado, e inserir as linhas por SQL — o esquema é o passado de verdade, as linhas são do teste. A
+comparação "a estrutura não mudou" passou a valer sobre `sync_outbox`, que é a tabela que a 5→6 move; a
+estrutura inteira agora muda de propósito.
+
+**Continua `NOT_RUN`**: a migração num arquivo real do OPPO (é a porta de mão única do contrato), a
+escrita das colunas novas pelos caminhos de play (commit seguinte) e a varredura de retenção das
+impressões.
+
