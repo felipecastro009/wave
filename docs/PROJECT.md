@@ -5338,3 +5338,44 @@ Quatro decisões:
 **`NOT_RUN`**: a fiação no `MusicModel` — captura no `begin` e escrita das quatro colunas — continua sem
 prova de execução, pelo mesmo motivo dos commits anteriores: o coletor só roda com transporte real.
 
+
+## A fila gerada diz de onde veio cada entrada (2026-12-27)
+
+Commit 7a: a fila do rádio passa a instalar com ids próprios e a carregar a procedência de cada entrada
+— `strategyId` versionado por modo e `sourceRank` lido da resposta do próprio seed. As três colunas
+novas (`strategyId`, `sourceRank`, `queuePosition`) passam a ser escritas no evento.
+
+1. **O id é `radio:N`, não `play:N`.** A procedência viaja com a entrada; um id numerado pela posição
+   deixaria de casar no primeiro embaralhamento ou movimento. O autoplay já usava UUID pelo mesmo
+   motivo — o que faltava era o rádio.
+2. **O rank é lido antes do merge, do escore e da diversidade.** É a opinião do catálogo, não a nossa:
+   ler o índice depois do interleave mediria o nosso próprio merge com a nossa régua. Faixa oferecida
+   por dois seeds fica com o melhor rank, que é a afirmação mais forte. O seed não é guardado — limite
+   declarado no contrato.
+3. **A geração não é a fila.** `playQueued` muda a geração sem trocar a fila, e escolher uma entrada
+   não torna o rádio que a produziu menos produtor: `selectionMoved` preserva a procedência. Já uma
+   geração que ninguém declarou — a fila restaurada do checkpoint — lê como `unknown`, e não herda o
+   `manual` de quem instalou a fila anterior.
+4. **Uma instalação rejeitada não rotula nada.** O modelo lê a geração antes e depois de instalar; se
+   o motor não trocou a fila (nada tocável), as entradas que continuam tocando mantêm a sua origem.
+5. **Toda fila declara quem a produziu.** `manual` para o que veio da interface, `restored` para o
+   checkpoint (hook `onQueueRestored`), `radio/v1/<modo>` para o gerador, `unknown` para o que sobra —
+   inclusive as entradas que o autoplay anexar antes do commit 7b, que é o valor honesto para elas até
+   lá.
+
+**Prova**: `QueueProvenanceTest` (9 testes), 4 testes novos em `SmartRadioTest`, e
+`QueueProvenanceWiringTest` no emulador `wave_api34_qa` — 3/3, junto com os 5 de `RadioRequestTest`
+(8 testes, 0 falhas). Suíte JVM **1256 testes / 0 falhas**; `:app:lintDebug` 0 erros (403 avisos, o
+baseline); `:app:assembleDebug` monta. Ablações: ler o rank do interleave derruba
+`theRankIsThePositionInTheSeedsOwnResponseNotInTheMerge` e `aTrackOfferedByTwoSeedsKeepsTheBestRank`;
+`selectionMoved` limpando a fila derruba `selectingAnEntryInTheSameQueueKeepsTheOrigins`; gravar sem
+adotar a geração derruba `anEntryDeclaredBeforeTheQueueIsReadStillLandsInTheQueueThatIsPlaying`; tirar o
+`selectionMoved` do `playQueued` derruba `playingAnEntryOfTheRadioQueueKeepsTheRadioAsItsProducer`; e
+sem `installQueue(MANUAL)` no `play` cai `aQueueTheListenerChoseIsManualAndHasNoCatalogRank`.
+
+**Ressalva de execução**: o primeiro teste do wiring nasceu verde por engano — lia a geração nova antes
+de gravar, e a ordem escondia o `adopt` do `record`. Reescrito para o caso real (a gravação chega antes
+de qualquer leitura), ele passou a ficar vermelho sem a linha.
+
+**Continua `NOT_RUN`**: a escrita das três colunas no `flush` do coletor — depende de transporte real —,
+a migração num arquivo real do OPPO, `recordingKey` (commit 8) e as impressões (commit 9).

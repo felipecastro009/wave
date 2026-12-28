@@ -75,6 +75,7 @@ class DiscoveryFixtureBaselineTest {
                 calls.set(0)
                 val picked = RadioGenerator.generate(listOf(seed, seed2), mode, fake, insight,
                     dislikedIds = setOf(YTM_PREFIX + "fixture-disliked"), earlySkippedIds = setOf(YTM_PREFIX + "fixture-skipped"))
+                    .map(SourcedTrack::track)
                 verify(picked, 25)
                 assertEquals(25, picked.size)
                 assertEquals(2, calls.get())
@@ -110,6 +111,7 @@ class DiscoveryFixtureBaselineTest {
                 calls.clear()
                 val picked = RadioGenerator.generate(seeds, mode, fake, insights, existingQueue = listOf(excluded),
                     dislikedIds = setOf(YTM_PREFIX + "fixture-disliked"), earlySkippedIds = setOf(YTM_PREFIX + "fixture-skipped"))
+                    .map(SourcedTrack::track)
                 val case = if (scarce) "provider_failure_exhausted" else "provider_failure_sparse"
                 verify(picked, 25)
                 assertEquals(allowedProviderIds, calls.toSet())

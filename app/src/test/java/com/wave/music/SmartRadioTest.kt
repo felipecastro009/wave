@@ -58,8 +58,8 @@ class SmartRadioTest {
             insights = insights,
             excludedArtistKeys = setOf("blocked artist")
         )
-        assertFalse(generated.any { it.id == blocked.id })
-        assertTrue(generated.any { it.id == allowed.id })
+        assertFalse(generated.any { it.track.id == blocked.id })
+        assertTrue(generated.any { it.track.id == allowed.id })
     }
 
     @Test fun excludedArtistKeyStillMatchesWhenTheNameHasAccents() = runBlocking {
@@ -78,8 +78,8 @@ class SmartRadioTest {
             insights = UserTasteProfile.compute(emptyList(), currentHourBucket = 0),
             excludedArtistKeys = setOf("ze ramalho")
         )
-        assertFalse(generated.any { it.id == blocked.id })
-        assertTrue(generated.any { it.id == allowed.id })
+        assertFalse(generated.any { it.track.id == blocked.id })
+        assertTrue(generated.any { it.track.id == allowed.id })
     }
 
     @Test fun blockedDuoIsFilteredButItsSingerAloneIsNot() = runBlocking {
@@ -99,8 +99,8 @@ class SmartRadioTest {
             insights = UserTasteProfile.compute(emptyList(), currentHourBucket = 0),
             excludedArtistKeys = setOf(DiversityEngine.artistIdentity("Zé Neto & Cristiano"))
         )
-        assertFalse(generated.any { it.id == duo.id })
-        assertTrue(generated.any { it.id == solo.id })
+        assertFalse(generated.any { it.track.id == duo.id })
+        assertTrue(generated.any { it.track.id == solo.id })
     }
 
     @Test fun selectBatchFiltersTheBlockedDuoAndKeepsTheSolo() {
@@ -115,5 +115,81 @@ class SmartRadioTest {
         )
         assertFalse(kept.any { it.id == duo.id })
         assertTrue(kept.any { it.id == solo.id })
+    }
+
+    private suspend fun generatedFrom(
+        seeds: List<Track>, mode: RadioGenerator.RadioMode, responses: Map<String, List<Track>>
+    ): List<SourcedTrack> {
+        val repo = object : CatalogRepository by Catalog {
+            override suspend fun recommendations(trackId: String): List<Track> = responses[trackId].orEmpty()
+        }
+        return RadioGenerator.generate(
+            seeds = seeds,
+            mode = mode,
+            youtube = repo,
+            insights = UserTasteProfile.compute(emptyList(), currentHourBucket = 0)
+        )
+    }
+
+    @Test fun theRankIsThePositionInTheSeedsOwnResponseNotInTheMerge() = runBlocking {
+        // The interleave offers them as a1, b1, a2, b2, a3. Reading the rank from there would say
+        // the catalog ranked b1 second, when it ranked it first — our merge would be measured with
+        // our own ruler.
+        val seedA = ytmTrack("seedA", "Seed A")
+        val seedB = ytmTrack("seedB", "Seed B")
+        val a1 = ytmTrack("a1", "Artist A1")
+        val a2 = ytmTrack("a2", "Artist A2")
+        val a3 = ytmTrack("a3", "Artist A3")
+        val b1 = ytmTrack("b1", "Artist B1")
+        val b2 = ytmTrack("b2", "Artist B2")
+        val generated = generatedFrom(
+            listOf(seedA, seedB), RadioGenerator.RadioMode.TrackSeed,
+            mapOf(seedA.id to listOf(a1, a2, a3), seedB.id to listOf(b1, b2))
+        )
+        val rankOf = generated.associate { it.track.id to it.sourceRank }
+        assertEquals(5, generated.size)
+        assertEquals(0, rankOf[a1.id])
+        assertEquals(1, rankOf[a2.id])
+        assertEquals(2, rankOf[a3.id])
+        assertEquals(0, rankOf[b1.id])
+        assertEquals(1, rankOf[b2.id])
+    }
+
+    @Test fun aTrackOfferedByTwoSeedsKeepsTheBestRank() = runBlocking {
+        val seedA = ytmTrack("seedA", "Seed A")
+        val seedB = ytmTrack("seedB", "Seed B")
+        val first = ytmTrack("shared", "Shared Artist")
+        val second = ytmTrack("only-b", "Only B")
+        val generated = generatedFrom(
+            listOf(seedA, seedB), RadioGenerator.RadioMode.MultiSeed,
+            mapOf(seedA.id to listOf(first), seedB.id to listOf(second, first))
+        )
+        val rankOf = generated.associate { it.track.id to it.sourceRank }
+        assertEquals(0, rankOf[first.id])
+        assertEquals(0, rankOf[second.id])
+    }
+
+    @Test fun everyModeDeclaresItsOwnVersionedStrategy() = runBlocking {
+        val seed = ytmTrack("seed", "Seed Artist")
+        val pool = (1..4).map { ytmTrack("p$it", "Artist $it") }
+        val seen = mutableSetOf<String>()
+        for (mode in RadioGenerator.RadioMode.entries) {
+            val generated = generatedFrom(listOf(seed), mode, mapOf(seed.id to pool))
+            assertTrue(generated.isNotEmpty())
+            assertTrue(generated.all { it.strategyId == PlayStrategy.radio(mode) })
+            assertTrue(PlayStrategy.radio(mode).startsWith("radio/v1/"))
+            seen += PlayStrategy.radio(mode)
+        }
+        assertEquals(RadioGenerator.RadioMode.entries.size, seen.size)
+    }
+
+    @Test fun aGeneratedEntryAlwaysCarriesARankTheCatalogGaveIt() = runBlocking {
+        // Invariante 3: `sourceRank = -1` ⇔ a entrada não veio do catálogo. Toda entrada do gerador
+        // veio, então nenhuma pode sair com -1.
+        val seed = ytmTrack("seed", "Seed Artist")
+        val pool = (1..6).map { ytmTrack("p$it", "Artist $it") }
+        val generated = generatedFrom(listOf(seed), RadioGenerator.RadioMode.Discovery, mapOf(seed.id to pool))
+        assertTrue(generated.isNotEmpty())
+        assertTrue(generated.all { it.sourceRank >= 0 })
     }
 }

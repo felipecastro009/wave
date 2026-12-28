@@ -1026,6 +1026,14 @@ class MusicModel @JvmOverloads constructor(
             _playingFrom.value = PlayingFrom.of(label, route)
         }
 
+        override fun onQueueRestored() {
+            // The checkpoint brings the entries back without the map that carried their origin, so
+            // the queue is restored as what it is — not as the choice that put those ids there in
+            // the previous process.
+            if (!playback.value.hasStarted) return
+            queueProvenance.installed(playback.value.queueGeneration, PlayStrategy.RESTORED)
+        }
+
         override fun autoplayFilters(): Pair<Set<String>, Set<String>> =
             dislikedTrackIds.value to sessionEarlySkippedIds.value
 
@@ -1340,18 +1348,62 @@ class MusicModel @JvmOverloads constructor(
         radioRequestId.incrementAndGet()
         stampEndReason(PlayEndReason.QUEUE_REPLACED)
         setPlayingFrom(null)
-        engine.play(tracks, track)
+        installQueue(PlayStrategy.MANUAL) { engine.play(tracks, track) }
     }
     override fun playEntries(entries: List<TrackEntry>, entryId: String?) {
         radioRequestId.incrementAndGet()
         stampEndReason(PlayEndReason.QUEUE_REPLACED)
         setPlayingFrom(null)
-        engine.playEntries(entries, entryId)
+        installQueue(PlayStrategy.MANUAL) { engine.playEntries(entries, entryId) }
     }
     override fun playQueued(entryId: String): Unit {
         radioRequestId.incrementAndGet()
         stampEndReason(PlayEndReason.QUEUE_REPLACED)
         engine.playQueued(entryId)
+        // The same queue selected again. Choosing an entry does not make the radio that produced it
+        // — or the autoplay that appended it — any less its producer.
+        queueProvenance.selectionMoved(playback.value.queueGeneration)
+    }
+
+    /**
+     * Installs a queue and records who produced it — for the queue the engine actually installed.
+     *
+     * The generation is read on both sides because an install with nothing playable leaves the
+     * current queue untouched, and labelling the entries that are still playing with the strategy of
+     * a queue that never existed would rewrite their history.
+     */
+    private inline fun installQueue(strategyId: String, install: () -> Unit) {
+        val before = playback.value.queueGeneration
+        install()
+        val after = playback.value.queueGeneration
+        if (after != before) queueProvenance.installed(after, strategyId)
+    }
+
+    /**
+     * Installs a generated queue with its own entry ids, so every entry keeps the rank that produced
+     * it.
+     *
+     * The ids are why this does not go through `play(tracks)`: that path numbers the entries by
+     * position (`play:0`), and provenance read by position breaks the moment the listener shuffles
+     * or moves a track. `radio:7` still says which entry the rank belongs to after both.
+     */
+    private fun playGenerated(source: PlayingFrom?, sourced: List<SourcedTrack>) {
+        val strategyId = sourced.firstOrNull()?.strategyId ?: return
+        val entries = sourced.mapIndexed { index, value -> TrackEntry("radio:$index", value.track) }
+        val selected = entries.first().id
+        installQueue(strategyId) { playEntriesFrom(source, entries, selected) }
+        val state = playback.value
+        sourced.forEachIndexed { index, value ->
+            val id = "radio:$index"
+            // Only the entries that survived the availability filter and the shuffle are in the
+            // queue; recording the rest would leave origins for ids nobody will play.
+            if (id in state.entryIds) {
+                queueProvenance.record(
+                    state.queueGeneration, id,
+                    EntryOrigin(strategyId, value.sourceRank)
+                )
+            }
+        }
     }
     override fun toggle() = engine.toggle()
     override fun next() {
@@ -1803,6 +1855,8 @@ class MusicModel @JvmOverloads constructor(
     private val _privateSession = MutableStateFlow(false)
     val privateSession = _privateSession.asStateFlow()
     private val listeningSession = ListeningSessionTracker()
+    /** Who produced each entry of the installed queue, read when the entry opens. */
+    private val queueProvenance = QueueProvenance()
     private var listeningAuthorization: SyncSessionGrant? = null
     private var listeningHistoryEnabledAtStart = false
 
@@ -1942,7 +1996,11 @@ class MusicModel @JvmOverloads constructor(
                             playOrigin = entry?.playOrigin.orEmpty(),
                             surface = entry?.surface ?: PlaySurface.UNKNOWN,
                             sessionId = entry?.sessionId.orEmpty(),
-                            accountScope = entry?.accountScope.orEmpty()
+                            accountScope = entry?.accountScope.orEmpty(),
+                            queuePosition = entry?.queuePosition ?: -1,
+                            sourceRank = entry?.sourceRank ?: -1,
+                            strategyId = entry?.strategyId?.takeIf { it.isNotBlank() }
+                                ?: PlayStrategy.UNKNOWN
                         )
                     )
                     lastEndedTrackId = outcome.track.id
@@ -1995,9 +2053,11 @@ class MusicModel @JvmOverloads constructor(
              *
              * The route comes from the model's own `playingFrom`: the collector runs after the call
              * that installed the queue and declared the source, so what it reads here is that call's
-             * declaration, not a later one.
+             * declaration, not a later one. The origin and the queue position come from the same
+             * moment for the same reason — by the close the queue has moved, and sometimes the
+             * tracks in it have too.
              */
-            fun provenanceAt(nowMs: Long): EntryProvenance {
+            fun provenanceAt(nowMs: Long, state: Playback): EntryProvenance {
                 val scope = listeningAuthorization?.accountScope.orEmpty()
                 val newSession = sessionId == null || scope != sessionScope ||
                     nowMs - lastEntryClosedAtMs > LISTENING_SESSION_GAP_MS
@@ -2006,11 +2066,15 @@ class MusicModel @JvmOverloads constructor(
                     sessionScope = scope
                 }
                 val route = _playingFrom.value?.route
+                val origin = queueProvenance.originOf(state.queueGeneration, state.entryId)
                 return EntryProvenance(
                     surface = surfaceOf(route),
                     playOrigin = playOriginOf(route),
                     sessionId = sessionId.orEmpty(),
-                    accountScope = scope
+                    accountScope = scope,
+                    strategyId = origin.strategyId,
+                    sourceRank = origin.sourceRank,
+                    queuePosition = state.index
                 )
             }
 
@@ -2038,7 +2102,7 @@ class MusicModel @JvmOverloads constructor(
                     listeningSession.begin(key, state.track, now, _privateSession.value)
                     listeningAuthorization = ytmSession?.syncAuthorization()
                     listeningHistoryEnabledAtStart = _syncHistoryEnabled.value
-                    openEntry = provenanceAt(now)
+                    openEntry = provenanceAt(now, state)
                 }
                 listeningSession.onProgress(fraction, state.playing, now, mediaDurationMs)
                 if (listeningSession.reachedThreshold()) publishMilestone(now)
@@ -2064,6 +2128,8 @@ class MusicModel @JvmOverloads constructor(
         // accident; a request counter has to be told.
         radioRequestId.incrementAndGet()
         setPlayingFrom(null)
+        // The queue that leaves with the account takes its provenance with it.
+        queueProvenance.installed(playback.value.queueGeneration, PlayStrategy.UNKNOWN)
         invalidateRemoteSession()
     }
 
@@ -2470,6 +2536,14 @@ class MusicModel @JvmOverloads constructor(
         Triple(it.queueGeneration, it.entryIds, it.index)
     }
 
+    /**
+     * The origin stored for one entry of the queue that is playing. Internal so the instrumented
+     * test can read what the collector would have written: under the simulated catalog the collector
+     * does not run, and the wiring between the install and the index is what needs the proof.
+     */
+    internal fun entryOriginOf(entryId: String): EntryOrigin =
+        queueProvenance.originOf(playback.value.queueGeneration, entryId)
+
     internal fun startSmartRadio(
         seeds: List<Track>, mode: RadioGenerator.RadioMode, sourceLabel: String,
         recordingNovelty: Boolean = false, onComplete: ((Int) -> Unit)? = null
@@ -2520,7 +2594,7 @@ class MusicModel @JvmOverloads constructor(
                 return@launch
             }
             if (generated.isNotEmpty()) {
-                playFrom(PlayingFrom(sourceLabel, route = "smart-radio"), generated, generated.first())
+                playGenerated(PlayingFrom(sourceLabel, route = "smart-radio"), generated)
             }
             onComplete?.invoke(generated.size)
         }
@@ -3379,5 +3453,11 @@ private data class EntryProvenance(
     /** The listening session, measured by silence. */
     val sessionId: String,
     /** The same account identity the sync store uses; empty means "no account". */
-    val accountScope: String
+    val accountScope: String,
+    /** Who produced the entry, versioned: `PlayStrategy`. */
+    val strategyId: String = PlayStrategy.UNKNOWN,
+    /** The position the catalog offered the track at, `-1` when it did not offer it. */
+    val sourceRank: Int = -1,
+    /** Where the entry sat in the queue when it opened. */
+    val queuePosition: Int = -1
 )

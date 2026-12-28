@@ -26,6 +26,8 @@ internal interface WavePlaybackUiHooks {
     fun onNormalizationChanged(operation: Long, requested: Boolean, gain: Float)
     fun onAudioFormatChanged(operation: Long, info: AudioStreamInfo)
     fun onPlayingFromChanged(label: String?, route: String?)
+    /** The runtime rebuilt the queue from the checkpoint: its entries have ids, not origins. */
+    fun onQueueRestored() = Unit
     fun autoplayFilters(): Pair<Set<String>, Set<String>> = emptySet<String>() to emptySet()
     fun excludedArtistKeys(): Set<String> = emptySet()
     fun onToggleCurrentLike(): Boolean = false
@@ -335,6 +337,7 @@ internal class WavePlaybackRuntime private constructor(
             entries, saved.selectedEntry, saved.fraction, saved.positionMs,
             repeat, saved.shuffled, saved.originalOrder
         )
+        ui?.onQueueRestored()
     }
 
     fun updatePlayingFrom(label: String?, route: String?) {

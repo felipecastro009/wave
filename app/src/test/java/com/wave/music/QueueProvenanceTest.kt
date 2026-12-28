@@ -1,0 +1,98 @@
+package com.wave.music
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Test
+
+class QueueProvenanceTest {
+
+    @Test fun anEntryNobodyDeclaredIsUnknown() {
+        // The app opens on a queue the engine built from the catalog, and it declares nothing.
+        val provenance = QueueProvenance()
+        assertEquals(EntryOrigin.Unknown, provenance.originOf(0L, "queue:0"))
+        assertEquals(PlayStrategy.UNKNOWN, provenance.originOf(0L, "queue:0").strategyId)
+    }
+
+    @Test fun anInstalledQueueAnswersWithItsOwnStrategyAndNoRank() {
+        val provenance = QueueProvenance()
+        provenance.installed(4L, PlayStrategy.MANUAL)
+        assertEquals(EntryOrigin(PlayStrategy.MANUAL, -1), provenance.originOf(4L, "play:2"))
+        assertEquals(4L, provenance.installedGeneration)
+    }
+
+    @Test fun aDeclaredEntryKeepsItsRankAndTheRestKeepsTheQueueDefault() {
+        val provenance = QueueProvenance()
+        val strategy = PlayStrategy.radio(RadioGenerator.RadioMode.TrackSeed)
+        provenance.installed(4L, strategy)
+        provenance.record(4L, "radio:0", EntryOrigin(strategy, 7))
+        assertEquals(EntryOrigin(strategy, 7), provenance.originOf(4L, "radio:0"))
+        // Every entry of a generated queue is declared, so an undeclared one falls back to the
+        // queue's own strategy — not to a rank it never had.
+        assertEquals(EntryOrigin(strategy, -1), provenance.originOf(4L, "radio:1"))
+    }
+
+    @Test fun selectingAnEntryInTheSameQueueKeepsTheOrigins() {
+        // `playQueued` bumps the generation without replacing the queue. Dropping the origins there
+        // would erase the radio that produced the entry the listener just tapped.
+        val provenance = QueueProvenance()
+        val strategy = PlayStrategy.radio(RadioGenerator.RadioMode.Favorites)
+        provenance.installed(4L, strategy)
+        provenance.record(4L, "radio:3", EntryOrigin(strategy, 2))
+        provenance.selectionMoved(5L)
+        assertEquals(EntryOrigin(strategy, 2), provenance.originOf(5L, "radio:3"))
+        assertEquals(EntryOrigin(strategy, -1), provenance.originOf(5L, "radio:9"))
+    }
+
+    @Test fun aNewInstallationForgetsThePreviousQueue() {
+        // A new selection reuses `radio:0` for a track the radio never offered.
+        val provenance = QueueProvenance()
+        val strategy = PlayStrategy.radio(RadioGenerator.RadioMode.Discovery)
+        provenance.installed(4L, strategy)
+        provenance.record(4L, "radio:0", EntryOrigin(strategy, 12))
+        provenance.installed(5L, PlayStrategy.MANUAL)
+        assertEquals(EntryOrigin(PlayStrategy.MANUAL, -1), provenance.originOf(5L, "radio:0"))
+    }
+
+    @Test fun aGenerationNobodyDeclaredReadsAsUnknownAndIsAdopted() {
+        // A queue restored after the process died: same ids, no map. It is not the choice that put
+        // those ids there, so the read answers unknown instead of inheriting `manual`.
+        val provenance = QueueProvenance()
+        provenance.installed(4L, PlayStrategy.MANUAL)
+        provenance.record(4L, "play:0", EntryOrigin(PlayStrategy.MANUAL, -1))
+        assertEquals(EntryOrigin.Unknown, provenance.originOf(9L, "play:0"))
+        assertEquals(9L, provenance.installedGeneration)
+    }
+
+    @Test fun anEntryDeclaredBeforeTheQueueIsReadStillLandsInTheQueueThatIsPlaying() {
+        // The autoplay appends to a restored queue whose generation the model never declared, and
+        // the append arrives before any read of that queue. Written into the previous generation's
+        // map, it would be dropped by the first read — and the autoplay would vanish from the metric
+        // exactly in the session where it is the only policy that ran.
+        val provenance = QueueProvenance()
+        provenance.installed(4L, PlayStrategy.MANUAL)
+        provenance.record(9L, "play:1", EntryOrigin(PlayStrategy.AUTOPLAY, 3))
+        assertEquals(EntryOrigin(PlayStrategy.AUTOPLAY, 3), provenance.originOf(9L, "play:1"))
+        // And the queue it adopted is unknown for everything else, including the entry it replaced.
+        assertEquals(EntryOrigin.Unknown, provenance.originOf(9L, "play:0"))
+    }
+
+    @Test fun theCeilingDropsTheOldestEntryNotTheNewest() {
+        val provenance = QueueProvenance(capacity = 2)
+        provenance.installed(4L, PlayStrategy.MANUAL)
+        provenance.record(4L, "a", EntryOrigin(PlayStrategy.AUTOPLAY, 0))
+        provenance.record(4L, "b", EntryOrigin(PlayStrategy.AUTOPLAY, 1))
+        provenance.record(4L, "c", EntryOrigin(PlayStrategy.AUTOPLAY, 2))
+        assertEquals(EntryOrigin(PlayStrategy.MANUAL, -1), provenance.originOf(4L, "a"))
+        assertEquals(EntryOrigin(PlayStrategy.AUTOPLAY, 1), provenance.originOf(4L, "b"))
+        assertEquals(EntryOrigin(PlayStrategy.AUTOPLAY, 2), provenance.originOf(4L, "c"))
+    }
+
+    @Test fun everyStrategyLabelIsNonBlankAndVersioned() {
+        // Invariante 4 do contrato: todo evento escrito pela versão nova tem `strategyId` não vazio.
+        val labels = listOf(
+            PlayStrategy.AUTOPLAY, PlayStrategy.MANUAL, PlayStrategy.RESTORED, PlayStrategy.UNKNOWN
+        ) + RadioGenerator.RadioMode.entries.map(PlayStrategy::radio)
+        assertEquals(labels.size, labels.filter(String::isNotBlank).distinct().size)
+        assertNotEquals(PlayStrategy.MANUAL, PlayStrategy.radio(RadioGenerator.RadioMode.TrackSeed))
+    }
+}

@@ -49,7 +49,8 @@ class DiscoveryRecordingNoveltyTest {
             }
         }
         return RadioGenerator.generate(listOf(seed), mode, fake, statsFor(heard), dislikedIds = setOf(disliked.id),
-            limit = limit, recordingNoveltyOptIn = optIn).also { assertEquals(1, calls.get()) }
+            limit = limit, recordingNoveltyOptIn = optIn).map(SourcedTrack::track)
+            .also { assertEquals(1, calls.get()) }
     }
 
     private fun observe(label: String, fixtureSeed: Long, rows: List<Track>) {
