@@ -28,7 +28,8 @@ ambição, mas por falta de dado:
 ## Conjunto mínimo proposto: cinco métricas
 
 Escolhi cinco porque uma métrica que ninguém olha é pior que nenhuma. Todas são calculáveis a
-partir de `play_events` e da fila gerada, sem impressão e sem servidor.
+partir de `play_events` e da fila gerada, sem servidor — e, depois da impressão local que a Fase 1
+cria, com o denominador medido em vez de estimado.
 
 | # | métrica | definição operacional | o que decide |
 |---|---|---|---|
@@ -61,6 +62,147 @@ O motor é um, as superfícies são cinco, e elas querem coisas diferentes. Comp
 autoplay com o do rádio é comparar contextos diferentes. Toda métrica deve ser lida **por
 superfície**, o que exige o campo `surface` proposto em
 [04](04-behavioral-signals.md#3-taxonomia-proposta).
+
+## O contrato do evento
+
+A tabela acima responde "o que é cada conceito". Esta seção responde a pergunta que a implementação
+vai fazer: **qual coluna guarda isso, com que valor, e o que fica de fora**. Ela existe antes do
+código de propósito — a [Fase 1](20-implementation-roadmap.md#fase-1--evento-confiável-e-mensurável)
+depende dela, e a primeira versão do roadmap prometia números sem dizer de onde vinham.
+
+### As colunas
+
+Todas entram por migração aditiva, com default, e são escritas **sempre**. A flag `EVENT_V2` governa
+a leitura, não a gravação: coluna fora da leitura é dado preservado, não dado descartado.
+
+| coluna | default | escrita quando | significado |
+|---|---|---|---|
+| `endReason` | `UNKNOWN` | no encerramento definitivo | por que a entrada acabou |
+| `playOrigin` | `''` | no início da entrada | o que o ouvinte pediu (rota ou rótulo da origem) |
+| `surface` | `unknown` | no início | onde a entrada foi iniciada |
+| `sessionId` | `''` | no início | agrupa entradas contíguas da mesma sessão de escuta |
+| `accountScope` | `''` | no início | a mesma identidade de escopo que o `SyncStore` usa |
+| `recordingKey` | `''` | no início | identidade da gravação ouvida, para consolidar uploads e versões |
+| `queuePosition` | `-1` | no início | posição na fila quando a entrada começou |
+| `sourceRank` | `-1` | no início | posição na resposta do catálogo que ofereceu a faixa |
+| `strategyId` | `unknown` | no início | qual política produziu a entrada, versionada |
+
+Mais a tabela de impressão, com retenção de sete dias:
+`play_impressions(sessionId, strategyId, queuePosition, trackId, shownAtMs, generationLatencyMs)`.
+O que a impressão acrescenta é o denominador que hoje não existe — "exibido" — e o valor de M5, que
+não cabe em `play_events` porque é propriedade da fila, não da entrada.
+
+**`generationLatencyMs` não estava na lista do roadmap.** Entra porque o contrato exigiu um lugar
+para M5 e uma tabela por geração seria um segundo esquema para um único número. Repetir o valor nas
+até 25 linhas de uma geração é redundância conhecida e barata; dois esquemas para medir cinco
+números, não.
+
+### `endReason`: a taxonomia
+
+| valor | quando | quem observa |
+|---|---|---|
+| `COMPLETED` | a entrada chegou ao fim da faixa | o player, no fim natural |
+| `USER_SKIP` | o ouvinte saiu da entrada: próxima, anterior, ou escolheu outra coisa | os caminhos de avanço e de nova escolha |
+| `QUEUE_REPLACED` | uma seleção nova substituiu a fila com a entrada ainda tocando | a instalação de fila |
+| `SOURCE_ERROR` | a fonte falhou; a entrada acabou por falha, não por escolha | o resolvedor de fonte |
+| `ACCOUNT_CHANGED` | o escopo da conta mudou no meio da entrada | `onAccountScopeChanged` |
+| `UNKNOWN` | acabou e o motivo não foi observado | default |
+| `UNKNOWN_LEGACY` | escrito **só** pela migração 6→7, nas linhas que já existiam | nunca pelo app novo |
+
+**"rejeitado" não é `endReason`.** É `USER_SKIP` **e** `skippedEarly`: o valor diz quem saiu, a
+coluna antiga diz quão cedo. Manter as duas separadas é o que permite M1 continuar comparável com o
+histórico inteiro, inclusive o de antes da fase.
+
+**`APP_CLOSED` fica de fora desta fase, e é decisão, não esquecimento.** Um processo morto pelo
+sistema não escreve nada. Carimbar "o app fechou" exigiria persistir a entrada aberta e reconciliar
+na volta — uma tabela e um caminho de recuperação que não são os desta fase. Até lá esse caso é
+`UNKNOWN`, e é exatamente o que o orçamento de ≤ 5 % paga. Se o número estourar por causa disso, a
+resposta é implementar a reconciliação; inventar um motivo observado é que não.
+
+**`COMPLETED` não é `completionRatio ≥ 0,80`.** Um avanço manual aos 90 % é `USER_SKIP` com razão de
+conclusão acima de 0,80. É precisamente a distinção que a fase existe para criar; por isso M2
+continua usando a coluna antiga, e não `endReason`.
+
+O evento pode nascer com `UNKNOWN` e ser atualizado no encerramento definitivo — o que a invariante e
+o orçamento cobram é o **valor final** da linha, não a ausência de `UNKNOWN` em algum instante.
+
+### `strategyId`: versionado, porque o ranqueador vai mudar
+
+| valor | produtor |
+|---|---|
+| `radio/v1/favorites`, `radio/v1/track_seed`, `radio/v1/multi_seed`, `radio/v1/discovery` | o gerador do rádio, um por `RadioMode` |
+| `autoplay/v1` | o preenchimento automático da fila |
+| `manual` | escolha vinda da interface: tocar, tocar fila, tocar entrada, anexar |
+| `restored` | fila reconstruída depois de o processo morrer, carimbada no `restoreCheckpoint` |
+| `unknown` | default, e o que sobra |
+
+O prefixo de versão não é enfeite: quando o ranqueador mudar, o mesmo rótulo passaria a significar
+duas coisas e nenhuma comparação entre antes e depois seria honesta. Política nova é rótulo novo;
+comparar `radio/v1` com `radio/v2` passa a ser um ato explícito.
+
+### `sourceRank`: a posição da fonte, não a nossa
+
+É o índice da faixa **na resposta do seu próprio seed**, antes do escore, do interleave e da
+diversidade. `-1` quando a entrada não veio do catálogo — manual, anexada do histórico, arquivo
+local.
+
+Não é o índice no `interleaved`: esse já é resultado do nosso merge, e medir a nós mesmos com a
+nossa régua é a armadilha que
+[16](16-experiments-and-benchmarks.md#e1e3--comparação-de-ranqueadores-com-ablação) registrou uma
+vez. Também não é `queuePosition`, que é onde a faixa acabou depois de tudo.
+
+**Limite declarado**: o seed não é guardado, então dois ranks iguais vindos de seeds diferentes são
+indistinguíveis. Para a pergunta da Fase 2 — "rank baixo do catálogo vira skip?" — basta. Atribuir
+seed é outra coluna, e entra se e quando a pergunta existir.
+
+### A chave de proveniência: `queueGeneration:entryId`
+
+A proveniência viaja com a entrada, indexada pela mesma chave que o rastreador de sessão já usa, e é
+**capturada no `begin` e lida no `flush`** — no fechamento a fila já mudou: o índice, a ordem e às
+vezes as faixas.
+
+Duas consequências que a implementação precisa respeitar:
+
+1. **Ids viajam com as entradas.** Embaralhar e mover preservam a proveniência; descartar as
+   indisponíveis não a desalinha. Casar por índice de saída estaria errado nos dois casos.
+2. **Fila restaurada não tem proveniência.** Depois de o processo morrer a fila volta sem mapa:
+   `restored`, explícito. É isso que o relatório conta como não atribuído.
+
+### As invariantes que um teste pode conferir
+
+1. `skippedEarly = 1` ⇒ `endReason = USER_SKIP`.
+2. `endReason = COMPLETED` ⇒ `completionRatio ≥ 0,80` (o contrário não vale).
+3. `sourceRank = -1` ⇔ a entrada não veio do catálogo.
+4. Todo evento escrito pela versão nova tem `strategyId` não vazio.
+5. Sessão privada não escreve evento **nem** impressão; `accountScope` vazio significa "sem conta",
+   nunca "privado".
+6. `UNKNOWN_LEGACY` só aparece em linhas anteriores à migração.
+
+### Denominadores
+
+| métrica | numerador | denominador | exclui |
+|---|---|---|---|
+| M1 | `skippedEarly = 1` | exibido; antes da impressão, iniciado | `UNKNOWN_LEGACY` |
+| M2 | `completionRatio ≥ 0,80` | iniciado | `UNKNOWN_LEGACY` |
+| M3 | maior fração de um artista nas 20 primeiras posições | a fila gerada (impressão), não eventos | filas restauradas |
+| M4 | nunca ouvida com `completionRatio ≥ 0,80` | nunca ouvida iniciada | `UNKNOWN_LEGACY` |
+| M5 | p95 da latência até a fila pronta | gerações | gerações terminadas em falha |
+
+Todo relatório diz **qual denominador usou** — exibido ou iniciado. Um número sem essa etiqueta é a
+primeira versão deste documento outra vez.
+
+Os números derivados de `endReason` excluem `UNKNOWN_LEGACY`. Os derivados de `skippedEarly` e
+`completionRatio` não precisam: essas colunas já existem nas linhas antigas, e é por isso que M1 e M2
+continuam comparáveis através da fase.
+
+### O que a fase não mede
+
+- impressão além dos sete dias de retenção, logo nenhuma curva de exposição longa;
+- atribuição de seed, como acima;
+- duas ocorrências da mesma faixa numa fila compartilham o carimbo do produtor — para o rádio, que é
+  o caso real, o carimbo seria o mesmo de qualquer forma;
+- se o motor melhorou. Nada aqui é melhoria, é a régua. A régua é a
+  [Fase 2](20-implementation-roadmap.md#fase-2--baseline-reprodutível).
 
 ## Avaliação offline honesta: previsão temporal
 

@@ -5094,3 +5094,49 @@ exigência do `ENGINEERING-LOOP.md` — duas rodadas finais aprovadas na mesma r
 binários — segue aberta para este alvo. A tag depende de autorização específica e gera **rascunho** de
 release, não publicação.
 
+## O contrato do evento, antes do código (2026-12-27)
+
+Primeiro commit da Fase 1 do motor, e só documentação: `docs/research/recommendation-engine/
+17-evaluation-metrics.md` ganhou a seção "O contrato do evento". **Nenhum código de produção foi
+escrito, nenhum gate de build se aplica, e a fase não começou como ciclo** — o código continua
+dependendo de autorização própria. A branch `feat/motor-fase-1` nasce da `main` em `8012a1bc`, que já
+trazia a candidata beta.24 e os dois consertos de histórico.
+
+O contrato responde o que a implementação vai perguntar — qual coluna guarda cada conceito, com que
+valor, e o que fica de fora — e congela oito decisões que, sem ele, seriam tomadas no meio do código:
+
+1. **`sourceRank` é a posição na resposta do próprio seed**, antes do escore, do interleave e da
+   diversidade; `-1` quando não veio do catálogo. O índice no `interleaved` seria medir o motor com a
+   régua do próprio merge. O seed não é guardado — limite declarado, e suficiente para a pergunta da
+   Fase 2.
+2. **A proveniência é indexada por `queueGeneration:entryId`**, a mesma chave que o rastreador de
+   sessão já usa, capturada no `begin` e lida no `flush`. Consequência que o código terá de
+   respeitar: `Playback.play` filtra as indisponíveis e embaralha, então casar por índice de saída
+   estaria errado em dois casos reais; os ids precisam ser conhecidos antes do install.
+3. **`strategyId` é versionado** (`radio/v1/<modo>`, `autoplay/v1`, `manual`, `restored`, `unknown`).
+   Rótulo novo para política nova, para que a comparação entre versões do ranqueador seja um ato
+   explícito e não um acidente. `restored` é carimbado no `restoreCheckpoint`, não inferido.
+4. **`APP_CLOSED` fica fora da fase.** Processo morto pelo sistema não escreve nada; carimbar isso
+   exigiria persistir a entrada aberta e reconciliar na volta. Esse caso é `UNKNOWN`, e é o que o
+   orçamento de ≤ 5 % paga. Se estourar, a resposta é implementar a reconciliação — não inventar um
+   motivo.
+5. **As linhas antigas recebem `UNKNOWN_LEGACY` na migração 6→7**, e só elas. É o que permite excluir
+   o legado do denominador de aceite sem criar tabela de marcador.
+6. **`generationLatencyMs` entra na tabela de impressão**, fora da lista de colunas do roadmap, com a
+   redundância declarada: é propriedade da fila, não da entrada, e uma tabela por geração seria um
+   segundo esquema para um número.
+7. **`rankCandidates` não muda de assinatura**, porque é espelhada em `experiments/ranker_sim.py` e
+   usada por quatro testes. A proveniência junta por id, num ponto único, como `artistCreditText` fez
+   com o crédito de artista.
+8. **M1 e M2 continuam usando `skippedEarly` e `completionRatio`**, não `endReason`. É o que mantém os
+   números comparáveis com o histórico anterior à fase — e o que torna visível a distinção que a fase
+   cria: um avanço manual aos 90 % é `USER_SKIP` com razão de conclusão acima de 0,80.
+
+O contrato também amarra os denominadores de M1..M5, seis invariantes que um teste pode conferir e a
+lista do que a fase **não** mede. Um número derivado de `endReason` exclui o legado; os derivados das
+colunas antigas não precisam.
+
+**Estado**: contrato escrito, código não iniciado. O próximo commit é o contrato de migração e
+rollback; só depois dele o esquema 6→7. Continua `NOT_RUN` tudo o que depende de execução — gates,
+emulador e prova física no OPPO.
+
