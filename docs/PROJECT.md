@@ -5075,3 +5075,22 @@ ancestralidade na `main` e o `versionCode` crescente.
 liberado é outro binário. Pela regra do `ENGINEERING-LOOP.md`, a convergência vale para o alvo
 aprovado; o artefato da tag precisa das próprias duas rodadas antes de qualquer GO. A tag em si gera
 **rascunho** de release, não publicação.
+
+## Versão 1.0.0-beta.24 (versionCode 41) (2026-12-27)
+
+Bump de versão para a tag nova, autorizado por Felipe depois de a beta.23 já estar publicada — ela
+saiu sem a regra da etapa 20. `versionCode` 40 → 41, `versionName` `1.0.0-beta.23` → `1.0.0-beta.24`,
+e a seção `[Unreleased]` do `CHANGELOG.md` passou a `[v1.0.0-beta.24] - 2026-12-27`, que é o que o
+`prepare-release.py` valida junto com a tag anotada, a ancestralidade na `main` e o `versionCode`
+crescente.
+
+O que esta candidata carrega além da beta.23: a regra de que toda fonte que não é arquivo importado
+conta no histórico da conta, a adoção do report que chega antes da abertura da entrada, e o registro
+da prova física no OPPO das duas fontes que a conta aceitou.
+
+**Ressalva registrada antes de rodar, não depois:** este diff não passou por revisão independente em
+outro provedor. A regra foi decidida por Felipe e provada em teste unitário e no aparelho, mas a
+exigência do `ENGINEERING-LOOP.md` — duas rodadas finais aprovadas na mesma revisão e nos mesmos
+binários — segue aberta para este alvo. A tag depende de autorização específica e gera **rascunho** de
+release, não publicação.
+

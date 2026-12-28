@@ -5,6 +5,8 @@ This project adheres to [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+## [v1.0.0-beta.24] - 2026-12-27
+
 ### Account
 - **A better source no longer hides a play from your history.** The rule was "only audio from the YouTube Music player counts", which also dropped every play served by a paid source: the track was the account's, the audio was not. What decides now is the track — when it comes from YouTube Music, the play counts whichever source delivered the audio. The one thing that stays out is a file you imported into the device, which is a different recording; those plays are still counted, and still marked as local audio in the app.
 
