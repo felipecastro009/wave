@@ -5573,3 +5573,41 @@ procedência, e é ela que sustenta a afirmação de que a ordem importa.
 **Continua `NOT_RUN`**: a migração num arquivo real do OPPO — a primeira abertura de esquema 7 na
 instalação principal — e o áudio físico com a conta de verdade. O coletor, que era o maior buraco da
 fase, agora tem prova de execução.
+
+## O rótulo da origem abre uma tela que existe (2026-12-28)
+
+Commit 13: o primeiro achado da revisão independente, e o único que derrubava o app. O commit
+`dd1a1fd4` deu à busca uma rota (`route = "search"`) para que a entrada soubesse a superfície — mas a
+rota de `PlayingFrom` é lida em dois lugares com significados diferentes: o coletor a classifica
+(`surface`, `playOrigin`), e o rótulo "Tocando de" no player a navega. No segundo, `search` não é um
+destino: não está em `tabScopedFamilies` e não existe `composable("search")` no grafo. Tocar no rótulo
+de uma fila iniciada na busca perguntava ao `NavController` por um destino inexistente, e ele lança.
+
+1. **A separação é uma tabela, não um caso especial no ponto de uso.** `WaveRoute.contextTabs` declara
+   os lugares que são contexto e não destino, e `destinationFor` resolve: `search` abre `tab/1`, o
+   resto abre a si mesmo. A regra mora junto do conhecimento de rotas, que é o `WaveRoute`.
+2. **O rótulo passou a usar a mesma função.** `open` recebe a rota declarada e resolve antes de
+   decidir — inclusive antes de decidir se é overlay do player. Uma rota em branco não navega: era o
+   segundo caminho da mesma família, alcançável por um `PlayingFrom` restaurado sem rota.
+3. **A classificação não mudou.** `surfaceOf("search")` continua `search`; a busca segue distinguível
+   da home no evento. O que mudou é só o que a tela faz com o toque.
+
+**Prova**: `NavigationRoutingTest` 7/7 na JVM; `PlayingFromNavigationTest` no emulador `wave_api34_qa`,
+nas duas variantes (`com.wave.music` e o pacote isolado `.synctest`) — o teste toca uma faixa da home
+do fixture, redeclara a mesma fila como iniciada na busca, abre o player, toca no rótulo e exige a aba
+Buscar selecionada com o player recolhido. Ablação: devolver o `open` antigo derruba o teste com
+`IllegalArgumentException: Navigation destination that matches route search cannot be found in the
+navigation graph` — a exceção que a revisão previu, observada. Suíte JVM **1282 testes / 0 falhas**;
+`:app:lintDebug` 0 erros (403 avisos, o baseline); `:app:assembleDebug` monta.
+
+**Duas ressalvas de execução:**
+
+1. **O primeiro verde não valia.** O teste nasceu passando por sorte de estado: a instalação anterior
+   já tinha o onboarding concluído e a permissão de notificação concedida. Numa instalação limpa o app
+   abre no onboarding e o diálogo de permissão rouba o toque. O teste passou a marcar o onboarding como
+   concluído e a conceder a permissão antes de lançar a activity, como o `PlayerOpeningTest` já fazia.
+2. **`CatalogNavigationTest` e `PrototypeNavigationTest` estão vermelhos neste ambiente, e já estavam.**
+   Os 8 testes falham com `No compose hierarchies found` **também na árvore sem esta mudança** —
+   conferido com as mudanças em stash. Não é regressão deste commit, e não foi consertado aqui.
+
+**Continua `NOT_RUN`**: nada novo. O que este commit removeu era um defeito, não uma pendência.

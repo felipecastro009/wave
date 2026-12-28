@@ -352,13 +352,18 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
         }
     }
     var collapsePlayer: () -> Unit = {}
-    val open: (String) -> Unit = { destination ->
-        val family = destination.substringBefore('/')
-        if (!WaveRoute.isPlayerOverlay(destination)) collapsePlayer()
-        if (family == "tab") selectTab(destination.substringAfter('/').toInt())
-        else {
-            val target = tabScopedDestination(destination, selected ?: 0)
-            nav.navigate(target) { launchSingleTop = true }
+    val open: (String) -> Unit = { declared ->
+        // The route names where playback began, which is not always a destination: a context-only
+        // place like search opens the tab that holds it. Parsing the declared value instead asks the
+        // graph for a destination that does not exist, and navigate() throws when it cannot find one.
+        val destination = WaveRoute.destinationFor(declared)
+        if (destination.isNotBlank()) {
+            if (!WaveRoute.isPlayerOverlay(destination)) collapsePlayer()
+            if (destination.substringBefore('/') == "tab") selectTab(destination.substringAfter('/').toInt())
+            else {
+                val target = tabScopedDestination(destination, selected ?: 0)
+                nav.navigate(target) { launchSingleTop = true }
+            }
         }
     }
     val back: () -> Unit = { nav.popBackStack() }

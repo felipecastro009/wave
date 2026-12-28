@@ -42,6 +42,31 @@ class NavigationRoutingTest {
     }
 
     @Test
+    fun aPlaceWithoutAScreenOpensTheTabThatHoldsItAndKeepsItsSurface() {
+        // Search is a mode inside the Buscar tab, not a destination: the event still needs the
+        // context ("search"), and the label needs a screen the graph actually has. Navigating to the
+        // declared route instead is what threw "destination search is unknown to this NavController".
+        assertEquals("tab/1", WaveRoute.destinationFor("search"))
+        assertEquals(1, WaveRoute.destinationFor("search").substringAfter('/').toIntOrNull())
+        // Resolving the destination must not cost the classification the collector reads.
+        assertEquals(PlaySurface.SEARCH, surfaceOf("search"))
+        assertEquals("search", playOriginOf("search"))
+    }
+
+    @Test
+    fun aRouteThatHasAScreenOpensItself() {
+        // The table of context-only places holds exactly what it should: everything else, including
+        // every catalog family and every global destination, navigates to its own route.
+        for (family in WaveRoute.tabScopedFamilies) {
+            assertEquals("$family/value", WaveRoute.destinationFor("$family/value"))
+            assertEquals(family, WaveRoute.destinationFor(family))
+        }
+        for (target in WaveRoute.globalRoutes) {
+            assertEquals(target.route, WaveRoute.destinationFor(target.route))
+        }
+    }
+
+    @Test
     fun typedWaveRouteRoundTripsAndClassifiesPlayerOverlays() {
         assertEquals(WaveRoute.globalRoutes.size, WaveRoute.globalRoutes.map(WaveRoute::route).toSet().size)
         WaveRoute.globalRoutes.forEach { target ->

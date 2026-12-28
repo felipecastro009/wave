@@ -1027,7 +1027,8 @@ internal fun Player(
                             }
                         }
                     } else if (source != null) {
-                        val route = source.route
+                        // A blank route is a source with no place to open; it stays a plain label.
+                        val route = source.route?.takeIf { it.isNotBlank() }
                         Row(
                             Modifier.heightIn(min = SpacingTokens.x48)
                                 .clip(RoundedCornerShape(SpacingTokens.x14))

@@ -44,7 +44,21 @@ sealed interface WaveRoute {
             "track-detail", "personal-mix", "station", "genre"
         )
 
+        /**
+         * Places the event log names that open no screen of their own, and the tab that holds them.
+         *
+         * `PlayingFrom.route` records *where playback began*, and the event stores it as `surface`;
+         * some of those places are a mode inside a tab rather than a destination of their own. Search
+         * is one: the listener typed in the Buscar tab, so the label takes them back to that tab.
+         * Navigating to the declared route instead would ask the graph for a destination that does
+         * not exist, and `NavController.navigate` throws when it cannot find one.
+         */
+        private val contextTabs: Map<String, String> = mapOf("search" to "tab/1")
+
         fun parseGlobal(route: String?): WaveRoute? = route?.let(byRoute::get)
+
+        /** The screen a declared route opens: itself, or the tab that holds a context-only place. */
+        fun destinationFor(destination: String): String = contextTabs[destination] ?: destination
 
         fun isPlayerOverlay(destination: String): Boolean {
             val parsed = parseGlobal(destination.substringBefore('/'))
