@@ -195,6 +195,23 @@ Os números derivados de `endReason` excluem `UNKNOWN_LEGACY`. Os derivados de `
 `completionRatio` não precisam: essas colunas já existem nas linhas antigas, e é por isso que M1 e M2
 continuam comparáveis através da fase.
 
+### O que a implementação fixou
+
+O contrato não dizia tudo, e onde ele calou a implementação decidiu — registrado aqui para que a
+próxima leitura não precise deduzir do código:
+
+- **A impressão é da fila gerada.** Fila escolhida pelo ouvinte e anexo do autoplay não escrevem: o
+  primeiro mediria a escolha dele com a régua do motor, o segundo não é instalação de fila. M1 na
+  população "exibido" é, na prática, o rádio.
+- **`recordingKey` nunca sai vazio.** Sem título ou sem crédito ela cai para o id da faixa. A coluna
+  agrupa o arquivo sozinho em vez de juntar todo arquivo sem crédito num balde só.
+- **`EVENT_V2` é de build, não de tela.** `WAVE_EVENT_V1=1` gera o build de rollback: esquema 7,
+  colunas escritas, leitura antiga.
+- **`generationLatencyMs` conta a espera do ouvinte**, do toque até a fila instalável — inclusive a
+  espera do perfil, que é tempo sentido e não tempo de rede.
+- **A taxa de aceitação divide pares `(sessão, faixa)` distintos**: a mesma faixa em duas posições de
+  uma fila é uma oferta só, e uma entrada iniciada responde pelas duas.
+
 ### O que a fase não mede
 
 - impressão além dos sete dias de retenção, logo nenhuma curva de exposição longa;

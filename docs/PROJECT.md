@@ -5512,3 +5512,19 @@ Ambos corrigidos no teste, não no código.
 
 **Continua `NOT_RUN`**: a escrita do evento no `flush` (transporte real) e a migração num arquivo real
 do OPPO. O relatório, ao contrário do que a fase inteira vinha declarando, roda de ponta a ponta.
+
+## Fase 1 fechada no papel (2026-12-27)
+
+Commit 11: a Fase 1 do motor sai do plano e vira estado nos dois documentos de pesquisa. O roadmap
+ganha a seção **Estado** com o que roda de ponta a ponta, o que continua `NOT_RUN`, as decisões que o
+contrato deixou em aberto e a ordem em que a semana de dados deve ser lida; o doc de métricas ganha
+**O que a implementação fixou**, para a próxima leitura não precisar deduzir do código.
+
+Nada aqui afirma que a fase está medida. Ela está **implementada e provada no que é provável sem
+transporte real e sem o aparelho**: impressão, relatório, migração contra os fixtures. O aceite — ≤ 5 %
+de `UNKNOWN` — depende de uma semana de uso, e a prova física depende do OPPO com autorização vigente.
+
+A ordem de leitura dos números ficou explícita porque a fase tem três perguntas e uma só planilha: a
+fatia de `UNKNOWN` dos eventos novos, a mesma fatia por superfície, e a taxa de aceitação das filas
+geradas. Se a primeira estourar, a resposta é a reconciliação de processo morto que a fase deixou de
+fora de propósito, não um motivo inventado.

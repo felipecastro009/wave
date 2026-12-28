@@ -173,6 +173,46 @@ anterior abre e preserva as linhas antigas.
 **Rollback**: flag de leitura; colunas permanecem.
 **Custo**: ~6 dias — mais que os 3 da primeira estimativa, por causa do ciclo de vida.
 
+### Estado — implementada na branch `feat/motor-fase-1` (2026-12-27)
+
+Doze commits sobre `8012a1bc`, locais e não publicados: contrato (3), esquema 7 (1), ciclo de vida
+(2), procedência (2), `recordingKey` (1), impressão (1), relatório (1), docs (1). A sequência está em
+`docs/PROJECT.md`, um registro por commit.
+
+**O que roda de ponta a ponta**, com prova no emulador `wave_api34_qa`:
+
+- a impressão nasce na instalação da fila gerada, uma linha por entrada, com retenção de sete dias
+  conferida na mesma escrita, e nada em sessão privada;
+- o relatório `EventAudit` lê os eventos e as impressões e sai no export de dados (`engineAudit`),
+  inclusive no pacote isolado, onde o export é testado de verdade;
+- a migração 6→7 é provada contra o `6.json` exportado, e a 5→6 contra o fixture real de um build de
+  versão 5.
+
+**O que continua `NOT_RUN`, e por quê:**
+
+- **a escrita do evento no coletor** — `endReason`, `surface`, `playOrigin`, `sessionId`,
+  `accountScope`, `recordingKey`, `queuePosition`, `sourceRank`, `strategyId` são capturados e escritos
+  num coletor que só existe com transporte real. O teste instrumentado prova o mapeamento no modelo,
+  não o disparo;
+- **a migração num arquivo real do OPPO** — a primeira abertura de esquema 7 no aparelho é porta de mão
+  única (ver [acima](#o-que-a-67-faz-nominalmente));
+- **a prova física**: áudio real, desempenho do ColorOS e o comportamento sob conta de verdade.
+
+**Decisões que o contrato deixou em aberto e a implementação fixou** (registradas em `PROJECT.md`):
+
+1. impressão só para fila **gerada**; fila escolhida pelo ouvinte e anexo do autoplay não escrevem;
+2. `recordingKey` cai para o id da faixa quando falta título ou crédito, nunca para `''`;
+3. `EVENT_V2` é `buildConfigField`, e o build de rollback é `WAVE_EVENT_V1=1`;
+4. `generationLatencyMs` é a espera do ouvinte, do toque até a fila instalável;
+5. `sourceRank` é a posição na resposta do próprio seed; faixa oferecida por dois seeds fica com a
+   melhor.
+
+**O que a semana de dados precisa responder**, nesta ordem: a fatia de `UNKNOWN` dos eventos novos
+(aceite ≤ 5 %); a mesma fatia por superfície, para saber se o buraco é de uma rota só; e a taxa de
+aceitação (`tried / shown`) das filas geradas — o primeiro número que a impressão existe para produzir.
+Se `UNKNOWN` estourar, a resposta é a reconciliação de processo morto que a fase deixou de fora, não um
+motivo inventado.
+
 ## Fase 2 — Baseline reprodutível
 
 **Objetivo**: saber quanto o motor acerta **antes** de mexer nele.
