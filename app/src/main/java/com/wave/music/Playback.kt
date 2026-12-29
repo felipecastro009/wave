@@ -57,7 +57,16 @@ data class Playback(
      * recorded a failure at 90 % as a completion. The same failure on the last entry takes the other
      * path and is recorded as `SOURCE_ERROR`, so the two ends of one failure disagreed.
      */
-    val previousEntryFailed: Boolean = false
+    val previousEntryFailed: Boolean = false,
+    /**
+     * How many times this entry has been restarted by `RepeatMode.One`.
+     *
+     * Repeating keeps the queue generation, the entry id and the index: from the state alone the
+     * second pass is the first one continued. One listen of a track on repeat was recorded as a
+     * single entry with `playedMs` of three plays, and the reporting counted one occurrence where
+     * the listener heard three.
+     */
+    val entryPass: Int = 0
 ) {
     val playing get() = phase == PlaybackPhase.Playing
     /**
@@ -91,19 +100,22 @@ data class Playback(
             index = index + 1,
             history = (listOf(track) + history).take(TRANSIENT_HISTORY_LIMIT),
             advancedAutomatically = automatic,
-            previousEntryFailed = failed
+            previousEntryFailed = failed,
+            entryPass = 0
         )
         repeat == RepeatMode.All || !automatic -> copy(
             index = 0,
             history = (listOf(track) + history).take(TRANSIENT_HISTORY_LIMIT),
             advancedAutomatically = automatic,
-            previousEntryFailed = failed
+            previousEntryFailed = failed,
+            entryPass = 0
         )
         else -> copy(
             phase = PlaybackPhase.Ended,
             history = (listOf(track) + history).take(TRANSIENT_HISTORY_LIMIT),
             advancedAutomatically = automatic,
-            previousEntryFailed = failed
+            previousEntryFailed = failed,
+            entryPass = 0
         )
     }
 }
@@ -238,7 +250,7 @@ internal class SimulatedPlaybackEngine(
         _playback.value = current.copy(
             queue = queue.map { it.track }, entryIds = queue.map { it.id },
             index = queue.indexOf(selected), phase = PlaybackPhase.Playing,
-            queueGeneration = ++nextQueueGeneration, previousEntryFailed = false
+            queueGeneration = ++nextQueueGeneration, previousEntryFailed = false, entryPass = 0
         )
         seek(0f)
     }
@@ -249,7 +261,8 @@ internal class SimulatedPlaybackEngine(
         _playback.update {
             it.copy(
                 index = index, phase = PlaybackPhase.Playing,
-                queueGeneration = ++nextQueueGeneration, previousEntryFailed = false
+                queueGeneration = ++nextQueueGeneration, previousEntryFailed = false,
+                entryPass = 0
             )
         }
         seek(0f)
@@ -333,7 +346,12 @@ internal class SimulatedPlaybackEngine(
     }
 
     // Hooks for TransportPlaybackEngine, which reuses this queue and replaces the simulated clock.
-    internal fun complete(failed: Boolean = false) = _playback.update { it.advance(automatic = true, failed = failed) }
+    internal fun complete(failed: Boolean = false) = _playback.update {
+        val advanced = it.advance(automatic = true, failed = failed)
+        // Repeating the entry is another listening occurrence with the same id. The id alone cannot
+        // tell the second pass from the first, so the pass counter is what the collector keys on.
+        if (advanced === it && it.queue.isNotEmpty()) it.copy(entryPass = it.entryPass + 1) else advanced
+    }
     internal fun fail() = _playback.update { it.copy(phase = PlaybackPhase.Failed) }
     internal fun setReconnecting(value: Boolean) = _playback.update {
         if (it.reconnecting == value) it else it.copy(reconnecting = value)

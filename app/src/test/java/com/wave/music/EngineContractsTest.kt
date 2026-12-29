@@ -29,6 +29,31 @@ class EngineContractsTest {
         )
     }
 
+    /**
+     * Repeating an entry is another listening occurrence, not the first one continued.
+     *
+     * `RepeatMode.One` restarts the audio without moving the queue: generation, entry id and index
+     * all stay, so nothing in the state told the collector that one listen had ended and another had
+     * begun. Three passes were recorded as one entry with `playedMs` of three plays.
+     */
+    @Test fun repeatingTheEntryIsANewOccurrence() {
+        val engine = SimulatedPlaybackEngine(CoroutineScope(Dispatchers.Unconfined), Catalog, { 0L })
+        val only = TrackEntry("only", Catalog.tracks.first())
+        engine.playEntries(listOf(only))
+        engine.repeat()
+        engine.repeat()
+        assertEquals(RepeatMode.One, engine.playback.value.repeat)
+        assertEquals("a primeira volta é a de número zero", 0, engine.playback.value.entryPass)
+        engine.complete()
+        assertEquals("only", engine.playback.value.entryId)
+        assertEquals(1, engine.playback.value.entryPass)
+        engine.complete()
+        assertEquals(2, engine.playback.value.entryPass)
+        // A new selection is a new entry, and its passes start over.
+        engine.playEntries(listOf(only, TrackEntry("two", Catalog.tracks[1])))
+        assertEquals(0, engine.playback.value.entryPass)
+    }
+
     @Test fun deterministicSearchPagesCoverExactlyTheMatchingTracks() {
         val catalog: CatalogRepository = Catalog
         val result = catalog.search("mare")

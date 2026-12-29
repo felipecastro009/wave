@@ -380,6 +380,41 @@ class EventCollectorTest {
     }
 
     /**
+     * A track on repeat is as many occurrences as the listener heard.
+     *
+     * The repeat restarts the audio without moving the queue, so generation, entry id and index all
+     * stayed the same and the collector saw one long entry: three passes became one row whose
+     * `playedMs` was three plays long.
+     */
+    @Test
+    fun eachPassOfARepeatedTrackIsItsOwnOccurrence() {
+        val looped = track("wave-event-repeat-$run.wav", "Em repetição", seconds = 3)
+        withModel { model ->
+            inst.runOnMainSync {
+                model.playFrom(PlayingFrom("Busca de teste", route = "search"), listOf(looped), looped)
+            }
+            inst.runOnMainSync {
+                model.repeat()
+                model.repeat()
+            }
+            assertEquals(RepeatMode.One, model.playback.value.repeat)
+            until("a segunda volta começar; linha=${rows().filter { it.trackId == looped.id }.map { it.describe() }}", 180_000L) {
+                model.playback.value.entryPass >= 1
+            }
+            until("as duas linhas da mesma faixa", 180_000L) {
+                rows().count { it.trackId == looped.id } >= 2
+            }
+            until("a primeira volta fechar", 180_000L) {
+                rows().count { it.trackId == looped.id && it.endReason != PlayEndReason.UNKNOWN } >= 1
+            }
+        }
+        val passes = rows().filter { it.trackId == looped.id }.sortedBy { it.startedAtMs }
+        assertTrue("uma linha por volta: ${passes.map { it.describe() }}", passes.size >= 2)
+        assertEquals(passes.first().describe(), PlayEndReason.COMPLETED, passes.first().endReason)
+        assertTrue("a volta foi ouvida até o fim", passes.first().completionRatio >= .80f)
+    }
+
+    /**
      * A row belongs to the occurrence that wrote it, even when the next occurrence has the same key.
      *
      * The key is the queue generation plus the entry id, and both repeat when the listener comes back
