@@ -19,12 +19,13 @@ class EventAuditTest {
         skippedEarly: Boolean = false,
         completion: Float = .95f,
         session: String = "s:1",
-        trackId: String = "ytm:$id"
+        trackId: String = "ytm:$id",
+        strategy: String = PlayStrategy.radio(RadioGenerator.RadioMode.Favorites)
     ) = PlayEventRow(
         trackId = trackId, artistKey = "artista", startedAtMs = id * 1_000L,
         playedMs = 180_000L, durationMs = 200_000L, completionRatio = completion,
         skippedEarly = skippedEarly, repeated = false, hourBucket = 10, sourceType = "RADIO",
-        endReason = reason, surface = surface, sessionId = session
+        endReason = reason, surface = surface, sessionId = session, strategyId = strategy
     )
 
     private fun impression(session: String, trackId: String, position: Int = 0) = PlayImpressionRow(
@@ -188,6 +189,37 @@ class EventAuditTest {
         assertEquals(2, report.shown)
         assertEquals(2, report.tried)
         assertEquals(1f, report.acceptanceRate!!, .001f)
+    }
+
+    @Test fun aManualListenDoesNotAnswerForTheRadiosOfferOfTheSameTrack() {
+        // The listener heard the track from the search, and later a radio offered it without being
+        // played. Pairing by session and track alone counts that earlier listen as an acceptance of
+        // an offer it never answered; the producer is part of the offer's identity.
+        val report = auditEvents(
+            events = listOf(
+                event(1, session = "s:1", trackId = "ytm:1", strategy = PlayStrategy.MANUAL)
+            ),
+            impressions = listOf(impression("s:1", "ytm:1")),
+            v2 = true
+        )
+        assertEquals(1, report.shown)
+        assertEquals(0, report.tried)
+        assertEquals(0f, report.acceptanceRate!!, .001f)
+    }
+
+    @Test fun theSkipTheRadioCollectedIsNotChargedToTheManualPlay() {
+        // The reverse: the radio's offer was skipped, and a manual play of the same track ended
+        // early for its own reason. The radio's denominator keeps the offer, and does not inherit a
+        // skip it did not collect.
+        val report = auditEvents(
+            events = listOf(
+                event(1, session = "s:1", trackId = "ytm:1", strategy = PlayStrategy.MANUAL, skippedEarly = true)
+            ),
+            impressions = listOf(impression("s:1", "ytm:1")),
+            v2 = true
+        )
+        assertEquals(1, report.shown)
+        assertEquals(0f, report.shownEarlySkipRate!!, .001f)
     }
 
     @Test fun nothingMeasuredIsNotZero() {

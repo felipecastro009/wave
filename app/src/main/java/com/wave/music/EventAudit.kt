@@ -39,13 +39,13 @@ internal data class EventAuditReport(
     val bySurface: List<SurfaceAudit>,
     /** `skippedEarly` over [events]. The figure that stays comparable across the phase. */
     val earlySkipRate: Float?,
-    /** Distinct shown pairs ever skipped early, over every distinct shown pair. */
+    /** Distinct shown offers ever skipped early, over every distinct shown offer. */
     val shownEarlySkipRate: Float?,
     /** `completionRatio >= 0,80` over [events]. */
     val completionRate: Float?,
-    /** Distinct `(sessionId, trackId)` pairs a generated queue showed. */
+    /** Distinct `(sessionId, trackId, strategyId)` offers a generated queue showed. */
     val shown: Int?,
-    /** How many of those pairs ever had an entry started. */
+    /** How many of those offers ever had an entry started. */
     val tried: Int?,
     /** [tried] over [shown]. */
     val acceptanceRate: Float?,
@@ -65,6 +65,18 @@ internal data class SurfaceAudit(
 
 /** The phase's gate: at most this much of what the new version wrote may end without a reason. */
 internal const val UNKNOWN_BUDGET = .05f
+
+/**
+ * One offer: a track a generated queue put in front of the listener, in a session, by a producer.
+ *
+ * The producer is part of the identity. With `(sessionId, trackId)` alone, a track the listener had
+ * heard from the search counted as an acceptance of the radio that offered it later in the same
+ * session — and a skip the radio collected was charged to a manual play of the same track.
+ */
+private data class Offer(val sessionId: String, val trackId: String, val strategyId: String)
+
+/** The offer an entry answers for, read from the same three columns. */
+private fun PlayEventRow.offer() = Offer(sessionId, trackId, strategyId)
 
 /** A ratio, or `null` when there was nothing to divide by. `0/0` is not `0`. */
 private fun ratio(numerator: Int, denominator: Int): Float? =
@@ -108,17 +120,17 @@ internal fun auditEvents(
         )
     }
 
-    // Distinct pairs, not positions: the same track offered twice in one queue is one offer to the
-    // listener, and an entry started for it answers for both.
-    val shownPairs = impressions.mapTo(HashSet()) { it.sessionId to it.trackId }
-    val shownEntries = current.filter { (it.sessionId to it.trackId) in shownPairs }
+    // Distinct offers, not positions: the same track offered twice by the same producer in one queue
+    // is one offer to the listener, and an entry started for it answers for both.
+    val shownPairs = impressions.mapTo(HashSet()) { Offer(it.sessionId, it.trackId, it.strategyId) }
+    val shownEntries = current.filter { it.offer() in shownPairs }
     // M1 over the shown population divides by what was shown, not by what was shown *and* started:
     // the queue that never got a listen is part of what the offer produced, and leaving it out is
     // how a chip of skips over three tried entries hides a queue nobody touched.
     val shownSkippedPairs = shownEntries.filter { it.skippedEarly }
-        .mapTo(HashSet()) { it.sessionId to it.trackId }
+        .mapTo(HashSet()) { it.offer() }
     val triedPairs = current.mapNotNullTo(HashSet()) { event ->
-        (event.sessionId to event.trackId).takeIf { it in shownPairs }
+        event.offer().takeIf { it in shownPairs }
     }
     val unknown = current.count { it.endReason == PlayEndReason.UNKNOWN }
     val unknownShare = ratio(unknown, started)
