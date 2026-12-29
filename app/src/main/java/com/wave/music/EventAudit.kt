@@ -15,9 +15,10 @@ package com.wave.music
  *
  * - [EventAuditReport.earlySkipRate] divides by **started** entries, which is what keeps it
  *   comparable with the history written before this phase;
- * - [EventAuditReport.shownEarlySkipRate] divides by the started entries a generated queue had
- *   **shown** — the population the impression bought, and the one that leaves out what the listener
- *   chose for themselves;
+ * - [EventAuditReport.shownEarlySkipRate] divides by the pairs a generated queue **showed** — the
+ *   population the impression bought, and the one that leaves out what the listener chose for
+ *   themselves. A pair nobody started stays in the denominator: it is part of what the offer
+ *   produced, and dropping it flatters the number;
  * - [EventAuditReport.acceptanceRate] divides **distinct shown pairs** by nothing else: of what a
  *   generator put in front of the listener, how much was ever tried at all.
  *
@@ -38,7 +39,7 @@ internal data class EventAuditReport(
     val bySurface: List<SurfaceAudit>,
     /** `skippedEarly` over [events]. The figure that stays comparable across the phase. */
     val earlySkipRate: Float?,
-    /** `skippedEarly` over the started entries a generated queue had shown. */
+    /** Distinct shown pairs ever skipped early, over every distinct shown pair. */
     val shownEarlySkipRate: Float?,
     /** `completionRatio >= 0,80` over [events]. */
     val completionRate: Float?,
@@ -111,6 +112,11 @@ internal fun auditEvents(
     // listener, and an entry started for it answers for both.
     val shownPairs = impressions.mapTo(HashSet()) { it.sessionId to it.trackId }
     val shownEntries = current.filter { (it.sessionId to it.trackId) in shownPairs }
+    // M1 over the shown population divides by what was shown, not by what was shown *and* started:
+    // the queue that never got a listen is part of what the offer produced, and leaving it out is
+    // how a chip of skips over three tried entries hides a queue nobody touched.
+    val shownSkippedPairs = shownEntries.filter { it.skippedEarly }
+        .mapTo(HashSet()) { it.sessionId to it.trackId }
     val triedPairs = current.mapNotNullTo(HashSet()) { event ->
         (event.sessionId to event.trackId).takeIf { it in shownPairs }
     }
@@ -134,7 +140,7 @@ internal fun auditEvents(
             }
             .sortedWith(compareByDescending<SurfaceAudit> { it.events }.thenBy { it.surface }),
         earlySkipRate = ratio(skipped, started),
-        shownEarlySkipRate = ratio(shownEntries.count { it.skippedEarly }, shownEntries.size),
+        shownEarlySkipRate = ratio(shownSkippedPairs.size, shownPairs.size),
         completionRate = ratio(completed, started),
         shown = shownPairs.size,
         tried = triedPairs.size,

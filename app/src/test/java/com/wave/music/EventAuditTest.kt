@@ -138,6 +138,27 @@ class EventAuditTest {
         assertEquals(.5f, report.shownEarlySkipRate!!, .001f)
     }
 
+    @Test fun m1OverShownDividesByWhatWasShownIncludingWhatNobodyTried() {
+        val report = auditEvents(
+            events = listOf(
+                // Offered and skipped.
+                event(1, skippedEarly = true),
+                // Offered, started and heard through.
+                event(2)
+                // ytm:3 was offered and never started: it is still part of what the queue showed.
+            ),
+            impressions = listOf(
+                impression("s:1", "ytm:1"), impression("s:1", "ytm:2"), impression("s:1", "ytm:3")
+            ),
+            v2 = true
+        )
+        assertEquals(3, report.shown)
+        assertEquals(2, report.tried)
+        // Dividing by the two entries that were started would say a third of what was heard was
+        // skipped; dividing by the three offers is what the shown population means.
+        assertEquals(1f / 3f, report.shownEarlySkipRate!!, .001f)
+    }
+
     @Test fun acceptanceCountsDistinctPairsNotQueuePositions() {
         val report = auditEvents(
             events = listOf(event(1)),

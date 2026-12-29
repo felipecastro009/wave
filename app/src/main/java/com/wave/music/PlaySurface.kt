@@ -18,9 +18,14 @@ internal object PlaySurface {
     const val LIBRARY = "library"
     const val ARTIST = "artist"
     const val SEARCH = "search"
-    /** A route this version does not classify. Not "home": guessing would pollute the metric. */
+    /** The shelves of the Home tab, when a queue declares it opened there. */
     const val HOME = "home"
-    /** No route at all — a plain `play` from a screen that declares nothing. */
+    /**
+     * No route at all, or a route this version does not classify.
+     *
+     * A route nobody classified is unknown, not home: guessing puts a play the taxonomy does not
+     * describe into the shelf's numbers, which is the one thing the surface column exists to prevent.
+     */
     const val UNKNOWN = "unknown"
 }
 
@@ -36,18 +41,19 @@ internal object PlaySurface {
  */
 internal const val LISTENING_SESSION_GAP_MS = 30L * 60_000L
 
-/** The surface for a route, or [PlaySurface.UNKNOWN] when the queue declared none. */
+/** The surface for a route, or [PlaySurface.UNKNOWN] when the queue declared none or an unclassified one. */
 internal fun surfaceOf(route: String?): String {
     val value = route?.trim().orEmpty()
     return when {
         value.isEmpty() -> PlaySurface.UNKNOWN
+        value == "home" -> PlaySurface.HOME
         value == "smart-radio" -> PlaySurface.SMART_RADIO
         value.startsWith("station/") || value.startsWith("genre/") -> PlaySurface.RADIO
         value.startsWith("ytm-playlist/") || value.startsWith("ytm-album/") ||
             value.startsWith("local-playlist/") -> PlaySurface.LIBRARY
         value.startsWith("ytm-artist/") -> PlaySurface.ARTIST
         value.startsWith("search") -> PlaySurface.SEARCH
-        else -> PlaySurface.HOME
+        else -> PlaySurface.UNKNOWN
     }
 }
 

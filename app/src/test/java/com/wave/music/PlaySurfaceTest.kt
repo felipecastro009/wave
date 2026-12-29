@@ -32,6 +32,17 @@ class PlaySurfaceTest {
     }
 
     @Test
+    fun aRouteThisVersionDoesNotClassifyIsUnknownNotHome() {
+        // The surface column exists to say where the entry started, not to guess: a route nobody
+        // classified falls into the budget the phase measures instead of into the home shelf.
+        assertEquals(PlaySurface.UNKNOWN, surfaceOf("personal-mix/focus"))
+        assertEquals(PlaySurface.UNKNOWN, surfaceOf("queue"))
+        assertEquals(PlaySurface.UNKNOWN, surfaceOf("tab/0"))
+        // And the shelf's own name still means the shelf.
+        assertEquals(PlaySurface.HOME, surfaceOf("home"))
+    }
+
+    @Test
     fun theOriginKeepsTheKindAndDropsTheIds() {
         assertEquals("ytm-playlist", playOriginOf("ytm-playlist/PL123"))
         assertEquals("station", playOriginOf("station/Tk-abc"))
