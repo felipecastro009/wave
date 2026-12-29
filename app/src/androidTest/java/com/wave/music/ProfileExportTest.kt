@@ -166,7 +166,7 @@ class ProfileExportTest {
             listOf(
                 PlayImpressionRow(
                     sessionId = "s:1", strategyId = "radio/v1/favorites", queuePosition = 0,
-                    trackId = "ytm:a", shownAtMs = 1_000L, generationLatencyMs = 1_400L
+                    trackId = "ytm:a", shownAtMs = System.currentTimeMillis(), generationLatencyMs = 1_400L
                 )
             )
         )

@@ -42,6 +42,10 @@ class PlayImpressionWiringTest {
 
     private fun stored(model: MusicModel): List<PlayImpressionRow> = runBlocking { model.storedImpressions() }
 
+    /** The table as it is, without the retention the reading path applies. */
+    private fun raw(): List<PlayImpressionRow> =
+        runBlocking { LocalLibrary.get(app, emptySet()).dao().recentImpressions(limit = 5_000) }
+
     private fun until(what: String, block: () -> Boolean) {
         val deadline = System.currentTimeMillis() + 10_000
         while (System.currentTimeMillis() < deadline) {
@@ -126,16 +130,37 @@ class PlayImpressionWiringTest {
                 )
             )
         }
-        assertTrue(stored(model).any { it.trackId == "ytm:stale" })
+        // Read from the table, not through `stored`: the reading path sweeps on its own, and what
+        // this test is about is the sweep the next generation runs when it writes.
+        assertTrue(raw().any { it.trackId == "ytm:stale" })
 
         var installed = 0
         main {
             model.startSmartRadio(listOf(seed), RadioGenerator.RadioMode.Favorites, "t") { installed = it }
         }
         until("the generation to be recorded and the sweep to run") {
-            installed > 0 && stored(model).none { it.trackId == "ytm:stale" }
+            installed > 0 && raw().none { it.trackId == "ytm:stale" }
         }
         // And the sweep did not take the generation that triggered it.
         assertTrue(stored(model).any { it.trackId == pool.first().id })
+    }
+
+    @Test
+    fun theRetentionAlsoHoldsWhenNobodyGeneratesAnotherQueue() {
+        // The sweep used to run only on write, so a listener who stopped asking for queues kept every
+        // impression the table had ever seen — and the reading path handed them back as if they were
+        // inside the window.
+        val model = modelOnMainThread(FixedCatalog((1..2).map { track("p$it", "Artist $it") }))
+        val stale = System.currentTimeMillis() - IMPRESSION_RETENTION_MS - 60_000L
+        runBlocking {
+            model.insertImpressionForTest(
+                PlayImpressionRow(
+                    sessionId = "s:stale", strategyId = "radio/v1/favorites", queuePosition = 0,
+                    trackId = "ytm:stale", shownAtMs = stale, generationLatencyMs = 900L
+                )
+            )
+        }
+        assertTrue("a linha existe na tabela", raw().any { it.trackId == "ytm:stale" })
+        assertTrue("e a leitura não a devolve", stored(model).none { it.trackId == "ytm:stale" })
     }
 }
