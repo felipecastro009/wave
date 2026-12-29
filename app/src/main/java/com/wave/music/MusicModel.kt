@@ -1037,9 +1037,6 @@ class MusicModel @JvmOverloads constructor(
 
         override fun listeningHistoryEnabled(): Boolean = _syncHistoryEnabled.value
 
-        override fun entryOrigin(generation: Long, entryId: String): EntryOrigin =
-            queueProvenance.originOf(generation, entryId)
-
         override suspend fun onListeningPublished(
             outcome: ListeningSessionOutcome,
             authorization: SyncSessionGrant?
@@ -1937,7 +1934,9 @@ class MusicModel @JvmOverloads constructor(
     /** The session the event and the impression share; see `ListeningSessions`. */
 
     /** Who produced each entry of the installed queue, read when the entry opens. */
-    private val queueProvenance = QueueProvenance()
+    /** The producer list lives with the runtime, which owns the queue it describes. */
+    private val localProvenance = QueueProvenance()
+    private val queueProvenance: QueueProvenance get() = runtime?.provenance ?: localProvenance
     fun setPrivateSession(enabled: Boolean) {
         _privateSession.value = enabled
         runtime?.updatePrivateSession(enabled)

@@ -94,6 +94,26 @@ internal class WavePlaybackRuntime private constructor(
     @Volatile private var privateSession = false
     @Volatile private var playingFromLabel: String? = null
     @Volatile private var playingFromRoute: String? = null
+
+    /**
+     * Who produced each entry of the queue the engine installed.
+     *
+     * It belongs here, with the queue, and not with the model: playback outlives the interface, and
+     * an entry that starts with no model attached used to read its origin from a map that had died
+     * with the UI. Every such entry came out as `sourceRank = -1`, which the contract defines as "the
+     * catalog did not offer it" — the exact opposite of what a radio entry is.
+     */
+    val provenance = QueueProvenance()
+
+    /**
+     * The account the listening session belongs to, remembered while no model is attached.
+     *
+     * Only the scope. The authorization itself still comes from the model, and without one there is
+     * no cloud history to enqueue; but the session id has to keep matching the impressions the queue
+     * wrote, which were stamped with this account.
+     */
+    @Volatile var listeningAccountScope: String = ""
+
     private val legacyFavorites: Set<String> by lazy {
         appContext.getSharedPreferences("library", 0)
             .getStringSet("saved", if (BuildConfig.YTM_PILOT) emptySet() else setOf("horizonte", "mostarda", "artist-acustico", "neon-0"))
@@ -200,6 +220,15 @@ internal class WavePlaybackRuntime private constructor(
             stats = MonthlyPlayStats(appContext.getSharedPreferences("home_preferences", 0)),
             privateSession = { privateSession },
             playingFromRoute = { playingFromRoute },
+            entryOrigin = { generation, entryId -> provenance.originOf(generation, entryId) },
+            accountScope = {
+                // The last scope a model actually answered with, kept for the entries that start
+                // after it is gone. Written here, where the answer is live, so the remembered value
+                // cannot be older than the session the impressions were stamped with.
+                val live = ui?.listeningAuthorization()?.accountScope
+                if (live != null) listeningAccountScope = live
+                live ?: listeningAccountScope
+            },
             hooks = { ui }
         )
         recorder.start()

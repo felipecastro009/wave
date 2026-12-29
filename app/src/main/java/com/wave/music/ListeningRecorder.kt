@@ -25,8 +25,6 @@ internal interface ListeningHooks {
     suspend fun onListeningPublished(outcome: ListeningSessionOutcome, authorization: SyncSessionGrant?) = Unit
     /** Last.fm, when there is a model with a session to scrobble through. */
     fun onListenedThrough(track: Track, startedAtMs: Long) = Unit
-    /** The origin an entry was installed with, read at `begin`; unknown without a model. */
-    fun entryOrigin(generation: Long, entryId: String): EntryOrigin = EntryOrigin.Unknown
 }
 
 /**
@@ -63,6 +61,10 @@ internal class ListeningRecorder(
     private val stats: MonthlyPlayStats,
     private val privateSession: () -> Boolean,
     private val playingFromRoute: () -> String?,
+    /** The origin an entry was installed with, read at `begin`; process-scoped, like the queue. */
+    private val entryOrigin: (Long, String) -> EntryOrigin,
+    /** The account the entry belongs to, with or without a model attached. */
+    private val accountScope: () -> String,
     private val hooks: () -> ListeningHooks?
 ) {
     private val session = ListeningSessionTracker()
@@ -321,14 +323,14 @@ internal class ListeningRecorder(
      * reason — by the close the queue has moved, and sometimes the tracks in it have too.
      */
     private fun provenanceAt(nowMs: Long, state: Playback): EntryProvenance {
-        val accountScope = authorization?.accountScope.orEmpty()
+        val account = accountScope()
         val route = playingFromRoute()
-        val origin = hooks()?.entryOrigin(state.queueGeneration, state.entryId) ?: EntryOrigin.Unknown
+        val origin = entryOrigin(state.queueGeneration, state.entryId)
         return EntryProvenance(
             surface = surfaceOf(route),
             playOrigin = playOriginOf(route),
-            sessionId = sessions.idAt(nowMs, accountScope),
-            accountScope = accountScope,
+            sessionId = sessions.idAt(nowMs, account),
+            accountScope = account,
             strategyId = origin.strategyId,
             sourceRank = origin.sourceRank,
             queuePosition = state.index

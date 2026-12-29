@@ -315,6 +315,45 @@ class EventCollectorTest {
         assertTrue("a entrada que seguiu tocando foi ouvida", row.completionRatio >= .80f)
     }
 
+    /**
+     * An entry that starts with no interface attached still knows who produced it.
+     *
+     * The producer list lived in the model, and playback does not. Every entry that began after the
+     * activity was gone read its origin from a map that had died with the UI and came out as
+     * `strategyId = unknown` with `sourceRank = -1` — which the contract defines as "the catalog did
+     * not offer this track", the exact opposite of a catalog entry. It also dropped the entry out of
+     * the offered/started pairing the report is built on.
+     */
+    @Test
+    fun anEntryThatStartsWithNoInterfaceKeepsItsProvenance() {
+        val first = track("wave-event-detached-first-$run.wav", "Primeira", seconds = 3)
+        val second = track("wave-event-detached-second-$run.wav", "Segunda", seconds = 6)
+        var appended = ""
+        withModelAndActivity { model, activity ->
+            inst.runOnMainSync {
+                model.playFrom(PlayingFrom("Busca de teste", route = "search"), listOf(first, second), first)
+            }
+            appended = model.playback.value.entryIds[1]
+            // The autoplay appended this entry with the rank the catalog offered it at; the model
+            // records it where the queue's producer list lives.
+            inst.runOnMainSync { model.onAutoplayAppended(appended, 3) }
+            assertEquals(
+                "o modelo grava na lista que o runtime guarda",
+                EntryOrigin(PlayStrategy.AUTOPLAY, 3),
+                model.entryOriginOf(appended)
+            )
+            waitForProgress(model, .20f)
+            inst.runOnMainSync { activity.finish() }
+            until("a linha da entrada que começou sem interface; linha=${row(second.id)?.describe()}", 120_000L) {
+                row(second.id)?.endReason != null && row(second.id)?.endReason != PlayEndReason.UNKNOWN
+            }
+        }
+        val row = requireNotNull(row(second.id))
+        assertEquals(row.describe(), PlayStrategy.AUTOPLAY, row.strategyId)
+        assertEquals("o rank do catálogo sobrevive à interface", 3, row.sourceRank)
+        assertTrue("a entrada pertence a uma sessão", row.sessionId.isNotBlank())
+    }
+
     @Test
     fun anEntryReplacedByANewSelectionKeepsTheSurfaceItOpenedWith() {
         val interrupted = track("wave-event-replaced-$run.wav", "Interrompida", seconds = 8)
