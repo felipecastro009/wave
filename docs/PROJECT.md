@@ -5715,3 +5715,66 @@ ytm:2, ytm:3]>`.
 **Continua `NOT_RUN`**: o carimbo de motivo que vaza entre entradas, o retry que não é rastreado de
 novo, a procedência apagada por um coletor atrasado, o avanço por notificação que não passa pelo
 modelo e a queda de `surfaceOf` para `home`, que contradiz o próprio comentário.
+
+## A procedência não volta atrás (2026-12-28)
+
+Commit 17: `QueueProvenance.originOf` adotava a geração que lia. Quando o coletor fechava uma entrada
+depois de a fila já ter mudado, a leitura da geração antiga **rolava o índice para trás** e limpava o
+mapa da fila que estava tocando — dali em diante toda entrada saía com `strategyId = unknown`. A
+adoção agora só anda para frente: uma geração mais antiga que a instalada é um fechamento atrasado,
+responde desconhecido para a própria geração e não toca no índice.
+
+**Prova**: `QueueProvenanceTest` 13/13 na JVM. Ablação: tirar a guarda derruba
+`aReadOfTheQueueThatWasReplacedDoesNotEraseTheOneThatIsPlaying`.
+
+## A entrada, o carimbo e a retentativa (2026-12-28)
+
+Commit 18: três defeitos do ciclo de vida da entrada, na mesma fronteira — de quem é o carimbo e
+quando a entrada abre de novo.
+
+1. **O carimbo andava sozinho.** Escrito para uma entrada que já tinha fechado, ele sobrevivia à troca
+   de fila e batizava a entrada seguinte. Agora viaja com a chave da entrada e só é honrado por ela.
+2. **A retentativa não era rastreada.** A entrada que falha fecha no instante da falha, e a retentativa
+   mantém geração e id: a chave não muda, então a escuta depois da retentativa nunca abria entrada
+   nova. A linha que sobrava era a da falha — que não escreve nada. Uma entrada fechada que volta a
+   ser a ativa é uma nova ocorrência de escuta.
+3. **O pulo de fora do app não passava pelo modelo.** Notificação, botão do fone e Android Auto
+   chamavam o motor direto, sem carimbo, e o que o ouvinte fez ficava `UNKNOWN`. O bridge passou a
+   perguntar ao modelo antes de mover a fila.
+
+**Prova**: `EventCollectorTest` 7/7 no pacote isolado, no emulador, com um teste por defeito. Ablações:
+o carimbo sem dono derruba o primeiro com `reason=QUEUE_REPLACED ... ratio=0.92866665` — uma faixa
+ouvida até 93 % gravada como fila trocada; sem a reabertura, o segundo falha com `linha=null`, a
+escuta depois da retentativa sem evento nenhum; sem o bridge, o terceiro dá
+`reason=UNKNOWN ... skip=false` para um pulo que o ouvinte fez. Suíte JVM **1287 testes / 0 falhas**;
+`:app:lintDebug` 0 erros (403 avisos); `:app:assembleDebug` monta.
+
+## A superfície não adivinha, e o M1 divide pelo exibido (2026-12-28)
+
+Commit 19: duas definições do relatório. `surfaceOf` caía para `home` em qualquer rota que não
+classificasse, contra o próprio comentário da constante — um contexto que a taxonomia não descreve ia
+para os números da estante. Uma rota não classificada passa a ser `unknown`, que é o orçamento da fase
+quem mede; `home` continua sendo o nome da estante quando uma fila declara que abriu ali.
+
+E o M1 sobre a população exibida dividia pelas entradas exibidas **e** iniciadas: uma fila que ninguém
+tocou saía do denominador, o que embeleza a taxa. O numerador passou a contar pares distintos pulados,
+e o denominador, todos os pares exibidos.
+
+**Prova**: `PlaySurfaceTest` 5/5 e `EventAuditTest` 11/11 na JVM. Ablações: devolver a queda para
+`home` derruba `aRouteThisVersionDoesNotClassifyIsUnknownNotHome`; devolver o denominador antigo
+derruba `m1OverShownDividesByWhatWasShownIncludingWhatNobodyTried`.
+
+## Os fixtures que a varredura na leitura expôs (2026-12-28)
+
+Commit 20: dois fixtures viviam fora da janela de sete dias sem que isso fosse o que testavam. O do
+export carimbava a impressão no instante 1.000 do epoch — a leitura agora a varre, e o relatório saía
+sem o par exibido; passou a usar o horário da execução. E o teste da varredura na escrita lia pela
+leitura, que varre sozinha: o "antes" passou a ser lido da tabela, e há um teste novo para a retenção
+sem geração nenhuma. `ProfileExportTest` e `PlayImpressionWiringTest`, com `LocalLibraryTest` e
+`EventCollectorTest`, 23/23 no pacote isolado.
+
+**O que continua `NOT_RUN`, e é o único achado grave que sobrou**: o coletor de escuta vive no
+`viewModelScope`. Se a activity morre com a reprodução em segundo plano, o coletor morre com ela — a
+entrada aberta nunca fecha e o que tocou depois disso não vira linha. Consertar isso é mover o coletor
+para o runtime, que é de processo, junto com o rastreador e a sessão: um refactor próprio, não um
+remendo, e é o próximo passo antes de medir uma semana de dados.

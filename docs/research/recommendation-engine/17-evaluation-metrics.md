@@ -220,6 +220,12 @@ próxima leitura não precise deduzir do código:
   fila, trocar de conta ou falhar a fonte são entradas que saíram cedo, não faixas recusadas. Era o
   que a invariante 1 já dizia; até a correção, a coluna era escrita por qualquer motivo que não fosse
   falha de fonte.
+- **Rota não classificada é `unknown`, não `home`.** `home` é o nome da estante, e só uma fila que
+  declara ter aberto ali o carrega. Um contexto que a taxonomia não descreve entra no orçamento de
+  `UNKNOWN` — é o que o mede — em vez de ir para os números da estante.
+- **M1 sobre "exibido" divide por tudo o que foi exibido**, e não só pelo que foi exibido e iniciado.
+  Uma oferta que ninguém tocou é parte do que a oferta produziu; deixá-la de fora faria uma fila
+  ignorada embelezar a taxa. O numerador conta pares `(sessão, faixa)` distintos, como o denominador.
 
 ### O que a fase não mede
 
