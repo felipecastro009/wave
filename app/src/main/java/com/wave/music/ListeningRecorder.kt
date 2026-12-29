@@ -65,6 +65,11 @@ internal class ListeningRecorder(
     private val entryOrigin: (Long, String) -> EntryOrigin,
     /** The account the entry belongs to, with or without a model attached. */
     private val accountScope: () -> String,
+    /**
+     * The clock that measures the seconds listened. Monotonic in the app; the wall clock is only
+     * used for the timestamps the entry is filed with.
+     */
+    private val clock: () -> Long = System::currentTimeMillis,
     private val hooks: () -> ListeningHooks?
 ) {
     private val session = ListeningSessionTracker()
@@ -122,10 +127,11 @@ internal class ListeningRecorder(
                 Triple(state, fraction, durationMs)
             }.collect { (state, fraction, mediaDurationMs) ->
                 val now = System.currentTimeMillis()
+                val clockNow = clock()
                 if (!state.hasStarted || state.track.isPodcast) {
                     // Close the music entry exactly once when playback stops or enters a podcast;
                     // the podcast itself is not a music listening event.
-                    flushActiveSession(now)
+                    flushActiveSession(now, clockNow)
                     return@collect
                 }
                 if (state.phase == PlaybackPhase.Failed) {
@@ -133,7 +139,7 @@ internal class ListeningRecorder(
                     // Closing here is what lets a failure be told apart from the listener leaving —
                     // and, through `countsAsRejection`, what keeps it from teaching the ranker that
                     // the track was refused.
-                    flushActiveSession(now)
+                    flushActiveSession(now, clockNow)
                     return@collect
                 }
                 val key = entryKey(state)
@@ -141,7 +147,7 @@ internal class ListeningRecorder(
                 // retry keeps the generation and the id — without the closed check, the listen after a
                 // retry was never tracked, and the row of the failure was the only one left.
                 if (key != session.entryId || session.isClosed) {
-                    flushActiveSession(now)
+                    flushActiveSession(now, clockNow)
                     // The row belongs to the occurrence that wrote it. A key that repeats — the retry
                     // after a failure, the listener coming back to the same entry — makes
                     // `flushActiveSession` return before it clears this, because the entry it would
@@ -156,8 +162,8 @@ internal class ListeningRecorder(
                 }
                 // What counts is sound, not intent: while the stream is being resolved the phase
                 // still says playing, and the seconds spent waiting used to be counted as listening.
-                session.onProgress(fraction, state.isAudible, now, mediaDurationMs)
-                if (session.reachedThreshold()) publishMilestone(now)
+                session.onProgress(fraction, state.isAudible, now, mediaDurationMs, clockNow)
+                if (session.reachedThreshold()) publishMilestone(now, clockNow)
             }
         }
     }
@@ -196,7 +202,7 @@ internal class ListeningRecorder(
 
     /** Which source is delivering the audio of [trackId]; reported once per loaded URI. */
     fun onAudioProvider(trackId: String, source: AudioSourceId?, nowMs: Long) =
-        session.onAudioProvider(trackId, source, nowMs)
+        session.onAudioProvider(trackId, source, nowMs, clock())
 
     /** The session an entry starting at [nowMs], under [accountScope], belongs to. */
     fun sessionIdAt(nowMs: Long, accountScope: String): String = sessions.idAt(nowMs, accountScope)
@@ -284,16 +290,16 @@ internal class ListeningRecorder(
      * The milestone: the entry has been heard through, so the destinations are written now. It cannot
      * know why the entry ends — that is the close's job, and it is why the two facts were separated.
      */
-    private suspend fun publishMilestone(nowMs: Long) {
-        val outcome = session.takeMilestone(nowMs, lastEndedTrackId) ?: return
+    private suspend fun publishMilestone(nowMs: Long, clockMs: Long) {
+        val outcome = session.takeMilestone(nowMs, lastEndedTrackId, clockMs) ?: return
         publish(outcome, PlayEndReason.UNKNOWN)
     }
 
-    private suspend fun flushActiveSession(nowMs: Long) {
+    private suspend fun flushActiveSession(nowMs: Long, clockMs: Long) {
         // Read before the close: it is the entry this close belongs to, and the only one whose row it
         // may edit.
         val closingEntry = session.entryId
-        val outcome = session.finish(nowMs, lastEndedTrackId) ?: return
+        val outcome = session.finish(nowMs, lastEndedTrackId, clockMs) ?: return
         // The state that replaced the entry is what says how it ended, and the stamp is what the
         // caller knew before it ended. Both are read here, once. The stamp is honoured only by the
         // entry it was written for: one left behind by an entry that had already closed is not this

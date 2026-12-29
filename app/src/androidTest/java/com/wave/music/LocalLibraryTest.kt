@@ -184,4 +184,35 @@ class LocalLibraryTest {
             db.close()
         }
     }
+
+    @Test fun anImpressionDatedAheadOfTheClockIsNotInTheWindow() = runBlocking {
+        // `shownAtMs` is the wall clock. A phone whose clock is set back keeps rows dated ahead of
+        // now, and they used to sort as the newest of all — pushing out of the read exactly the
+        // queues the listener had been shown.
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = Room.inMemoryDatabaseBuilder(context, LocalLibrary::class.java).build()
+        try {
+            val dao = db.dao()
+            val now = 50L * IMPRESSION_RETENTION_MS
+            fun impression(session: String, trackId: String, shownAtMs: Long) = PlayImpressionRow(
+                sessionId = session, strategyId = "radio/v1/favorites", queuePosition = 0,
+                trackId = trackId, shownAtMs = shownAtMs, generationLatencyMs = 1_200L
+            )
+            dao.insertImpressions(
+                listOf(
+                    impression("s:now", "ytm:now", now),
+                    impression("s:future", "ytm:future", now + IMPRESSION_RETENTION_MS)
+                )
+            )
+            val window = dao.recentImpressions(
+                cutoffMs = now - IMPRESSION_RETENTION_MS,
+                ceilingMs = now
+            )
+            assertEquals(listOf("ytm:now"), window.map { it.trackId })
+            // Outside the window, not deleted: the row is still there if the clock comes back.
+            assertEquals(2, dao.recentImpressions().size)
+        } finally {
+            db.close()
+        }
+    }
 }

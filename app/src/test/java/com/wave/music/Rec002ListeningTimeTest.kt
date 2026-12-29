@@ -28,6 +28,24 @@ class Rec002ListeningTimeTest {
         assertTrue(out.skippedEarly)
     }
 
+    /**
+     * The wall clock is not a stopwatch.
+     *
+     * `playedMs` was the difference between two readings of the phone's clock: moving it two minutes
+     * forward added two minutes of listening to whatever was playing, and could report a track as
+     * fully heard in its first seconds. The seconds come from the monotonic clock; the wall clock is
+     * only what the entry is filed under.
+     */
+    @Test fun aClockJumpDoesNotBecomeListeningTime() {
+        val t = tracker()
+        t.onProgress(.02f, playing = true, nowMs = 1_000L, clockMs = 5_000L)
+        // Two minutes forward on the wall clock, no time at all in the audio.
+        t.onProgress(.03f, playing = true, nowMs = 121_000L, clockMs = 15_000L)
+        val out = t.finish(nowMs = 121_000L, lastEndedTrackId = null, clockMs = 15_000L)!!
+        assertEquals(10_000L, out.playedMs)
+        assertTrue("a faixa mal começou", out.completionRatio < .10f)
+    }
+
     @Test fun thresholdUsesListeningTimeNotTheSeekPosition() {
         val t = tracker()
         t.onProgress(.01f, playing = true, nowMs = 1_000L)

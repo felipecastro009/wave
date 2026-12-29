@@ -2444,8 +2444,12 @@ class MusicModel @JvmOverloads constructor(
         // Retention belongs to the data, not to the writing: the sweep used to run only when a new
         // generation was installed, so a listener who stopped generating queues kept every impression
         // the table had ever seen — and the report read them as if they were inside the window.
-        library.pruneImpressions(System.currentTimeMillis() - IMPRESSION_RETENTION_MS)
-        return library.recentImpressions()
+        val now = System.currentTimeMillis()
+        library.pruneImpressions(now - IMPRESSION_RETENTION_MS)
+        return library.recentImpressions(
+            cutoffMs = now - IMPRESSION_RETENTION_MS,
+            ceilingMs = now
+        )
     }
 
     /**

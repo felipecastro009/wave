@@ -57,6 +57,15 @@ internal class ListeningSessionTracker {
     private var startedAtMs = 0L
     private var firstPlayedAtMs = 0L
     private var playedMs = 0L
+    /**
+     * When the last tick happened, on a clock that only moves forward.
+     *
+     * [lastTickMs] is the wall clock and is used for the timestamps this entry is filed with. The
+     * seconds listened are measured with the monotonic clock: a listener who moves the phone's clock
+     * two minutes forward added two minutes of listening to whatever was playing, and one who moves
+     * it back lost the time until it caught up.
+     */
+    private var lastClockMs = 0L
     private var lastTickMs = 0L
     private var wasPlaying = false
     private var sawPlayback = false
@@ -111,6 +120,7 @@ internal class ListeningSessionTracker {
         firstPlayedAtMs = 0L
         playedMs = 0L
         lastTickMs = 0L
+        lastClockMs = 0L
         wasPlaying = false
         sawPlayback = false
         privateSeen = privateMode
@@ -150,18 +160,31 @@ internal class ListeningSessionTracker {
      *
      * A report for a track the tracker is not on yet is kept, not dropped: see [lastReport].
      */
-    fun onAudioProvider(trackId: String, source: AudioSourceId?, nowMs: Long) {
+    fun onAudioProvider(trackId: String, source: AudioSourceId?, nowMs: Long, clockMs: Long = nowMs) {
         lastReport = trackId to source
         lastReportAtMs = nowMs
         if (closed || activeTrack?.id != trackId) return
-        if (lastTickMs != 0L && wasPlaying && nowMs > lastTickMs) {
-            val delta = nowMs - lastTickMs
-            playedMs += delta
-            addProviderTime(delta)
-            lastTickMs = nowMs
-        }
+        accumulate(clockMs)
+        lastTickMs = nowMs
         currentProviderIsYoutube = source.isYoutubeMusicAudio
         currentProviderIsLocalFile = source.isLocalFileAudio
+    }
+
+    /**
+     * Adds the seconds since the last tick, measured on the monotonic clock.
+     *
+     * A tick without a previous one has nothing to measure, and a clock that went backwards adds
+     * nothing instead of subtracting.
+     */
+    private fun accumulate(clockMs: Long) {
+        if (lastTickMs == 0L || !wasPlaying) {
+            lastClockMs = clockMs
+            return
+        }
+        val delta = (clockMs - lastClockMs).coerceAtLeast(0L)
+        lastClockMs = clockMs
+        playedMs += delta
+        addProviderTime(delta)
     }
 
     private fun addProviderTime(deltaMs: Long) {
@@ -169,16 +192,18 @@ internal class ListeningSessionTracker {
         if (currentProviderIsLocalFile == true) localFilePlayedMs += deltaMs
     }
 
-    fun onProgress(fraction: Float, playing: Boolean, nowMs: Long, durationMs: Long = 0L) {
+    fun onProgress(
+        fraction: Float,
+        playing: Boolean,
+        nowMs: Long,
+        durationMs: Long = 0L,
+        clockMs: Long = nowMs
+    ) {
         if (durationMs > 0L) mediaDurationMs = durationMs
         // Only the close stops the clock. After the milestone the entry keeps counting, because the
         // close is where the reason and the final numbers come from.
         if (closed) return
-        if (lastTickMs != 0L && wasPlaying && nowMs > lastTickMs) {
-            val delta = nowMs - lastTickMs
-            playedMs += delta
-            addProviderTime(delta)
-        }
+        accumulate(clockMs)
         wasPlaying = playing
         lastTickMs = nowMs
         if (playing && fraction > 0f && !sawPlayback) {
@@ -217,10 +242,14 @@ internal class ListeningSessionTracker {
      * Returns null after the milestone was taken or the entry was closed, which is what makes the
      * call safe to repeat every time playback reaches the threshold.
      */
-    fun takeMilestone(nowMs: Long, lastEndedTrackId: String?): ListeningSessionOutcome? {
+    fun takeMilestone(
+        nowMs: Long,
+        lastEndedTrackId: String?,
+        clockMs: Long = nowMs
+    ): ListeningSessionOutcome? {
         if (milestoneWasTaken || closed) return null
         milestoneWasTaken = true
-        return outcomeAt(nowMs, lastEndedTrackId)
+        return outcomeAt(nowMs, lastEndedTrackId, clockMs)
     }
 
     /**
@@ -230,21 +259,17 @@ internal class ListeningSessionTracker {
      * false — an entry that already published at the milestone returns the final numbers here, for
      * whatever the close wants to do with them, without writing a second row.
      */
-    fun finish(nowMs: Long, lastEndedTrackId: String?): ListeningSessionOutcome? {
+    fun finish(nowMs: Long, lastEndedTrackId: String?, clockMs: Long = nowMs): ListeningSessionOutcome? {
         if (closed) return null
-        val outcome = outcomeAt(nowMs, lastEndedTrackId) ?: return null
+        val outcome = outcomeAt(nowMs, lastEndedTrackId, clockMs) ?: return null
         closed = true
         return outcome
     }
 
-    private fun outcomeAt(nowMs: Long, lastEndedTrackId: String?): ListeningSessionOutcome? {
+    private fun outcomeAt(nowMs: Long, lastEndedTrackId: String?, clockMs: Long): ListeningSessionOutcome? {
         val track = activeTrack ?: return null
         val entryId = activeEntryId ?: return null
-        if (lastTickMs != 0L && wasPlaying && nowMs > lastTickMs) {
-            val delta = nowMs - lastTickMs
-            playedMs += delta
-            addProviderTime(delta)
-        }
+        accumulate(clockMs)
         // No duration is not a one-second duration: it is "the metadata did not say". Reporting it
         // as zero keeps the destinations that need a real length out of the way instead of feeding
         // them a fake one.

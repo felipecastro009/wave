@@ -221,6 +221,7 @@ internal class WavePlaybackRuntime private constructor(
             privateSession = { privateSession },
             playingFromRoute = { playingFromRoute },
             entryOrigin = { generation, entryId -> provenance.originOf(generation, entryId) },
+            clock = SystemClock::elapsedRealtime,
             accountScope = {
                 // The last scope a model actually answered with, kept for the entries that start
                 // after it is gone. Written here, where the answer is live, so the remembered value

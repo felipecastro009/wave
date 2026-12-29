@@ -257,17 +257,27 @@ internal abstract class LibraryDao {
     abstract suspend fun insertImpressions(rows: List<PlayImpressionRow>)
 
     /**
-     * The impressions kept, oldest first, capped at [limit] **newest** rows.
+     * The impressions inside the window, oldest first, capped at [limit] **newest** rows.
      *
      * The cap is what a reader can hold, not what the table keeps: taking the first [limit] rows in
      * insertion order would hand back the oldest ones and silently drop the queue that was shown a
      * minute ago — the only ones a fresh report is about.
+     *
+     * The window has two ends. The past one is the declared retention; the future one exists because
+     * `shownAtMs` is the wall clock, and a phone whose clock is set back keeps rows dated ahead of
+     * now. They used to sort as the newest of all and push everything the listener had actually been
+     * shown out of the result.
      */
     @Query(
-        "SELECT * FROM (SELECT * FROM play_impressions ORDER BY shownAtMs DESC, id DESC LIMIT :limit) " +
-            "ORDER BY shownAtMs ASC, id ASC"
+        "SELECT * FROM (SELECT * FROM play_impressions " +
+            "WHERE shownAtMs >= :cutoffMs AND shownAtMs <= :ceilingMs " +
+            "ORDER BY shownAtMs DESC, id DESC LIMIT :limit) ORDER BY shownAtMs ASC, id ASC"
     )
-    abstract suspend fun recentImpressions(limit: Int = 2_000): List<PlayImpressionRow>
+    abstract suspend fun recentImpressions(
+        limit: Int = 2_000,
+        cutoffMs: Long = Long.MIN_VALUE,
+        ceilingMs: Long = Long.MAX_VALUE
+    ): List<PlayImpressionRow>
 
     /** The retention sweep: what a generated queue showed stops existing after [IMPRESSION_RETENTION_MS]. */
     @Query("DELETE FROM play_impressions WHERE shownAtMs < :cutoffMs")
