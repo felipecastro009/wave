@@ -48,11 +48,11 @@ internal object PlayEndReason {
  *
  * [stamped] is what the caller knew before the entry changed — the listener skipped, chose something
  * else, changed account — and it wins, because the state cannot tell a manual advance at 99 % from
- * the end of the track while the caller can. Without a stamp the state answers: a failed source
- * [PlayEndReason.SOURCE_ERROR], the queue running out or an advance the engine made by itself
- * [PlayEndReason.COMPLETED] — both only when the entry's own numbers clear
- * [PlayEndReason.COMPLETION_FLOOR], because the state says how the entry left, not whether it was
- * heard — and otherwise nothing observed [PlayEndReason.UNKNOWN].
+ * the end of the track while the caller can. Without a stamp the state answers: a failed source, one
+ * that gave up in place or that advanced past the entry it could not play, [PlayEndReason.SOURCE_ERROR];
+ * the queue running out or an advance the engine made by itself [PlayEndReason.COMPLETED] — both only
+ * when the entry's own numbers clear [PlayEndReason.COMPLETION_FLOOR], because the state says how the
+ * entry left, not whether it was heard — and otherwise nothing observed [PlayEndReason.UNKNOWN].
  *
  * [playback] is the state that replaced the entry, not the entry itself: it carries the phase and the
  * transition marker that say how the previous one ended.
@@ -60,6 +60,10 @@ internal object PlayEndReason {
 internal fun endReasonFor(playback: Playback, completionRatio: Float, stamped: String?): String = when {
     stamped != null -> stamped
     playback.phase == PlaybackPhase.Failed -> PlayEndReason.SOURCE_ERROR
+    // An advance the source caused is not an advance the track earned: the queue moved on, the audio
+    // never finished. The same failure on the last entry lands in `Failed` above, and the two ends of
+    // one failure used to disagree — `SOURCE_ERROR` there, `COMPLETED` here.
+    playback.previousEntryFailed -> PlayEndReason.SOURCE_ERROR
     playback.phase == PlaybackPhase.Ended && completionRatio >= PlayEndReason.COMPLETION_FLOOR ->
         PlayEndReason.COMPLETED
     playback.advancedAutomatically == true && completionRatio >= PlayEndReason.COMPLETION_FLOOR ->

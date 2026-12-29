@@ -47,7 +47,17 @@ data class Playback(
      * manual advance at 99 % looks exactly like a track heard to the end. This is the only place that
      * difference survives — see `endReasonFor` in `PlayEndReason.kt`.
      */
-    val advancedAutomatically: Boolean? = null
+    val advancedAutomatically: Boolean? = null,
+    /**
+     * True when the automatic advance that reached [index] came from a source that gave up.
+     *
+     * The engine keeps the listener's momentum: a stream that exhausts its recoveries moves to the
+     * next entry instead of stopping the queue. From the state alone that is indistinguishable from
+     * a track heard to the end — `advancedAutomatically` is true in both — and the listening event
+     * recorded a failure at 90 % as a completion. The same failure on the last entry takes the other
+     * path and is recorded as `SOURCE_ERROR`, so the two ends of one failure disagreed.
+     */
+    val previousEntryFailed: Boolean = false
 ) {
     val playing get() = phase == PlaybackPhase.Playing
     /**
@@ -74,23 +84,26 @@ data class Playback(
 
     fun clearUpcoming(): Playback = copy(queue = queue.take(index + 1), entryIds = entryIds.take(index + 1))
 
-    fun advance(automatic: Boolean): Playback = when {
+    fun advance(automatic: Boolean, failed: Boolean = false): Playback = when {
         queue.isEmpty() -> this
         automatic && repeat == RepeatMode.One -> this
         index < queue.lastIndex -> copy(
             index = index + 1,
             history = (listOf(track) + history).take(TRANSIENT_HISTORY_LIMIT),
-            advancedAutomatically = automatic
+            advancedAutomatically = automatic,
+            previousEntryFailed = failed
         )
         repeat == RepeatMode.All || !automatic -> copy(
             index = 0,
             history = (listOf(track) + history).take(TRANSIENT_HISTORY_LIMIT),
-            advancedAutomatically = automatic
+            advancedAutomatically = automatic,
+            previousEntryFailed = failed
         )
         else -> copy(
             phase = PlaybackPhase.Ended,
             history = (listOf(track) + history).take(TRANSIENT_HISTORY_LIMIT),
-            advancedAutomatically = automatic
+            advancedAutomatically = automatic,
+            previousEntryFailed = failed
         )
     }
 }
@@ -225,7 +238,7 @@ internal class SimulatedPlaybackEngine(
         _playback.value = current.copy(
             queue = queue.map { it.track }, entryIds = queue.map { it.id },
             index = queue.indexOf(selected), phase = PlaybackPhase.Playing,
-            queueGeneration = ++nextQueueGeneration
+            queueGeneration = ++nextQueueGeneration, previousEntryFailed = false
         )
         seek(0f)
     }
@@ -233,7 +246,12 @@ internal class SimulatedPlaybackEngine(
     override fun playQueued(entryId: String) {
         val index = _playback.value.entryIds.indexOf(entryId)
         if (index < 0) return
-        _playback.update { it.copy(index = index, phase = PlaybackPhase.Playing, queueGeneration = ++nextQueueGeneration) }
+        _playback.update {
+            it.copy(
+                index = index, phase = PlaybackPhase.Playing,
+                queueGeneration = ++nextQueueGeneration, previousEntryFailed = false
+            )
+        }
         seek(0f)
     }
 
@@ -256,7 +274,10 @@ internal class SimulatedPlaybackEngine(
 
     override fun previous() {
         if (elapsedMs < 3000) _playback.update {
-            val prev = it.copy(index = (it.index - 1).coerceAtLeast(0))
+            val prev = it.copy(
+                index = (it.index - 1).coerceAtLeast(0),
+                previousEntryFailed = false
+            )
             if (it.phase == PlaybackPhase.Ended || it.phase == PlaybackPhase.Failed) {
                 prev.copy(phase = PlaybackPhase.Playing)
             } else prev
@@ -312,7 +333,7 @@ internal class SimulatedPlaybackEngine(
     }
 
     // Hooks for TransportPlaybackEngine, which reuses this queue and replaces the simulated clock.
-    internal fun complete() = _playback.update { it.advance(automatic = true) }
+    internal fun complete(failed: Boolean = false) = _playback.update { it.advance(automatic = true, failed = failed) }
     internal fun fail() = _playback.update { it.copy(phase = PlaybackPhase.Failed) }
     internal fun setReconnecting(value: Boolean) = _playback.update {
         if (it.reconnecting == value) it else it.copy(reconnecting = value)
@@ -627,7 +648,9 @@ internal class TransportPlaybackEngine(
         if (hasNext && state.repeat != RepeatMode.One && consecutiveFailureSkips < MAX_CONSECUTIVE_FAILURE_SKIPS) {
             consecutiveFailureSkips++
             debugLog { "playback failure exhausted for ${state.track.id.hashCode()}; advancing to next" }
-            handleEndOfStream()
+            // The entry did not end: the source gave up on it. Without saying so, the advance is the
+            // same one a track heard to the end makes, and the listening event records a completion.
+            handleEndOfStream(failed = true)
             return true
         }
         failNow()
@@ -724,7 +747,7 @@ internal class TransportPlaybackEngine(
         failNow()
     }
 
-    private fun handleEndOfStream() {
+    private fun handleEndOfStream(failed: Boolean = false) {
         clearStartWatchdog()
         transportSession = null
         onAudioSelectionChanged?.invoke()
@@ -739,7 +762,7 @@ internal class TransportPlaybackEngine(
         lastKnownPositionMs = 0L
         retryPositionMs = 0L
         fadeInPending = crossfadeSeconds > 0
-        queue.complete()
+        queue.complete(failed = failed)
         restart()
     }
 

@@ -721,4 +721,42 @@ class StreamRecoveryTest {
         assertEquals("Clips", findHomeShelf(shelves, HomeShelfIds.videos, listOf("video"))?.title)
         assertEquals(null, findHomeShelf(shelves, emptySet(), listOf("comunidade")))
     }
+
+    /**
+     * A source that gives up is a failure whether or not the queue has somewhere to go.
+     *
+     * With a next entry the engine moves on instead of stopping, and the advance it makes is the one
+     * a track heard to the end makes: `advancedAutomatically` is true in both. The event therefore
+     * recorded a failure at 90 % as `COMPLETED`, while the same failure on the last entry was
+     * recorded as `SOURCE_ERROR`. The advance now says what caused it.
+     */
+    @Test fun aSourceThatGivesUpAndAdvancesIsNotACompletion() {
+        val t = FakeTransport()
+        var calls = 0
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        val e = TransportPlaybackEngine(scope, SimulatedPlaybackEngine(scope, Catalog, { 0L }, { false }), t) {
+            "https://a.googlevideo.com/v?c=IOS_MUSIC"
+        }.also { engine ->
+            engine.recoveryDelayMs = { _, _, _ -> 0L }
+            engine.recoverUri = { _, _, _ -> calls++; healthyReplacement }
+        }
+        e.playEntries(listOf(TrackEntry("e", track), TrackEntry("f", otherTrack)))
+        // The bounded recoveries run out with a next entry in the queue.
+        repeat(3) { t.fail(403, 10_000L) }
+        assertEquals(2, calls)
+        assertEquals(PlaybackPhase.Playing, e.playback.value.phase)
+        assertEquals("f", e.playback.value.entryId)
+        assertTrue("o avanço veio de uma falha", e.playback.value.previousEntryFailed)
+        assertEquals(
+            "uma falha que avança não é conclusão",
+            PlayEndReason.SOURCE_ERROR,
+            endReasonFor(e.playback.value, .92f, null)
+        )
+        // A transition the listener asks for says nothing about a failure that came before it.
+        e.next()
+        assertFalse("o marcador não sobrevive à transição seguinte", e.playback.value.previousEntryFailed)
+        assertEquals(PlayEndReason.COMPLETED, endReasonFor(e.playback.value.toPlaying(), .92f, null))
+    }
+
+    private fun Playback.toPlaying() = copy(phase = PlaybackPhase.Playing, advancedAutomatically = true)
 }
