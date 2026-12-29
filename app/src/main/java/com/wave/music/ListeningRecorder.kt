@@ -39,10 +39,18 @@ internal interface ListeningHooks {
  * model arrives through [hooks], which are read on every use and are simply absent when no UI is
  * attached; the row, the history and the statistics do not depend on them.
  *
- * The ordering fact that cost two defects is preserved: the runtime's scope is
- * `Dispatchers.Main.immediate`, so a read of the playback state written inside an install resumes this
- * collector *during* the install, on the same thread. That is why the queue declares its source and
- * its provenance before installing, and why the entry's context is captured at `begin`.
+ * The ordering fact that cost two defects is preserved, with the limit the second review found: the
+ * runtime's scope is `Dispatchers.Main.immediate`, so a read of the playback state written inside an
+ * install resumes this collector *during* the install, on the same thread — while the collector is
+ * not suspended. The state is a `StateFlow` and the combine hands it over through a rendezvous
+ * channel, so a row this collector is busy writing holds the new state back; by the time it reads it,
+ * the engine may already be on a later queue. That is why the entry's context is captured at `begin`
+ * and why a reason is bound to the entry the *engine* shows, not to the one the collector still has.
+ *
+ * The same limit has one consequence this class does not fix: a `StateFlow` conflates, so two queue
+ * installs that happen while the collector is writing a row leave only the last one to be read, and
+ * the entry of the first is not recorded at all. It needs a listener replacing the queue inside the
+ * milliseconds of a row write; it is declared in `docs/PROJECT.md` instead of guessed at.
  *
  * Two facts the collector keeps apart, on purpose: the milestone says the destinations may be written;
  * the close says why the entry ended. Merging them was what kept every entry from ever learning why it
@@ -126,7 +134,7 @@ internal class ListeningRecorder(
                     flushActiveSession(now)
                     return@collect
                 }
-                val key = "${state.queueGeneration}:${state.entryId}"
+                val key = entryKey(state)
                 // The same entry can open twice. A source that failed is closed at the failure, and the
                 // retry keeps the generation and the id — without the closed check, the listen after a
                 // retry was never tracked, and the row of the failure was the only one left.
@@ -150,11 +158,23 @@ internal class ListeningRecorder(
         }
     }
 
-    /** Stamps the reason only when there is an entry to end, and binds it to that entry. */
+    /**
+     * Stamps the reason on the entry that is ending, bound to the entry the engine is showing.
+     *
+     * Not the entry the collector has open: the two are the same only while the collector keeps up.
+     * It suspends on every row it writes, and the state it has not read yet is the one the listener
+     * is changing. A stamp written from the session's idea of the entry attached itself to an entry
+     * that had already ended, and it was that entry — not the one the listener replaced — that came
+     * out as `QUEUE_REPLACED` even though it had been heard to the end.
+     */
     fun stamp(reason: String) {
-        val entry = session.entryId ?: return
-        pendingEnd.set(entry to reason)
+        val state = engine.playback.value
+        if (state.queue.isEmpty()) return
+        pendingEnd.set(entryKey(state) to reason)
     }
+
+    /** The identity of one listening occurrence: the queue generation and the entry. */
+    private fun entryKey(state: Playback): String = "${state.queueGeneration}:${state.entryId}"
 
     /**
      * `previous()` before the third second seeks to the start, and `next()` at the end of a one-item
@@ -162,10 +182,11 @@ internal class ListeningRecorder(
      * would label the *next* end with a skip the listener never made.
      */
     fun dropStampIfTheEntrySurvived() {
-        val active = session.entryId ?: return
-        val now = engine.playback.value
-        val key = if (now.queue.isEmpty()) null else "${now.queueGeneration}:${now.entryId}"
-        if (key == active) pendingEnd.set(null)
+        val state = engine.playback.value
+        if (state.queue.isEmpty()) return
+        // Compared against the engine, not against the collector: the stamp was written for the entry
+        // the engine showed, and that is the only one it can describe.
+        if (pendingEnd.get()?.first == entryKey(state)) pendingEnd.set(null)
     }
 
     /** Which source is delivering the audio of [trackId]; reported once per loaded URI. */
