@@ -302,16 +302,19 @@ class EventCollectorTest {
      * seconds it moves back, after it rewinds. The rewind keeps the entry, and the stamp the bridge
      * wrote for "the listener skipped" stayed behind, so a track that was then heard to its end was
      * recorded as a skip. The model's own `previous()` already dropped it; the door without a model
-     * did not.
+     * did not — which is the door the notification uses when the interface is gone.
      */
     @Test
     fun aPreviousFromOutsideThatOnlyRewindsDoesNotStampTheTrack() {
         val track = track("wave-event-bgprev-$run.wav", "Anterior de fora", seconds = 6)
-        withModel { model ->
+        withModelAndActivity { model, activity ->
             inst.runOnMainSync {
                 model.playFrom(PlayingFrom("Busca de teste", route = "search"), listOf(track), track)
             }
             until("a faixa passar do terceiro segundo") { model.progress.value >= .60f }
+            // No model attached: this is the bridge's own path, the one the notification takes with
+            // the interface gone.
+            inst.runOnMainSync { activity.finish() }
             inst.runOnMainSync { PlaybackServiceBridge.onSkipPrevious?.invoke() }
             until(
                 "o desfecho da entrada reiniciada; linha=${row(track.id)?.describe()}",
