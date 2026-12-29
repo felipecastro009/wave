@@ -183,9 +183,8 @@ internal class ListeningRecorder(
         pendingEnd.set(entryKey(state) to reason)
     }
 
-    /** The identity of one listening occurrence: the queue generation, the entry and its pass. */
-    private fun entryKey(state: Playback): String =
-        "${state.queueGeneration}:${state.entryId}:${state.entryPass}"
+    /** The identity of one listening occurrence, shared with the model's private-session toggle. */
+    private fun entryKey(state: Playback): String = state.listeningEntryKey()
 
     /**
      * `previous()` before the third second seeks to the start, and `next()` at the end of a one-item

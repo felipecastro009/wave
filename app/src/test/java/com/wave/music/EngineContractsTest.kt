@@ -6,6 +6,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -52,6 +53,22 @@ class EngineContractsTest {
         // A new selection is a new entry, and its passes start over.
         engine.playEntries(listOf(only, TrackEntry("two", Catalog.tracks[1])))
         assertEquals(0, engine.playback.value.entryPass)
+
+        // The identity the session is keyed on has to move with it, or the privacy toggle stops
+        // reaching the entry that is playing.
+        engine.repeat()
+        engine.repeat()
+        val firstPass = engine.playback.value
+        assertEquals(firstPass.listeningEntryKey(), firstPass.listeningEntryKey())
+        assertTrue("a privacidade alcança a volta que está tocando", firstPass.matchesActiveListeningSong(firstPass.listeningEntryKey()))
+        engine.complete()
+        val secondPass = engine.playback.value
+        assertNotEquals(firstPass.listeningEntryKey(), secondPass.listeningEntryKey())
+        assertTrue(secondPass.matchesActiveListeningSong(secondPass.listeningEntryKey()))
+        assertFalse(
+            "a chave da volta anterior não descreve a que está tocando",
+            secondPass.matchesActiveListeningSong(firstPass.listeningEntryKey())
+        )
     }
 
     @Test fun deterministicSearchPagesCoverExactlyTheMatchingTracks() {

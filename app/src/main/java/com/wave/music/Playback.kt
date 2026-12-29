@@ -12,11 +12,21 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import java.util.UUID
 
+/**
+ * The identity of one listening occurrence: the queue generation, the entry and its pass.
+ *
+ * The pass is what tells a track on repeat from itself: the restart keeps generation and entry id.
+ * One definition, because two of them drifted apart once already — the session's key grew a third
+ * part and the privacy toggle kept comparing the old shape, so turning the private session on no
+ * longer reached the entry that was playing and a private listen was recorded in full.
+ */
+internal fun Playback.listeningEntryKey(): String = "$queueGeneration:$entryId:$entryPass"
+
 /** A privacy toggle is valid before the first track and must not dereference an idle/empty queue. */
 internal fun Playback.matchesActiveListeningSong(activeKey: String?): Boolean {
     if (!hasStarted || activeKey == null || queue.getOrNull(index)?.isPodcast != false) return false
-    val id = entryIds.getOrNull(index) ?: return false
-    return "$queueGeneration:$id" == activeKey
+    if (entryIds.getOrNull(index) == null) return false
+    return listeningEntryKey() == activeKey
 }
 
 enum class PlaybackPhase { Idle, Preparing, Buffering, Playing, Paused, Ended, Failed }
