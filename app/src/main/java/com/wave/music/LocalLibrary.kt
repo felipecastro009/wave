@@ -279,6 +279,16 @@ internal abstract class LibraryDao {
         ceilingMs: Long = Long.MAX_VALUE
     ): List<PlayImpressionRow>
 
+    /**
+     * How many impressions are inside the window, without the read cap.
+     *
+     * The report divides by what a generated queue showed, and the read hands back at most
+     * [limit][recentImpressions]; when the window holds more than that, the denominator is a cut of
+     * the population and has to say so.
+     */
+    @Query("SELECT COUNT(*) FROM play_impressions WHERE shownAtMs >= :cutoffMs AND shownAtMs <= :ceilingMs")
+    abstract suspend fun countImpressions(cutoffMs: Long, ceilingMs: Long): Int
+
     /** The retention sweep: what a generated queue showed stops existing after [IMPRESSION_RETENTION_MS]. */
     @Query("DELETE FROM play_impressions WHERE shownAtMs < :cutoffMs")
     abstract suspend fun pruneImpressions(cutoffMs: Long): Int

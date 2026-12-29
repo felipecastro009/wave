@@ -2453,6 +2453,18 @@ class MusicModel @JvmOverloads constructor(
     }
 
     /**
+     * Whether the impressions the report read are a cut of the window it divides by.
+     *
+     * The read hands back a bounded number of rows; a window that holds more than that makes the
+     * shown denominator a sample, and a sample presented as the population is the kind of number the
+     * contract refuses. Reported instead of silently divided by.
+     */
+    internal suspend fun impressionsTruncated(rowsRead: Int): Boolean {
+        val now = System.currentTimeMillis()
+        return rowsRead < library.countImpressions(now - IMPRESSION_RETENTION_MS, now)
+    }
+
+    /**
      * Writes one impression row directly. Internal, and only the instrumented test uses it: proving
      * the retention sweep needs a row old enough to be swept, and nothing in the app produces one.
      */
@@ -2552,6 +2564,8 @@ class MusicModel @JvmOverloads constructor(
         val nowMs = System.currentTimeMillis()
         val snapshot = withContext(Dispatchers.Default) {
             try {
+                // The impressions the report divides by, and whether that read is all of them.
+                val impressions = if (BuildConfig.EVENT_V2) storedImpressions() else emptyList()
                 ExportSnapshot(
                     profile = profileOf(
                         events = library.recentPlayEvents(10_000),
@@ -2570,7 +2584,8 @@ class MusicModel @JvmOverloads constructor(
                     // It is what makes the v2 columns have a reader — and the flag's switch.
                     audit = auditEvents(
                         events = library.recentPlayEvents(10_000),
-                        impressions = if (BuildConfig.EVENT_V2) storedImpressions() else emptyList(),
+                        impressions = impressions,
+                        impressionsTruncated = BuildConfig.EVENT_V2 && impressionsTruncated(impressions.size),
                         v2 = BuildConfig.EVENT_V2
                     )
                 )

@@ -50,7 +50,15 @@ internal data class EventAuditReport(
     /** [tried] over [shown]. */
     val acceptanceRate: Float?,
     /** Whether the phase's ≤ [UNKNOWN_BUDGET] holds for what this version wrote. */
-    val withinUnknownBudget: Boolean?
+    val withinUnknownBudget: Boolean?,
+    /**
+     * Whether the impressions read are a cut of the window, and therefore [shown] is a sample.
+     *
+     * A denominator that is a sample and says nothing is worse than a smaller one that says it is
+     * small: whoever reads the export cannot tell "the listener was shown two thousand offers" from
+     * "the reader could hold two thousand".
+     */
+    val shownTruncated: Boolean? = null
 )
 
 /** One surface's slice of the audit. Its rates divide by the surface's own entries, not by the total. */
@@ -92,6 +100,7 @@ private fun ratio(numerator: Int, denominator: Int): Float? =
 internal fun auditEvents(
     events: List<PlayEventRow>,
     impressions: List<PlayImpressionRow> = emptyList(),
+    impressionsTruncated: Boolean = false,
     v2: Boolean = BuildConfig.EVENT_V2
 ): EventAuditReport {
     // The flag decides what is read, and `endReason` is one of the columns it guards: with the
@@ -116,7 +125,8 @@ internal fun auditEvents(
             shown = null,
             tried = null,
             acceptanceRate = null,
-            withinUnknownBudget = null
+            withinUnknownBudget = null,
+            shownTruncated = null
         )
     }
 
@@ -157,7 +167,8 @@ internal fun auditEvents(
         shown = shownPairs.size,
         tried = triedPairs.size,
         acceptanceRate = ratio(triedPairs.size, shownPairs.size),
-        withinUnknownBudget = unknownShare?.let { it <= UNKNOWN_BUDGET }
+        withinUnknownBudget = unknownShare?.let { it <= UNKNOWN_BUDGET },
+        shownTruncated = impressionsTruncated
     )
 }
 
@@ -177,6 +188,7 @@ internal fun EventAuditReport.toJson(): org.json.JSONObject = org.json.JSONObjec
     .put("shown", shown ?: org.json.JSONObject.NULL)
     .put("tried", tried ?: org.json.JSONObject.NULL)
     .put("acceptanceRate", acceptanceRate?.toDouble() ?: org.json.JSONObject.NULL)
+    .put("shownTruncated", shownTruncated ?: org.json.JSONObject.NULL)
     .put(
         "bySurface",
         org.json.JSONArray().apply {

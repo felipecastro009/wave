@@ -222,6 +222,29 @@ class EventAuditTest {
         assertEquals(0f, report.shownEarlySkipRate!!, .001f)
     }
 
+    @Test fun aDenominatorThatIsACutOfTheWindowSaysSo() {
+        // The read hands back at most what a reader can hold. When the window holds more, the shown
+        // population is a sample: presented as the population, it would answer a question nobody
+        // asked, with a number nobody measured.
+        val read = auditEvents(
+            events = listOf(event(1)),
+            impressions = listOf(impression("s:1", "ytm:1")),
+            impressionsTruncated = true,
+            v2 = true
+        )
+        assertEquals(true, read.shownTruncated)
+
+        val whole = auditEvents(
+            events = listOf(event(1)),
+            impressions = listOf(impression("s:1", "ytm:1")),
+            v2 = true
+        )
+        assertEquals(false, whole.shownTruncated)
+        // With the reading off there is no denominator at all, so there is nothing to call a sample.
+        val off = auditEvents(events = listOf(event(1)), impressions = listOf(impression("s:1", "ytm:1")), impressionsTruncated = true, v2 = false)
+        assertNull(off.shownTruncated)
+    }
+
     @Test fun nothingMeasuredIsNotZero() {
         val report = auditEvents(events = emptyList(), v2 = true)
         assertEquals(0, report.events)
