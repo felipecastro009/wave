@@ -341,6 +341,53 @@ class EventCollectorTest {
     }
 
     /**
+     * A row belongs to the occurrence that wrote it, even when the next occurrence has the same key.
+     *
+     * The key is the queue generation plus the entry id, and both repeat when the listener comes back
+     * to the entry that just closed — `Anterior` a few seconds into the following track, a retry
+     * after a failure. The row id survived that return, because the close of an already-closed entry
+     * returns before it clears the row: the second occurrence reached the milestone writing nothing
+     * (it was private) and its close stamped the first row with its own reason. A skip of eight
+     * seconds came out as a completion with `skippedEarly = 1`.
+     */
+    @Test
+    fun aReopenedEntryDoesNotRewriteTheRowOfItsFirstOccurrence() {
+        val first = track("wave-event-reopen-$run.wav", "Reaberta", seconds = 6)
+        val second = track("wave-event-reopen-next-$run.wav", "Depois da reaberta", seconds = 6)
+        withModel { model ->
+            inst.runOnMainSync {
+                model.playFrom(PlayingFrom("Busca de teste", route = "search"), listOf(first, second), first)
+            }
+            waitForProgress(model, .20f)
+            // The skip writes its row at its own close: that is the first occurrence of the key.
+            inst.runOnMainSync { model.next() }
+            until("a linha da entrada pulada") { row(first.id) != null }
+            // Back to the same entry, in the same queue generation. The sound writes nothing from
+            // here on, so only the row it would have written could change.
+            inst.runOnMainSync { model.setPrivateSession(true) }
+            inst.runOnMainSync { model.previous() }
+            until("a faixa voltar a tocar; linha=${row(first.id)?.describe()}") {
+                model.playback.value.track.id == first.id
+            }
+            // The second occurrence takes its milestone with nothing to write. That is the fact the
+            // row id used to survive: a close with a milestone and no row of its own.
+            until("a ocorrência privada passar do marco; linha=${row(first.id)?.describe()}", 120_000L) {
+                model.playback.value.track.id == first.id && model.progress.value >= .90f
+            }
+            // The next entry is not private, so it writes a row — and a row written after the close
+            // can only exist once that close has been processed.
+            inst.runOnMainSync { model.setPrivateSession(false) }
+            until("a linha da faixa seguinte; linha=${row(first.id)?.describe()}", 120_000L) {
+                row(second.id) != null
+            }
+        }
+        val row = requireNotNull(row(first.id))
+        assertEquals(row.describe(), PlayEndReason.USER_SKIP, row.endReason)
+        assertTrue("um pulo continua sendo um pulo", row.skippedEarly)
+        assertEquals("a segunda ocorrência não escreveu linha", 1, rows().count { it.trackId == first.id })
+    }
+
+    /**
      * A private entry writes nothing — and it must not edit the row that came before it either.
      *
      * The row id used to be kept on its own. The skip published at its close and left that id open;

@@ -132,6 +132,13 @@ internal class ListeningRecorder(
                 // retry was never tracked, and the row of the failure was the only one left.
                 if (key != session.entryId || session.isClosed) {
                     flushActiveSession(now)
+                    // The row belongs to the occurrence that wrote it. A key that repeats — the retry
+                    // after a failure, the listener coming back to the same entry — makes
+                    // `flushActiveSession` return before it clears this, because the entry it would
+                    // close was already closed; the occurrence that came next then reached the
+                    // milestone without writing anything (it was private) and rewrote the reason of a
+                    // row that was not its own.
+                    openEventRow = null
                     session.begin(key, state.track, now, privateSession())
                     authorization = hooks()?.listeningAuthorization()
                     historyEnabledAtStart = hooks()?.listeningHistoryEnabled() ?: false
