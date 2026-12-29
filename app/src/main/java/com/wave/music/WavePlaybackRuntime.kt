@@ -34,6 +34,15 @@ internal interface WavePlaybackUiHooks {
     fun excludedArtistKeys(): Set<String> = emptySet()
     fun onToggleCurrentLike(): Boolean = false
     fun onPlayTrackById(trackId: String): Boolean = false
+    /**
+     * A skip that came from outside the app: the notification, a headset button, Android Auto.
+     *
+     * Returns true when the model handled it. The engine's own `next()` moves the queue without the
+     * stamp, and the entry closes with nothing observed — the listener's skip recorded as `UNKNOWN`.
+     * The button inside the app already goes through the model; this is the other door.
+     */
+    fun onSkipNext(): Boolean = false
+    fun onSkipPrevious(): Boolean = false
 }
 
 /** Resolution hooks used by the runtime; implemented by the process-scoped [WavePlaybackResolver]. */
@@ -183,8 +192,8 @@ internal class WavePlaybackRuntime private constructor(
     }
 
     private fun installServiceBridge() {
-        PlaybackServiceBridge.onSkipNext = { engine.next() }
-        PlaybackServiceBridge.onSkipPrevious = { engine.previous() }
+        PlaybackServiceBridge.onSkipNext = { if (ui?.onSkipNext() != true) engine.next() }
+        PlaybackServiceBridge.onSkipPrevious = { if (ui?.onSkipPrevious() != true) engine.previous() }
         PlaybackServiceBridge.onSetPlaying = { wantPlay ->
             if (engine.playback.value.playing != wantPlay) engine.toggle()
         }

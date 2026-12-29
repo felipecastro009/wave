@@ -186,6 +186,95 @@ class EventCollectorTest {
         assertTrue("o pulo precoce alimenta o conjunto que o autoplay consulta", first.id in rejected)
     }
 
+    /**
+     * A reason stamped for an entry that had already closed belongs to nobody.
+     *
+     * Playing the same track again while the tracker still holds the id of the entry that just ended
+     * is the path: the install stamps `QUEUE_REPLACED`, the close of that old entry never runs
+     * because it was already closed, and the stamp was left for the entry that came next — which was
+     * then recorded as replaced even though it played to the end.
+     */
+    @Test
+    fun aQueueInstalledOverAClosedEntryDoesNotStampTheNextOne() {
+        val replay = track("wave-event-replay-$run.wav", "Repetida", seconds = 3)
+        withModel { model ->
+            inst.runOnMainSync {
+                model.playFrom(PlayingFrom("Busca de teste", route = "search"), listOf(replay), replay)
+            }
+            until("a primeira linha; linha=${row(replay.id)?.describe()}") {
+                row(replay.id)?.endReason == PlayEndReason.COMPLETED
+            }
+            // Playback is over and the tracker still holds the id of the entry that closed.
+            inst.runOnMainSync { model.play(listOf(replay), replay) }
+            until("a segunda linha", 120_000L) { rows().count { it.trackId == replay.id } == 2 }
+            // The milestone writes the second row early, with `UNKNOWN`; the close is what stamps it.
+            until("a segunda entrada fechar") { row(replay.id)?.endReason != PlayEndReason.UNKNOWN }
+        }
+        // `row` reads the newest: the second play, which ended the same way as the first.
+        val latest = requireNotNull(row(replay.id))
+        assertEquals(latest.describe(), PlayEndReason.COMPLETED, latest.endReason)
+    }
+
+    /**
+     * The listen after a retry is its own listening occurrence.
+     *
+     * A source that failed closes the entry, and the retry keeps the queue generation and the entry
+     * id — the tracker's key does not change. Without reopening the entry, the listen that followed
+     * the retry was never recorded: the only row left was the failure, which writes nothing.
+     */
+    @Test
+    fun theListenAfterARetryIsRecordedAsItsOwnEntry() {
+        val name = "wave-event-retry-$run.wav"
+        // Built by hand: the file it names does not exist yet, and that is the failure.
+        val retried = Track(
+            name, "Retentativa", Record("wave-event-record", "Fase 1", "Wave Lab", "", ArtKey.Night),
+            seconds = 3, artists = listOf("Wave Lab")
+        )
+        withModel { model ->
+            inst.runOnMainSync {
+                model.playFrom(PlayingFrom("Busca de teste", route = "search"), listOf(retried), retried)
+            }
+            until("a fonte falhar; problema=${model.playbackResolver.resolutionIssueFor(retried.id)}", 120_000L) {
+                model.playback.value.phase == PlaybackPhase.Failed
+            }
+            // The audio the resolver could not find now exists; asking again is the retry.
+            wav(name, 3)
+            inst.runOnMainSync { model.toggle() }
+            until("a entrada da retentativa fechar; linha=${row(retried.id)?.describe()}") {
+                row(retried.id)?.endReason == PlayEndReason.COMPLETED
+            }
+        }
+        val row = requireNotNull(row(retried.id))
+        assertEquals(row.describe(), PlayEndReason.COMPLETED, row.endReason)
+        assertTrue("a retentativa foi ouvida", row.completionRatio >= .80f)
+    }
+
+    /**
+     * A skip from the notification is the same skip as the one from the button.
+     *
+     * The service bridge used to call the engine directly, so the entry closed without the stamp:
+     * what the listener did was recorded as `UNKNOWN` instead of a skip. This drives the bridge the
+     * way the notification does — it is the same callback the service invokes.
+     */
+    @Test
+    fun aSkipFromOutsideTheAppIsRecordedAsASkip() {
+        val first = track("wave-event-bgskip-$run.wav", "Pulada de fora", seconds = 8)
+        val second = track("wave-event-after-bgskip-$run.wav", "Depois", seconds = 8)
+        withModel { model ->
+            inst.runOnMainSync {
+                model.playFrom(PlayingFrom("Busca de teste", route = "search"), listOf(first, second), first)
+            }
+            waitForProgress(model, .20f)
+            inst.runOnMainSync { PlaybackServiceBridge.onSkipNext?.invoke() }
+            until("o evento da entrada pulada pela notificação; linha=${row(first.id)?.describe()}") {
+                row(first.id) != null
+            }
+        }
+        val row = requireNotNull(row(first.id))
+        assertEquals(row.describe(), PlayEndReason.USER_SKIP, row.endReason)
+        assertTrue("o pulo de fora é rejeição como o de dentro", row.skippedEarly)
+    }
+
     @Test
     fun anEntryReplacedByANewSelectionKeepsTheSurfaceItOpenedWith() {
         val interrupted = track("wave-event-replaced-$run.wav", "Interrompida", seconds = 8)

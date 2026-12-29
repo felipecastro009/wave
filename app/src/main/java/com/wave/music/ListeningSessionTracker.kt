@@ -95,6 +95,15 @@ internal class ListeningSessionTracker {
     /** Whether the milestone was already published for the active entry; read by the caller at close. */
     val milestoneTaken: Boolean get() = milestoneWasTaken
 
+    /**
+     * Whether the active entry was already closed.
+     *
+     * The key alone is not enough to tell an entry from its own retry: a source that failed is closed
+     * at the failure, and the retry keeps the same queue generation and the same entry id. A closed
+     * entry that becomes active again is a new listening occurrence.
+     */
+    val isClosed: Boolean get() = closed
+
     fun begin(entryId: String, track: Track, startedAtMs: Long, privateMode: Boolean, youtubePlayback: Boolean = true) {
         activeEntryId = entryId
         activeTrack = track

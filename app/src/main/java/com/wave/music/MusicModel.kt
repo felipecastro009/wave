@@ -856,8 +856,13 @@ class MusicModel @JvmOverloads constructor(
      * The state cannot tell a manual advance at 99 % from a track heard to the end; the code that
      * asked for the change can. It is an atomic because the close runs in the collector while the
      * request may come from anywhere the UI can call from.
+     *
+     * The entry it belongs to travels with it. A stamp with no owner outlives the call that made it —
+     * the entry it was written for can already be closed, and the tracker keeps its id — and the next
+     * entry then inherits a reason nobody wrote for it: a queue installed over an entry that was
+     * already closed stamped `QUEUE_REPLACED` on a track the listener heard to the end.
      */
-    private val pendingEndReason = java.util.concurrent.atomic.AtomicReference<String?>(null)
+    private val pendingEnd = java.util.concurrent.atomic.AtomicReference<Pair<String, String>?>(null)
 
     private val offlineDownloads get() = playbackResolver.offlineDownloads
     private val localAudioIndex get() = playbackResolver.localAudioIndex
@@ -1047,6 +1052,16 @@ class MusicModel @JvmOverloads constructor(
             val state = playback.value
             if (!state.hasStarted) return false
             save(libraryKey(LibraryKind.Track, state.track.id), state.track)
+            return true
+        }
+
+        override fun onSkipNext(): Boolean {
+            next()
+            return true
+        }
+
+        override fun onSkipPrevious(): Boolean {
+            previous()
             return true
         }
 
@@ -1456,9 +1471,10 @@ class MusicModel @JvmOverloads constructor(
         dropStampIfTheEntrySurvived()
     }
 
-    /** Stamps the reason only when there is an entry to end; a stamp with no entry would leak. */
+    /** Stamps the reason only when there is an entry to end, and binds it to that entry. */
     private fun stampEndReason(reason: String) {
-        if (listeningSession.entryId != null) pendingEndReason.set(reason)
+        val entry = listeningSession.entryId ?: return
+        pendingEnd.set(entry to reason)
     }
 
     /**
@@ -1470,7 +1486,7 @@ class MusicModel @JvmOverloads constructor(
         val active = listeningSession.entryId ?: return
         val now = playback.value
         val key = if (now.queue.isEmpty()) null else "${now.queueGeneration}:${now.entryId}"
-        if (key == active) pendingEndReason.set(null)
+        if (key == active) pendingEnd.set(null)
     }
     internal suspend fun generatePodcastSummary(track: Track, languageTag: String, force: Boolean): AiPodcastSummary? {
         val apiKey = geminiApiKey() ?: return null
@@ -2093,10 +2109,13 @@ class MusicModel @JvmOverloads constructor(
                 val outcome = listeningSession.finish(nowMs, lastEndedTrackId) ?: return
                 // The state that replaced the entry is what says how it ended, and the stamp is what
                 // the caller knew before it ended. Both are read here, once.
+                // The stamp is honoured only by the entry it was written for: one left behind by an
+                // entry that had already closed is not this entry's reason.
+                val stamped = pendingEnd.getAndSet(null)?.takeIf { (entry, _) -> entry == closingEntry }?.second
                 val reason = endReasonFor(
                     playback = playback.value,
                     completionRatio = outcome.completionRatio,
-                    stamped = pendingEndReason.getAndSet(null)
+                    stamped = stamped
                 )
                 val row = openEventRow?.takeIf { (entry, _) -> entry == closingEntry }?.second
                 openEventRow = null
@@ -2154,7 +2173,10 @@ class MusicModel @JvmOverloads constructor(
                     return@collect
                 }
                 val key = "${state.queueGeneration}:${state.entryId}"
-                if (key != listeningSession.entryId) {
+                // The same entry can open twice. A source that failed is closed at the failure, and the
+                // retry keeps the generation and the id — without the closed check, the listen after a
+                // retry was never tracked, and the row of the failure was the only one left.
+                if (key != listeningSession.entryId || listeningSession.isClosed) {
                     flushActiveSession(now)
                     listeningSession.begin(key, state.track, now, _privateSession.value)
                     listeningAuthorization = ytmSession?.syncAuthorization()
