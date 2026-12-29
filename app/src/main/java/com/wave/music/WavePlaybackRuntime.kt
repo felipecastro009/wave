@@ -251,6 +251,11 @@ internal class WavePlaybackRuntime private constructor(
             if (ui?.onSkipPrevious() != true) {
                 recorder.stamp(PlayEndReason.USER_SKIP)
                 engine.previous()
+                // Past the third second `previous()` only rewinds: the entry is still the same one,
+                // and the stamp it was given belongs to no end. Left behind, it labelled the natural
+                // end of that track as a skip the listener never made. The model's own `previous()`
+                // already did this; the door without a model did not.
+                recorder.dropStampIfTheEntrySurvived()
             }
         }
         PlaybackServiceBridge.onSetPlaying = { wantPlay ->

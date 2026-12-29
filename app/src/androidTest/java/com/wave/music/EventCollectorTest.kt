@@ -286,6 +286,34 @@ class EventCollectorTest {
     }
 
     /**
+     * `Anterior` from outside, past the third second, restarts the track — it does not end it.
+     *
+     * The notification's `previous` goes through the same queue rule as the button: before three
+     * seconds it moves back, after it rewinds. The rewind keeps the entry, and the stamp the bridge
+     * wrote for "the listener skipped" stayed behind, so a track that was then heard to its end was
+     * recorded as a skip. The model's own `previous()` already dropped it; the door without a model
+     * did not.
+     */
+    @Test
+    fun aPreviousFromOutsideThatOnlyRewindsDoesNotStampTheTrack() {
+        val track = track("wave-event-bgprev-$run.wav", "Anterior de fora", seconds = 6)
+        withModel { model ->
+            inst.runOnMainSync {
+                model.playFrom(PlayingFrom("Busca de teste", route = "search"), listOf(track), track)
+            }
+            until("a faixa passar do terceiro segundo") { model.progress.value >= .60f }
+            inst.runOnMainSync { PlaybackServiceBridge.onSkipPrevious?.invoke() }
+            until(
+                "o desfecho da entrada reiniciada; linha=${row(track.id)?.describe()}",
+                180_000L
+            ) { row(track.id)?.endReason != null && row(track.id)?.endReason != PlayEndReason.UNKNOWN }
+        }
+        val row = requireNotNull(row(track.id))
+        assertEquals(row.describe(), PlayEndReason.COMPLETED, row.endReason)
+        assertFalse("o listener não pulou a faixa", row.skippedEarly)
+    }
+
+    /**
      * The listen that continues after the UI is gone is still recorded.
      *
      * Playback belongs to the process-scoped runtime, so finishing the activity does not stop the
