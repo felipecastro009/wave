@@ -11,10 +11,14 @@ class Rec001PrivateSessionTest {
         assertFalse(Playback(emptyList()).matchesActiveListeningSong(null))
         assertFalse(Playback(emptyList(), phase = PlaybackPhase.Playing).matchesActiveListeningSong("0:queue:0"))
         val playing = Playback(listOf(Catalog.tracks.first().copy(isPodcast = false)), phase = PlaybackPhase.Playing)
-        assertTrue(playing.matchesActiveListeningSong("0:queue:0"))
-        assertFalse(playing.copy(phase = PlaybackPhase.Ended).matchesActiveListeningSong("0:queue:0"))
-        assertFalse(playing.copy(entryIds = emptyList()).matchesActiveListeningSong("0:queue:0"))
-        assertFalse(playing.copy(queue = listOf(playing.track.copy(isPodcast = true))).matchesActiveListeningSong("0:queue:0"))
+        // Read from the definition instead of spelling it out: the key grew a part once already, and
+        // a literal here kept passing while the toggle it describes had stopped matching.
+        val key = playing.listeningEntryKey()
+        assertEquals("0:queue:0:0", key)
+        assertTrue(playing.matchesActiveListeningSong(key))
+        assertFalse(playing.copy(phase = PlaybackPhase.Ended).matchesActiveListeningSong(key))
+        assertFalse(playing.copy(entryIds = emptyList()).matchesActiveListeningSong(key))
+        assertFalse(playing.copy(queue = listOf(playing.track.copy(isPodcast = true))).matchesActiveListeningSong(key))
     }
 
     private val record = Record("r", "Álbum", "Artista", "", ArtKey.Night)
