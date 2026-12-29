@@ -154,7 +154,9 @@ internal class ListeningRecorder(
                     historyEnabledAtStart = hooks()?.listeningHistoryEnabled() ?: false
                     openEntry = provenanceAt(now, state)
                 }
-                session.onProgress(fraction, state.playing, now, mediaDurationMs)
+                // What counts is sound, not intent: while the stream is being resolved the phase
+                // still says playing, and the seconds spent waiting used to be counted as listening.
+                session.onProgress(fraction, state.isAudible, now, mediaDurationMs)
                 if (session.reachedThreshold()) publishMilestone(now)
             }
         }

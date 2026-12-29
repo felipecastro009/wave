@@ -11,6 +11,24 @@ import org.junit.Test
 import java.io.File
 
 class EngineContractsTest {
+    /**
+     * Waiting for the stream is not listening.
+     *
+     * The phase keeps the listener's intent while the resolver works, and the listening session read
+     * that as being heard: every second of a slow resolution was added to `playedMs`, and an entry
+     * could cross the milestone of a track that produced no audio at all.
+     */
+    @Test fun waitingForTheStreamIsNotSound() {
+        val playing = Playback(queue = listOf(Catalog.tracks.first()), phase = PlaybackPhase.Playing)
+        assertTrue("tocando com áudio é ouvir", playing.isAudible)
+        assertFalse("resolver o stream não é ouvir", playing.copy(preparing = true).isAudible)
+        assertFalse("pausado não é ouvir", playing.copy(phase = PlaybackPhase.Paused).isAudible)
+        assertFalse(
+            "pausado durante a resolução também não",
+            playing.copy(phase = PlaybackPhase.Paused, preparing = true).isAudible
+        )
+    }
+
     @Test fun deterministicSearchPagesCoverExactlyTheMatchingTracks() {
         val catalog: CatalogRepository = Catalog
         val result = catalog.search("mare")

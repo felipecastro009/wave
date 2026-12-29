@@ -50,6 +50,16 @@ data class Playback(
     val advancedAutomatically: Boolean? = null
 ) {
     val playing get() = phase == PlaybackPhase.Playing
+    /**
+     * Whether sound is actually coming out of the speaker.
+     *
+     * [phase] keeps the listener's intent while the stream is being resolved, which is what the
+     * controls need; anything that counts seconds of listening needs this instead. A resolver that
+     * takes ten seconds is ten seconds of silence, not ten seconds heard — and the listening session
+     * counted exactly those, which on a slow source is enough to cross the milestone of a track
+     * nobody heard.
+     */
+    val isAudible get() = playing && !preparing
     val hasStarted get() = queue.isNotEmpty() && phase != PlaybackPhase.Idle && phase != PlaybackPhase.Ended
     val track get() = queue[index]
     val entryId get() = entryIds[index]
