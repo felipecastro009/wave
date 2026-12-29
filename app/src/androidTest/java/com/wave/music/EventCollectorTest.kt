@@ -101,16 +101,22 @@ class EventCollectorTest {
     }
 
     /** Launches the real app entry so the process-scoped runtime, engine and transport exist. */
-    private fun withModel(block: (MusicModel) -> Unit) {
+    private fun withModel(block: (MusicModel) -> Unit) = withModelAndActivity { model, _ -> block(model) }
+
+    /** The same harness, with the activity in hand: a test that kills the UI needs to say when. */
+    private fun withModelAndActivity(block: (MusicModel, MainActivity) -> Unit) {
         org.junit.Assume.assumeTrue("só no pacote isolado de QA", isolated)
         var scenario: ActivityScenario<MainActivity>? = null
+        var created: MusicModel? = null
         try {
             val activity = ActivityScenario.launch<MainActivity>(
                 Intent(app, MainActivity::class.java).putExtra("wave.fixture", "home-empty")
             )
             scenario = activity
             lateinit var model: MusicModel
+            lateinit var host: MainActivity
             activity.onActivity { context ->
+                host = context
                 model = ViewModelProvider(context)[MusicModel::class.java]
                 assertTrue("esta prova precisa do transporte real", model.realPlayback)
                 model.setPrivateSession(false)
@@ -121,8 +127,12 @@ class EventCollectorTest {
                 model.setNormalizeLoudness(false)
                 model.setSkipSilence(false)
             }
-            block(model)
+            created = model
+            block(model, host)
         } finally {
+            // The knobs this harness turns are persisted preferences: left behind, the next test in
+            // the same run opens Home with offline-only on and finds no play buttons there.
+            runCatching { created?.setOfflineOnlyMode(false) }
             scenario?.close()
         }
     }
@@ -273,6 +283,36 @@ class EventCollectorTest {
         val row = requireNotNull(row(first.id))
         assertEquals(row.describe(), PlayEndReason.USER_SKIP, row.endReason)
         assertTrue("o pulo de fora é rejeição como o de dentro", row.skippedEarly)
+    }
+
+    /**
+     * The listen that continues after the UI is gone is still recorded.
+     *
+     * Playback belongs to the process-scoped runtime, so finishing the activity does not stop the
+     * audio — and it must not stop the collector either. Owned by the ViewModel, it died with the
+     * activity: the open entry never closed and nothing that played afterwards reached the table.
+     * This finishes the activity mid-track and asks for the row of an entry that ended with no model.
+     */
+    @Test
+    fun theListeningOutlivesTheModelThatStartedIt() {
+        val track = track("wave-event-after-ui-$run.wav", "Depois da UI", seconds = 3)
+        withModelAndActivity { model, activity ->
+            inst.runOnMainSync {
+                model.playFrom(PlayingFrom("Busca de teste", route = "search"), listOf(track), track)
+            }
+            waitForProgress(model, .20f)
+            // Nothing is written before the milestone, so a row that appears after the finish can
+            // only have been written by a collector that outlived the model.
+            assertNull("a entrada ainda não escreveu nada", row(track.id))
+            // The UI goes away and the audio stays.
+            inst.runOnMainSync { activity.finish() }
+            until("a linha da entrada que seguiu tocando; linha=${row(track.id)?.describe()}", 120_000L) {
+                row(track.id)?.endReason == PlayEndReason.COMPLETED
+            }
+        }
+        val row = requireNotNull(row(track.id))
+        assertEquals(row.describe(), PlayEndReason.COMPLETED, row.endReason)
+        assertTrue("a entrada que seguiu tocando foi ouvida", row.completionRatio >= .80f)
     }
 
     @Test

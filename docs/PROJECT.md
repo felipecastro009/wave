@@ -5778,3 +5778,42 @@ sem geração nenhuma. `ProfileExportTest` e `PlayImpressionWiringTest`, com `Lo
 entrada aberta nunca fecha e o que tocou depois disso não vira linha. Consertar isso é mover o coletor
 para o runtime, que é de processo, junto com o rastreador e a sessão: um refactor próprio, não um
 remendo, e é o próximo passo antes de medir uma semana de dados.
+
+## O coletor é de processo, e a escuta sobrevive à interface (2026-12-28)
+
+Commit 21: o último achado grave da revisão. O coletor vivia no `viewModelScope`, mas a reprodução não:
+ela pertence ao `WavePlaybackRuntime`, que é de processo e continua tocando quando a activity vai
+embora. Quando a interface morria com áudio no fundo, o coletor morria com ela — a entrada aberta nunca
+fechava e o que tocasse depois não virava linha. É o caso mais comum do uso real: sair do app e
+continuar ouvindo.
+
+1. **O dono mudou, a lógica não.** `ListeningRecorder` leva o rastreador, a sessão de escuta, o carimbo
+   de motivo, a linha aberta e a procedência da entrada — sem uma linha de lógica nova. O que ele
+   precisa da interface vem por `ListeningHooks`, implementado pelo modelo e lido a cada uso: quando não
+   há modelo, os hooks simplesmente não respondem, e a **linha, o histórico e a estatística continuam
+   sendo escritos**, porque a biblioteca, o `MonthlyPlayStats` e o engine não dependem da UI.
+2. **A ordem que custou dois defeitos foi preservada.** O escopo do runtime é
+   `Dispatchers.Main.immediate`, o mesmo que o `viewModelScope` usava: uma leitura do estado escrita
+   dentro de uma instalação continua retomando o coletor **durante** a instalação, na mesma thread. É
+   por isso que a fila declara origem e procedência antes de instalar.
+3. **O pulo de fora do app agora funciona também sem interface.** O bridge passou a carimbar
+   `USER_SKIP` quando não há modelo para fazer isso — antes, com a UI morta, o pulo da notificação
+   movia a fila sem dizer por quê.
+4. **A sessão da impressão continua sendo a mesma do evento.** Sem runtime não há gravador; aí o
+   modelo mantém um livro de sessões próprio, e o teste de impressão foi o que expôs a diferença.
+
+**O que se perde, e é declarado**: a entrada que *começa* com a UI morta lê a procedência pelo hook, que
+não existe — ela sai com `strategyId = unknown`, e o enfileiramento de histórico na conta e o scrobble
+também não acontecem nesse intervalo. A linha, que é o que a fase mede, não se perde.
+
+**Prova**: `EventCollectorTest` 8/8 no pacote isolado, com o teste novo que toca uma faixa, **fecha a
+activity no meio dela** e exige a linha da entrada que seguiu tocando — precedido da asserção de que
+nada havia sido escrito antes do fechamento, para que a linha não possa ter vindo de outro momento.
+Ablação: cancelar o coletor quando a UI se desprende (o comportamento antigo) derruba o teste com
+`linha=null`. Além dele, 30/30 na mesma execução com `ProfileExportTest`, `LocalLibraryTest`,
+`PlayImpressionWiringTest`, `QueueProvenanceWiringTest` e `PlayingFromNavigationTest`. Suíte JVM **1287
+testes / 0 falhas**; `:app:lintDebug` 0 erros (403 avisos); `:app:assembleDebug` monta.
+
+**Ressalva de teste**: ao rodar as seis suítes juntas, o harness do coletor deixava o modo offline
+ligado nas preferências, e o teste de navegação que abre a Home depois dele não achava botão de
+tocar. O harness agora desfaz o que ligou. Não é regressão deste commit — é isolamento que faltava.

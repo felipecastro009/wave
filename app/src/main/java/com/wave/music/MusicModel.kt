@@ -850,20 +850,6 @@ class MusicModel @JvmOverloads constructor(
      */
     private val radioRequestId = java.util.concurrent.atomic.AtomicLong(0L)
 
-    /**
-     * What the caller knows about the entry that is about to end, consumed once by the close.
-     *
-     * The state cannot tell a manual advance at 99 % from a track heard to the end; the code that
-     * asked for the change can. It is an atomic because the close runs in the collector while the
-     * request may come from anywhere the UI can call from.
-     *
-     * The entry it belongs to travels with it. A stamp with no owner outlives the call that made it —
-     * the entry it was written for can already be closed, and the tracker keeps its id — and the next
-     * entry then inherits a reason nobody wrote for it: a queue installed over an entry that was
-     * already closed stamped `QUEUE_REPLACED` on a track the listener heard to the end.
-     */
-    private val pendingEnd = java.util.concurrent.atomic.AtomicReference<Pair<String, String>?>(null)
-
     private val offlineDownloads get() = playbackResolver.offlineDownloads
     private val localAudioIndex get() = playbackResolver.localAudioIndex
     internal val audioSourceSettings get() = playbackResolver.audioSourceSettings
@@ -906,7 +892,7 @@ class MusicModel @JvmOverloads constructor(
         // The tracker answers for the destinations: it accumulates which source delivered each
         // second, and the account's rule reads that fact. The play itself is counted locally
         // whatever the source, so the app's own statistics keep the "played from a file" fact.
-        listeningSession.onAudioProvider(track.id, provider, System.currentTimeMillis())
+        runtime?.recorder?.onAudioProvider(track.id, provider, System.currentTimeMillis())
         if (resolved != null) publishResolvedAudioInfo(track, resolved)
         else _currentAudioInfo.value = AudioStreamInfo(
             codec = "", bitrateKbps = 0, trackId = track.id, provider = provider?.key,
@@ -1043,10 +1029,27 @@ class MusicModel @JvmOverloads constructor(
             this@MusicModel.onAutoplayAppended(entryId, sourceRank)
         }
 
-        override fun autoplayFilters(): Pair<Set<String>, Set<String>> =
-            dislikedTrackIds.value to sessionEarlySkippedIds.value
+        override fun dislikedTrackIds(): Set<String> = dislikedTrackIds.value
 
         override fun excludedArtistKeys(): Set<String> = excludedArtistKeys.value
+
+        override fun listeningAuthorization(): SyncSessionGrant? = ytmSession?.syncAuthorization()
+
+        override fun listeningHistoryEnabled(): Boolean = _syncHistoryEnabled.value
+
+        override fun entryOrigin(generation: Long, entryId: String): EntryOrigin =
+            queueProvenance.originOf(generation, entryId)
+
+        override suspend fun onListeningPublished(
+            outcome: ListeningSessionOutcome,
+            authorization: SyncSessionGrant?
+        ) {
+            if (authorization != null) syncController.enqueueHistory(outcome, authorization)
+        }
+
+        override fun onListenedThrough(track: Track, startedAtMs: Long) {
+            scrobbleCompleted(track, startedAtMs)
+        }
 
         override fun onToggleCurrentLike(): Boolean {
             val state = playback.value
@@ -1438,7 +1441,7 @@ class MusicModel @JvmOverloads constructor(
     ) {
         if (_privateSession.value || installed.isEmpty()) return
         val shownAtMs = System.currentTimeMillis()
-        val sessionId = listeningSessions.idAt(shownAtMs, listeningScope())
+        val sessionId = sessionIdAt(shownAtMs, listeningScope())
         val rows = installed.map { id ->
             PlayImpressionRow(
                 sessionId = sessionId,
@@ -1471,10 +1474,9 @@ class MusicModel @JvmOverloads constructor(
         dropStampIfTheEntrySurvived()
     }
 
-    /** Stamps the reason only when there is an entry to end, and binds it to that entry. */
+    /** Stamps the reason on the entry that is closing; the recorder binds it to that entry. */
     private fun stampEndReason(reason: String) {
-        val entry = listeningSession.entryId ?: return
-        pendingEnd.set(entry to reason)
+        runtime?.recorder?.stamp(reason)
     }
 
     /**
@@ -1483,10 +1485,7 @@ class MusicModel @JvmOverloads constructor(
      * would label the *next* end with a skip the listener never made.
      */
     private fun dropStampIfTheEntrySurvived() {
-        val active = listeningSession.entryId ?: return
-        val now = playback.value
-        val key = if (now.queue.isEmpty()) null else "${now.queueGeneration}:${now.entryId}"
-        if (key == active) pendingEnd.set(null)
+        runtime?.recorder?.dropStampIfTheEntrySurvived()
     }
     internal suspend fun generatePodcastSummary(track: Track, languageTag: String, force: Boolean): AiPodcastSummary? {
         val apiKey = geminiApiKey() ?: return null
@@ -1886,7 +1885,7 @@ class MusicModel @JvmOverloads constructor(
             .putStringSet(EXCLUDED_ARTISTS, _excludedArtistKeys.value)
             .putInt(EXCLUDED_ARTISTS_VERSION, EXCLUDED_ARTISTS_FOLDED)
             .apply()
-        runtime?.updateAutoplayFilters(dislikedTrackIds.value, sessionEarlySkippedIds.value, _excludedArtistKeys.value)
+        runtime?.updateAutoplayFilters(dislikedTrackIds.value, _excludedArtistKeys.value)
         return nowExcluded
     }
 
@@ -1913,29 +1912,37 @@ class MusicModel @JvmOverloads constructor(
         offlineDownloads.remove(trackId)
         audioResolutionChanged()
     }
-    private val _sessionEarlySkippedIds = MutableStateFlow<Set<String>>(emptySet())
-    val sessionEarlySkippedIds = _sessionEarlySkippedIds.asStateFlow()
+    /**
+     * The entries the listener left early enough to count against the track.
+     *
+     * The ledger belongs to the recorder, which is process-scoped: it keeps being written while
+     * playback continues with no UI attached, and the autoplay asks it, not this model.
+     */
+    private val noRejections = MutableStateFlow<Set<String>>(emptySet())
+
+    /**
+     * The ledger of the last resort: without a runtime there is no recorder, and an impression still
+     * has to name the session it was shown in. With one, the ledger is the recorder's, so that the
+     * event and the impression cannot drift apart at the boundary.
+     */
+    private val localSessions = ListeningSessions()
+
+    private fun sessionIdAt(nowMs: Long, accountScope: String): String =
+        runtime?.recorder?.sessionIdAt(nowMs, accountScope) ?: localSessions.idAt(nowMs, accountScope)
+    val sessionEarlySkippedIds: StateFlow<Set<String>>
+        get() = runtime?.recorder?.earlySkippedIds ?: noRejections
     private val _privateSession = MutableStateFlow(false)
     val privateSession = _privateSession.asStateFlow()
-    private val listeningSession = ListeningSessionTracker()
+
     /** The session the event and the impression share; see `ListeningSessions`. */
-    private val listeningSessions = ListeningSessions()
+
     /** Who produced each entry of the installed queue, read when the entry opens. */
     private val queueProvenance = QueueProvenance()
-    private var listeningAuthorization: SyncSessionGrant? = null
-    private var listeningHistoryEnabledAtStart = false
-
     fun setPrivateSession(enabled: Boolean) {
         _privateSession.value = enabled
         runtime?.updatePrivateSession(enabled)
-        if (enabled) {
-            // Only the entry currently on screen belongs to this interval. A stale pending song
-            // left behind by a podcast switch is not retroactively marked.
-            val state = playback.value
-            if (state.matchesActiveListeningSong(listeningSession.entryId)) {
-                listeningSession.onPrivateModeChanged(true)
-            }
-        }
+        // Only the entry currently on screen belongs to this interval; the recorder makes that call.
+        if (enabled) runtime?.recorder?.onPrivateSessionEnabled()
     }
 
     private val _localTracks = MutableStateFlow<List<Track>>(emptyList())
@@ -1981,19 +1988,6 @@ class MusicModel @JvmOverloads constructor(
         }
     }
 
-    private fun currentHourBucket(nowMs: Long = System.currentTimeMillis()): Int = hourBucketAt(nowMs)
-
-    private fun currentSourceType(): String {
-        val route = _playingFrom.value?.route.orEmpty()
-        return when {
-            route.startsWith("station/") || route.startsWith("genre/") -> "RADIO"
-            route.startsWith("search") -> "SEARCH"
-            route.startsWith("playlist/") || route.startsWith("ytm-playlist/") || route.startsWith("ytm-album/") -> "LIBRARY"
-            route.isBlank() -> "AUTOPLAY"
-            else -> "HOME"
-        }
-    }
-
     init {
         viewModelScope.launch {
             playback.collect { state ->
@@ -2006,187 +2000,6 @@ class MusicModel @JvmOverloads constructor(
                 )
             }
         }
-        if (transport != null && !simulatedFixture) viewModelScope.launch {
-            var lastEndedTrackId: String? = null
-            var eventsSincePrune = 0
-            /**
-             * The row the milestone wrote, and the entry that wrote it.
-             *
-             * The id alone was not enough. An entry that published at its close — a skip — leaves its
-             * id behind, and the next entry that reaches the milestone without writing anything, a
-             * private one, took that id for its own: its close rewrote the skipped entry's reason
-             * with the reason of an entry whose row does not exist. Bound to the entry, a row can
-             * only receive the reason of the entry that opened it.
-             */
-            var openEventRow: Pair<String, Long>? = null
-            /**
-             * Where the open entry started. Captured at `begin`, never at the close: by then the
-             * route may be another one, the account may have changed and the session may be a
-             * different one.
-             */
-            var openEntry: EntryProvenance? = null
-
-            suspend fun publish(outcome: ListeningSessionOutcome, reason: String) {
-                // A source that failed is not a rejection of the track — see `countsAsRejection`.
-                val rejection = countsAsRejection(outcome, reason)
-                // No destination is written for an entry that saw any private interval. History
-                // and statistics are committed here, not at the first progress, so a later
-                // private toggle cannot leave a partial public record behind.
-                if (rejection) {
-                    _sessionEarlySkippedIds.value =
-                        (_sessionEarlySkippedIds.value + outcome.track.id).toList().takeLast(64).toSet()
-                }
-                if (outcome.recordHistory) {
-                    library.recordPlayback(
-                        LibraryHistory(
-                            outcome.track.id,
-                            outcome.track.librarySnapshot(),
-                            outcome.firstPlayedAtMs.takeIf { it > 0L } ?: outcome.startedAtMs
-                        )
-                    )
-                }
-                if (outcome.recordStatistics) playStats.recordPlay(outcome.track.id)
-                if (outcome.playEvent) {
-                    // Stored as the artist's own spelling; the profile folds it when it reads.
-                    val artistKey = historyArtistLabel(outcome.track)
-                    val entry = openEntry
-                    val rowId = library.insertPlayEvent(
-                        PlayEventRow(
-                            trackId = outcome.track.id,
-                            artistKey = artistKey,
-                            startedAtMs = outcome.startedAtMs,
-                            playedMs = outcome.playedMs,
-                            durationMs = outcome.durationMs,
-                            completionRatio = outcome.completionRatio,
-                            skippedEarly = rejection,
-                            repeated = outcome.repeated,
-                            hourBucket = currentHourBucket(outcome.startedAtMs),
-                            sourceType = if (!outcome.audioFromYoutube) "local_audio" else currentSourceType(),
-                            endReason = reason,
-                            playOrigin = entry?.playOrigin.orEmpty(),
-                            surface = entry?.surface ?: PlaySurface.UNKNOWN,
-                            sessionId = entry?.sessionId.orEmpty(),
-                            accountScope = entry?.accountScope.orEmpty(),
-                            // Computed from the entry's own track, so it needs no capture at
-                            // `begin`: unlike the route and the queue, the track an entry plays does
-                            // not change while it plays.
-                            recordingKey = eventRecordingKey(outcome.track),
-                            queuePosition = entry?.queuePosition ?: -1,
-                            sourceRank = entry?.sourceRank ?: -1,
-                            strategyId = entry?.strategyId?.takeIf { it.isNotBlank() }
-                                ?: PlayStrategy.UNKNOWN
-                        )
-                    )
-                    // Open for the entry that just wrote it, and for no other.
-                    openEventRow = listeningSession.entryId?.let { it to rowId }
-                    lastEndedTrackId = outcome.track.id
-                    if (outcome.scrobble) scrobbleCompleted(outcome.track, outcome.startedAtMs)
-                    if (++eventsSincePrune >= 25) {
-                        eventsSincePrune = 0
-                        library.prunePlayEvents()
-                    }
-                }
-                val auth = listeningAuthorization
-                if (listeningHistoryEnabledAtStart && auth != null) {
-                    syncController.enqueueHistory(outcome, auth)
-                }
-            }
-
-            /**
-             * The milestone: the entry has been heard through, so the destinations are written now,
-             * exactly where they were written before the split. It cannot know why the entry ends —
-             * that is the close's job, and it is why the two facts were separated.
-             */
-            suspend fun publishMilestone(nowMs: Long) {
-                val outcome = listeningSession.takeMilestone(nowMs, lastEndedTrackId) ?: return
-                publish(outcome, PlayEndReason.UNKNOWN)
-            }
-
-            suspend fun flushActiveSession(nowMs: Long) {
-                // Read before the close: it is the entry this close belongs to, and the only one
-                // whose row it may edit.
-                val closingEntry = listeningSession.entryId
-                val outcome = listeningSession.finish(nowMs, lastEndedTrackId) ?: return
-                // The state that replaced the entry is what says how it ended, and the stamp is what
-                // the caller knew before it ended. Both are read here, once.
-                // The stamp is honoured only by the entry it was written for: one left behind by an
-                // entry that had already closed is not this entry's reason.
-                val stamped = pendingEnd.getAndSet(null)?.takeIf { (entry, _) -> entry == closingEntry }?.second
-                val reason = endReasonFor(
-                    playback = playback.value,
-                    completionRatio = outcome.completionRatio,
-                    stamped = stamped
-                )
-                val row = openEventRow?.takeIf { (entry, _) -> entry == closingEntry }?.second
-                openEventRow = null
-                listeningSessions.entryClosed(nowMs)
-                if (listeningSession.milestoneTaken) {
-                    // The row exists, published at the milestone. Only the reason is written: the
-                    // numbers stay as they were so the completion rate keeps being comparable with
-                    // the history that predates this version.
-                    row?.let { library.setPlayEventEndReason(it, reason) }
-                    return
-                }
-                publish(outcome, reason)
-            }
-
-            /**
-             * The entry's own context, read once when it opens.
-             *
-             * The route comes from the model's own `playingFrom`: the collector runs after the call
-             * that installed the queue and declared the source, so what it reads here is that call's
-             * declaration, not a later one. The origin and the queue position come from the same
-             * moment for the same reason — by the close the queue has moved, and sometimes the
-             * tracks in it have too.
-             */
-            fun provenanceAt(nowMs: Long, state: Playback): EntryProvenance {
-                val scope = listeningAuthorization?.accountScope.orEmpty()
-                val route = _playingFrom.value?.route
-                val origin = queueProvenance.originOf(state.queueGeneration, state.entryId)
-                return EntryProvenance(
-                    surface = surfaceOf(route),
-                    playOrigin = playOriginOf(route),
-                    sessionId = listeningSessions.idAt(nowMs, scope),
-                    accountScope = scope,
-                    strategyId = origin.strategyId,
-                    sourceRank = origin.sourceRank,
-                    queuePosition = state.index
-                )
-            }
-
-            combine(playback, progress, engine.durationMs) { state, fraction, durationMs ->
-                Triple(state, fraction, durationMs)
-            }.collect { (state, fraction, mediaDurationMs) ->
-                val now = System.currentTimeMillis()
-                if (!state.hasStarted || state.track.isPodcast) {
-                    // Close the music entry exactly once when playback stops or enters a podcast;
-                    // the podcast itself is not a music listening event.
-                    flushActiveSession(now)
-                    return@collect
-                }
-                if (state.phase == PlaybackPhase.Failed) {
-                    // The engine gave up on this entry: the audio never arrived, or stopped arriving.
-                    // Closing here is what lets a failure be told apart from the listener leaving —
-                    // and, through `countsAsRejection`, what keeps it from teaching the ranker that
-                    // the track was refused.
-                    flushActiveSession(now)
-                    return@collect
-                }
-                val key = "${state.queueGeneration}:${state.entryId}"
-                // The same entry can open twice. A source that failed is closed at the failure, and the
-                // retry keeps the generation and the id — without the closed check, the listen after a
-                // retry was never tracked, and the row of the failure was the only one left.
-                if (key != listeningSession.entryId || listeningSession.isClosed) {
-                    flushActiveSession(now)
-                    listeningSession.begin(key, state.track, now, _privateSession.value)
-                    listeningAuthorization = ytmSession?.syncAuthorization()
-                    listeningHistoryEnabledAtStart = _syncHistoryEnabled.value
-                    openEntry = provenanceAt(now, state)
-                }
-                listeningSession.onProgress(fraction, state.playing, now, mediaDurationMs)
-                if (listeningSession.reachedThreshold()) publishMilestone(now)
-            }
-        }
     }
 
     /**
@@ -2195,9 +2008,9 @@ class MusicModel @JvmOverloads constructor(
      * session, so the callback itself never exists to be fired.
      */
     internal fun onAccountScopeChanged() {
-        listeningSession.onPrivateModeChanged(true)
-        // The entry that was playing ends here, and the reason is the account, not the listener.
-        stampEndReason(PlayEndReason.ACCOUNT_CHANGED)
+        // The entry that was playing ends here, the reason is the account, not the listener, and the
+        // session that ended belongs to the account that left.
+        runtime?.recorder?.onAccountChanged()
         when (val eng = engine) {
             is TransportPlaybackEngine -> eng.resetForAccountChange()
             is SimulatedPlaybackEngine -> eng.resetForAccountChange()
@@ -2209,8 +2022,6 @@ class MusicModel @JvmOverloads constructor(
         setPlayingFrom(null)
         // The queue that leaves with the account takes its provenance with it.
         queueProvenance.installed(playback.value.queueGeneration, PlayStrategy.UNKNOWN)
-        // And its session: the next moment belongs to whichever account is current then.
-        listeningSessions.reset()
         invalidateRemoteSession()
     }
 
@@ -2558,8 +2369,9 @@ class MusicModel @JvmOverloads constructor(
         if (runtime != null) {
             runtime.updatePrivateSession(_privateSession.value)
             viewModelScope.launch {
-                combine(dislikedTrackIds, sessionEarlySkippedIds) { disliked, skipped -> disliked to skipped }
-                    .collect { (disliked, skipped) -> runtime.updateAutoplayFilters(disliked, skipped) }
+                // The skipped entries are not published from here: the recorder owns that ledger and
+                // the runtime reads it directly, so it keeps being written with no model attached.
+                dislikedTrackIds.collect { disliked -> runtime.updateAutoplayFilters(disliked) }
             }
         }
     }
@@ -3575,7 +3387,7 @@ internal fun typedLibraryKey(stored: String, records: List<Record>): String {
  * It cannot be read at close time: by then the route may be another one, the account may have
  * changed, and the session may be a different one.
  */
-private data class EntryProvenance(
+internal data class EntryProvenance(
     /** Where the listener was: `PlaySurface`. */
     val surface: String,
     /** What they asked for, without ids or search terms: `playOriginOf`. */

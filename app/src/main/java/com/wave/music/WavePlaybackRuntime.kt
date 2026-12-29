@@ -19,7 +19,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 /** UI-side state callbacks of the currently attached model. */
-internal interface WavePlaybackUiHooks {
+internal interface WavePlaybackUiHooks : ListeningHooks {
     fun onAudioSelectionChanged()
     fun onCurrentAudioOperation(track: Track, uri: String, operation: Long, resolved: ResolvedAudioSource?)
     fun onAudioResolutionFailed(track: Track, issue: AudioResolutionReason?)
@@ -30,7 +30,7 @@ internal interface WavePlaybackUiHooks {
     fun onQueueRestored() = Unit
     /** The autoplay appended an entry, with the position the seed's response offered it at. */
     fun onAutoplayAppended(entryId: String, sourceRank: Int) = Unit
-    fun autoplayFilters(): Pair<Set<String>, Set<String>> = emptySet<String>() to emptySet()
+    fun dislikedTrackIds(): Set<String> = emptySet()
     fun excludedArtistKeys(): Set<String> = emptySet()
     fun onToggleCurrentLike(): Boolean = false
     fun onPlayTrackById(trackId: String): Boolean = false
@@ -90,7 +90,6 @@ internal class WavePlaybackRuntime private constructor(
     private var autoplayJob: Job? = null
 
     @Volatile private var dislikedIds: Set<String> = emptySet()
-    @Volatile private var earlySkippedIds: Set<String> = emptySet()
     @Volatile private var excludedArtistKeys: Set<String> = emptySet()
     @Volatile private var privateSession = false
     @Volatile private var playingFromLabel: String? = null
@@ -110,6 +109,14 @@ internal class WavePlaybackRuntime private constructor(
     private val checkpointChannel = Channel<CheckpointSnapshot>(Channel.CONFLATED)
 
     val engine: TransportPlaybackEngine
+
+    /**
+     * The listening collector. It lives here, with the engine and the queue, because a listen that
+     * continues after the activity is gone must still be recorded — the ViewModel's owner died with
+     * the UI, and that is exactly when background playback keeps going. Everything it needs from the
+     * interface arrives through [ui] and is simply absent when nothing is attached.
+     */
+    val recorder: ListeningRecorder
 
     /**
      * The sleep timer lives here, not in the UI model: playback survives the Activity and the
@@ -186,14 +193,36 @@ internal class WavePlaybackRuntime private constructor(
             lastAudioFormat = AudioFormatSnapshot(operation, live)
             ui?.onAudioFormatChanged(operation, live)
         }
+        recorder = ListeningRecorder(
+            scope = scope,
+            engine = engine,
+            library = LocalLibrary.get(appContext, legacyFavorites).dao(),
+            stats = MonthlyPlayStats(appContext.getSharedPreferences("home_preferences", 0)),
+            privateSession = { privateSession },
+            playingFromRoute = { playingFromRoute },
+            hooks = { ui }
+        )
+        recorder.start()
         installServiceBridge()
         sleepTimer.restore()
         startCheckpointing()
     }
 
     private fun installServiceBridge() {
-        PlaybackServiceBridge.onSkipNext = { if (ui?.onSkipNext() != true) engine.next() }
-        PlaybackServiceBridge.onSkipPrevious = { if (ui?.onSkipPrevious() != true) engine.previous() }
+        PlaybackServiceBridge.onSkipNext = {
+            if (ui?.onSkipNext() != true) {
+                // No model attached: the notification still moves the queue, and the recorder still
+                // knows the entry left because the listener asked it to.
+                recorder.stamp(PlayEndReason.USER_SKIP)
+                engine.next()
+            }
+        }
+        PlaybackServiceBridge.onSkipPrevious = {
+            if (ui?.onSkipPrevious() != true) {
+                recorder.stamp(PlayEndReason.USER_SKIP)
+                engine.previous()
+            }
+        }
         PlaybackServiceBridge.onSetPlaying = { wantPlay ->
             if (engine.playback.value.playing != wantPlay) engine.toggle()
         }
@@ -360,9 +389,12 @@ internal class WavePlaybackRuntime private constructor(
         privateSession = enabled
     }
 
-    fun updateAutoplayFilters(disliked: Set<String>, earlySkipped: Set<String>, excludedArtists: Set<String> = excludedArtistKeys) {
+    /**
+     * The filters the autoplay consults, minus the skipped entries: those belong to the recorder's
+     * ledger — the close writes them, and they must keep being written while no model is attached.
+     */
+    fun updateAutoplayFilters(disliked: Set<String>, excludedArtists: Set<String> = excludedArtistKeys) {
         dislikedIds = disliked
-        earlySkippedIds = earlySkipped
         excludedArtistKeys = excludedArtists
     }
 
@@ -375,8 +407,7 @@ internal class WavePlaybackRuntime private constructor(
         // construction completes so every model property is initialized.
         mainHandler.post {
             if (disposed || attachGeneration != generation) return@post
-            val filters = ui.autoplayFilters()
-            updateAutoplayFilters(filters.first, filters.second, ui.excludedArtistKeys())
+            updateAutoplayFilters(ui.dislikedTrackIds(), ui.excludedArtistKeys())
             replayCurrent(ui)
             restartAutoplay()
         }
@@ -408,7 +439,7 @@ internal class WavePlaybackRuntime private constructor(
             engine.keepAutoplayFilled(
                 offlineOnly = offlineOnly,
                 dislikedIds = { dislikedIds },
-                earlySkippedIds = { earlySkippedIds },
+                earlySkippedIds = { recorder.earlySkippedIds.value },
                 excludedArtistKeys = { excludedArtistKeys },
                 onAppended = { entryId, sourceRank -> ui?.onAutoplayAppended(entryId, sourceRank) }
             ) { trackId -> resolver.recommendations(trackId) }
