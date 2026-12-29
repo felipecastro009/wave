@@ -148,14 +148,19 @@ class ProfileExportTest {
     fun theAuditReportsWhatThisVersionCouldNotExplainAboutItsOwnEvents() = runBlocking {
         // This is the reader the v2 columns exist for, and the switch the rollback build turns off.
         org.junit.Assume.assumeTrue("skipped in a build with the v2 reading off", BuildConfig.EVENT_V2)
+        // The rows carry the producer the impression was written with: an offer is identified by
+        // session, track and producer, so an entry without the radio's strategy answers for nothing.
+        val radio = PlayStrategy.radio(RadioGenerator.RadioMode.Favorites)
         dao.insertPlayEvent(
             event("ytm:a", "Ana Castela", 1).copy(
-                surface = PlaySurface.SMART_RADIO, endReason = PlayEndReason.COMPLETED, sessionId = "s:1"
+                surface = PlaySurface.SMART_RADIO, endReason = PlayEndReason.COMPLETED, sessionId = "s:1",
+                strategyId = radio
             )
         )
         dao.insertPlayEvent(
             event("ytm:b", "Ana Castela", 2).copy(
-                surface = PlaySurface.SMART_RADIO, endReason = PlayEndReason.UNKNOWN, sessionId = "s:1"
+                surface = PlaySurface.SMART_RADIO, endReason = PlayEndReason.UNKNOWN, sessionId = "s:1",
+                strategyId = radio
             )
         )
         // A row the migration stamped is not this version's answer to give.
@@ -165,7 +170,7 @@ class ProfileExportTest {
         dao.insertImpressions(
             listOf(
                 PlayImpressionRow(
-                    sessionId = "s:1", strategyId = "radio/v1/favorites", queuePosition = 0,
+                    sessionId = "s:1", strategyId = radio, queuePosition = 0,
                     trackId = "ytm:a", shownAtMs = System.currentTimeMillis(), generationLatencyMs = 1_400L
                 )
             )
@@ -182,6 +187,8 @@ class ProfileExportTest {
         assertEquals(1, audit.getInt("shown"))
         assertEquals(1, audit.getInt("tried"))
         assertEquals(1.0, audit.getDouble("acceptanceRate"), .001)
+        // One impression read, one in the window: the denominator is the population, not a sample.
+        assertFalse(audit.getBoolean("shownTruncated"))
         val surfaces = audit.getJSONArray("bySurface")
         assertEquals(1, surfaces.length())
         assertEquals(PlaySurface.SMART_RADIO, surfaces.getJSONObject(0).getString("surface"))

@@ -133,6 +133,16 @@ class EventCollectorTest {
             // The knobs this harness turns are persisted preferences: left behind, the next test in
             // the same run opens Home with offline-only on and finds no play buttons there.
             runCatching { created?.setOfflineOnlyMode(false) }
+            // The repeat mode belongs to the queue, and the queue belongs to the process runtime: a
+            // test that turns `RepeatMode.One` on leaves the next one replaying the same entry
+            // forever, and nothing advances.
+            created?.let { model ->
+                runCatching {
+                    inst.runOnMainSync {
+                        while (model.playback.value.repeat != RepeatMode.Off) model.repeat()
+                    }
+                }
+            }
             scenario?.close()
         }
     }
@@ -445,27 +455,36 @@ class EventCollectorTest {
     /**
      * A row belongs to the occurrence that wrote it, even when the next occurrence has the same key.
      *
-     * The key is the queue generation plus the entry id, and both repeat when the listener comes back
-     * to the entry that just closed — `Anterior` a few seconds into the following track, a retry
-     * after a failure. The row id survived that return, because the close of an already-closed entry
-     * returns before it clears the row: the second occurrence reached the milestone writing nothing
-     * (it was private) and its close stamped the first row with its own reason. A skip of eight
+     * The key is the queue generation, the entry and the pass, and all of them repeat when the
+     * listener comes back to the entry that just closed. A podcast between the two occurrences is
+     * what makes this reachable: the collector closes the music entry and opens nothing for the
+     * podcast, so the row of the first occurrence is still the one the collector holds when the same
+     * music entry starts again. That second occurrence reached the milestone writing nothing — it
+     * was private — and its close stamped the first row with its own reason: a skip of the first
      * seconds came out as a completion with `skippedEarly = 1`.
      */
     @Test
     fun aReopenedEntryDoesNotRewriteTheRowOfItsFirstOccurrence() {
         val first = track("wave-event-reopen-$run.wav", "Reaberta", seconds = 6)
-        val second = track("wave-event-reopen-next-$run.wav", "Depois da reaberta", seconds = 6)
+        val podcastFile = wav("wave-event-reopen-podcast-$run.wav", 6)
+        val podcast = Track(
+            podcastFile.name, "Episódio de teste",
+            Record("wave-event-record", "Fase 1", "Wave Lab", "", ArtKey.Night),
+            seconds = 6, artists = listOf("Wave Lab"), isPodcast = true
+        )
+        val third = track("wave-event-reopen-third-$run.wav", "Depois do episódio", seconds = 6)
         withModel { model ->
             inst.runOnMainSync {
-                model.playFrom(PlayingFrom("Busca de teste", route = "search"), listOf(first, second), first)
+                model.playFrom(
+                    PlayingFrom("Busca de teste", route = "search"),
+                    listOf(first, podcast, third), first
+                )
             }
             waitForProgress(model, .20f)
             // The skip writes its row at its own close: that is the first occurrence of the key.
             inst.runOnMainSync { model.next() }
-            until("a linha da entrada pulada") { row(first.id) != null }
-            // Back to the same entry, in the same queue generation. The sound writes nothing from
-            // here on, so only the row it would have written could change.
+            until("a linha da entrada pulada; linha=${row(first.id)?.describe()}") { row(first.id) != null }
+            // The podcast opens no entry, so the row of the first occurrence is still the open one.
             inst.runOnMainSync { model.setPrivateSession(true) }
             inst.runOnMainSync { model.previous() }
             until("a faixa voltar a tocar; linha=${row(first.id)?.describe()}") {
@@ -476,11 +495,10 @@ class EventCollectorTest {
             until("a ocorrência privada passar do marco; linha=${row(first.id)?.describe()}", 120_000L) {
                 model.playback.value.track.id == first.id && model.progress.value >= .90f
             }
-            // The next entry is not private, so it writes a row — and a row written after the close
-            // can only exist once that close has been processed.
             inst.runOnMainSync { model.setPrivateSession(false) }
-            until("a linha da faixa seguinte; linha=${row(first.id)?.describe()}", 120_000L) {
-                row(second.id) != null
+            // A row written after this one can only exist once the close above has been processed.
+            until("a linha da faixa que veio depois; linha=${row(first.id)?.describe()}", 180_000L) {
+                row(third.id) != null
             }
         }
         val row = requireNotNull(row(first.id))
