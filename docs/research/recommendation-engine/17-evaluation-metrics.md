@@ -209,8 +209,11 @@ próxima leitura não precise deduzir do código:
   colunas escritas, leitura antiga.
 - **`generationLatencyMs` conta a espera do ouvinte**, do toque até a fila instalável — inclusive a
   espera do perfil, que é tempo sentido e não tempo de rede.
-- **A taxa de aceitação divide pares `(sessão, faixa)` distintos**: a mesma faixa em duas posições de
-  uma fila é uma oferta só, e uma entrada iniciada responde pelas duas.
+- **A oferta é `(sessão, faixa, produtor)`**, e a taxa de aceitação divide essas ofertas distintas: a
+  mesma faixa em duas posições de uma fila é uma oferta só, e uma entrada iniciada responde pelas
+  duas. O produtor entrou porque estava faltando: sem ele, uma escuta feita pela busca contava como
+  aceitação do rádio que ofereceu a mesma faixa mais tarde naquela sessão, e um pulo que o rádio
+  coletou era cobrado de uma seleção manual.
 - **O marcador de estado diz como a entrada saiu, não se ela foi ouvida.** `Ended` e
   `advancedAutomatically` só valem `COMPLETED` com `completionRatio ≥ 0,80`; abaixo disso a linha é
   `UNKNOWN`. É a invariante 2 lida ao pé da letra: um seek para os últimos segundos termina a faixa no
@@ -225,7 +228,31 @@ próxima leitura não precise deduzir do código:
   `UNKNOWN` — é o que o mede — em vez de ir para os números da estante.
 - **M1 sobre "exibido" divide por tudo o que foi exibido**, e não só pelo que foi exibido e iniciado.
   Uma oferta que ninguém tocou é parte do que a oferta produziu; deixá-la de fora faria uma fila
-  ignorada embelezar a taxa. O numerador conta pares `(sessão, faixa)` distintos, como o denominador.
+  ignorada embelezar a taxa. O numerador conta ofertas distintas, como o denominador.
+- **A janela das impressões tem dois fins.** O passado é a retenção de sete dias; o futuro existe
+  porque `shownAtMs` é o relógio de parede e um aparelho atrasado guarda linhas datadas à frente de
+  agora. Elas ordenavam como as mais novas de todas e empurravam para fora da leitura justamente as
+  filas que o listener tinha visto; agora ficam fora da janela, sem serem apagadas.
+- **Denominador amostrado se declara amostra.** A leitura carrega um número limitado de linhas; quando
+  a janela guarda mais, `shown` é um corte e a exportação carrega `shownTruncated`. Um denominador que
+  é amostra e não diz é pior que um menor que diz que é menor.
+- **O tempo ouvido vem do relógio monotônico.** O tempo de parede fica para o carimbo de data. Sem
+  isso, adiantar o relógio do aparelho dois minutos somava dois minutos de escuta ao que estivesse
+  tocando — e podia registrar 100 % de uma faixa nos primeiros segundos.
+- **Falha de fonte que avança é `SOURCE_ERROR`, não `COMPLETED`.** Com próxima entrada na fila, o motor
+  segue adiante em vez de parar, e o avanço é idêntico ao de uma faixa ouvida até o fim. O estado passou
+  a declarar a causa (`previousEntryFailed`); antes, a mesma falha era `SOURCE_ERROR` na última entrada
+  e conclusão no meio da fila.
+- **Cada volta do "repetir faixa" é uma ocorrência.** O reinício mantém geração, id e índice; sem um
+  contador de voltas, três reproduções viravam uma linha com `playedMs` de três e uma ocorrência na
+  contagem.
+- **A entrada ainda tocando aparece como `UNKNOWN`, e isso é o desenho.** A linha nasce no marco de
+  85 % e o motivo final só existe no fechamento: um retrato do relatório no meio da faixa mostra
+  `UNKNOWN` para ela, e o teto de 5 % é sobre fins que ninguém observou — não sobre linhas que ainda
+  não terminaram.
+- **O carimbo de motivo pertence à entrada que o motor mostra**, não à que o coletor tem aberta. O
+  coletor é retomado dentro da instalação enquanto não está suspenso, e ele suspende em toda linha que
+  escreve: um carimbo escrito nessa janela descrevia uma entrada que já tinha terminado.
 
 ### O que a fase não mede
 

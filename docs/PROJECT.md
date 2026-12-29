@@ -5817,3 +5817,75 @@ testes / 0 falhas**; `:app:lintDebug` 0 erros (403 avisos); `:app:assembleDebug`
 **Ressalva de teste**: ao rodar as seis suítes juntas, o harness do coletor deixava o modo offline
 ligado nas preferências, e o teste de navegação que abre a Home depois dele não achava botão de
 tocar. O harness agora desfaz o que ligou. Não é regressão deste commit — é isolamento que faltava.
+
+## A segunda revisão: onze achados, dez consertos (2026-12-28)
+
+Commits 22 a 33. A segunda revisão independente — Codex, provedor diferente de quem escreveu — leu os
+24 commits anteriores e devolveu onze achados com veredito "bloqueado". Eu os conferi um por um no
+código antes de aceitar: dez se confirmaram, o décimo primeiro era de gravidade, não de fato. O
+primeiro deles era um bloqueador de verdade, e não era nenhum dos que eu tinha declarado.
+
+1. **A linha pertence à ocorrência, não à chave** (commit 22). `openEventRow` só era limpo no fim de
+   `flushActiveSession`, depois do `return` que dispara quando a entrada já estava fechada. A chave,
+   porém, repete: retentativa e volta à mesma faixa mantêm geração e id. Com um podcast entre as duas
+   ocorrências o coletor fecha a música e não abre nada para o episódio — a linha da primeira
+   ocorrência continua sendo a "aberta". A segunda ocorrência chegava ao marco sem escrever linha (era
+   privada) e o fechamento dela gravava o próprio motivo na linha anterior: `skippedEarly = 1` com
+   `endReason = COMPLETED` e razão de 8 %, violando as invariantes 1 e 2 ao mesmo tempo.
+2. **O carimbo é da entrada que o motor mostra** (commit 23). Minha afirmação de ordenação estava
+   errada como garantia geral: o coletor é retomado dentro da instalação **enquanto não está
+   suspenso**, e ele suspende em toda linha que escreve. Um carimbo escrito nessa janela se prendia a
+   uma entrada já terminada, e era ela que saía como `QUEUE_REPLACED` depois de ouvida até o fim.
+3. **A procedência da fila é de processo** (commit 24). Eu tinha declarado "`strategyId = unknown` sem
+   UI" e parado aí. O mesmo caminho entregava também `sourceRank = -1` — que, por ser equivalência de
+   duas vias, fazia uma faixa do catálogo se declarar fora do catálogo — e um `sessionId` de escopo
+   vazio, que desligava o pareamento do M1 para tudo que tocou em segundo plano.
+4. **Resolver o stream não é tempo ouvido** (commit 25). A fase mantém a intenção do listener durante a
+   resolução, e o coletor lia isso como "tocando": numa rede ruim a entrada cruzava o marco de 85 % de
+   uma faixa que não produziu áudio nenhum.
+5. **Falha que avança não é conclusão** (commit 26). Falha de fonte com próxima entrada na fila toma o
+   caminho do fim natural e gravava `COMPLETED`; a mesma falha na última entrada gravava
+   `SOURCE_ERROR`. Os dois fins de uma falha discordavam.
+6. **Cada volta do "repetir faixa" é uma ocorrência** (commit 27). O reinício mantém geração, id e
+   índice: três voltas viravam uma linha com `playedMs` de três reproduções. A entrada ganhou um
+   contador de voltas, e a chave da ocorrência passou a incluí-lo.
+7. **O relógio do aparelho não é cronômetro** (commit 28). O tempo ouvido era delta de relógio de
+   parede; adiantar dois minutos somava dois minutos de escuta. Passou a vir do relógio monotônico. A
+   janela das impressões ganhou o segundo limite: linha datada à frente de agora não entra na leitura
+   (e não é apagada).
+8. **A oferta tem produtor** (commit 29). O pareamento do M1 usava `(sessão, faixa)`; com o produtor,
+   uma escuta da busca não responde mais pela oferta do rádio, e um pulo do rádio não é cobrado de uma
+   seleção manual.
+9. **Denominador cortado diz que é um corte** (commit 30). A leitura devolve no máximo o que um leitor
+   aguenta; quando a janela guarda mais, o `shown` é amostra e agora vem com `shownTruncated`.
+10. **"Anterior" que só rebobina não carimba** (commit 31). O `previous()` do modelo desfazia o carimbo;
+    a ponte da notificação, sem modelo, não. Uma faixa ouvida até o fim saía como pulo.
+
+**Ressalva ao achado 11, que não virou conserto**: o revisor apontou que o `UNKNOWN` do relatório
+inclui a faixa que ainda está tocando e, por isso, um retrato no meio da escuta reprova o teto de 5 %.
+O fato é esse e é o desenho: a linha existe desde o marco e o motivo final ainda não existe. O teto é
+sobre fins que ninguém observou, não sobre linhas que ainda não terminaram — está dito no documento de
+métricas.
+
+**Dois defeitos que os próprios consertos expuseram, e os commits que os fecharam**: a chave da
+ocorrência ganhou a volta e o `matchesActiveListeningSong` continuou com a de duas partes, então o
+toggle de sessão privada deixou de alcançar a entrada que tocava — pego pelo teste que já existia, e
+corrigido com uma definição única (`Playback.listeningEntryKey()`, commit 32). E as correções
+exigiriam que dois testes mudassem: o da ocorrência reaberta passou a atravessar um podcast (sem ele o
+cenário não reproduzia nada — a ablação mostrou isso antes de eu acreditar no teste) e o harness do
+coletor passou a desfazer o `RepeatMode.One`, que é da fila e vazava para os testes seguintes (commit
+33).
+
+**Prova**: suíte JVM **1.294 testes / 0 falhas**; `:app:lintDebug` **0 erros (403 avisos)**;
+`:app:assembleDebug` monta; no pacote isolado, `EventCollectorTest` **12/12** e, na mesma execução,
+`ProfileExportTest`, `LocalLibraryTest`, `PlayImpressionWiringTest`, `QueueProvenanceWiringTest` e
+`PlayingFromNavigationTest` — **23/23**. Ablações, todas com a saída observada e a árvore restaurada ao
+mesmo md5: linha reaberta (`reason=COMPLETED skip=true ratio=0.27666667`), procedência sem runtime
+(`strategy=unknown rank=-1`), volta repetida (segunda volta nunca começa), "anterior" sem modelo
+(`reason=USER_SKIP ratio=0.8778333`), silêncio contado (tabela de `isAudible`), falha que avança (o
+`SOURCE_ERROR` vira conclusão), relógio de parede (o salto entra em `playedMs`), oferta sem produtor
+(quatro testes do auditor) e denominador truncado (a marca some).
+
+**O que continua declarado e não foi consertado**: um `StateFlow` conflaciona, então duas instalações
+de fila durante a escrita de uma linha deixam só a última para ser lida e a entrada da primeira não é
+registrada. A janela é a de uma escrita no Room. Está aqui em vez de adivinhada no código.
