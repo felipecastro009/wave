@@ -53,6 +53,22 @@ class QueueProvenanceTest {
         assertEquals(EntryOrigin(PlayStrategy.MANUAL, -1), provenance.originOf(5L, "radio:0"))
     }
 
+    @Test fun aReadOfTheQueueThatWasReplacedDoesNotEraseTheOneThatIsPlaying() {
+        // The collector is resumed inside the install, but a close can arrive late — after the queue
+        // has moved on. Reading the entry that was replaced answers unknown for its own generation
+        // and, above all, does not roll the index back: doing that used to clear the map of the queue
+        // that is playing, and every entry after the late close lost its producer.
+        val provenance = QueueProvenance()
+        provenance.installed(4L, PlayStrategy.MANUAL)
+        provenance.record(4L, "play:0", EntryOrigin(PlayStrategy.MANUAL, -1))
+        val radio = PlayStrategy.radio(RadioGenerator.RadioMode.Favorites)
+        provenance.declaring(radio, mapOf("play:0" to 2))
+        provenance.settle(5L)
+        assertEquals(EntryOrigin.Unknown, provenance.originOf(4L, "play:0"))
+        assertEquals(5L, provenance.installedGeneration)
+        assertEquals(EntryOrigin(radio, 2), provenance.originOf(5L, "play:0"))
+    }
+
     @Test fun aGenerationNobodyDeclaredReadsAsUnknownAndIsAdopted() {
         // A queue restored after the process died: same ids, no map. It is not the choice that put
         // those ids there, so the read answers unknown instead of inheriting `manual`.

@@ -31,7 +31,8 @@ internal data class EntryOrigin(val strategyId: String, val sourceRank: Int) {
  *
  * A generation nobody declared is adopted as unknown. A queue restored after the process died comes
  * back with the same entry ids and no origin, and calling it `manual` would file the restore under
- * the choices the interface made.
+ * the choices the interface made. Adoption only moves forward: a read of a generation older than the
+ * installed one is a close that arrived late, and it answers unknown without touching the index.
  */
 internal class QueueProvenance(private val capacity: Int = CAPACITY) {
     /** What a queue install declares about itself: the policy and the rank of each entry it brings. */
@@ -89,6 +90,11 @@ internal class QueueProvenance(private val capacity: Int = CAPACITY) {
 
     /** The origin of [entryId] in [generation], or the queue's default when nothing declared it. */
     fun originOf(generation: Long, entryId: String): EntryOrigin {
+        // A generation older than the one installed is a close that arrived late: the entry it
+        // belongs to was already replaced. Adopting it would roll the index backwards and clear the
+        // map of the queue that is playing — which is how one delayed read used to erase the
+        // provenance of every entry that came after it.
+        if (generation < this.generation) return EntryOrigin.Unknown
         adopt(generation)
         return origins[entryId] ?: defaultOrigin
     }
