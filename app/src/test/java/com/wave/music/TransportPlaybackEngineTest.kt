@@ -72,6 +72,23 @@ class TransportPlaybackEngineTest {
         assertEquals(0f, engine.progress.value, .001f)
     }
 
+    @Test fun aQueueCommandThatSelectedNothingDoesNotRestartTheTrack() {
+        engine.playEntries(tracks.mapIndexed { index, track -> TrackEntry("e$index", track) })
+        engine.seek(.5f)
+        val position = transport.positionMs
+        val loads = transport.loads.size
+
+        // The id is not in the queue: the engine refuses it. Restarting anyway rewound the track that
+        // was playing to the beginning, and a source that no longer resolves would fail it inside the
+        // call, closing the entry with the reason the caller had just stamped.
+        engine.playQueued("nao-existe")
+
+        assertEquals("nada foi recarregado", loads, transport.loads.size)
+        assertEquals("a posição não voltou ao começo", position, transport.positionMs)
+        assertEquals("o progresso não foi zerado", .5f, engine.progress.value, .001f)
+        assertEquals("a mesma entrada continua tocando", "e0", engine.playback.value.entryId)
+    }
+
     @Test fun aStalledStreamKeepsTheIntentAndStopsBeingHeard() {
         engine.playEntries(tracks.mapIndexed { index, track -> TrackEntry("e$index", track) })
         assertTrue(engine.playback.value.isAudible)

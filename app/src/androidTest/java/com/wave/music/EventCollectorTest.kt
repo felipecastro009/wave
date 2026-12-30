@@ -349,6 +349,34 @@ class EventCollectorTest {
     }
 
     /**
+     * A selection that installed nothing keeps the source the queue was opened from.
+     *
+     * `installSelection` declared the new source before installing, and a selection with nothing
+     * playable installed nothing — but the declaration stayed. The entry that came next read its
+     * surface from a selection that never happened and was filed under `unknown`.
+     */
+    @Test
+    fun aSelectionThatInstalledNothingKeepsTheSourceOfTheQueueThatIsPlaying() {
+        val first = track("wave-event-noop-select-$run.wav", "Tocando", seconds = 8)
+        val second = track("wave-event-noop-select-next-$run.wav", "Seguinte", seconds = 6)
+        withModel { model ->
+            inst.runOnMainSync {
+                model.playFrom(PlayingFrom("Busca de teste", route = "search"), listOf(first, second), first)
+            }
+            waitForProgress(model, .20f)
+            // Nothing playable: the queue keeps the track and the source it was opened from.
+            inst.runOnMainSync { model.play(emptyList(), null) }
+            inst.runOnMainSync { model.next() }
+            until(
+                "o desfecho da entrada que seguiu; linha=${row(second.id)?.describe()}",
+                120_000L
+            ) { row(second.id)?.endReason != null && row(second.id)?.endReason != PlayEndReason.UNKNOWN }
+        }
+        val row = requireNotNull(row(second.id))
+        assertEquals(row.describe(), PlaySurface.SEARCH, row.surface)
+    }
+
+    /**
      * The open row is the one the milestone wrote, and only while it has no reason.
      *
      * `openRowId()` is what the report uses to keep a line out of the numbers of reasons. It named

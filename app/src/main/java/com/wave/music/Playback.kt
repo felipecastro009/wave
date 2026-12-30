@@ -1150,32 +1150,33 @@ internal class TransportPlaybackEngine(
         }
     }
 
-    override fun play(tracks: List<Track>, track: Track?) {
+    /**
+     * Installs a selection and starts it — or does nothing, when the queue did not take it.
+     *
+     * The queue refuses what cannot be played: an entry id that is no longer in the queue, a list
+     * with nothing available, a selection of nothing at all. Restarting anyway rewound the track that
+     * was playing to 0:00, and — worse — a source that no longer resolves failed it inside the call,
+     * consuming the reason the caller had just stamped and closing the entry as replaced by a command
+     * that replaced nothing. The new generation is what tells the two apart.
+     */
+    private inline fun installAndStart(install: () -> Unit) {
+        val before = queue.playback.value.queueGeneration
+        install()
+        if (queue.playback.value.queueGeneration == before) return
         beginIntentionalSelection()
         pendingRestore = null
         cancelFade()
         _progress.value = 0f
-        queue.play(tracks, track)
         restart()
     }
 
-    override fun playEntries(entries: List<TrackEntry>, entryId: String?) {
-        beginIntentionalSelection()
-        pendingRestore = null
-        cancelFade()
-        _progress.value = 0f
-        queue.playEntries(entries, entryId)
-        restart()
-    }
+    override fun play(tracks: List<Track>, track: Track?) =
+        installAndStart { queue.play(tracks, track) }
 
-    override fun playQueued(entryId: String) {
-        beginIntentionalSelection()
-        pendingRestore = null
-        cancelFade()
-        _progress.value = 0f
-        queue.playQueued(entryId)
-        restart()
-    }
+    override fun playEntries(entries: List<TrackEntry>, entryId: String?) =
+        installAndStart { queue.playEntries(entries, entryId) }
+
+    override fun playQueued(entryId: String) = installAndStart { queue.playQueued(entryId) }
 
     override fun next() {
         beginIntentionalSelection()

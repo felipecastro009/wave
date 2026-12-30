@@ -1384,6 +1384,7 @@ class MusicModel @JvmOverloads constructor(
     ) {
         radioRequestId.incrementAndGet()
         stampEndReason(PlayEndReason.QUEUE_REPLACED)
+        val previousSource = _playingFrom.value
         setPlayingFrom(source)
         queueProvenance.declaring(strategyId, ranks)
         val before = playback.value.queueGeneration
@@ -1391,9 +1392,14 @@ class MusicModel @JvmOverloads constructor(
         val after = playback.value.queueGeneration
         // An install with nothing playable keeps the current queue, and with it its provenance.
         queueProvenance.settle(if (after != before) after else null)
-        // And with it the entry that is still playing: a selection that installed nothing replaced
-        // no track, so the stamp describes no end.
-        if (after == before) dropStampIfTheEntrySurvived()
+        if (after == before) {
+            // And with it the entry that is still playing: a selection that installed nothing
+            // replaced no track, so the stamp describes no end — and the source of what is playing
+            // is still the one it was installed from. Clearing it made the next entry of that queue
+            // report the surface of a selection that never happened.
+            dropStampIfTheEntrySurvived()
+            setPlayingFrom(previousSource)
+        }
     }
     override fun playQueued(entryId: String): Unit {
         radioRequestId.incrementAndGet()
