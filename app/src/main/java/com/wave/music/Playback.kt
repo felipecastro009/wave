@@ -50,6 +50,17 @@ data class Playback(
     /** True while the selected track's audio is still being resolved and nothing is audible yet. */
     val preparing: Boolean = false,
     /**
+     * The player's own answer to "is sound coming out": false while the loaded stream stalls, seeks
+     * outside the buffer or waits for it to refill.
+     *
+     * [preparing] covers only the resolution before the transport takes the selection over. Past that
+     * the phase follows the listener's intent, so a stalled stream kept the phase at playing and the
+     * seconds of silence were counted as listening — the same defect as the unprepared start, one
+     * level down. True by default because a transport that cannot tell (the simulated engine, the
+     * fakes) never reports, and for those the phase already is the truth.
+     */
+    val audible: Boolean = true,
+    /**
      * How the entry at [index] was reached, when the engine moved the index itself.
      *
      * `null` until the queue moves. The player knows the difference between the track ending and the
@@ -86,9 +97,10 @@ data class Playback(
      * controls need; anything that counts seconds of listening needs this instead. A resolver that
      * takes ten seconds is ten seconds of silence, not ten seconds heard — and the listening session
      * counted exactly those, which on a slow source is enough to cross the milestone of a track
-     * nobody heard.
+     * nobody heard. The same goes for a stream that stalls mid-track: [audible] is the transport's
+     * word for that half, [preparing] for the half before it takes over.
      */
-    val isAudible get() = playing && !preparing
+    val isAudible get() = playing && !preparing && audible
     val hasStarted get() = queue.isNotEmpty() && phase != PlaybackPhase.Idle && phase != PlaybackPhase.Ended
     val track get() = queue[index]
     val entryId get() = entryIds[index]
@@ -375,6 +387,14 @@ internal class SimulatedPlaybackEngine(
         if (it.preparing == value) it else it.copy(preparing = value)
     }
 
+    /**
+     * The transport's answer to "is audio coming out": false while the loaded stream stalls or waits
+     * for the buffer. [Playback.phase] carries the listener's intent through the whole stall.
+     */
+    internal fun setAudible(value: Boolean) = _playback.update {
+        if (it.audible == value) it else it.copy(audible = value)
+    }
+
     internal fun syncPlaying(playing: Boolean) = _playback.update {
         if (it.queue.isEmpty() || it.phase == PlaybackPhase.Failed || it.phase == PlaybackPhase.Ended || it.phase == PlaybackPhase.Idle) it
         else {
@@ -389,6 +409,14 @@ interface AudioTransport {
     var onEnded: () -> Unit
     var onFailed: () -> Unit
     var onPlayingChanged: (Boolean) -> Unit
+        get() = {}
+        set(_) {}
+    /**
+     * Sound coming out of the output, as the player itself reports it. Distinct from
+     * [onPlayingChanged], which is the listener's intent: a stall keeps the intent and stops the
+     * audio, and only this tells the two apart. Transports that cannot tell never call it.
+     */
+    var onAudibleChanged: (Boolean) -> Unit
         get() = {}
         set(_) {}
     val positionMs: Long
@@ -645,6 +673,12 @@ internal class TransportPlaybackEngine(
                 queue.syncPlaying(playing)
                 publishPosition()
             }
+        }
+        transport.onAudibleChanged = { audible ->
+            // No ownership gate on purpose: there is one player, so its answer describes whatever it
+            // has loaded, and a report dropped here could leave the flag stuck false — a selection
+            // that never counts as heard is worse than one stale moment of truth.
+            queue.setAudible(audible)
         }
     }
 

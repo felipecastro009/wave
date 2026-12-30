@@ -17,6 +17,7 @@ class TransportPlaybackEngineTest {
         override var onEnded: () -> Unit = {}
         override var onFailed: () -> Unit = {}
         override var onPlayingChanged: (Boolean) -> Unit = {}
+        override var onAudibleChanged: (Boolean) -> Unit = {}
         override var positionMs = 0L
         override var durationMs = 10_000L
         var playing = false
@@ -69,6 +70,21 @@ class TransportPlaybackEngineTest {
         assertEquals("file:/audio/${tracks[1].id}", transport.loads.last())
         assertTrue(transport.playing)
         assertEquals(0f, engine.progress.value, .001f)
+    }
+
+    @Test fun aStalledStreamKeepsTheIntentAndStopsBeingHeard() {
+        engine.playEntries(tracks.mapIndexed { index, track -> TrackEntry("e$index", track) })
+        assertTrue(engine.playback.value.isAudible)
+
+        // The stream stalls with the buffer empty. The phase follows the listener's intent and stays
+        // at playing — that is what the controls need — and the transport is the only one that knows
+        // the seconds passing are silence.
+        transport.onAudibleChanged(false)
+        assertTrue("a intenção continua", engine.playback.value.playing)
+        assertEquals(false, engine.playback.value.isAudible)
+
+        transport.onAudibleChanged(true)
+        assertTrue("o áudio voltou", engine.playback.value.isAudible)
     }
 
     @Test fun externalPauseAndResumeSyncPlaybackPhase() {

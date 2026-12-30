@@ -83,6 +83,13 @@ internal class Media3Transport private constructor(
     override var onEnded: () -> Unit = {}
     override var onFailed: () -> Unit = {}
     override var onPlayingChanged: (Boolean) -> Unit = {}
+    /**
+     * The player's own `isPlaying`, which is false while the stream stalls or seeks outside the
+     * buffer even though the listener's intent is still "playing". Reported from both transitions
+     * that can change it, so a new load always re-states the truth instead of inheriting the answer
+     * of the one it replaced.
+     */
+    override var onAudibleChanged: (Boolean) -> Unit = {}
     override val positionMs get() = player.currentPosition
     // Seek target the user asked for until the player reaches READY at it; a failed seek keeps that position, not the stale one.
     @Volatile private var pendingSeekMs: Long? = null
@@ -274,6 +281,14 @@ internal class Media3Transport private constructor(
                 }
                 applyEffectsNow()
             }
+            // Every state change is also an answer to "is audio coming out": a stall goes to
+            // BUFFERING with `isPlaying` false, and the READY that follows says whether the load is
+            // actually producing sound.
+            onAudibleChanged(player.isPlaying)
+        }
+
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            onAudibleChanged(isPlaying)
         }
 
         override fun onAudioSessionIdChanged(audioSessionId: Int) {

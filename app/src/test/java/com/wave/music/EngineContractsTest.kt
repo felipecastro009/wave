@@ -28,6 +28,14 @@ class EngineContractsTest {
             "pausado durante a resolução também não",
             playing.copy(phase = PlaybackPhase.Paused, preparing = true).isAudible
         )
+        assertFalse(
+            "um stream travado no meio não é ouvido",
+            playing.copy(audible = false).isAudible
+        )
+        assertFalse(
+            "e continua não sendo ouvido com a resolução em curso",
+            playing.copy(audible = false, preparing = true).isAudible
+        )
     }
 
     /**
