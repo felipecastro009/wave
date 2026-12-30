@@ -182,6 +182,29 @@ class TransportPlaybackEngineTest {
         )
     }
 
+    @Test fun anAutomaticAdvanceIsNeverSeenWithTheFractionOfTheTrackBeforeIt() = runBlocking {
+        engine.playEntries(tracks.mapIndexed { index, track -> TrackEntry("e$index", track) })
+        // Heard almost to the end: that is the fraction the track leaves behind.
+        engine.seek(.95f)
+        val seen = mutableListOf<Pair<String?, Float>>()
+        val collector = CoroutineScope(Dispatchers.Unconfined).launch {
+            combine(engine.playback, engine.progress) { state, fraction -> state.entryId to fraction }
+                .collect { seen += it }
+        }
+        try {
+            transport.finish()
+        } finally {
+            collector.cancel()
+        }
+        // The same pairing as the manual selection, on the door nobody asks for: the track that
+        // ended was at 100 %, and the entry that replaces it was published carrying that fraction.
+        assertEquals(
+            "a entrada nova não é lida com a fração da que terminou",
+            emptyList<Pair<String?, Float>>(),
+            seen.filter { (entry, fraction) -> entry == "e1" && fraction > 0f }
+        )
+    }
+
     @Test fun aStalledStreamKeepsTheIntentAndStopsBeingHeard() {
         engine.playEntries(tracks.mapIndexed { index, track -> TrackEntry("e$index", track) })
         assertTrue(engine.playback.value.isAudible)

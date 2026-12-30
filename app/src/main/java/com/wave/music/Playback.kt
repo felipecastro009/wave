@@ -647,6 +647,10 @@ internal class TransportPlaybackEngine(
                 current.phase != PlaybackPhase.Failed && current.phase != PlaybackPhase.Ended
             ) {
                 pendingUpcoming = null
+                // Same pairing as any other advance: what belonged to the entry that ended is
+                // cleared before the next one becomes visible, not after.
+                pendingRestore = null
+                _progress.value = 0f
                 queue.complete()
                 val nextState = queue.playback.value
                 val session = currentSessionKey()
@@ -663,13 +667,11 @@ internal class TransportPlaybackEngine(
                 networkRetryAttempts = 0
                 decoderRetryAttempts = 0
                 clearRecoveryNotice()
-                pendingRestore = null
                 recoveredVideo = null
                 fadeInPending = crossfadeSeconds > 0
                 onAudioSelectionChanged?.invoke()
                 onCurrentUriLoaded?.invoke(nextState.track, upcoming.uri)
                 onCurrentAudioOperation?.invoke(nextState.track, upcoming.uri, operationId)
-                _progress.value = 0f
                 apply()
                 scheduleNextPrefetch(nextState)
             }
@@ -853,6 +855,10 @@ internal class TransportPlaybackEngine(
         lastKnownPositionMs = 0L
         retryPositionMs = 0L
         fadeInPending = crossfadeSeconds > 0
+        // The fraction and the restore belong to the entry that ended: cleared after `complete()`,
+        // the one that replaces it was published carrying the fraction of the track that finished.
+        pendingRestore = null
+        _progress.value = 0f
         queue.complete(failed = failed)
         restart()
     }
@@ -949,6 +955,9 @@ internal class TransportPlaybackEngine(
                 live.repeat != RepeatMode.Off || live.shuffled || !live.playing) {
                 false
             } else {
+                // The same order as every other advance: the fraction of the entry that ended is
+                // cleared before the next one is published.
+                _progress.value = 0f
                 queue.complete()
                 activeSession = currentSessionKey()
                 transportSession = activeSession
@@ -960,7 +969,6 @@ internal class TransportPlaybackEngine(
                 retryPositionMs = 0L
                 recoveryBudget.reset()
                 onAudioSelectionChanged?.invoke()
-                _progress.value = 0f
                 onCurrentAudioOperation?.invoke(second.track, second.uri, second.operation)
                 true
             }
