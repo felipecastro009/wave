@@ -861,7 +861,6 @@ internal class TransportPlaybackEngine(
     private fun handleEndOfStream(failed: Boolean = false) {
         clearStartWatchdog()
         transportSession = null
-        onAudioSelectionChanged?.invoke()
         recoveryPendingStabilitySession = null
         recoveryBudget.reset()
         networkRetryAttempts = 0
@@ -871,6 +870,9 @@ internal class TransportPlaybackEngine(
         pendingSeekFraction = null
         lastKnownPositionMs = 0L
         retryPositionMs = 0L
+        // After the state is clean, for the same reason as `forgetSelectionState`: the hook is
+        // observed, and whoever publishes inside it reads what this function is still clearing.
+        onAudioSelectionChanged?.invoke()
         fadeInPending = crossfadeSeconds > 0
         // The fraction, the restore and the notice belong to the entry that ended: cleared before
         // `complete()`, the one that replaces it was published carrying the fraction of the track

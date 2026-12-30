@@ -593,6 +593,19 @@ class TransportPlaybackEngineTest {
         )
     }
 
+    @Test fun theEndOfStreamHookIsNotToldAboutTheSeekOfTheTrackThatEnded() = runBlocking {
+        engine.playEntries(listOf(TrackEntry("e0", tracks[0]), TrackEntry("e1", tracks[1])))
+        engine.seek(.5f)
+        val owedWhenAnnounced = mutableListOf<Long?>()
+        engine.onAudioSelectionChanged = {
+            owedWhenAnnounced += engine.unresolvedCheckpointPosition(engine.playback.value.entryId)
+        }
+        transport.finish()
+        assertTrue("o gancho foi chamado", owedWhenAnnounced.isNotEmpty())
+        // Called at the top, the hook announced the end of a track that was still seeking it.
+        assertEquals("nenhum anúncio carrega busca pendente", emptyList<Long?>(), owedWhenAnnounced.filterNotNull())
+    }
+
     @Test fun theHookIsNotToldAboutARestoreThatBelongsToTheEntryItReplaces() {
         // A session restored paused at 22:00 owes that position; the selection that replaces it
         // must not be announced carrying it.
