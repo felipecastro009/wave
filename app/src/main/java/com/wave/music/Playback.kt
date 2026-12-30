@@ -385,6 +385,18 @@ internal class SimulatedPlaybackEngine(
     }
 
     // Hooks for TransportPlaybackEngine, which reuses this queue and replaces the simulated clock.
+    /**
+     * Whether the end of the current entry stops the queue instead of selecting another one.
+     *
+     * The fraction is cleared for the entry that is about to be shown. When there is none, there is
+     * nothing to clear it for: writing 0:00 published a position the listener never reached, and
+     * the ended state immediately wrote 100% over it.
+     */
+    internal val endsAfterCompletion: Boolean
+        get() = _playback.value.let {
+            it.queue.isNotEmpty() && it.repeat == RepeatMode.Off && it.index == it.queue.lastIndex
+        }
+
     internal fun complete(failed: Boolean = false) = _playback.update {
         val advanced = it.advance(automatic = true, failed = failed)
         // Repeating the entry is another listening occurrence with the same id. The id alone cannot
@@ -862,7 +874,7 @@ internal class TransportPlaybackEngine(
         // The fraction and the restore belong to the entry that ended: cleared after `complete()`,
         // the one that replaces it was published carrying the fraction of the track that finished.
         pendingRestore = null
-        _progress.value = 0f
+        if (!queue.endsAfterCompletion) _progress.value = 0f
         queue.complete(failed = failed)
         restart()
     }

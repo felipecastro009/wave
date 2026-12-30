@@ -519,4 +519,27 @@ class TransportPlaybackEngineTest {
             seen.filter { (entry, fraction) -> entry == "e0" && fraction > 0f }
         )
     }
+
+    @Test fun theLastTrackOfAQueueThatStopsIsNotSeenAtTheStart() = runBlocking {
+        engine.playEntries(listOf(TrackEntry("e0", tracks[0])))
+        engine.seek(.95f)
+        val seen = mutableListOf<Pair<String?, Float>>()
+        val collector = CoroutineScope(Dispatchers.Unconfined).launch {
+            combine(engine.playback, engine.progress) { state, fraction -> state.entryId to fraction }
+                .collect { seen += it }
+        }
+        try {
+            transport.finish()
+        } finally {
+            collector.cancel()
+        }
+        // Nothing replaces the last entry: clearing the fraction there published a position the
+        // listener never reached, on the way to the ended state right after.
+        assertEquals(
+            "a última faixa não volta ao começo para terminar",
+            emptyList<Pair<String?, Float>>(),
+            seen.filter { (entry, fraction) -> entry == "e0" && fraction == 0f }
+        )
+        assertEquals(1f, engine.progress.value, .001f)
+    }
 }
