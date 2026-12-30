@@ -470,53 +470,85 @@ class TransportPlaybackEngineTest {
         assertEquals(listOf("a", "b"), ordersDuringPreparation.last())
     }
 
+    /**
+     * What a command publishes, as the checkpoint collector reads it.
+     *
+     * The three fields are the ones `savePlaybackSnapshot` writes: the entry, the fraction and the
+     * exact position the entry still owes. The last one is not keyed by entry —
+     * `unresolvedCheckpointPosition` answers with whatever the engine is seeking — so a publication
+     * made before the seek target is cleared saves the position of the track that is leaving under
+     * the entry that is arriving.
+     */
+    private class Observed {
+        val seen = mutableListOf<Triple<String?, Float, Long?>>()
+        private var collector: kotlinx.coroutines.Job? = null
+
+        fun watch(engine: TransportPlaybackEngine) {
+            collector = CoroutineScope(Dispatchers.Unconfined).launch {
+                combine(engine.playback, engine.progress) { state, fraction ->
+                    Triple(state.entryId, fraction, engine.unresolvedCheckpointPosition(state.entryId))
+                }.collect { seen += it }
+            }
+            // Reading on subscribing is the state that already is; only what the command publishes
+            // can carry what the track that is leaving still owed.
+            seen.clear()
+        }
+
+        fun stop() = collector?.cancel()
+
+        fun owedBy(entry: String?) = seen.filter { (id, fraction, owed) ->
+            id == entry && (fraction > 0f || owed != null)
+        }
+    }
+
     @Test fun theTrackThatIsLeavingIsNotSeenAtItsOldPositionWhenAnotherIsSelected() = runBlocking {
         engine.playEntries(listOf(TrackEntry("e0", tracks[0])))
         engine.seek(.5f)
         // The recovery notice is what publishes while the selection is being prepared. Without it
         // the preparation writes nothing before the new entry, and the order would not be visible.
         queue.setReconnecting(true)
-        val seen = mutableListOf<Pair<String?, Float>>()
-        val collector = CoroutineScope(Dispatchers.Unconfined).launch {
-            combine(engine.playback, engine.progress) { state, fraction -> state.entryId to fraction }
-                .collect { seen += it }
-        }
-        // What the collector reads on subscribing is the state that already is; only what the
-        // command publishes can carry the position of the track that is leaving.
-        seen.clear()
+        val observed = Observed().also { it.watch(engine) }
         try {
             engine.playEntries(listOf(TrackEntry("e1", tracks[1])))
         } finally {
-            collector.cancel()
+            observed.stop()
         }
-        // A fraction zeroed after the store that publishes arrived with the store's throttle
-        // already spent, and the file kept the track that was leaving at its old position.
         assertEquals(
             "a faixa que sai não é vista na posição antiga",
-            emptyList<Pair<String?, Float>>(),
-            seen.filter { (entry, fraction) -> entry == "e0" && fraction > 0f }
+            emptyList<Triple<String?, Float, Long?>>(), observed.owedBy("e0")
         )
     }
 
     @Test fun theTrackThatIsLeavingIsNotSeenAtItsOldPositionWhenTheNextIsAsked() = runBlocking {
         engine.playEntries(listOf(TrackEntry("e0", tracks[0]), TrackEntry("e1", tracks[1])))
-        engine.seek(.5f)
+        engine.seek(.7f)
         queue.setReconnecting(true)
-        val seen = mutableListOf<Pair<String?, Float>>()
-        val collector = CoroutineScope(Dispatchers.Unconfined).launch {
-            combine(engine.playback, engine.progress) { state, fraction -> state.entryId to fraction }
-                .collect { seen += it }
-        }
-        seen.clear()
+        val observed = Observed().also { it.watch(engine) }
         try {
             engine.next()
         } finally {
-            collector.cancel()
+            observed.stop()
         }
         assertEquals(
             "a faixa que sai não é vista na posição antiga",
-            emptyList<Pair<String?, Float>>(),
-            seen.filter { (entry, fraction) -> entry == "e0" && fraction > 0f }
+            emptyList<Triple<String?, Float, Long?>>(), observed.owedBy("e0")
+        )
+    }
+
+    @Test fun theTrackThatIsLeavingIsNotSeenAtItsOldPositionWhenThePreviousIsAsked() = runBlocking {
+        engine.playEntries(listOf(TrackEntry("e0", tracks[0]), TrackEntry("e1", tracks[1])))
+        engine.next()
+        engine.seek(.7f)
+        queue.setReconnecting(true)
+        val observed = Observed().also { it.watch(engine) }
+        try {
+            engine.previous()
+        } finally {
+            observed.stop()
+        }
+        assertEquals(
+            "a faixa que sai não é vista na posição antiga",
+            emptyList<Triple<String?, Float, Long?>>(), observed.owedBy("e1")
         )
     }
 

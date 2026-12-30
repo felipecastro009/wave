@@ -890,7 +890,16 @@ internal class TransportPlaybackEngine(
         transport.clearUpcoming()
     }
 
-    private fun beginIntentionalSelection() {
+    /**
+     * What belonged to the selection that is leaving, cleared without publishing anything.
+     *
+     * Split from [beginIntentionalSelection] because clearing the recovery notice writes to the
+     * queue, and the collectors resume inside that write — as they do inside every write to the
+     * fraction. The state that does not publish has to be gone before anything does: the fraction
+     * of the new selection was saved next to the position the old one still owed, and
+     * [unresolvedCheckpointPosition] does not ask which entry that position belongs to.
+     */
+    private fun forgetSelectionState() {
         qaTimeline?.discardLocalQaPair()
         clearPendingUpcoming()
         transportSession = null
@@ -905,6 +914,10 @@ internal class TransportPlaybackEngine(
         lastKnownPositionMs = 0L
         retryPositionMs = 0L
         recoveredVideo = null
+    }
+
+    private fun beginIntentionalSelection() {
+        forgetSelectionState()
         clearRecoveryNotice()
     }
 
@@ -1225,14 +1238,15 @@ internal class TransportPlaybackEngine(
 
     /** Clears what belonged to the previous selection. Runs inside the install, before it publishes. */
     private fun prepareForSelection() {
-        // The fraction goes first because preparing publishes: clearing the recovery notice writes
-        // to the queue, and the collectors resume inside that write. Zeroed after it, the fraction
-        // arrived with the store's throttle already spent, and the entry was checkpointed at the
-        // position of the track that was leaving.
-        _progress.value = 0f
-        beginIntentionalSelection()
+        // In this order, and only in this order: everything that belongs to the entry that is
+        // leaving is cleared while it still cannot be seen, then the fraction, then the notice —
+        // because clearing the notice publishes, and each of those two writes wakes the collectors
+        // that save the checkpoint.
+        forgetSelectionState()
         pendingRestore = null
         cancelFade()
+        _progress.value = 0f
+        clearRecoveryNotice()
     }
 
     override fun play(tracks: List<Track>, track: Track?) =
@@ -1244,12 +1258,12 @@ internal class TransportPlaybackEngine(
     override fun playQueued(entryId: String) = installAndStart { queue.playQueued(entryId) }
 
     override fun next() {
-        // Before the store that clears the notice, for the same reason as `prepareForSelection`:
-        // the store publishes, and a fraction written after it never reached the checkpoint.
-        _progress.value = 0f
-        beginIntentionalSelection()
+        // The same order as `prepareForSelection`, and for the same reason.
+        forgetSelectionState()
         pendingRestore = null
         cancelFade()
+        _progress.value = 0f
+        clearRecoveryNotice()
         queue.next()
         restart()
     }
@@ -1257,11 +1271,12 @@ internal class TransportPlaybackEngine(
     override fun previous() {
         // The old transport can still display its final position during the next resolution.
         val selectedPosition = if (transportOwnsSelection()) transport.positionMs else 0L
-        // Same order as `next()`: the fraction leaves before anything publishes.
-        _progress.value = 0f
-        beginIntentionalSelection()
+        // Same order as `next()`: what the leaving entry owed is gone before anything publishes.
+        forgetSelectionState()
         pendingRestore = null
         cancelFade()
+        _progress.value = 0f
+        clearRecoveryNotice()
         // The queue's own 3 s rule reads its simulated position, so it gets the selected position.
         queue.seek(if (selectedPosition < 3000) 0f else 1f)
         queue.previous()
