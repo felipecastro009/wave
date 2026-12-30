@@ -511,7 +511,10 @@ class EventCollectorTest {
      */
     @Test
     fun aPreviousFromOutsideThatOnlyRewindsDoesNotStampTheTrack() {
-        val track = track("wave-event-bgprev-$run.wav", "Anterior de fora", seconds = 6)
+        // Ten seconds, not six: this one waits for the third second (60 % of six is 3.6 s), and the
+        // destroy plus the idle sync that follow need to fit in what is left of the audio, or the
+        // track ends naturally and answers the test with the end it was looking for.
+        val track = track("wave-event-bgprev-$run.wav", "Anterior de fora", seconds = 10)
         withModelAndActivity { model, activity ->
             inst.runOnMainSync {
                 model.playFrom(PlayingFrom("Busca de teste", route = "search"), listOf(track), track)
