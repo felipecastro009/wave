@@ -1309,8 +1309,10 @@ internal class TransportPlaybackEngine(
         loaded = null
         cancelFade()
         val clamped = fraction.coerceIn(0f, 0.99f)
-        // Both belong to the entry the queue is about to install. Written after it publishes, the
-        // checkpoint read the restored entry carrying the fraction of the one before it.
+        // The queue publishes inside the call, so the fraction has to be the one the restored entry
+        // will show: written after it, the checkpoint read that entry carrying the fraction of the
+        // one before it. The restore target is cleared first for the same reason — it is the other
+        // thing `unresolvedCheckpointPosition` answers with, and it still belongs to the old entry.
         pendingRestore = null
         _progress.value = clamped
         queue.restorePaused(tracks, index, clamped)
@@ -1408,6 +1410,9 @@ internal class TransportPlaybackEngine(
                 recoveryPendingStabilityTargetMs = target
             }
         } else {
+            // No target this time, so the previous one must not outlive it: the checkpoint asks with
+            // `unresolvedCheckpointPosition`, and it answers with whatever target is still pending.
+            pendingSeekTargetMs = null
             pendingSeekFraction = clamped
         }
         queue.seek(clamped)
