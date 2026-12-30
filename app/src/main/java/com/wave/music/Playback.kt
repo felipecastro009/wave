@@ -917,6 +917,10 @@ internal class TransportPlaybackEngine(
         lastKnownPositionMs = 0L
         retryPositionMs = 0L
         recoveredVideo = null
+        // The restore is the other half of what the hook can announce: `unresolvedCheckpointPosition`
+        // answers with `pendingRestore` or `pendingSeekTargetMs`, and clearing only the second left
+        // a session restored at 22:00 announcing 22:00 to the selection that replaced it.
+        pendingRestore = null
         // Last, because the hook is a callback and a callback may publish: whoever writes to the
         // queue inside it resumes the collectors, and they would read the seek target this function
         // exists to clear. No handler does that today; the cost of not depending on it is a line.
@@ -1252,7 +1256,6 @@ internal class TransportPlaybackEngine(
         // because clearing the notice publishes, and each of those two writes wakes the collectors
         // that save the checkpoint.
         forgetSelectionState()
-        pendingRestore = null
         cancelFade()
         _progress.value = 0f
         clearRecoveryNotice()
@@ -1269,7 +1272,6 @@ internal class TransportPlaybackEngine(
     override fun next() {
         // The same order as `prepareForSelection`, and for the same reason.
         forgetSelectionState()
-        pendingRestore = null
         cancelFade()
         _progress.value = 0f
         clearRecoveryNotice()
@@ -1282,7 +1284,6 @@ internal class TransportPlaybackEngine(
         val selectedPosition = if (transportOwnsSelection()) transport.positionMs else 0L
         // Same order as `next()`: what the leaving entry owed is gone before anything publishes.
         forgetSelectionState()
-        pendingRestore = null
         cancelFade()
         _progress.value = 0f
         clearRecoveryNotice()

@@ -593,6 +593,21 @@ class TransportPlaybackEngineTest {
         )
     }
 
+    @Test fun theHookIsNotToldAboutARestoreThatBelongsToTheEntryItReplaces() {
+        // A session restored paused at 22:00 owes that position; the selection that replaces it
+        // must not be announced carrying it.
+        engine.restoreCheckpoint(
+            listOf(TrackEntry("e0", tracks[0]), TrackEntry("e1", tracks[1])), "e0", .5f, 22_000L,
+            RepeatMode.Off, false, listOf("e0", "e1")
+        )
+        val owedWhenAnnounced = mutableListOf<Long?>()
+        engine.onAudioSelectionChanged = {
+            owedWhenAnnounced += engine.unresolvedCheckpointPosition(engine.playback.value.entryId)
+        }
+        engine.playEntries(listOf(TrackEntry("e1", tracks[1])))
+        assertEquals("o gancho não anuncia a dívida da entrada que sai", listOf<Long?>(null), owedWhenAnnounced)
+    }
+
     @Test fun aSecondSeekDoesNotPublishTheFractionWithThePositionOfTheFirst() = runBlocking {
         engine.playEntries(listOf(TrackEntry("e0", tracks[0])))
         engine.seek(.2f)
