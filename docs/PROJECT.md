@@ -6269,3 +6269,46 @@ observada uma vez, não como verde de primeira.
 **Estado do processo**: esta é a primeira aprovação de revisão em seis rodadas, e ela vale para
 `e6132bd6`. Os cinco commits seguintes ainda não foram revisados. A recomendação ao CI exige duas
 rodadas finais aprovadas na mesma revisão e nos mesmos binários: continua sem base.
+
+## A sétima revisão: aprovada, e a falha que eu não sabia explicar (2026-12-30)
+
+Segunda aprovação seguida do Fable 5.2, agora sobre `e6132bd6..3cb326d2`. Ele não achou regressão
+nem defeito novo, refez as três ablações (cada uma em exatamente um teste de 1.319, zero erros) e
+confirmou por leitura os dois consertos sem prova.
+
+**Ele resolveu a execução de portão que eu tinha registrado sem causa.** O log do daemon sobrevive ao
+terminal: a build de 20:12:23 terminou às 20:13:53 com
+
+```
+Execution failed for task ':app:packageDebug'.
+> A failure occurred while executing com.android.build.gradle.tasks.PackageAndroidArtifact$IncrementalSplitterRunnable
+```
+
+Não foram os testes nem o lint — foi o **empacotamento do APK**, numa janela em que `Playback.kt` foi
+escrito duas vezes em dez segundos (ablação e restauração). Ele não reproduziu: o portão forçado
+inteiro passou. Fica como estado incremental inconsistente do empacotador, não como defeito do
+código, e a lição é de processo: portão combinado roda com `tee` e, se falhar, `--stacktrace`.
+
+**Três dívidas de uma linha, fechadas** — todas o mesmo princípio que a rodada anterior enunciou:
+
+1. **O gancho era limpo da busca e não da restauração** (`e7909626`).
+   `unresolvedCheckpointPosition` responde com `pendingRestore` **ou**
+   `pendingSeekTargetMs`; uma sessão restaurada pausada em 22:00 chegava ao gancho anunciando 22:00
+   na seleção que a substituía. O `pendingRestore = null` dos três comandos passou para dentro de
+   `forgetSelectionState`. Ablação: `expected:<[null]> but was:<[22000]>`.
+2. **O fim da faixa chamava o gancho no topo** (`57639940`), antes de a busca ser zerada — o mesmo
+   padrão, no mesmo arquivo, deixado para trás. Ablação: `expected:<[]> but was:<[5000]>`.
+3. **A busca sem alvo deixava o alvo anterior pendente** (`b23e73ec`): sem transporte dono da seleção
+   e sem duração conhecida — podcast de duração desconhecida em resolução — o ramo da fração não
+   limpava `pendingSeekTargetMs`. **Sem prova no JVM**: exige uma faixa sem duração e sem transporte.
+
+**Prova** (árvore de `b23e73ec`): suíte JVM **1.321 testes / 0 falhas**; `:app:lintDebug` **0 erros
+(403 avisos, 3 dicas)**; `:app:assembleDebug` monta; no pacote isolado, **43/43** na mesma execução.
+Portão combinado executado com a saída guardada em log, como a revisão pediu.
+
+Duas ablações novas, com a saída observada e a árvore restaurada ao mesmo md5.
+
+**Estado do processo**: duas rodadas aprovadas, mas **não nos mesmos binários** — a primeira vale
+para `e6132bd6` e a segunda para `3cb326d2`. A árvore mudou de novo com as três dívidas. A regra
+continua sem cumprir: faltam duas rodadas finais aprovadas na mesma revisão e nos mesmos binários, e
+a recomendação ao CI segue sem base.
