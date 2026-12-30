@@ -6212,8 +6212,60 @@ posição exata devida.
   atribuição, não condição, e custa nada; o dia em que a pré-busca for agendada por outro caminho ela
   volta a valer.
 - `it.queue.isNotEmpty()` em `endsAfterCompletion` é redundante sob `index >= 0`. Fica pela leitura.
-- `restorePaused` continua publicando antes de gravar o destino de retomada; sem chamador em
-  produção, e o caminho de produção (`restoreCheckpoint`) prepara antes.
+- `restorePaused` publicava antes de gravar a fração e o destino de retomada; sem chamador em
+  produção, e o caminho de produção (`restoreCheckpoint`) sempre preparou antes. Corrigido em
+  `985e816c`, que vem depois desta seção.
 
 **Estado do processo**: nenhuma rodada aprovada até aqui. A quinta bloqueou, esta árvore é a resposta
 e ainda não foi revisada. A recomendação ao CI continua sem base.
+
+## A revisão do Fable: aprovada, e três portas que ela abriu (2026-12-30)
+
+O Felipe trocou o revisor desta rodada: o Fable 5.2 leu o delta `353bbeb9..e6132bd6` e **aprovou** —
+nenhuma regressão, nenhum defeito novo, as quatro portas fechadas e as duas lacunas de prova da
+rodada anterior cobertas de verdade (ele reproduziu as cinco ablações e as mensagens bateram).
+
+A ressalva de independência fica registrada: o Fable é do mesmo fornecedor que escreveu o código.
+Modelo diferente, contexto próprio, sem acesso ao meu raciocínio — mas não é outro provedor, e a
+regra do projeto pede provedor diferente. A decisão de trocar foi do Felipe.
+
+Antes de recomendar ao CI, ele listou quatro itens. Todos trataram-se:
+
+1. **A árvore no disco não estava em `e6132bd6`.** Ele viu uma modificação não commitada que
+   **revertia o conserto do `previous()`**. Causa minha: cancelei a rodada do Neon enquanto ela
+   rodava ablações, e o cancelamento veio antes de a tarefa restaurar o arquivo — a ablação ficou no
+   disco. Restaurado; é o motivo pelo qual cancelar uma tarefa que edita fonte é uma decisão que se
+   paga depois.
+2. **O comentário do fim de faixa descrevia a ordem antiga** (`c48654b8`). Ele foi editado na rodada
+   anterior e as duas primeiras linhas continuaram dizendo que a fração era limpa depois de
+   `complete()`, quando o código limpa antes.
+3. **O gancho de seleção rodava antes da limpeza** (`4f3ceaa9`). `onAudioSelectionChanged` está no
+   meio de `forgetSelectionState`; hoje nenhum handler publica, mas o contrato do gancho é ser
+   observado, e quem publicar por dentro dele ressuscita o defeito. Foi para o fim. Ablação:
+   `expected:<[null]> but was:<[7000]>`.
+4. **Três portas pré-existentes**, todas do mesmo erro de ordem, agora fechadas:
+   - `seek` (`1c5da139`): `_progress` era publicado antes de `pendingSeekTargetMs` receber o alvo; duas
+     buscas dentro de cinco segundos gravavam a fração nova com a posição velha. Ablação:
+     `expected:<[]> but was:<[(e0, 0.5, 2000)]>`.
+   - `loadQaLocalPair` (`985e816c`): a guarda de busca pendente roda no preparo, não na adoção. **Sem
+     prova** — exige `RC_PRIVATE` ou `DEBUG + QA_AUDIT` e o protótipo do par, que o JVM não monta.
+   - `restorePaused` (`985e816c`): publicava a entrada restaurada com a fração da anterior. Ablação:
+     `expected:<[]> but was:<[(restore:1, 0.7, null)]>`.
+
+**Prova** (árvore de `985e816c`): suíte JVM **1.319 testes / 0 falhas**, confirmada com
+`--rerun-tasks`; `:app:lintDebug` **0 erros (403 avisos, 3 dicas)**; `:app:assembleDebug` monta; no
+pacote isolado, **43/43** na mesma execução — esta é a prova instrumentada que o Fable deu como
+`NOT_RUN`, porque o emulador estava desligado durante a revisão dele.
+
+Quatro ablações nesta rodada, com a saída observada e a árvore restaurada ao mesmo md5, mais as cinco
+da rodada anterior que ele reproduziu.
+
+**Uma execução falhou e não sei por quê.** A primeira chamada combinada de
+`testDebugUnitTest lintDebug assembleDebug` terminou em `BUILD FAILED`, com a árvore já final; a
+repetição, sem mudança nenhuma, passou, e a suíte forçada com `--rerun-tasks` deu 1.319/0. Não
+capturei a causa — o recorte da saída que eu guardei não a continha. Fica registrado como falha
+observada uma vez, não como verde de primeira.
+
+**Estado do processo**: esta é a primeira aprovação de revisão em seis rodadas, e ela vale para
+`e6132bd6`. Os cinco commits seguintes ainda não foram revisados. A recomendação ao CI exige duas
+rodadas finais aprovadas na mesma revisão e nos mesmos binários: continua sem base.
