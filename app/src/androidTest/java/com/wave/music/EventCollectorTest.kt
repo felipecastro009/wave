@@ -532,6 +532,35 @@ class EventCollectorTest {
     }
 
     /**
+     * `Próxima` at the end of a one-item queue restarts the track — it does not end it.
+     *
+     * `advance` keeps the index and the entry, so the entry the listener asked to leave is the one
+     * that came back and plays to its end. The stamp the bridge wrote for "the listener skipped"
+     * stayed behind and closed that natural end as `USER_SKIP`. The model's own `next()` already
+     * dropped it; the door without a model — the one the notification uses — did not.
+     */
+    @Test
+    fun aNextFromOutsideThatOnlyRestartsTheQueueDoesNotStampTheTrack() {
+        val track = track("wave-event-bgnext-$run.wav", "Próxima de fora", seconds = 3)
+        withModelAndActivity { model, activity ->
+            inst.runOnMainSync {
+                model.playFrom(PlayingFrom("Busca de teste", route = "search"), listOf(track), track)
+            }
+            waitForProgress(model, .20f)
+            // No model attached: this is the bridge's own path.
+            inst.runOnMainSync { activity.finish() }
+            inst.runOnMainSync { PlaybackServiceBridge.onSkipNext?.invoke() }
+            until(
+                "o desfecho da entrada reiniciada pela notificação; linha=${row(track.id)?.describe()}",
+                180_000L
+            ) { row(track.id)?.endReason != null && row(track.id)?.endReason != PlayEndReason.UNKNOWN }
+        }
+        val row = requireNotNull(row(track.id))
+        assertEquals(row.describe(), PlayEndReason.COMPLETED, row.endReason)
+        assertFalse("o listener não pulou a faixa", row.skippedEarly)
+    }
+
+    /**
      * A queue command that selected nothing is not a reason for the track that kept playing.
      *
      * `playQueued` stamps `QUEUE_REPLACED` before asking the engine, which is right when the engine

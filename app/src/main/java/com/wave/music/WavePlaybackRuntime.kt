@@ -277,6 +277,11 @@ internal class WavePlaybackRuntime private constructor(
                 // knows the entry left because the listener asked it to.
                 recorder.stamp(PlayEndReason.USER_SKIP)
                 engine.next()
+                // At the end of a one-item queue `next()` only restarts the entry: the stamp belongs
+                // to no end, and left behind it labelled the natural end of that track as a skip the
+                // listener never made. The model's own `next()` already did this; the door without a
+                // model did not.
+                recorder.dropStampIfTheEntrySurvived()
             }
         }
         PlaybackServiceBridge.onSkipPrevious = {
