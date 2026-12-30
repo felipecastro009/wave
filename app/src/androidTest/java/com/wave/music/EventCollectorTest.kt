@@ -547,8 +547,11 @@ class EventCollectorTest {
                 model.playFrom(PlayingFrom("Busca de teste", route = "search"), listOf(track), track)
             }
             waitForProgress(model, .20f)
-            // No model attached: this is the bridge's own path.
+            // No model attached: this is the bridge's own path. `finish()` is a request — the
+            // destruction, and with it the moment the bridge stops having a model, arrives after it.
             inst.runOnMainSync { activity.finish() }
+            until("a atividade ser destruída") { activity.isDestroyed }
+            inst.waitForIdleSync()
             inst.runOnMainSync { PlaybackServiceBridge.onSkipNext?.invoke() }
             until(
                 "o desfecho da entrada reiniciada pela notificação; linha=${row(track.id)?.describe()}",
