@@ -247,6 +247,27 @@ internal class WavePlaybackRuntime private constructor(
         installServiceBridge()
         sleepTimer.restore()
         startCheckpointing()
+        followAccountScope()
+    }
+
+    /**
+     * Keeps the remembered account in step with the session that was published.
+     *
+     * It reads the session through the resolver, in this runtime's own scope, and not through the
+     * model: playback outlives the interface, and the entry that starts with no model is exactly the
+     * one this value answers for. Collected in the model, a session restored while the Activity was
+     * closing never arrived — the collector died with it — and the listen was filed as anonymous
+     * under an account that was connected.
+     */
+    private fun followAccountScope() {
+        val session = resolver.ytmSession ?: return
+        scope.launch {
+            session.cacheScopeFlow.collect {
+                // Published together by the session, and the grant goes first: read here, the two
+                // cannot disagree.
+                listeningAccountScope = session.syncAuthorization()?.accountScope.orEmpty()
+            }
+        }
     }
 
     private fun installServiceBridge() {

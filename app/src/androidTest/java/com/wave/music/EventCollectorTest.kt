@@ -3,8 +3,10 @@ package com.wave.music
 import android.content.Intent
 import android.os.SystemClock
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -235,6 +237,31 @@ class EventCollectorTest {
             }
             until("a saída de conta esvaziar o lembrado", 10_000L) {
                 runtime.listeningAccountScope.isEmpty()
+            }
+        }
+    }
+
+    @Test
+    fun theRememberedScopeDoesNotDieWithTheInterfaceThatUsedToCarryIt() {
+        withModel { model ->
+            val runtime = requireNotNull(model.runtime)
+            val session = requireNotNull(model.ytmSession) { "este build não tem sessão do YouTube Music" }
+            // The Activity is gone: its scope is cancelled, and with it every collector the model
+            // launched. The runtime is process-scoped, and the entry that starts with no interface is
+            // exactly the one the remembered account answers for — so the runtime has to follow the
+            // session by itself instead of being told by a scope that dies with the screen.
+            inst.runOnMainSync { model.viewModelScope.cancel() }
+            try {
+                var signedIn = false
+                inst.runOnMainSync { signedIn = session.signIn("SAPISID=wave-scope-fixture") }
+                assertTrue("a sessão de teste entrou", signedIn)
+                val scope = requireNotNull(session.syncAuthorization()).accountScope
+                assertTrue("a conta tem escopo", scope.isNotBlank())
+                until("o escopo chegar ao runtime sem a interface", 10_000L) {
+                    runtime.listeningAccountScope == scope
+                }
+            } finally {
+                inst.runOnMainSync { session.signOut() }
             }
         }
     }

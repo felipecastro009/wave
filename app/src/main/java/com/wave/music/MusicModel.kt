@@ -2048,16 +2048,12 @@ class MusicModel @JvmOverloads constructor(
     init {
         // Rotate the model's remote state before any owner can observe the new session scope.
         ytmSession?.onScopeChanged = { onAccountScopeChanged() }
-        // The scope the runtime remembers for the entries that start with the interface gone follows
-        // the session that was *published*. It cannot be pushed from `onScopeChanged`: sign-in fires
-        // it after revoking the old grant and before publishing the new one, so what it read there
-        // was always "nobody" — and a listen that began in the background after signing in was filed
-        // as anonymous under the account that was connected.
-        ytmSession?.let { session ->
-            viewModelScope.launch {
-                session.cacheScopeFlow.collect { runtime?.listeningAccountScope = listeningScope() }
-            }
-        }
+        // The scope the runtime remembers for the entries that start with the interface gone is
+        // followed by the runtime itself, from the session that was *published*: it cannot be
+        // pushed from `onScopeChanged` (sign-in fires it after revoking the grant and before
+        // publishing the new one, so what it read there was always "nobody"), and it cannot be
+        // pushed from here either — this scope dies with the Activity, and a session restored while
+        // it was closing never reached the runtime.
         // Keep the encrypted session read off the construction/UI path. Until it resolves the model
         // is anonymous, so no private request can be made with a stale or wrong cookie.
         viewModelScope.launch {
