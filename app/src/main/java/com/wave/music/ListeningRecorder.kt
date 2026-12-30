@@ -103,12 +103,18 @@ internal class ListeningRecorder(
     /**
      * The row the milestone wrote, and the entry that wrote it.
      *
+     * Only the milestone opens one: it is the line that exists before the reason does, and it is what
+     * [openRowId] answers. The close used to reopen it — every close that wrote a row went through the
+     * same assignment — so a listener who skipped into a podcast, or a track that failed, left an id
+     * naming a line that already had its reason, and the report read it as still playing.
+     *
      * The id alone was not enough. An entry that published at its close — a skip — leaves its id
      * behind, and the next entry that reaches the milestone without writing anything, a private one,
      * took that id for its own: its close rewrote the skipped entry's reason with the reason of an
      * entry whose row does not exist. Bound to the entry, a row can only receive the reason of the
      * entry that opened it.
      */
+    @Volatile
     private var openEventRow: Pair<String, Long>? = null
 
     /**
@@ -204,7 +210,8 @@ internal class ListeningRecorder(
      *
      * The milestone writes the row before the end, and only the close writes its reason. The report
      * reads rows, so it needs to be told which of them has not ended: a row still open says `UNKNOWN`
-     * for the same reason a blank page says nothing.
+     * for the same reason a blank page says nothing. Only the milestone opens a row — a close writes
+     * its reason in the same call, so what it writes is never open.
      */
     fun openRowId(): Long? = openEventRow?.second
 
@@ -234,7 +241,7 @@ internal class ListeningRecorder(
         sessions.reset()
     }
 
-    private suspend fun publish(outcome: ListeningSessionOutcome, reason: String) {
+    private suspend fun publish(outcome: ListeningSessionOutcome, reason: String, opensTheRow: Boolean = false) {
         val rejection = countsAsRejection(outcome, reason)
         // No destination is written for an entry that saw any private interval. History and
         // statistics are committed here, not at the first progress, so a later private toggle cannot
@@ -282,8 +289,9 @@ internal class ListeningRecorder(
                     strategyId = entry?.strategyId?.takeIf { it.isNotBlank() } ?: PlayStrategy.UNKNOWN
                 )
             )
-            // Open for the entry that just wrote it, and for no other.
-            openEventRow = session.entryId?.let { it to rowId }
+            // Open for the entry that just wrote it, and for no other — and only from the milestone:
+            // a close writes the reason in the same call, so the line it writes has no "still open".
+            if (opensTheRow) openEventRow = session.entryId?.let { it to rowId }
             lastEndedTrackId = outcome.track.id
             if (outcome.scrobble) hooks()?.onListenedThrough(outcome.track, outcome.startedAtMs)
             if (++eventsSincePrune >= 25) {
@@ -300,7 +308,7 @@ internal class ListeningRecorder(
      */
     private suspend fun publishMilestone(nowMs: Long, clockMs: Long) {
         val outcome = session.takeMilestone(nowMs, lastEndedTrackId, clockMs) ?: return
-        publish(outcome, PlayEndReason.UNKNOWN)
+        publish(outcome, PlayEndReason.UNKNOWN, opensTheRow = true)
     }
 
     private suspend fun flushActiveSession(nowMs: Long, clockMs: Long) {

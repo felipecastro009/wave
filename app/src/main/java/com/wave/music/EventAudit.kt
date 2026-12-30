@@ -74,6 +74,8 @@ internal data class EventAuditReport(
 internal data class SurfaceAudit(
     val surface: String,
     val events: Int,
+    /** Entries still playing on this surface: in [events], in none of the reason numerators. */
+    val stillPlaying: Int,
     val unknown: Int,
     val unknownShare: Float?,
     val earlySkipRate: Float?,
@@ -128,8 +130,9 @@ internal fun auditEvents(
     val skipped = current.count { it.skippedEarly }
     val completed = current.count { it.completionRatio >= PlayEndReason.COMPLETION_FLOOR }
     // A row that is still open has no end to explain. It is in `started` — it was started — and in
-    // no reason column's numerator.
-    val stillOpen = if (v2) current.count { it.id == openRowId } else 0
+    // no reason column's numerator. The reason has to say `UNKNOWN` too: an id naming a row that
+    // already carries a reason would take a real answer out of the numbers.
+    val stillOpen = if (v2) current.count { it.id == openRowId && it.endReason == PlayEndReason.UNKNOWN } else 0
     if (!v2) {
         return EventAuditReport(
             events = started,
@@ -160,7 +163,8 @@ internal fun auditEvents(
     val triedPairs = current.mapNotNullTo(HashSet()) { event ->
         event.offer().takeIf { it in shownPairs }
     }
-    val unknown = current.count { it.endReason == PlayEndReason.UNKNOWN && it.id != openRowId }
+    fun PlayEventRow.stillPlaying() = id == openRowId && endReason == PlayEndReason.UNKNOWN
+    val unknown = current.count { it.endReason == PlayEndReason.UNKNOWN && !it.stillPlaying() }
     val unknownShare = ratio(unknown, started)
     return EventAuditReport(
         events = started,
@@ -169,10 +173,11 @@ internal fun auditEvents(
         stillPlaying = stillOpen,
         bySurface = current.groupBy { it.surface }
             .map { (surface, rows) ->
-                val surfaceUnknown = rows.count { it.endReason == PlayEndReason.UNKNOWN && it.id != openRowId }
+                val surfaceUnknown = rows.count { it.endReason == PlayEndReason.UNKNOWN && !it.stillPlaying() }
                 SurfaceAudit(
                     surface = surface,
                     events = rows.size,
+                    stillPlaying = rows.count { it.stillPlaying() },
                     unknown = surfaceUnknown,
                     unknownShare = ratio(surfaceUnknown, rows.size),
                     earlySkipRate = ratio(rows.count { it.skippedEarly }, rows.size),
@@ -217,6 +222,7 @@ internal fun EventAuditReport.toJson(): org.json.JSONObject = org.json.JSONObjec
                     org.json.JSONObject()
                         .put("surface", surface.surface)
                         .put("events", surface.events)
+                        .put("stillPlaying", surface.stillPlaying)
                         .put("unknown", surface.unknown)
                         .put("unknownShare", surface.unknownShare?.toDouble() ?: org.json.JSONObject.NULL)
                         .put("earlySkipRate", surface.earlySkipRate?.toDouble() ?: org.json.JSONObject.NULL)

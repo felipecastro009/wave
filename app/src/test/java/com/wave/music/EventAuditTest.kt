@@ -255,6 +255,11 @@ class EventAuditTest {
         assertEquals(true, report.withinUnknownBudget)
         assertEquals("a entrada que ainda toca continua no denominador", 2, report.events)
         assertEquals(1, report.stillPlaying)
+        assertEquals(
+            "a fatia da superfície também declara a linha aberta",
+            1,
+            report.bySurface.first { it.surface == PlaySurface.SMART_RADIO }.stillPlaying
+        )
         assertEquals(0, report.bySurface.first { it.surface == PlaySurface.SMART_RADIO }.unknown)
 
         // Without being told which row is open, the same row is one more end nobody can explain.

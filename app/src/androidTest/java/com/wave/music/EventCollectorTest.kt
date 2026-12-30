@@ -349,6 +349,54 @@ class EventCollectorTest {
     }
 
     /**
+     * The open row is the one the milestone wrote, and only while it has no reason.
+     *
+     * `openRowId()` is what the report uses to keep a line out of the numbers of reasons. It named
+     * rows that already had one — the close that writes a row went through the same assignment as the
+     * milestone — and the podcast at the end of the queue is what makes that reachable: the collector
+     * closes the music entry and opens nothing, so nothing came along to clear the stale id.
+     */
+    @Test
+    fun theOpenRowIsTheOneTheMilestoneWroteAndOnlyWhileItHasNoReason() {
+        val first = track("wave-event-open-row-$run.wav", "Aberta", seconds = 6)
+        val second = track("wave-event-open-row-next-$run.wav", "Depois", seconds = 6)
+        val podcastFile = wav("wave-event-open-row-podcast-$run.wav", 8)
+        val podcast = Track(
+            podcastFile.name, "Episódio de teste",
+            Record("wave-event-record", "Fase 1", "Wave Lab", "", ArtKey.Night),
+            seconds = 8, artists = listOf("Wave Lab"), isPodcast = true
+        )
+        withModel { model ->
+            val recorder = requireNotNull(model.runtime).recorder
+            // A entrada que segue: a linha nasce no marco e é ela que está aberta.
+            inst.runOnMainSync {
+                model.playFrom(PlayingFrom("Busca de teste", route = "search"), listOf(first, podcast), first)
+            }
+            waitForProgress(model, .20f)
+            assertNull("antes do marco não há linha aberta", recorder.openRowId())
+            until("o marco da primeira entrada; linha=${row(first.id)?.describe()}", 120_000L) {
+                row(first.id)?.endReason == PlayEndReason.UNKNOWN
+            }
+            assertEquals("a linha aberta é a do marco", row(first.id)?.id, recorder.openRowId())
+
+            // A segunda faixa pulada antes do marco: o fechamento escreve a linha com o motivo, e o
+            // episódio que vem depois não abre entrada nenhuma.
+            inst.runOnMainSync {
+                model.playFrom(PlayingFrom("Busca de teste", route = "search"), listOf(second, podcast), second)
+            }
+            waitForProgress(model, .20f)
+            inst.runOnMainSync { model.next() }
+            until("a linha do pulo; linha=${row(second.id)?.describe()}") {
+                row(second.id)?.endReason == PlayEndReason.USER_SKIP
+            }
+            // The close's own write happens after the row is visible in the database.
+            android.os.SystemClock.sleep(500L)
+            inst.waitForIdleSync()
+            assertNull("a linha do pulo já tem motivo", recorder.openRowId())
+        }
+    }
+
+    /**
      * A skip from the notification is the same skip as the one from the button.
      *
      * The service bridge used to call the engine directly, so the entry closed without the stamp:
