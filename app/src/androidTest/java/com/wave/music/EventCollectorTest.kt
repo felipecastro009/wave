@@ -193,14 +193,9 @@ class EventCollectorTest {
         val track = track("wave-event-scope-$run.wav", "Sem conta", seconds = 3)
         withModel { model ->
             val runtime = requireNotNull(model.runtime)
-            // The state a sign-out leaves behind: the last scope a session was filed under.
+            // The state a sign-out leaves behind: the last scope a session was filed under, and no
+            // push from the model yet — the next entry has to answer for itself.
             runtime.listeningAccountScope = "acct-que-saiu"
-            inst.runOnMainSync { model.onAccountScopeChanged() }
-            assertEquals(
-                "a troca de conta atualiza o que fica lembrado",
-                "",
-                runtime.listeningAccountScope
-            )
             inst.runOnMainSync {
                 model.playFrom(PlayingFrom("Busca de teste", route = "search"), listOf(track), track)
             }
@@ -208,6 +203,14 @@ class EventCollectorTest {
                 "o desfecho da entrada anônima; linha=${row(track.id)?.describe()}",
                 120_000L
             ) { row(track.id)?.endReason != null && row(track.id)?.endReason != PlayEndReason.UNKNOWN }
+            // And the change of account updates what is remembered, for the entries that start with
+            // the interface gone.
+            inst.runOnMainSync { model.onAccountScopeChanged() }
+            assertEquals(
+                "a troca de conta atualiza o que fica lembrado",
+                "",
+                runtime.listeningAccountScope
+            )
         }
         val row = requireNotNull(row(track.id))
         assertEquals("a conta que saiu não assina a entrada anônima", "", row.accountScope)
