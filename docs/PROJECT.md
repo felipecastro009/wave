@@ -5989,10 +5989,10 @@ declarações, e uma delas caiu na passagem seguinte:
 
 - as duas chamadas de `onAudibleChanged` dentro do `Media3Transport` não eram exercitadas por teste
   nenhum, e eu justifiquei dizendo que provar isso exigiria "stream real travando no aparelho". **A
-  justificativa era preguiçosa** e foi derrubada no commit 59: o teste do transporte já toca um WAV
+  justificativa era preguiçosa** e foi derrubada em `0c1ff5ff`: o teste do transporte já toca um WAV
   local com o Media3 real, e as duas transições que respondem "está saindo som" chegam ali sem rede.
   O primeiro teste que escrevi para isso não provava o que dizia — as duas chamadas continuavam
-  indistinguíveis — e foi refeito no commit 64.
+  indistinguíveis — e foi refeito em `b3a9f0a6`.
 - o lambda de `restartAutoplay` que chama `onAutoplayAppended` continua declarado: a gravação em si
   (`provenance.record` com `AUTOPLAY` e o rank) é provada no JVM, mas a fiação depende de
   `keepAutoplayFilled` acordar por uma recomendação do resolvedor, e no pacote isolado não há rede.
@@ -6031,14 +6031,14 @@ fora do delta. Verifiquei cada um no código antes de aceitar; todos procedem.
    que começa *sem* modelo — justamente a que nasce depois de a interface morrer. Uma sessão restaurada
    enquanto a tela fechava nunca chegava ao runtime, e a escuta saía anônima sob a conta conectada.
    Agora é o runtime que segue `resolver.ytmSession.cacheScopeFlow`, no escopo dele.
-4. **A próxima de fora carimbava a faixa que só reiniciou** (commit 58, defeito lateral, fora do delta).
+4. **A próxima de fora carimbava a faixa que só reiniciou** (`404a7a14`, defeito lateral, fora do delta).
    O `onSkipPrevious` da ponte de serviço já desfazia o carimbo quando a entrada continuava a mesma; o
    `onSkipNext` não, embora a regra da fila seja idêntica: numa fila de uma entrada, `advance` mantém a
    entrada, a mesma faixa volta e o fim natural dela saía como `USER_SKIP`, contado como rejeição.
-5. **As duas transições de audível ganharam prova** (commit 59, `[menor]`/lacuna). A justificativa que
+5. **As duas transições de audível ganharam prova** (`0c1ff5ff`, `[menor]`/lacuna). A justificativa que
    eu tinha registrado — "exige stream real travando no aparelho" — não se sustentava: o teste do
    transporte já toca um WAV local com o Media3 real. O teste novo, porém, passava verde com qualquer
-   uma das duas ligações cortada; a prova de verdade só veio no commit 64.
+   uma das duas ligações cortada; a prova de verdade só veio em `b3a9f0a6`.
 
 **O que continua declarado**:
 
@@ -6059,11 +6059,13 @@ interface`); carimbo sem desfazer em `onSkipNext` (`reason=USER_SKIP ... expecte
 
 ## A terceira revisão, o conserto que ainda faltava (2026-12-30)
 
-Commits 62 a 66. A rodada anterior fechou em cima de uma correção que o Neon recusou com razão: eu
+`59a08c55`, `1d2791b9`, `b3a9f0a6`, `d4a67424` e `a2b8a8f1`. A numeração ordinal usada
+nas seções anteriores estava deslocada em um — o commit `11a42317`, de documentação, não entrou na
+contagem — e por isso os commits passam a ser nomeados pelo SHA curto. A rodada anterior fechou em cima de uma correção que o Neon recusou com razão: eu
 tinha trocado uma ordem errada por outra. Os dois achados dele sobre o próprio conserto procedem, e o
 resto é consequência.
 
-1. **A preparação da seleção não pode morar no comando** (commit 62, `[grave]`, terceira tentativa).
+1. **A preparação da seleção não pode morar no comando** (`59a08c55`, `[grave]`, terceira tentativa).
    Dentro de `installAndStart` não existe ordem válida. Preparar antes da instalação escreve na fila
    que a fila pode recusar: o coletor do checkpoint salva a cada cinco segundos, gravava 0:00 para a
    faixa que continuava tocando, e a fração devolvida em seguida era ignorada pelo próprio intervalo.
@@ -6072,19 +6074,19 @@ resto é consequência.
    `unresolvedCheckpointPosition` casa por id de entrada. A preparação passou a rodar no único ponto
    entre a decisão e a publicação: a fila ganhou `onSelectionAccepted`, e continua sendo ela que
    decide sozinha se a seleção vale. O comando recusado voltou a não escrever nada — nem a fração.
-2. **A guarda morta saiu** (commit 63, `[menor]`). `adopt()` exigia `declaration == null` junto com a
+2. **A guarda morta saiu** (`1d2791b9`, `[menor]`). `adopt()` exigia `declaration == null` junto com a
    origem da reseleção. Com cada declaração limpando o resto da outra, as duas nunca coexistem: a
    condição nunca dependia do primeiro termo. Devolvida ao código, não muda teste nenhum — é isso que
    a torna morta, e não uma dúvida.
-3. **Cada transição de audível ganhou a sua própria prova** (commit 64). O teste anterior não
+3. **Cada transição de audível ganhou a sua própria prova** (`b3a9f0a6`). O teste anterior não
    distinguia as duas chamadas: início e pausa mexem em `isPlaying`, então a da mudança de estado
    ficava coberta pela outra. O caso que só ela cobre é carregar com o player pausado, que vai a
    BUFFERING e READY sem `isPlaying` mudar. A lista passou a ser concorrente e a faixa longa o
    bastante para não terminar durante a leitura.
-4. **A ponte só é exercitada sem modelo depois de a atividade morrer** (commit 65). `finish()` pede a
+4. **A ponte só é exercitada sem modelo depois de a atividade morrer** (`d4a67424`). `finish()` pede a
    destruição e ela chega depois: sem esperar, o teste podia chamar a ponte com o modelo ainda
    anexado, provando o caminho errado.
-5. **O avanço automático tinha o mesmo par errado** (commit 66, achado meu ao revisar a classe).
+5. **O avanço automático tinha o mesmo par errado** (`a2b8a8f1`, achado meu ao revisar a classe).
    `handleEndOfStream` preparava tudo menos a fração e o `pendingRestore`, e `queue.complete()`
    publicava a entrada seguinte com os 95 % da que terminou — duas leituras, e o coletor do checkpoint
    grava na primeira. As duas passagens sem intervalo (a entrada que o player já tinha preparado e o
@@ -6110,3 +6112,55 @@ estado (`carregar pausado avisou que não há som expected:<false> but was:<null
 `isPlaying` (`a pausa avisou que não há mais som expected:<false> but was:<null>`); avanço automático
 (`a entrada nova não é lida com a fração da que terminou expected:<[]> but was:<[(e1, 0.95), (e1,
 0.95)]>`); e a guarda devolvida ao `adopt()` — verde, que é o resultado esperado de código morto.
+
+## A quarta revisão: o conserto do conserto tinha um dono (2026-12-30)
+
+Veredito do Neon sobre `caffe51d`: **bloqueado**, dois achados. O segundo eu já tinha consertado antes
+do veredito chegar (`a2b8a8f1`); o primeiro era regressão minha de `59a08c55`, e ele estava certo.
+
+1. **A seleção era lida antes do gancho** (`b8d140e5`, `[médio]`, regressão de `59a08c55`). Preparar
+   publica: limpar o aviso de recuperação escreve na fila. O `playEntries` lia o estado antes do
+   gancho e publicava a seleção a partir dessa cópia, devolvendo o `reconnecting = true` que a
+   preparação tinha acabado de limpar — a faixa tocava inteira debaixo de "Reconectando…". A ordem
+   canônica tinha o mesmo problema pela outra ponta: escrita antes do gancho, punha os ids da fila
+   nova ao lado da entrada ainda visível. A leitura e a escrita passaram para depois do gancho.
+2. **O avanço automático** (`a2b8a8f1`, `[grave]`): já consertado no delta seguinte ao que a revisão
+   recebeu, e verificado por ela depois. A ressalva dele sobre o fim da fila procedia e virou
+   `9092d07a`: zero só quando há entrada para ocupar o lugar. Duas das três leituras que ele temia
+   não se confirmaram na verificação — o gravador calcula a razão por **tempo tocado**, não pela
+   fração, então zerar a fração não vira `COMPLETED` em `USER_SKIP`; e o coletor de podcast é
+   guardado por `frac > 0f`. O que restava era a posição publicada no fim da última faixa, e essa era
+   real.
+3. **A fração saía depois da publicação** (`ed3210f7`, `[menor]`). A preparação limpa o aviso e
+   limpar publica; o zero chegava com o intervalo de cinco segundos do checkpoint já gasto, e nada
+   corrigia depois quando a entrada não mudava — fila de uma faixa no `next()`, `playQueued` na
+   entrada que já tocava.
+4. **A restauração pausada estourava** (`235af8c1`, `[menor]`). Ela derrubava a sessão e só então
+   entregava a lista à fila, que recusa o que não tem nada disponível; com a fila vazia, ler a
+   entrada estourava. Sem chamador em produção — defeito latente, não incidente.
+5. **Os dois testes da ponte tinham corrida** (`802376c0`). O do `next` usava faixa de três segundos
+   e podia ver o fim natural que ele mesmo queria induzir; o do `previous` invocava a ponte sem
+   esperar a destruição, e podia cair no caminho do modelo em vez da porta sem modelo.
+
+**Prova** (árvore de `802376c0`): suíte JVM **1.313 testes / 0 falhas**; `:app:lintDebug` **0 erros
+(403 avisos, 3 dicas)**; `:app:assembleDebug` monta; no pacote isolado, **43/43** na mesma execução
+(`EventCollectorTest` 21, `Media3TransportTest` 3, `QueueProvenanceWiringTest` 5,
+`PlayImpressionWiringTest` 5, `PlayingFromNavigationTest` 1, `GaplessPcmTest` 8).
+
+Cinco ablações, uma por conserto, cada uma com a saída observada e a árvore restaurada ao mesmo md5:
+ordem antiga no `playEntries` (`o aviso da recuperação não volta na seleção nova` e
+`expected:<[a, b]> but was:<[c]>`); zero depois da limpeza (`expected:<[]> but was:<[(e0, 0.5)]>` nos
+dois caminhos); sem a guarda do fim da fila (`expected:<[]> but was:<[(e0, 0.0), (e0, 0.0)]>`); sem a
+checagem na restauração (`java.lang.IndexOutOfBoundsException: Index 0 out of bounds for length 0`).
+
+**Declarado, e medido**: `LocalMediaSessionGateTest` falha dois testes neste emulador —
+`controllerMetadataAndPodcastCommandsKeepPausedOwnership` e
+`syntheticAndroidMediaKeysReachTheAlreadyActiveWaveSession` — e falha **do mesmo jeito em `main`**
+(`8012a1bc`), árvore intocada por esta branch. Não é regressão daqui, e não entra na conta de prova
+até ser investigado em separado. Também segue declarado que `restorePaused` publica antes de gravar
+o destino de retomada; sem chamador em produção, e o caminho de produção (`restoreCheckpoint`) já
+prepara antes.
+
+**Estado do processo**: a recomendação da candidata ao CI exige duas rodadas finais aprovadas na
+mesma revisão e nos mesmos binários. Não há nenhuma: a quarta rodada bloqueou, esta árvore é a
+resposta e ainda não foi revisada.
