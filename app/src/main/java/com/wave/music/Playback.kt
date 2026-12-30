@@ -991,16 +991,18 @@ internal class TransportPlaybackEngine(
                 live.repeat != RepeatMode.Off || live.shuffled || !live.playing) {
                 false
             } else {
-                // The same order as every other advance: the fraction of the entry that ended is
-                // cleared before the next one is published.
+                // The same order as every other advance: the fraction and the seek target of the
+                // entry that ended are cleared before the next one is published. The guard above
+                // only checks the seek at staging time; between staging and this call a seek can
+                // leave one pending.
+                pendingSeekTargetMs = null
+                pendingSeekFraction = null
                 _progress.value = 0f
                 queue.complete()
                 activeSession = currentSessionKey()
                 transportSession = activeSession
                 activeOperationId = second.operation
                 loaded = second.uri
-                pendingSeekTargetMs = null
-                pendingSeekFraction = null
                 lastKnownPositionMs = 0L
                 retryPositionMs = 0L
                 recoveryBudget.reset()
@@ -1304,11 +1306,12 @@ internal class TransportPlaybackEngine(
         loaded = null
         cancelFade()
         val clamped = fraction.coerceIn(0f, 0.99f)
-        queue.restorePaused(tracks, index, clamped)
-        pendingRestore = queue.playback.value.entryId.let { entryId ->
-            clamped.takeIf { it > 0.005f }?.let { PendingRestore(entryId, it) }
-        }
+        // Both belong to the entry the queue is about to install. Written after it publishes, the
+        // checkpoint read the restored entry carrying the fraction of the one before it.
+        pendingRestore = null
         _progress.value = clamped
+        queue.restorePaused(tracks, index, clamped)
+        pendingRestore = clamped.takeIf { it > 0.005f }?.let { PendingRestore(queue.playback.value.entryId, it) }
     }
 
     internal fun relativeSeekFraction(deltaSeconds: Int): Float? {

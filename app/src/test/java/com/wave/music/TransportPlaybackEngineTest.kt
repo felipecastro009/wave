@@ -575,6 +575,24 @@ class TransportPlaybackEngineTest {
         assertEquals(1f, engine.progress.value, .001f)
     }
 
+    @Test fun aRestoredPauseIsNotPublishedWithTheFractionOfTheEntryBeforeIt() = runBlocking {
+        engine.playEntries(listOf(TrackEntry("e0", tracks[0])))
+        engine.seek(.7f)
+        val observed = Observed().also { it.watch(engine) }
+        try {
+            engine.restorePaused(listOf(tracks[0], tracks[1]), 1, .5f)
+        } finally {
+            observed.stop()
+        }
+        // The fraction is written for the entry that is arriving; published after the queue installs
+        // it, the restored entry was read carrying the fraction of the one that was there.
+        assertEquals(
+            "a retomada não nasce com a fração da entrada anterior",
+            emptyList<Triple<String?, Float, Long?>>(),
+            observed.seen.filter { (entry, fraction, _) -> entry == "restore:1" && fraction > .6f }
+        )
+    }
+
     @Test fun aSecondSeekDoesNotPublishTheFractionWithThePositionOfTheFirst() = runBlocking {
         engine.playEntries(listOf(TrackEntry("e0", tracks[0])))
         engine.seek(.2f)
