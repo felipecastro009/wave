@@ -5861,11 +5861,10 @@ primeiro deles era um bloqueador de verdade, e não era nenhum dos que eu tinha 
 10. **"Anterior" que só rebobina não carimba** (commit 31). O `previous()` do modelo desfazia o carimbo;
     a ponte da notificação, sem modelo, não. Uma faixa ouvida até o fim saía como pulo.
 
-**Ressalva ao achado 11, que não virou conserto**: o revisor apontou que o `UNKNOWN` do relatório
-inclui a faixa que ainda está tocando e, por isso, um retrato no meio da escuta reprova o teto de 5 %.
-O fato é esse e é o desenho: a linha existe desde o marco e o motivo final ainda não existe. O teto é
-sobre fins que ninguém observou, não sobre linhas que ainda não terminaram — está dito no documento de
-métricas.
+**Ressalva ao achado 11, que não virou conserto nesta rodada**: o revisor apontou que o `UNKNOWN` do
+relatório inclui a faixa que ainda está tocando e, por isso, um retrato no meio da escuta reprova o
+teto de 5 %. Eu contestei a gravidade e documentei. A terceira revisão apontou o mesmo fato, e ele foi
+corrigido lá: ver `openRowId` e `stillPlaying` na seção seguinte.
 
 **Dois defeitos que os próprios consertos expuseram, e os commits que os fecharam**: a chave da
 ocorrência ganhou a volta e o `matchesActiveListeningSong` continuou com a de duas partes, então o
@@ -5889,3 +5888,61 @@ mesmo md5: linha reaberta (`reason=COMPLETED skip=true ratio=0.27666667`), proce
 **O que continua declarado e não foi consertado**: um `StateFlow` conflaciona, então duas instalações
 de fila durante a escrita de uma linha deixam só a última para ser lida e a entrada da primeira não é
 registrada. A janela é a de uma escrita no Room. Está aqui em vez de adivinhada no código.
+
+## A terceira revisão: seis achados, seis consertos (2026-12-30)
+
+Commits 40 a 48. A terceira revisão independente — Codex no modelo econômico, escopo
+`76b755ce..HEAD`, provedor diferente de quem escreveu — deu veredito "bloqueado" e seis achados. Os
+seis se reproduziram no código. Três deles mostram que os consertos da segunda revisão fecharam só
+parte do que ela mesma tinha apontado.
+
+1. **Tocar outra entrada da fila não apaga a procedência** (commit 40). `playQueued` só avisava que a
+   geração mudou *depois* de chamar o motor, e a geração é publicada dentro da chamada: a leitura em
+   linha adotava a geração nova como desconhecida e limpava o mapa. Um toque numa fila do rádio tirava
+   o produtor de todas as entradas dela, não só da tocada. `reselecting()` declara antes, como
+   `declaring()` já fazia para a instalação; `selectionMoved` saiu — um jeito só de dizer que a fila é
+   a mesma.
+2. **O anexo do autoplay é gravado por quem anexa** (commit 41). A gravação vivia na porta do modelo
+   que o runtime chama com a interface anexada; sem interface, nada gravava, e a entrada anexada
+   chegava ao evento como `unknown` com `sourceRank = -1` — invariante 3 violada no caminho em que ela
+   mais importa.
+3. **Comando de fila que não move nada não carimba** (commit 42). `playQueued` de um id que já saiu da
+   fila volta sem tocar em nada, e o carimbo de `QUEUE_REPLACED` ficava. A mesma frase vale para a
+   instalação que não instalou nada.
+4. **Silêncio de stream travado não é escuta** (commit 43). `PlaybackPhase.Buffering` existia no enum e
+   nunca era atribuído; a fase acompanha a intenção, então um travamento de rede mantinha `Playing` e
+   os segundos parados entravam no tempo ouvido. `Playback.audible` é a resposta do player
+   (`onIsPlayingChanged` e toda mudança de estado), e `isAudible` passou a exigi-la.
+5. **A conta que saiu não assina a entrada anônima** (commit 45). A resposta nula do modelo cobria duas
+   coisas — não há modelo, e há modelo sem ninguém conectado — e a segunda caía no escopo lembrado.
+   Agora o lembrado só vale sem modelo, e a troca de conta o atualiza.
+6. **A entrada que ainda toca não é um fim desconhecido** (commit 44). O achado 11 da segunda revisão,
+   que eu tinha contestado por gravidade: dois revisores independentes apontaram o mesmo fato, então
+   virou conserto. O relatório recebe `openRowId` e declara `stillPlaying`; a linha continua no
+   denominador e sai dos numeradores de motivo.
+
+**Três testes meus passavam com a correção ablada, e os três foram refeitos** (commits 42, 47 e 48). O
+do `playQueued` parava numa fonte que falha e depois tocava outra entrada: ali o coletor está suspenso
+escrevendo a linha do fim e lê o estado só depois da chamada. Com um podcast no meio — que não abre
+entrada nem escreve linha — o coletor está parado quando a seleção publica, e a leitura acontece em
+linha, que é o defeito. O do escopo chamava `onAccountScopeChanged()` antes de tocar, e o empurrão da
+própria correção já deixava o valor lembrado vazio. O do anexo do runtime chamava `enqueue` fora da
+thread principal, e o Media3 derrubava o teste.
+
+**Prova**: suíte JVM **1.298 testes / 0 falhas**; `:app:lintDebug` **0 erros (403 avisos, 3 dicas)**;
+`:app:assembleDebug` monta; no pacote isolado, `EventCollectorTest` **16/16** e, na mesma execução,
+`ProfileExportTest`, `LocalLibraryTest`, `PlayImpressionWiringTest`, `QueueProvenanceWiringTest` e
+`PlayingFromNavigationTest` — **23/23**. Seis ablações, todas com a saída observada e a árvore
+restaurada ao mesmo md5: `playQueued` sem `reselecting()` (`expected:<manual> but was:<unknown>` na
+linha da entrada tocada), anexo do runtime sem gravação (`expected autoplay/v1 rank=4 but was manual
+rank=-1`), carimbo sem desfazer (`reason=QUEUE_REPLACED ratio=0.8756667`), `isAudible` sem `audible`
+(dois testes de contrato vermelhos), escopo com o valor lembrado (`expected:<[]> but
+was:<[acct-que-saiu]>`) e relatório sem `openRowId` (`theEntryThatIsStillPlayingIsNotAnEndNobodyExplains`
+vermelho).
+
+**O que continua declarado**: a janela da leitura em linha é a de uma escrita — um `StateFlow`
+conflaciona, então duas instalações durante a escrita de uma linha deixam só a última para ser lida (a
+mesma ressalva da rodada anterior, ainda não consertada). E a procedência do anexo do autoplay é
+escrita duas vezes quando o modelo está anexado — pelo runtime, que anexou, e pela porta do modelo que
+recebe o mesmo aviso; os dois valores são idênticos porque descrevem o mesmo anexo, e a segunda escrita
+existe para que o caminho do modelo continue valendo por si.

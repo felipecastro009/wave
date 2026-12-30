@@ -246,13 +246,31 @@ próxima leitura não precise deduzir do código:
 - **Cada volta do "repetir faixa" é uma ocorrência.** O reinício mantém geração, id e índice; sem um
   contador de voltas, três reproduções viravam uma linha com `playedMs` de três e uma ocorrência na
   contagem.
-- **A entrada ainda tocando aparece como `UNKNOWN`, e isso é o desenho.** A linha nasce no marco de
-  85 % e o motivo final só existe no fechamento: um retrato do relatório no meio da faixa mostra
-  `UNKNOWN` para ela, e o teto de 5 % é sobre fins que ninguém observou — não sobre linhas que ainda
-  não terminaram.
+- **A entrada ainda tocando não é um fim desconhecido.** A linha nasce no marco de 85 % e o motivo
+  final só existe no fechamento; lida como `UNKNOWN`, ela cobrava do teto de 5 % uma entrada que não
+  terminou. Ela continua no denominador — foi iniciada — e sai de todos os numeradores de motivo; o
+  relatório declara `stillPlaying` para que as colunas fechem.
 - **O carimbo de motivo pertence à entrada que o motor mostra**, não à que o coletor tem aberta. O
   coletor é retomado dentro da instalação enquanto não está suspenso, e ele suspende em toda linha que
   escreve: um carimbo escrito nessa janela descrevia uma entrada que já tinha terminado.
+- **A fila continua sendo a produtora quando o listener toca outra entrada dela.** Selecionar uma
+  entrada já instalada muda a geração sem trocar a fila, e a declaração disso vem *antes* da chamada ao
+  motor: a leitura em linha da geração nova, sem a declaração, adotava a geração como desconhecida e
+  limpava o mapa inteiro — um toque numa fila do rádio tirava o produtor de todas as entradas dela.
+- **O anexo do autoplay é gravado por quem anexa.** O runtime é quem mantém a fila abastecida, e
+  continua abastecendo sem interface; a gravação vivia numa porta do modelo que não existe nessa hora,
+  e a entrada anexada chegava ao evento como `unknown` com `sourceRank = -1` — o conselho do catálogo
+  arquivado como escolha que ninguém fez.
+- **Silêncio de stream travado não é escuta.** A fase acompanha a intenção do listener, então um
+  travamento de rede mantinha `Playing` e os segundos parados entravam no tempo ouvido — a mesma falha
+  do início não preparado, um nível abaixo. `Playback.audible` é a resposta do próprio player, e
+  `isAudible` passou a exigi-la.
+- **Comando de fila que não move nada não carimba motivo.** `playQueued` de um id que já saiu da fila, e
+  a instalação que não instalou nada, voltam sem tocar em nada; o carimbo de `QUEUE_REPLACED` ficava e
+  rotulava o fim natural da faixa que continuou tocando.
+- **A conta corrente é a do modelo; a lembrada vale só sem modelo.** A resposta nula do modelo cobria
+  duas coisas diferentes — não há modelo, e há modelo sem ninguém conectado — e a segunda caía no valor
+  lembrado: depois de uma saída de conta, a entrada anônima saía assinada com a conta que tinha saído.
 
 ### O que a fase não mede
 
