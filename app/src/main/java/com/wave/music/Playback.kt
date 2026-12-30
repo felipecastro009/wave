@@ -1273,6 +1273,10 @@ internal class TransportPlaybackEngine(
     private var pendingRestore: PendingRestore? = null
 
     fun restorePaused(tracks: List<Track>, index: Int, fraction: Float) {
+        // The acceptance the queue applies, checked before anything is torn down: a list with
+        // nothing available used to destroy the session that was still playing, leave the queue
+        // untouched and then read an entry from it that was not there.
+        if (tracks.none { it.available }) return
         beginIntentionalSelection()
         resolving?.cancel()
         loaded = null

@@ -542,4 +542,15 @@ class TransportPlaybackEngineTest {
         )
         assertEquals(1f, engine.progress.value, .001f)
     }
+
+    @Test fun aPausedRestoreWithNothingPlayableRefusesInsteadOfReadingTheQueue() {
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        val empty = TransportPlaybackEngine(scope, SimulatedPlaybackEngine(scope, Catalog, { 0L }, { false }, startEmpty = true), FakeTransport()) {
+            "file:/audio/${it.id}"
+        }
+        // The queue refuses a list with nothing available. The restore used to tear the session
+        // down first and then read the entry the refused queue never installed.
+        empty.restorePaused(listOf(tracks[0].copy(available = false)), 0, 0.5f)
+        assertTrue(empty.playback.value.queue.isEmpty())
+    }
 }
