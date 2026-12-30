@@ -1402,11 +1402,13 @@ class MusicModel @JvmOverloads constructor(
         // — or the autoplay that appended it — any less its producer, and the declaration has to be
         // in place before the engine call: the collector reads the new generation inside the install
         // and, unannounced, adopted it as a new queue and cleared every entry's origin.
-        queueProvenance.reselecting()
         val before = playback.value.queueGeneration
+        queueProvenance.reselecting(before)
         engine.playQueued(entryId)
         val after = playback.value.queueGeneration
-        queueProvenance.settleReselection(after)
+        // Nothing moved: there is no new generation to settle, and adopting one would hand this
+        // queue the producer of whatever queue the index still described.
+        queueProvenance.settleReselection(if (after != before) after else null)
         // The id is not in the queue any more: nothing was selected, nothing changed, and the stamp
         // was a claim about the end of a track that is still the one playing.
         if (after == before) dropStampIfTheEntrySurvived()

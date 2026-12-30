@@ -38,7 +38,7 @@ class QueueProvenanceTest {
         val strategy = PlayStrategy.radio(RadioGenerator.RadioMode.Favorites)
         provenance.installed(4L, strategy)
         provenance.record(4L, "radio:3", EntryOrigin(strategy, 2))
-        provenance.reselecting()
+        provenance.reselecting(4L)
         provenance.settleReselection(5L)
         assertEquals(EntryOrigin(strategy, 2), provenance.originOf(5L, "radio:3"))
         assertEquals(EntryOrigin(strategy, -1), provenance.originOf(5L, "radio:9"))
@@ -53,7 +53,7 @@ class QueueProvenanceTest {
         val strategy = PlayStrategy.radio(RadioGenerator.RadioMode.TrackSeed)
         provenance.installed(4L, strategy)
         provenance.record(4L, "radio:1", EntryOrigin(strategy, 5))
-        provenance.reselecting()
+        provenance.reselecting(4L)
 
         assertEquals(EntryOrigin(strategy, 5), provenance.originOf(5L, "radio:1"))
         provenance.settleReselection(5L)
@@ -68,9 +68,37 @@ class QueueProvenanceTest {
         val provenance = QueueProvenance()
         provenance.installed(4L, PlayStrategy.MANUAL)
         provenance.record(4L, "play:0", EntryOrigin(PlayStrategy.MANUAL, -1))
-        provenance.reselecting()
-        provenance.settleReselection(4L)
+        provenance.reselecting(4L)
+        provenance.settleReselection(null)
         assertEquals(EntryOrigin.Unknown, provenance.originOf(6L, "play:0"))
+    }
+
+    @Test fun aQueueTheIndexDidNotDescribeIsNotLentTheProducerOfThePreviousOne() {
+        // A queue installed outside the model — the notification without an interface, a restore —
+        // never declares itself, and the index keeps describing the queue before it. Selecting an
+        // entry of that queue must not carry the old producer over: the ids look the same, the queue
+        // is not.
+        val provenance = QueueProvenance()
+        val strategy = PlayStrategy.radio(RadioGenerator.RadioMode.Favorites)
+        provenance.installed(4L, strategy)
+        provenance.record(4L, "radio:0", EntryOrigin(strategy, 3))
+        // The engine is already on generation 9 when the listener taps an entry of it.
+        provenance.reselecting(9L)
+        provenance.settleReselection(10L)
+        assertEquals(EntryOrigin.Unknown, provenance.originOf(10L, "radio:0"))
+        assertEquals(10L, provenance.installedGeneration)
+    }
+
+    @Test fun aWriteForAGenerationThatWasReplacedDoesNotRollTheIndexBack() {
+        // The autoplay's append arrives after the queue moved on. Writing it into the generation it
+        // was read for would clear the index of the queue that is playing.
+        val provenance = QueueProvenance()
+        provenance.installed(4L, PlayStrategy.MANUAL)
+        provenance.record(9L, "play:1", EntryOrigin(PlayStrategy.AUTOPLAY, 3))
+        provenance.installed(9L, PlayStrategy.MANUAL)
+        provenance.record(4L, "play:0", EntryOrigin(PlayStrategy.AUTOPLAY, 7))
+        assertEquals(EntryOrigin(PlayStrategy.MANUAL, -1), provenance.originOf(9L, "play:0"))
+        assertEquals(9L, provenance.installedGeneration)
     }
 
     @Test fun aNewInstallationForgetsThePreviousQueue() {
