@@ -245,6 +245,29 @@ class EventAuditTest {
         assertNull(off.shownTruncated)
     }
 
+    @Test fun theEntryThatIsStillPlayingIsNotAnEndNobodyExplains() {
+        // The milestone writes the row at 80 % and only the close writes the reason. A report taken
+        // while the track is still playing read that `UNKNOWN` as an unexplained end, and charged the
+        // budget with an entry that had not ended.
+        val playing = event(1, reason = PlayEndReason.UNKNOWN).copy(id = 7L)
+        val report = auditEvents(events = listOf(playing, event(2)), openRowId = 7L, v2 = true)
+        assertEquals(0f, report.unknownShare!!, .001f)
+        assertEquals(true, report.withinUnknownBudget)
+        assertEquals("a entrada que ainda toca continua no denominador", 2, report.events)
+        assertEquals(1, report.stillPlaying)
+        assertEquals(0, report.bySurface.first { it.surface == PlaySurface.SMART_RADIO }.unknown)
+
+        // Without being told which row is open, the same row is one more end nobody can explain.
+        val unaware = auditEvents(events = listOf(playing, event(2)), v2 = true)
+        assertEquals(.5f, unaware.unknownShare!!, .001f)
+        assertEquals(0, unaware.stillPlaying)
+
+        // And with the reading off there is no numerator to correct.
+        val off = auditEvents(events = listOf(playing, event(2)), openRowId = 7L, v2 = false)
+        assertEquals(0, off.stillPlaying)
+        assertNull(off.unknownShare)
+    }
+
     @Test fun nothingMeasuredIsNotZero() {
         val report = auditEvents(events = emptyList(), v2 = true)
         assertEquals(0, report.events)

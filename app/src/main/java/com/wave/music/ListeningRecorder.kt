@@ -199,6 +199,15 @@ internal class ListeningRecorder(
         if (pendingEnd.get()?.first == entryKey(state)) pendingEnd.set(null)
     }
 
+    /**
+     * The row of the entry that is still playing, or `null` when the open entry has no row yet.
+     *
+     * The milestone writes the row before the end, and only the close writes its reason. The report
+     * reads rows, so it needs to be told which of them has not ended: a row still open says `UNKNOWN`
+     * for the same reason a blank page says nothing.
+     */
+    fun openRowId(): Long? = openEventRow?.second
+
     /** Which source is delivering the audio of [trackId]; reported once per loaded URI. */
     fun onAudioProvider(trackId: String, source: AudioSourceId?, nowMs: Long) =
         session.onAudioProvider(trackId, source, nowMs, clock())

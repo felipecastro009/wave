@@ -2599,6 +2599,8 @@ class MusicModel @JvmOverloads constructor(
                         events = library.recentPlayEvents(10_000),
                         impressions = impressions,
                         impressionsTruncated = BuildConfig.EVENT_V2 && impressionsTruncated(impressions.size),
+                        // The entry that is still playing has a row and no end yet.
+                        openRowId = runtime?.recorder?.openRowId(),
                         v2 = BuildConfig.EVENT_V2
                     )
                 )

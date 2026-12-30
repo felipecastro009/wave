@@ -35,6 +35,15 @@ internal data class EventAuditReport(
     val legacyEvents: Int,
     /** [PlayEndReason.UNKNOWN] over [events], or `null` when the v2 columns are not read. */
     val unknownShare: Float?,
+    /**
+     * Entries that were still playing when the report was computed.
+     *
+     * Their row exists — the milestone wrote it — and has no end yet. They are inside [events],
+     * because they were started, and in none of the numerators that explain an end: reading the
+     * reason column there says `UNKNOWN`, which is the absence of a reason, not a reason nobody
+     * could observe. Excluding them silently would leave a reader unable to add the numbers up.
+     */
+    val stillPlaying: Int,
     /** One row per surface, biggest first. Empty when the v2 columns are not read. */
     val bySurface: List<SurfaceAudit>,
     /** `skippedEarly` over [events]. The figure that stays comparable across the phase. */
@@ -96,11 +105,16 @@ private fun ratio(numerator: Int, denominator: Int): Float? =
  * [v2] is passed in rather than read from the flag so both behaviours are testable without rebuilding:
  * with it off, everything that depends on `surface`, `sessionId`, `endReason` or the impressions is
  * absent from the result.
+ *
+ * [openRowId] is the row of the entry that is still playing, when there is one. The milestone writes
+ * a row before the end, and its reason column says `UNKNOWN` until the close arrives — counting it as
+ * an unexplained end charged the budget with an entry that had not ended.
  */
 internal fun auditEvents(
     events: List<PlayEventRow>,
     impressions: List<PlayImpressionRow> = emptyList(),
     impressionsTruncated: Boolean = false,
+    openRowId: Long? = null,
     v2: Boolean = BuildConfig.EVENT_V2
 ): EventAuditReport {
     // The flag decides what is read, and `endReason` is one of the columns it guards: with the
@@ -113,11 +127,15 @@ internal fun auditEvents(
     val started = current.size
     val skipped = current.count { it.skippedEarly }
     val completed = current.count { it.completionRatio >= PlayEndReason.COMPLETION_FLOOR }
+    // A row that is still open has no end to explain. It is in `started` — it was started — and in
+    // no reason column's numerator.
+    val stillOpen = if (v2) current.count { it.id == openRowId } else 0
     if (!v2) {
         return EventAuditReport(
             events = started,
             legacyEvents = legacy,
             unknownShare = null,
+            stillPlaying = 0,
             bySurface = emptyList(),
             earlySkipRate = ratio(skipped, started),
             shownEarlySkipRate = null,
@@ -142,15 +160,16 @@ internal fun auditEvents(
     val triedPairs = current.mapNotNullTo(HashSet()) { event ->
         event.offer().takeIf { it in shownPairs }
     }
-    val unknown = current.count { it.endReason == PlayEndReason.UNKNOWN }
+    val unknown = current.count { it.endReason == PlayEndReason.UNKNOWN && it.id != openRowId }
     val unknownShare = ratio(unknown, started)
     return EventAuditReport(
         events = started,
         legacyEvents = legacy,
         unknownShare = unknownShare,
+        stillPlaying = stillOpen,
         bySurface = current.groupBy { it.surface }
             .map { (surface, rows) ->
-                val surfaceUnknown = rows.count { it.endReason == PlayEndReason.UNKNOWN }
+                val surfaceUnknown = rows.count { it.endReason == PlayEndReason.UNKNOWN && it.id != openRowId }
                 SurfaceAudit(
                     surface = surface,
                     events = rows.size,
@@ -181,6 +200,7 @@ internal fun EventAuditReport.toJson(): org.json.JSONObject = org.json.JSONObjec
     .put("legacyEvents", legacyEvents)
     .put("unknownBudget", UNKNOWN_BUDGET.toDouble())
     .put("unknownShare", unknownShare?.toDouble() ?: org.json.JSONObject.NULL)
+    .put("stillPlaying", stillPlaying)
     .put("withinUnknownBudget", withinUnknownBudget ?: org.json.JSONObject.NULL)
     .put("earlySkipRate", earlySkipRate?.toDouble() ?: org.json.JSONObject.NULL)
     .put("shownEarlySkipRate", shownEarlySkipRate?.toDouble() ?: org.json.JSONObject.NULL)
