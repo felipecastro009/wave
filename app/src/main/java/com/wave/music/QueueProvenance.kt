@@ -96,6 +96,10 @@ internal class QueueProvenance(private val capacity: Int = CAPACITY) {
      */
     fun reselecting(fromGeneration: Long) {
         reselectFrom = fromGeneration
+        // One install at a time. A declaration left pending by one that never settled describes a
+        // queue nobody installed, and the read inside this selection would have taken it as the
+        // queue it is installing.
+        declaration = null
     }
 
     /**

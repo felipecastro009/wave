@@ -101,6 +101,19 @@ class QueueProvenanceTest {
         assertEquals(9L, provenance.installedGeneration)
     }
 
+    @Test fun aDeclarationThatNeverSettledIsNotWhatAReselectionAdopts() {
+        // `declaring` and `settle` are two halves of one install. If the install never returns — an
+        // exception on the way — the declaration is left behind, and the next read inside a
+        // re-selection found it pending: it applied a queue nobody installed over a selection that
+        // stays inside the queue that is playing. Each declaration clears the other's leftovers.
+        val provenance = QueueProvenance()
+        val radio = PlayStrategy.radio(RadioGenerator.RadioMode.Favorites)
+        provenance.declaring(radio, mapOf("radio:0" to 2))
+        provenance.reselecting(0L)
+        assertEquals(EntryOrigin.Unknown, provenance.originOf(1L, "radio:0"))
+        assertEquals(1L, provenance.installedGeneration)
+    }
+
     @Test fun aNewInstallationForgetsThePreviousQueue() {
         // A new selection reuses `radio:0` for a track the radio never offered.
         val provenance = QueueProvenance()
