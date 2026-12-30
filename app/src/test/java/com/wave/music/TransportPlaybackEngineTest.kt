@@ -10,6 +10,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -445,5 +446,27 @@ class TransportPlaybackEngineTest {
         assertEquals(PlaybackPhase.Playing, engine.playback.value.phase)
         assertEquals(1, transport.loads.size)
         assertEquals("file:/audio/${tracks[1].id}", transport.loads.single())
+    }
+
+    @Test fun aRecoveryNoticeDoesNotSurviveTheSelectionThatReplacedIt() {
+        engine.playEntries(listOf(TrackEntry("e0", tracks[0])))
+        // The stream of the track that is playing has been recovering long enough to say so.
+        queue.setReconnecting(true)
+        engine.playEntries(listOf(TrackEntry("e1", tracks[1])))
+        // The preparation clears the notice. Publishing the selection from a snapshot taken before
+        // it put the flag back, and the track played its whole length under "Reconectando…".
+        assertFalse("o aviso da recuperação não volta na seleção nova", engine.playback.value.reconnecting)
+    }
+
+    @Test fun aSelectionIsPreparedWhileTheQueueItReplacesIsStillTheVisibleOne() {
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        val simulated = SimulatedPlaybackEngine(scope, Catalog, { 0L }, { false }, startEmpty = true)
+        val ordersDuringPreparation = mutableListOf<List<String>>()
+        simulated.onSelectionAccepted = { ordersDuringPreparation += simulated.orderForCheckpoint() }
+        simulated.playEntries(listOf(TrackEntry("a", tracks[0]), TrackEntry("b", tracks[1])))
+        simulated.playEntries(listOf(TrackEntry("c", tracks[1])))
+        // What the preparation reads is still what the listener is looking at: the order written
+        // before it paired the ids of the new queue with the entry still visible.
+        assertEquals(listOf("a", "b"), ordersDuringPreparation.last())
     }
 }

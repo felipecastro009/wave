@@ -277,10 +277,14 @@ internal class SimulatedPlaybackEngine(
         val playable = entries.filter { it.track.available }
         val selected = if (entryId == null) playable.firstOrNull() else playable.find { it.id == entryId }
         if (selected == null) return
+        onSelectionAccepted?.invoke()
+        // Read after the hook, and write the order after it too. Preparing clears the recovery
+        // notice, and clearing it publishes: a snapshot taken before put `reconnecting` back to the
+        // value the preparation had just cleared, and an order written before it paired the ids of
+        // the new queue with the entry still visible, which is what the checkpoint saved.
         val current = _playback.value
         originalOrder = playable.map { it.id }
         val queue = if (current.shuffled) listOf(selected) + playable.filter { it.id != selected.id }.shuffled() else playable
-        onSelectionAccepted?.invoke()
         _playback.value = current.copy(
             queue = queue.map { it.track }, entryIds = queue.map { it.id },
             index = queue.indexOf(selected), phase = PlaybackPhase.Playing,
