@@ -5973,23 +5973,28 @@ fechados.
 4. **O início pergunta ao player se há som** (commit 53). O sinal só chegava por transição, e um player
    que nunca saiu do estado em que estava não emite nenhuma: depois de um estado que o motor reconstruiu
    sozinho, o início herdava a resposta de uma carga que não existe mais. `AudioTransport.audible` é a
-   mesma resposta lida em vez de contada, e `restart()` pergunta. Ressalva ao revisor: a janela de
-   silêncio que ele descreve não é de 4 s, porque no caminho do vigia o `audible` já foi para `false`
-   pelo `pause` do transporte; o defeito real é o valor herdado, e é esse que a correção fecha.
+   mesma resposta lida em vez de contada, e `restart()` pergunta. **Ressalva registrada e depois
+   derrubada**: eu contestei a janela de 4 s dizendo que o `pause` do transporte já derrubava o valor —
+   isso vale quando outra faixa estava tocando antes do comando. Num início a frio (`STATE_IDLE`), numa
+   retomada de checkpoint e depois de um reset de conta, nenhuma transição acontece e `isAudible` ficava
+   verdadeiro em silêncio pleno: a janela do revisor era real.
 5. **O escopo lembrado segue a sessão publicada** (commit 54). O empurrão morava no
    `onAccountScopeChanged`, e o `signIn` dispara esse aviso depois de revogar a concessão antiga e antes
    de publicar a nova: depois de entrar numa conta, a escuta que começasse com a interface fora saía
    anônima sob a conta conectada. O empurrão passou a seguir `cacheScopeFlow`, que a sessão define por
    último.
 
-**O que a revisão pediu e ficou declarado como lacuna** — não inventei prova onde não há:
+**O que a revisão pediu e ficou declarado como lacuna** — não inventei prova onde não há. Duas
+declarações, e uma delas caiu na passagem seguinte:
 
-- as duas chamadas de `onAudibleChanged` dentro do `Media3Transport` não são exercitadas por teste
-  nenhum: provar isso exige um stream real travando no aparelho, e o emulador não demonstra áudio. A
-  camada de cima (`TransportPlaybackEngine` + `Playback.isAudible`) está provada; a de baixo, lida.
-- o lambda de `restartAutoplay` que chama `onAutoplayAppended` também não é provado por teste: ele
-  precisa de recomendação de verdade, e no pacote isolado não há rede. O teste do anexo prova a gravação
-  e a leitura pela linha, não a fiação dessa linha.
+- as duas chamadas de `onAudibleChanged` dentro do `Media3Transport` não eram exercitadas por teste
+  nenhum, e eu justifiquei dizendo que provar isso exigiria "stream real travando no aparelho". **A
+  justificativa era preguiçosa** e foi derrubada no commit 60: o teste do transporte já toca um WAV
+  local com o Media3 real, e as duas transições que respondem "está saindo som" chegam ali sem rede.
+  Hoje tem prova.
+- o lambda de `restartAutoplay` que chama `onAutoplayAppended` continua declarado: a gravação em si
+  (`provenance.record` com `AUTOPLAY` e o rank) é provada no JVM, mas a fiação depende de
+  `keepAutoplayFilled` acordar por uma recomendação do resolvedor, e no pacote isolado não há rede.
 
 **Prova**: suíte JVM **1.302 testes / 0 falhas**; `:app:lintDebug` **0 erros (403 avisos, 3 dicas)**;
 `:app:assembleDebug` monta; `EventCollectorTest` **19/19** e, na mesma execução, `ProfileExportTest`,
@@ -6000,3 +6005,51 @@ linha aberta pelo fechamento (`expected null, but was:<2>`); reseleção sem a g
 (`aQueueCommandThatSelectedNothingDoesNotRestartTheTrack` vermelho); origem não restaurada
 (`surface=unknown ... expected:<search>`); `audible` herdado (`aStartAsksTheTransportWhetherSoundIsComingOut`
 vermelho); empurrão fora do fluxo (`tempo esgotado esperando o escopo publicado chegar ao runtime`).
+
+## A terceira revisão, rodada de fechamento: dois bloqueadores, dois menores (2026-12-30)
+
+Commits 55 a 59. O Neon revisou o delta dos cinco consertos e devolveu **bloqueado**: dois achados
+graves — um deles uma regressão que eu tinha acabado de introduzir —, um médio, dois menores e um
+defeito lateral de fora do delta. Verifiquei cada um no código antes de aceitar; todos procedem.
+
+1. **A fração era zerada depois de a fila publicar a seleção nova** (commit 55, `[grave]`, regressão do
+   commit 52). Para saber se a seleção foi aceita eu passei a instalar primeiro e preparar depois. Mas
+   `playback` e `progress` são dois estados que todo mundo lê em par, e o coletor é retomado *dentro*
+   da instalação: a entrada nova era lida com a fração da faixa anterior. Podcast salvo como já ouvido,
+   checkpoint de retomada escrito na posição errada, escuta contada para uma faixa que falhou sem tocar
+   um segundo. A reprodução no JVM é direta — `expected:<[]> but was:<[(f0, 0.5)]>`. Zerar a fração
+   voltou para antes da instalação, e o comando recusado devolve a fração que estava tocando: quem não
+   selecionou nada não muda nem o progresso.
+2. **A reseleção herdava a declaração que ninguém liquidou** (commit 56, `[menor]`). `declaring` limpava
+   a reseleção pendente; `reselecting` não limpava a declaração. Uma instalação que nunca retornou
+   deixava a declaração parada, e a primeira leitura dentro da reseleção seguinte aplicava por cima uma
+   fila que ninguém instalou. Cada declaração agora descarta o resto da outra.
+3. **O escopo lembrado era seguido pela interface** (commit 57, `[médio]`). O conserto anterior acertou
+   o fluxo e errou o escopo: `viewModelScope` morre com a Activity, e o valor só importa para a entrada
+   que começa *sem* modelo — justamente a que nasce depois de a interface morrer. Uma sessão restaurada
+   enquanto a tela fechava nunca chegava ao runtime, e a escuta saía anônima sob a conta conectada.
+   Agora é o runtime que segue `resolver.ytmSession.cacheScopeFlow`, no escopo dele.
+4. **A próxima de fora carimbava a faixa que só reiniciou** (commit 58, defeito lateral, fora do delta).
+   O `onSkipPrevious` da ponte de serviço já desfazia o carimbo quando a entrada continuava a mesma; o
+   `onSkipNext` não, embora a regra da fila seja idêntica: numa fila de uma entrada, `advance` mantém a
+   entrada, a mesma faixa volta e o fim natural dela saía como `USER_SKIP`, contado como rejeição.
+5. **As duas transições de audível ganharam prova** (commit 59, `[menor]`/lacuna). A justificativa que
+   eu tinha registrado — "exige stream real travando no aparelho" — não se sustentava: o teste do
+   transporte já toca um WAV local com o Media3 real. O teste novo corta qualquer uma das duas ligações.
+
+**O que continua declarado**:
+
+- a fiação de `restartAutoplay` → `onAutoplayAppended` continua sem prova: `keepAutoplayFilled` acorda
+  por uma recomendação do resolvedor, e no pacote isolado não há rede. A gravação em si é provada no JVM.
+- a micro-janela entre limpar `openEventRow` e o `UPDATE` do Room, que o revisor apontou como nota: é da
+  mesma classe de não-atomicidade já declarada para o export, e fechá-la exige ler a linha por dentro.
+- a guarda de geração em `QueueProvenance.record` é defensiva: hoje os três chamadores passam a geração
+  lida na main thread no instante da escrita. Fica pelo contrato da classe, não por um caminho vivo.
+
+**Prova** (árvore de `0c1ff5ff`, mais este commit): suíte JVM **1.304 testes / 0 falhas**;
+`:app:lintDebug` **0 erros (403 avisos, 3 dicas)**; `:app:assembleDebug` monta; no pacote isolado,
+`EventCollectorTest` **21/21** (19 + as duas provas novas), `Media3TransportTest` **3/3** e as cinco
+classes vizinhas **23/23**. Três ablações nesta rodada, todas com a saída observada e a árvore
+restaurada ao mesmo md5: fração zerada depois da instalação (`expected:<[]> but was:<[(f0, 0.5)]>`);
+coletor do escopo removido do runtime (`tempo esgotado esperando o escopo chegar ao runtime sem a
+interface`); carimbo sem desfazer em `onSkipNext` (`reason=USER_SKIP ... expected:<COMPLETED>`).
