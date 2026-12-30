@@ -6125,7 +6125,9 @@ do veredito chegar (`a2b8a8f1`); o primeiro era regressão minha de `59a08c55`, 
    canônica tinha o mesmo problema pela outra ponta: escrita antes do gancho, punha os ids da fila
    nova ao lado da entrada ainda visível. A leitura e a escrita passaram para depois do gancho.
 2. **O avanço automático** (`a2b8a8f1`, `[grave]`): já consertado no delta seguinte ao que a revisão
-   recebeu, e verificado por ela depois. A ressalva dele sobre o fim da fila procedia e virou
+   recebeu — na hora em que escrevi esta seção ela ainda não tinha visto o commit, e a frase dizia
+   que sim; a quinta rodada viu, e encontrou o conserto incompleto. A ressalva dele sobre o fim da
+   fila procedia e virou
    `9092d07a`: zero só quando há entrada para ocupar o lugar. Duas das três leituras que ele temia
    não se confirmaram na verificação — o gravador calcula a razão por **tempo tocado**, não pela
    fração, então zerar a fração não vira `COMPLETED` em `USER_SKIP`; e o coletor de podcast é
@@ -6164,3 +6166,54 @@ prepara antes.
 **Estado do processo**: a recomendação da candidata ao CI exige duas rodadas finais aprovadas na
 mesma revisão e nos mesmos binários. Não há nenhuma: a quarta rodada bloqueou, esta árvore é a
 resposta e ainda não foi revisada.
+
+## A quinta revisão: o mesmo defeito, quatro portas (2026-12-30)
+
+Veredito do Neon sobre `353bbeb9`: **bloqueado**. Os dois achados são o mesmo erro que eu já tinha
+cometido duas vezes, agora na granularidade de baixo: **publicar antes de a árvore estar pronta**.
+
+1. **A busca da faixa que sai ia junto com a fração da que entra** (`27d33edc`, `[médio]`, regressão
+   de `ed3210f7`). `seek` deixa `pendingSeekTargetMs` preenchido, e o checkpoint a lê por
+   `unresolvedCheckpointPosition`, que **não pergunta a qual entrada ela pertence**. O zero da fração
+   era publicado antes de `beginIntentionalSelection()` — mas essa função mistura limpeza que não
+   publica com `clearRecoveryNotice()`, que publica. O coletor acordava com a busca pendente e
+   gravava a entrada nova na posição da velha. A limpeza que não publica virou
+   `forgetSelectionState()`, e a ordem passou a ser: esquece o que a seleção devia, zera a fração,
+   limpa o aviso.
+2. **Os dois avanços automáticos tinham a mesma ordem** (`b3e216e8`). Na transição sem intervalo,
+   `pendingSeekTargetMs = null` e a limpeza do aviso ficaram depois de `queue.complete()`. Como o
+   índice muda, o coletor grava na hora, sem esperar o intervalo — a entrada nova nascia com a busca
+   da que terminou. No fim da faixa, o aviso era limpo no topo, antes de a busca ser zerada.
+3. **A prova do `previous()` e do caminho sem intervalo não existia** (mesma rodada de commits). O
+   Neon cortou cada um e a suíte ficou **verde** — os testes que eu tinha escrito cobriam `playEntries`
+   e `next()`, não os irmãos. Agora cada um tem o seu: `theTrackThatIsLeavingIsNotSeenAtItsOldPositionWhenThePreviousIsAsked`
+   e `theGaplessAdvanceLeavesNothingOwedToTheEntryThatEnded`.
+4. **O teste do `previous` de fora continuava apertado** (`7e4000ef`). Eu tinha dado seis segundos ao
+   irmão do `next` e deixado o do `previous` como estava — ele espera 60 % da faixa, que em seis
+   segundos são 3,6 s, sobrando os mesmos 2,4 s para a destruição. Corrigi metade da corrida e não a
+   outra metade; agora são dez segundos.
+
+**Prova** (árvore de `7e4000ef`): suíte JVM **1.316 testes / 0 falhas**; `:app:lintDebug` **0 erros
+(403 avisos, 3 dicas)**; `:app:assembleDebug` monta; no pacote isolado, **43/43** na mesma execução
+(`EventCollectorTest` 21, `Media3TransportTest` 3, `QueueProvenanceWiringTest` 5,
+`PlayImpressionWiringTest` 5, `PlayingFromNavigationTest` 1, `GaplessPcmTest` 8).
+
+Cinco ablações, uma por porta, todas com a saída observada e a árvore restaurada ao mesmo md5:
+seleção (`expected:<[]> but was:<[(e0, 0.0, 5000)]>`), `next()` (`[(e0, 0.0, 7000)]`), `previous()`
+(`[(e1, 0.0, 7000)]`), transição sem intervalo (`[(e0, 0.0, 9500), (e1, 0.0, 9500)]`) e fim de faixa
+(`[(e0, 0.5, 5000)]`). Os três primeiros campos são o que o checkpoint grava: entrada, fração e
+posição exata devida.
+
+**Decisões declaradas, não corrigidas**:
+
+- `pendingRestore = null` no caminho sem intervalo é **inalcançável como não-nulo** — o Neon está
+  certo: `pendingRestore` só nasce em `restorePaused`/`restoreCheckpoint`, e os dois passam por
+  `clearPendingUpcoming()`, que apaga `pendingUpcoming`, sem o qual o callback não entra. Fica: é
+  atribuição, não condição, e custa nada; o dia em que a pré-busca for agendada por outro caminho ela
+  volta a valer.
+- `it.queue.isNotEmpty()` em `endsAfterCompletion` é redundante sob `index >= 0`. Fica pela leitura.
+- `restorePaused` continua publicando antes de gravar o destino de retomada; sem chamador em
+  produção, e o caminho de produção (`restoreCheckpoint`) prepara antes.
+
+**Estado do processo**: nenhuma rodada aprovada até aqui. A quinta bloqueou, esta árvore é a resposta
+e ainda não foi revisada. A recomendação ao CI continua sem base.
