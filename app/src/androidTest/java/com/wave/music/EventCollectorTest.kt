@@ -476,7 +476,9 @@ class EventCollectorTest {
             }
             waitForProgress(model, .20f)
             inst.runOnMainSync { activity.finish() }
-            val id = requireNotNull(model.enqueue(added)) { "a entrada não foi anexada" }
+            var appended: String? = null
+            inst.runOnMainSync { appended = model.enqueue(added) }
+            val id = requireNotNull(appended) { "a entrada não foi anexada" }
             // The same pair the autoplay performs: the append, then the rank the seed offered it at.
             inst.runOnMainSync { requireNotNull(model.runtime).onAutoplayAppended(id, 4) }
             assertEquals(
