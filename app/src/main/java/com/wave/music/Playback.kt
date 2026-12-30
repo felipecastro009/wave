@@ -907,7 +907,6 @@ internal class TransportPlaybackEngine(
         qaTimeline?.discardLocalQaPair()
         clearPendingUpcoming()
         transportSession = null
-        onAudioSelectionChanged?.invoke()
         recoveryBudget.reset()
         recoveryPendingStabilitySession = null
         recoveryPendingStabilityTargetMs = 0L
@@ -918,6 +917,10 @@ internal class TransportPlaybackEngine(
         lastKnownPositionMs = 0L
         retryPositionMs = 0L
         recoveredVideo = null
+        // Last, because the hook is a callback and a callback may publish: whoever writes to the
+        // queue inside it resumes the collectors, and they would read the seek target this function
+        // exists to clear. No handler does that today; the cost of not depending on it is a line.
+        onAudioSelectionChanged?.invoke()
     }
 
     private fun beginIntentionalSelection() {

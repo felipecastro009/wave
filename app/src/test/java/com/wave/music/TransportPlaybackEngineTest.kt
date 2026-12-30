@@ -575,6 +575,19 @@ class TransportPlaybackEngineTest {
         assertEquals(1f, engine.progress.value, .001f)
     }
 
+    @Test fun theHookThatAnnouncesASelectionRunsAfterTheStateItAnnouncesIsClean() {
+        engine.playEntries(listOf(TrackEntry("e0", tracks[0])))
+        engine.seek(.7f)
+        val owedWhenAnnounced = mutableListOf<Long?>()
+        engine.onAudioSelectionChanged = {
+            owedWhenAnnounced += engine.unresolvedCheckpointPosition(engine.playback.value.entryId)
+        }
+        engine.playEntries(listOf(TrackEntry("e1", tracks[1])))
+        // Called before the seek target was cleared, the hook announced a selection whose own
+        // checkpoint still pointed at where the previous track was going.
+        assertEquals("o gancho anuncia uma seleção sem dívida", listOf<Long?>(null), owedWhenAnnounced)
+    }
+
     @Test fun theGaplessAdvanceLeavesNothingOwedToTheEntryThatEnded() = runBlocking {
         val scope = CoroutineScope(Dispatchers.Unconfined)
         val t = FakeTransport()
