@@ -872,10 +872,10 @@ internal class TransportPlaybackEngine(
         lastKnownPositionMs = 0L
         retryPositionMs = 0L
         fadeInPending = crossfadeSeconds > 0
-        // The fraction and the restore belong to the entry that ended: cleared after `complete()`,
-        // the one that replaces it was published carrying the fraction of the track that finished.
-        // The notice goes last because clearing it publishes: ahead of this, it saved the fraction
-        // of the entry that was still beating together with the position that entry was seeking.
+        // The fraction, the restore and the notice belong to the entry that ended: cleared before
+        // `complete()`, the one that replaces it was published carrying the fraction of the track
+        // that finished. The notice goes last because clearing it publishes; ahead of this, it
+        // saved the fraction of the entry that was still beating next to the position it sought.
         pendingRestore = null
         if (!queue.endsAfterCompletion) _progress.value = 0f
         clearRecoveryNotice()
