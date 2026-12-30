@@ -1391,6 +1391,9 @@ class MusicModel @JvmOverloads constructor(
         val after = playback.value.queueGeneration
         // An install with nothing playable keeps the current queue, and with it its provenance.
         queueProvenance.settle(if (after != before) after else null)
+        // And with it the entry that is still playing: a selection that installed nothing replaced
+        // no track, so the stamp describes no end.
+        if (after == before) dropStampIfTheEntrySurvived()
     }
     override fun playQueued(entryId: String): Unit {
         radioRequestId.incrementAndGet()
@@ -1400,8 +1403,13 @@ class MusicModel @JvmOverloads constructor(
         // in place before the engine call: the collector reads the new generation inside the install
         // and, unannounced, adopted it as a new queue and cleared every entry's origin.
         queueProvenance.reselecting()
+        val before = playback.value.queueGeneration
         engine.playQueued(entryId)
-        queueProvenance.settleReselection(playback.value.queueGeneration)
+        val after = playback.value.queueGeneration
+        queueProvenance.settleReselection(after)
+        // The id is not in the queue any more: nothing was selected, nothing changed, and the stamp
+        // was a claim about the end of a track that is still the one playing.
+        if (after == before) dropStampIfTheEntrySurvived()
     }
 
     /**

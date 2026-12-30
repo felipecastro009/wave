@@ -327,6 +327,33 @@ class EventCollectorTest {
     }
 
     /**
+     * A queue command that selected nothing is not a reason for the track that kept playing.
+     *
+     * `playQueued` stamps `QUEUE_REPLACED` before asking the engine, which is right when the engine
+     * moves: an entry left behind did leave. When the id is no longer in the queue the engine returns
+     * without touching anything — and the stamp stayed, labelling the natural end of a track nobody
+     * replaced.
+     */
+    @Test
+    fun aQueueCommandThatSelectedNothingDoesNotRelabelTheEndingTrack() {
+        val track = track("wave-event-noop-$run.wav", "Sem toque", seconds = 3)
+        withModel { model ->
+            inst.runOnMainSync {
+                model.playFrom(PlayingFrom("Busca de teste", route = "search"), listOf(track), track)
+            }
+            waitForProgress(model, .20f)
+            // The entry the command names is not in the queue any more: nothing is selected.
+            inst.runOnMainSync { model.playQueued("play:nao-existe") }
+            until(
+                "o desfecho da entrada que ninguém substituiu; linha=${row(track.id)?.describe()}",
+                120_000L
+            ) { row(track.id)?.endReason != null && row(track.id)?.endReason != PlayEndReason.UNKNOWN }
+        }
+        val row = requireNotNull(row(track.id))
+        assertEquals(row.describe(), PlayEndReason.COMPLETED, row.endReason)
+    }
+
+    /**
      * The listen that continues after the UI is gone is still recorded.
      *
      * Playback belongs to the process-scoped runtime, so finishing the activity does not stop the
