@@ -179,6 +179,40 @@ class EventCollectorTest {
         assertEquals("sem conta, o escopo é vazio", "", row.accountScope)
     }
 
+    /**
+     * A listen with nobody signed in does not inherit the account that left.
+     *
+     * The runtime remembers the last scope a session was filed under, because the entries that start
+     * with the interface gone have no model to ask. The fallback also caught the case where the model
+     * *is* attached and its answer is "no account": after a sign-out, the anonymous entries were
+     * stamped with the account that had just left, and the session id kept matching impressions that
+     * belonged to somebody else.
+     */
+    @Test
+    fun aSignedOutEntryDoesNotInheritTheAccountThatLeft() {
+        val track = track("wave-event-scope-$run.wav", "Sem conta", seconds = 3)
+        withModel { model ->
+            val runtime = requireNotNull(model.runtime)
+            // The state a sign-out leaves behind: the last scope a session was filed under.
+            runtime.listeningAccountScope = "acct-que-saiu"
+            inst.runOnMainSync { model.onAccountScopeChanged() }
+            assertEquals(
+                "a troca de conta atualiza o que fica lembrado",
+                "",
+                runtime.listeningAccountScope
+            )
+            inst.runOnMainSync {
+                model.playFrom(PlayingFrom("Busca de teste", route = "search"), listOf(track), track)
+            }
+            until(
+                "o desfecho da entrada anônima; linha=${row(track.id)?.describe()}",
+                120_000L
+            ) { row(track.id)?.endReason != null && row(track.id)?.endReason != PlayEndReason.UNKNOWN }
+        }
+        val row = requireNotNull(row(track.id))
+        assertEquals("a conta que saiu não assina a entrada anônima", "", row.accountScope)
+    }
+
     @Test
     fun anEntrySkippedEarlyIsRecordedAsASkipAndCountsAsARejection() {
         val first = track("wave-event-skipped-$run.wav", "Pulada", seconds = 8)

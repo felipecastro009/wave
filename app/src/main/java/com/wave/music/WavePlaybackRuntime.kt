@@ -108,9 +108,11 @@ internal class WavePlaybackRuntime private constructor(
     /**
      * The account the listening session belongs to, remembered while no model is attached.
      *
-     * Only the scope. The authorization itself still comes from the model, and without one there is
-     * no cloud history to enqueue; but the session id has to keep matching the impressions the queue
-     * wrote, which were stamped with this account.
+     * Only the scope, and only for the entries that start with no model: with one attached the
+     * answer is the model's, including when that answer is "nobody is signed in". The authorization
+     * itself still comes from the model, and without one there is no cloud history to enqueue; but
+     * the session id has to keep matching the impressions the queue wrote, which were stamped with
+     * this account.
      */
     @Volatile var listeningAccountScope: String = ""
 
@@ -223,12 +225,21 @@ internal class WavePlaybackRuntime private constructor(
             entryOrigin = { generation, entryId -> provenance.originOf(generation, entryId) },
             clock = SystemClock::elapsedRealtime,
             accountScope = {
-                // The last scope a model actually answered with, kept for the entries that start
-                // after it is gone. Written here, where the answer is live, so the remembered value
-                // cannot be older than the session the impressions were stamped with.
-                val live = ui?.listeningAuthorization()?.accountScope
-                if (live != null) listeningAccountScope = live
-                live ?: listeningAccountScope
+                // A `null` grant is two different facts, and they answer differently: no model is
+                // attached, or a model is attached with nobody signed in. Only the first may fall
+                // back to the last scope a session was filed under — with the fallback also covering
+                // the second, the entries of an anonymous listen were stamped with the account that
+                // had just left.
+                val attached = ui
+                if (attached == null) {
+                    listeningAccountScope
+                } else {
+                    val live = attached.listeningAuthorization()?.accountScope.orEmpty()
+                    // Written here, where the answer is live, so the remembered value cannot be
+                    // older than the session the impressions were stamped with.
+                    listeningAccountScope = live
+                    live
+                }
             },
             hooks = { ui }
         )

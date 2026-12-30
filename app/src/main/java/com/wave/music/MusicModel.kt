@@ -2023,6 +2023,10 @@ class MusicModel @JvmOverloads constructor(
         // The entry that was playing ends here, the reason is the account, not the listener, and the
         // session that ended belongs to the account that left.
         runtime?.recorder?.onAccountChanged()
+        // The scope the next entries are filed under follows the account that arrived — or its
+        // absence. The runtime keeps this value for the entries that start after the interface is
+        // gone; left at the account that left, it signed anonymous listens with it.
+        runtime?.listeningAccountScope = listeningScope()
         when (val eng = engine) {
             is TransportPlaybackEngine -> eng.resetForAccountChange()
             is SimulatedPlaybackEngine -> eng.resetForAccountChange()
