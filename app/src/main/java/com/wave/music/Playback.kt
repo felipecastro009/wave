@@ -1171,12 +1171,24 @@ internal class TransportPlaybackEngine(
      */
     private inline fun installAndStart(install: () -> Unit) {
         val before = queue.playback.value.queueGeneration
+        // The fraction belongs to the track that is playing, so it is cleared before the queue
+        // publishes the one that replaces it. The two states are read together, and the collector
+        // resumes inside the install, on the caller's thread: cleared afterwards, the new entry was
+        // read with the position of the track before it — a podcast saved as already heard, a
+        // resume checkpoint written at the old fraction, a listen counted for a track that never
+        // played.
+        val previousFraction = _progress.value
+        _progress.value = 0f
         install()
-        if (queue.playback.value.queueGeneration == before) return
+        if (queue.playback.value.queueGeneration == before) {
+            // Nothing was installed: the selection did not happen, and the position it interrupted
+            // is still the one playing.
+            _progress.value = previousFraction
+            return
+        }
         beginIntentionalSelection()
         pendingRestore = null
         cancelFade()
-        _progress.value = 0f
         restart()
     }
 

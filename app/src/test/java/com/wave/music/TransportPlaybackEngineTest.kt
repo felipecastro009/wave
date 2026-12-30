@@ -4,6 +4,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -105,6 +106,35 @@ class TransportPlaybackEngineTest {
         assertEquals("a posição não voltou ao começo", position, transport.positionMs)
         assertEquals("o progresso não foi zerado", .5f, engine.progress.value, .001f)
         assertEquals("a mesma entrada continua tocando", "e0", engine.playback.value.entryId)
+    }
+
+    @Test fun aNewSelectionIsNeverSeenWithTheFractionOfTheTrackBeforeIt() = runBlocking {
+        engine.playEntries(tracks.mapIndexed { index, track -> TrackEntry("e$index", track) })
+        engine.seek(.5f)
+        assertEquals(.5f, engine.progress.value, .001f)
+
+        // Everything downstream reads the two states together: the podcast progress, the resume
+        // checkpoint and the listening recorder. Installing a new selection while the fraction still
+        // belongs to the track before it pairs the new entry with half a track it never played — and
+        // the collector resumes inside the install, on the caller's thread, because the queue write
+        // is what wakes it.
+        val seen = mutableListOf<Pair<String?, Float>>()
+        val collector = CoroutineScope(Dispatchers.Unconfined).launch {
+            combine(engine.playback, engine.progress) { state, fraction -> state.entryId to fraction }
+                .collect { seen += it }
+        }
+        try {
+            engine.playEntries(tracks.mapIndexed { index, track -> TrackEntry("f$index", track) })
+        } finally {
+            collector.cancel()
+        }
+
+        assertTrue("a nova fila chegou a ser observada", seen.any { it.first == "f0" })
+        assertEquals(
+            "nenhuma leitura pareou a entrada nova com a fração da anterior",
+            emptyList<Pair<String?, Float>>(),
+            seen.filter { (entry, fraction) -> entry?.startsWith("f") == true && fraction > 0f }
+        )
     }
 
     @Test fun aStalledStreamKeepsTheIntentAndStopsBeingHeard() {
