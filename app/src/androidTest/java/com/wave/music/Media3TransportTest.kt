@@ -11,9 +11,9 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 class Media3TransportTest {
-    // Deterministic 1 s of 8 kHz mono 16-bit zero PCM, with no external files or networking.
-    private fun silentWav(file: File): File {
-        val data = 16_000
+    // Deterministic 8 kHz mono 16-bit zero PCM, with no external files or networking.
+    private fun silentWav(file: File, seconds: Int = 1): File {
+        val data = 16_000 * seconds
         val header = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN).apply {
             put("RIFF".toByteArray()); putInt(36 + data); put("WAVEfmt ".toByteArray())
             putInt(16); putShort(1); putShort(1); putInt(8_000); putInt(16_000)
@@ -60,46 +60,58 @@ class Media3TransportTest {
     }
 
     /**
-     * The two transitions that answer "is audio coming out" are both wired to the callback.
+     * Both transitions that answer "is audio coming out" are wired to the callback.
      *
      * The engine reads that answer at every start (`AudioTransport.audible`) instead of inheriting
-     * one, and the listening collector uses it to tell silence from playback. A stall reports through
-     * the state change, a pause through `isPlaying`: this drives the real player on a local WAV and
-     * checks that both answers reach the callback — no network, no account.
+     * one, and the listening collector uses it to tell silence from playback. A pause reports through
+     * `isPlaying`; a load that replaces the item while the player is paused reports through the state
+     * change, where `isPlaying` never moves. The second leg is what writes the state-change call
+     * apart from the `isPlaying` one — without it, either line alone would keep the test green.
      */
-    @Test fun aStartAndAPauseBothReportWhetherSoundIsComingOut() {
+    @Test fun aStartAPauseAndALoadWhilePausedAllReportWhetherSoundIsComingOut() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val dir = File(context.filesDir, "audio")
         check(dir.isDirectory || dir.mkdirs())
-        val file = File.createTempFile("wave-qa-audible-", ".wav", dir)
+        // Long enough that the file cannot end while the test is still watching it.
+        val first = File.createTempFile("wave-qa-audible-", ".wav", dir)
+        val second = File.createTempFile("wave-qa-audible2-", ".wav", dir)
         var transport: Media3Transport? = null
-        val heard = mutableListOf<Boolean>()
+        // Written on the main thread and read here: a plain list is not safe to walk concurrently.
+        val heard = java.util.concurrent.CopyOnWriteArrayList<Boolean>()
+        fun await(what: String, expected: Boolean) {
+            val deadline = android.os.SystemClock.elapsedRealtime() + 10_000L
+            while (heard.lastOrNull() != expected && android.os.SystemClock.elapsedRealtime() < deadline) {
+                android.os.SystemClock.sleep(20L)
+            }
+            assertEquals(what, expected, heard.lastOrNull())
+        }
         try {
-            val uri = silentWav(file).toURI().toString()
+            val firstUri = silentWav(first, seconds = 30).toURI().toString()
             instrumentation.runOnMainSync {
                 val playerTransport = Media3Transport(context)
                 transport = playerTransport
                 playerTransport.setSkipSilence(false)
                 playerTransport.onAudibleChanged = { heard += it }
-                playerTransport.load(uri)
+                playerTransport.load(firstUri)
                 playerTransport.play()
             }
-            val deadline = android.os.SystemClock.elapsedRealtime() + 10_000L
-            while (heard.lastOrNull() != true && android.os.SystemClock.elapsedRealtime() < deadline) {
-                android.os.SystemClock.sleep(20L)
-            }
-            assertEquals("o início avisou que há som", true, heard.lastOrNull())
+            await("o início avisou que há som", true)
 
             heard.clear()
             instrumentation.runOnMainSync { checkNotNull(transport).pause() }
-            while (heard.lastOrNull() != false && android.os.SystemClock.elapsedRealtime() < deadline) {
-                android.os.SystemClock.sleep(20L)
-            }
-            assertEquals("a pausa avisou que não há mais som", false, heard.lastOrNull())
+            await("a pausa avisou que não há mais som", false)
+
+            // Paused, a new load goes BUFFERING → READY with `isPlaying` false throughout: only the
+            // state-change callback can answer here.
+            heard.clear()
+            val secondUri = silentWav(second, seconds = 30).toURI().toString()
+            instrumentation.runOnMainSync { checkNotNull(transport).load(secondUri) }
+            await("carregar pausado avisou que não há som", false)
         } finally {
             instrumentation.runOnMainSync { transport?.release() }
-            file.delete()
+            first.delete()
+            second.delete()
         }
     }
 
