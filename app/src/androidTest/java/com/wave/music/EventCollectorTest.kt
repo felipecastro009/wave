@@ -304,6 +304,48 @@ class EventCollectorTest {
     }
 
     /**
+     * Selecting an entry of the queue already installed keeps the queue's producer.
+     *
+     * The podcast opens no entry, so the collector is parked when `playQueued` publishes: it reads the
+     * new generation *inside* the call, before the model can say the queue stayed the same.
+     * Unannounced, that read adopted the generation as a queue nobody declared and cleared every
+     * entry's origin — the entry the listener just tapped came out as `unknown`, and so would every
+     * entry after it.
+     */
+    @Test
+    fun anEntrySelectedInTheSameQueueKeepsTheProducerOfTheQueue() {
+        val podcastFile = wav("wave-event-tap-podcast-$run.wav", 6)
+        val podcast = Track(
+            podcastFile.name, "Episódio de teste",
+            Record("wave-event-record", "Fase 1", "Wave Lab", "", ArtKey.Night),
+            seconds = 6, artists = listOf("Wave Lab"), isPodcast = true
+        )
+        val next = track("wave-event-tap-next-$run.wav", "Tocada", seconds = 3)
+        withModel { model ->
+            inst.runOnMainSync {
+                model.playFrom(
+                    PlayingFrom("Busca de teste", route = "search"),
+                    listOf(podcast, next), podcast
+                )
+            }
+            waitForProgress(model, .20f)
+            val id = model.playback.value.entryIds[1]
+            // The listener taps the second entry of the queue that is already installed.
+            inst.runOnMainSync { model.playQueued(id) }
+            until(
+                "o desfecho da entrada tocada; linha=${row(next.id)?.describe()}",
+                180_000L
+            ) { row(next.id)?.endReason != null && row(next.id)?.endReason != PlayEndReason.UNKNOWN }
+        }
+        val row = requireNotNull(row(next.id))
+        assertEquals(
+            "a fila instalada continua sendo a produtora",
+            PlayStrategy.MANUAL,
+            row.strategyId
+        )
+    }
+
+    /**
      * A skip from the notification is the same skip as the one from the button.
      *
      * The service bridge used to call the engine directly, so the entry closed without the stamp:
