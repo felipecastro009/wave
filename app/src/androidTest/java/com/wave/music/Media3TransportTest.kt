@@ -59,6 +59,50 @@ class Media3TransportTest {
         }
     }
 
+    /**
+     * The two transitions that answer "is audio coming out" are both wired to the callback.
+     *
+     * The engine reads that answer at every start (`AudioTransport.audible`) instead of inheriting
+     * one, and the listening collector uses it to tell silence from playback. A stall reports through
+     * the state change, a pause through `isPlaying`: this drives the real player on a local WAV and
+     * checks that both answers reach the callback — no network, no account.
+     */
+    @Test fun aStartAndAPauseBothReportWhetherSoundIsComingOut() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val dir = File(context.filesDir, "audio")
+        check(dir.isDirectory || dir.mkdirs())
+        val file = File.createTempFile("wave-qa-audible-", ".wav", dir)
+        var transport: Media3Transport? = null
+        val heard = mutableListOf<Boolean>()
+        try {
+            val uri = silentWav(file).toURI().toString()
+            instrumentation.runOnMainSync {
+                val playerTransport = Media3Transport(context)
+                transport = playerTransport
+                playerTransport.setSkipSilence(false)
+                playerTransport.onAudibleChanged = { heard += it }
+                playerTransport.load(uri)
+                playerTransport.play()
+            }
+            val deadline = android.os.SystemClock.elapsedRealtime() + 10_000L
+            while (heard.lastOrNull() != true && android.os.SystemClock.elapsedRealtime() < deadline) {
+                android.os.SystemClock.sleep(20L)
+            }
+            assertEquals("o início avisou que há som", true, heard.lastOrNull())
+
+            heard.clear()
+            instrumentation.runOnMainSync { checkNotNull(transport).pause() }
+            while (heard.lastOrNull() != false && android.os.SystemClock.elapsedRealtime() < deadline) {
+                android.os.SystemClock.sleep(20L)
+            }
+            assertEquals("a pausa avisou que não há mais som", false, heard.lastOrNull())
+        } finally {
+            instrumentation.runOnMainSync { transport?.release() }
+            file.delete()
+        }
+    }
+
     @Test fun wavOutsideApprovedDirectoryIsRejected() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
