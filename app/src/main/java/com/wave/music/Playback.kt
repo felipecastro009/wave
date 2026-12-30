@@ -870,15 +870,17 @@ internal class TransportPlaybackEngine(
         pendingSeekFraction = null
         lastKnownPositionMs = 0L
         retryPositionMs = 0L
+        // The restore is one of the two answers `unresolvedCheckpointPosition` gives, so it goes
+        // before the hook — the same pairing `forgetSelectionState` keeps.
+        pendingRestore = null
         // After the state is clean, for the same reason as `forgetSelectionState`: the hook is
         // observed, and whoever publishes inside it reads what this function is still clearing.
         onAudioSelectionChanged?.invoke()
         fadeInPending = crossfadeSeconds > 0
-        // The fraction, the restore and the notice belong to the entry that ended: cleared before
-        // `complete()`, the one that replaces it was published carrying the fraction of the track
-        // that finished. The notice goes last because clearing it publishes; ahead of this, it
-        // saved the fraction of the entry that was still beating next to the position it sought.
-        pendingRestore = null
+        // The fraction and the notice belong to the entry that ended: cleared before `complete()`,
+        // the one that replaces it was published carrying the fraction of the track that finished.
+        // The notice goes last because clearing it publishes; ahead of this, it saved the fraction
+        // of the entry that was still beating next to the position it sought.
         if (!queue.endsAfterCompletion) _progress.value = 0f
         clearRecoveryNotice()
         queue.complete(failed = failed)
