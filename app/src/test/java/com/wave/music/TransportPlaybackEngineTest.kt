@@ -11,6 +11,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -590,6 +591,22 @@ class TransportPlaybackEngineTest {
             "a retomada não nasce com a fração da entrada anterior",
             emptyList<Triple<String?, Float, Long?>>(),
             observed.seen.filter { (entry, fraction, _) -> entry == "restore:1" && fraction > .6f }
+        )
+    }
+
+    @Test fun aSeekWithoutATargetDoesNotLeaveTheTargetOfThePreviousOneOwed() {
+        val unknownDuration = tracks[0].copy(seconds = 0)
+        engine.playEntries(listOf(TrackEntry("e0", unknownDuration), TrackEntry("e1", tracks[1])))
+        engine.seek(.5f)
+        assertEquals("a primeira busca tem alvo", 5_000L, engine.unresolvedCheckpointPosition("e0"))
+        // The transport is still short of the target, so nothing has cleared it, and the duration
+        // is gone: the second seek cannot compute a target. Without it the previous one stayed.
+        transport.positionMs = 100L
+        transport.durationMs = 0L
+        engine.seek(.2f)
+        assertNull(
+            "a busca sem alvo não deixa o alvo anterior pendente",
+            engine.unresolvedCheckpointPosition("e0")
         )
     }
 

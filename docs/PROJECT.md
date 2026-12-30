@@ -6298,9 +6298,12 @@ código, e a lição é de processo: portão combinado roda com `tee` e, se falh
    `forgetSelectionState`. Ablação: `expected:<[null]> but was:<[22000]>`.
 2. **O fim da faixa chamava o gancho no topo** (`57639940`), antes de a busca ser zerada — o mesmo
    padrão, no mesmo arquivo, deixado para trás. Ablação: `expected:<[]> but was:<[5000]>`.
-3. **A busca sem alvo deixava o alvo anterior pendente** (`b23e73ec`): sem transporte dono da seleção
-   e sem duração conhecida — podcast de duração desconhecida em resolução — o ramo da fração não
-   limpava `pendingSeekTargetMs`. **Sem prova no JVM**: exige uma faixa sem duração e sem transporte.
+3. **A busca sem alvo deixava o alvo anterior pendente** (`b23e73ec`): sem alvo calculável — podcast
+   de duração desconhecida em resolução — o ramo da fração não limpava `pendingSeekTargetMs`. Eu
+   tinha escrito aqui que era **sem prova no JVM**; era falso, e a revisão seguinte produziu o teste:
+   basta a faixa **sem duração**, não a ausência de transporte — e o transporte **aquém do alvo**, ou
+   o próprio `publishPosition` zera o pendente e o teste passa até sem o conserto. A armadilha pegou
+   o revisor na primeira tentativa. Ablação: `expected null, but was:<5000>`.
 
 **Prova** (árvore de `b23e73ec`): suíte JVM **1.321 testes / 0 falhas**; `:app:lintDebug` **0 erros
 (403 avisos, 3 dicas)**; `:app:assembleDebug` monta; no pacote isolado, **43/43** na mesma execução.
