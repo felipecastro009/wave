@@ -6059,7 +6059,7 @@ interface`); carimbo sem desfazer em `onSkipNext` (`reason=USER_SKIP ... expecte
 
 ## A terceira revisão, o conserto que ainda faltava (2026-12-30)
 
-Commits 62 a 65. A rodada anterior fechou em cima de uma correção que o Neon recusou com razão: eu
+Commits 62 a 66. A rodada anterior fechou em cima de uma correção que o Neon recusou com razão: eu
 tinha trocado uma ordem errada por outra. Os dois achados dele sobre o próprio conserto procedem, e o
 resto é consequência.
 
@@ -6084,18 +6084,29 @@ resto é consequência.
 4. **A ponte só é exercitada sem modelo depois de a atividade morrer** (commit 65). `finish()` pede a
    destruição e ela chega depois: sem esperar, o teste podia chamar a ponte com o modelo ainda
    anexado, provando o caminho errado.
+5. **O avanço automático tinha o mesmo par errado** (commit 66, achado meu ao revisar a classe).
+   `handleEndOfStream` preparava tudo menos a fração e o `pendingRestore`, e `queue.complete()`
+   publicava a entrada seguinte com os 95 % da que terminou — duas leituras, e o coletor do checkpoint
+   grava na primeira. As duas passagens sem intervalo (a entrada que o player já tinha preparado e o
+   par local do QA) tinham a mesma ordem. É o mesmo defeito da seleção, na porta que ninguém aperta:
+   reprodução no JVM com `expected:<[]> but was:<[(e1, 0.95), (e1, 0.95)]>`.
 
 **O que continua declarado**: a fiação de `restartAutoplay` → `onAutoplayAppended` (a gravação é
 provada no JVM; a fiação depende de recomendação do resolvedor e no pacote isolado não há rede); a
 micro-janela entre limpar `openEventRow` e o `UPDATE` do Room; e a guarda de geração em
 `QueueProvenance.record`, defensiva do contrato.
 
-**Prova** (árvore de `d4a67424`): suíte JVM **1.306 testes / 0 falhas**; `:app:lintDebug` **0 erros
+**Prova** (árvore de `a2b8a8f1`): suíte JVM **1.307 testes / 0 falhas**; `:app:lintDebug` **0 erros
 (403 avisos, 3 dicas)**; `:app:assembleDebug` monta; no pacote isolado, **47/47** na mesma execução
-(`EventCollectorTest` 21, `Media3TransportTest` 3, e as cinco vizinhas 23). Cinco ablações nesta
-rodada, com a saída observada e a árvore restaurada ao mesmo md5: conserto anterior inteiro
-(`nada ficou devendo à faixa anterior expected:<null> but was:<7000>` e `a fração não foi escrita
-nenhuma vez expected:<[0.5]> but was:<[0.5, 0.0, 0.5, ...]>`); chamada da mudança de estado
-(`carregar pausado avisou que não há som expected:<false> but was:<null>`); chamada de `isPlaying`
-(`a pausa avisou que não há mais som expected:<false> but was:<null>`); e a guarda devolvida ao
-`adopt()` — verde, que é o resultado esperado de código morto.
+(`EventCollectorTest` 21, `Media3TransportTest` 3, e as cinco vizinhas 23). Numa primeira passagem
+desse lote, `PlayingFromNavigationTest.theOriginLabelOfAQueueStartedInSearchOpensTheBuscarTab`
+estourou o `waitUntil` de 10 s; passou sozinho e passou no lote repetido — fica registrado como
+falha observada uma vez, não como verde de primeira.
+
+Seis ablações nesta rodada, com a saída observada e a árvore restaurada ao mesmo md5: conserto
+anterior inteiro (`nada ficou devendo à faixa anterior expected:<null> but was:<7000>` e `a fração não
+foi escrita nenhuma vez expected:<[0.5]> but was:<[0.5, 0.0, 0.5, ...]>`); chamada da mudança de
+estado (`carregar pausado avisou que não há som expected:<false> but was:<null>`); chamada de
+`isPlaying` (`a pausa avisou que não há mais som expected:<false> but was:<null>`); avanço automático
+(`a entrada nova não é lida com a fração da que terminou expected:<[]> but was:<[(e1, 0.95), (e1,
+0.95)]>`); e a guarda devolvida ao `adopt()` — verde, que é o resultado esperado de código morto.
