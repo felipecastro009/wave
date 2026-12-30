@@ -2031,10 +2031,6 @@ class MusicModel @JvmOverloads constructor(
         // The entry that was playing ends here, the reason is the account, not the listener, and the
         // session that ended belongs to the account that left.
         runtime?.recorder?.onAccountChanged()
-        // The scope the next entries are filed under follows the account that arrived — or its
-        // absence. The runtime keeps this value for the entries that start after the interface is
-        // gone; left at the account that left, it signed anonymous listens with it.
-        runtime?.listeningAccountScope = listeningScope()
         when (val eng = engine) {
             is TransportPlaybackEngine -> eng.resetForAccountChange()
             is SimulatedPlaybackEngine -> eng.resetForAccountChange()
@@ -2052,6 +2048,16 @@ class MusicModel @JvmOverloads constructor(
     init {
         // Rotate the model's remote state before any owner can observe the new session scope.
         ytmSession?.onScopeChanged = { onAccountScopeChanged() }
+        // The scope the runtime remembers for the entries that start with the interface gone follows
+        // the session that was *published*. It cannot be pushed from `onScopeChanged`: sign-in fires
+        // it after revoking the old grant and before publishing the new one, so what it read there
+        // was always "nobody" — and a listen that began in the background after signing in was filed
+        // as anonymous under the account that was connected.
+        ytmSession?.let { session ->
+            viewModelScope.launch {
+                session.cacheScopeFlow.collect { runtime?.listeningAccountScope = listeningScope() }
+            }
+        }
         // Keep the encrypted session read off the construction/UI path. Until it resolves the model
         // is anonymous, so no private request can be made with a stale or wrong cookie.
         viewModelScope.launch {

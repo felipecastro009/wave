@@ -203,17 +203,40 @@ class EventCollectorTest {
                 "o desfecho da entrada anônima; linha=${row(track.id)?.describe()}",
                 120_000L
             ) { row(track.id)?.endReason != null && row(track.id)?.endReason != PlayEndReason.UNKNOWN }
-            // And the change of account updates what is remembered, for the entries that start with
-            // the interface gone.
-            inst.runOnMainSync { model.onAccountScopeChanged() }
-            assertEquals(
-                "a troca de conta atualiza o que fica lembrado",
-                "",
-                runtime.listeningAccountScope
-            )
         }
         val row = requireNotNull(row(track.id))
         assertEquals("a conta que saiu não assina a entrada anônima", "", row.accountScope)
+    }
+
+    /**
+     * Signing in hands the runtime the account it just gained.
+     *
+     * The session fires `onScopeChanged` after revoking the old grant and before publishing the new
+     * one, so a push from there always pushed "nobody": after signing in, an entry that started with
+     * the interface gone was filed as anonymous under an account that was connected. The push follows
+     * the published scope instead, which is the flow the session sets last.
+     */
+    @Test
+    fun signingInHandsTheRuntimeTheAccountItGained() {
+        withModel { model ->
+            val runtime = requireNotNull(model.runtime)
+            val session = requireNotNull(model.ytmSession) { "este build não tem sessão do YouTube Music" }
+            try {
+                var signedIn = false
+                inst.runOnMainSync { signedIn = session.signIn("SAPISID=wave-scope-fixture") }
+                assertTrue("a sessão de teste entrou", signedIn)
+                val scope = requireNotNull(session.syncAuthorization()).accountScope
+                assertTrue("a conta tem escopo", scope.isNotBlank())
+                until("o escopo publicado chegar ao runtime", 10_000L) {
+                    runtime.listeningAccountScope == scope
+                }
+            } finally {
+                inst.runOnMainSync { session.signOut() }
+            }
+            until("a saída de conta esvaziar o lembrado", 10_000L) {
+                runtime.listeningAccountScope.isEmpty()
+            }
+        }
     }
 
     @Test
