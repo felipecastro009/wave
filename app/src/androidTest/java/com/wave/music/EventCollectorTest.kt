@@ -520,6 +520,11 @@ class EventCollectorTest {
             // No model attached: this is the bridge's own path, the one the notification takes with
             // the interface gone.
             inst.runOnMainSync { activity.finish() }
+            // The same wait as the `next` test below: `finish()` is a request, and invoking the
+            // bridge before the destruction runs would reach the model's own `previous()` instead
+            // of the door this test is about.
+            until("a atividade ser destruída") { activity.isDestroyed }
+            inst.waitForIdleSync()
             inst.runOnMainSync { PlaybackServiceBridge.onSkipPrevious?.invoke() }
             until(
                 "o desfecho da entrada reiniciada; linha=${row(track.id)?.describe()}",
@@ -541,7 +546,10 @@ class EventCollectorTest {
      */
     @Test
     fun aNextFromOutsideThatOnlyRestartsTheQueueDoesNotStampTheTrack() {
-        val track = track("wave-event-bgnext-$run.wav", "Próxima de fora", seconds = 3)
+        // Six seconds, not three: the destruction and the idle sync can take a while on an emulator
+        // under load, and a track that ends before the bridge is invoked answers the test with the
+        // natural end it was looking for.
+        val track = track("wave-event-bgnext-$run.wav", "Próxima de fora", seconds = 6)
         withModelAndActivity { model, activity ->
             inst.runOnMainSync {
                 model.playFrom(PlayingFrom("Busca de teste", route = "search"), listOf(track), track)
