@@ -145,9 +145,9 @@ internal class QueueProvenance(private val capacity: Int = CAPACITY) {
         declaration = null
         val from = reselectFrom
         reselectFrom = null
-        if (pending == null && from == this.generation) {
-            // The selection moved inside the same queue and the read arrived before the caller could
-            // say so. The ids did not change, so neither did who produced them.
+        // A declaration and a re-selection never coexist — each one clears the other — so a `from`
+        // that matches the installed generation is a read that arrived inside a re-selection.
+        if (from == this.generation) {
             this.generation = generation
             return
         }
