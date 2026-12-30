@@ -5946,3 +5946,57 @@ mesma ressalva da rodada anterior, ainda não consertada). E a procedência do a
 escrita duas vezes quando o modelo está anexado — pelo runtime, que anexou, e pela porta do modelo que
 recebe o mesmo aviso; os dois valores são idênticos porque descrevem o mesmo anexo, e a segunda escrita
 existe para que o caminho do modelo continue valendo por si.
+
+## A terceira revisão, segunda passagem: sete achados, cinco commits (2026-12-30)
+
+Commits 50 a 54. O Neon leu o delta dos seis consertos anteriores e devolveu sete achados. Seis
+procedem como descritos; o sétimo (achado 3 dele) procede no mecanismo e exagera a janela. Todos
+fechados.
+
+1. **A linha aberta é a do marco, e só ela** (commit 50). `openRowId()` prometia a linha sem motivo e
+   podia devolver uma encerrada: o fechamento que escreve a linha passava pela mesma atribuição do
+   marco. Com um podcast depois, nada vinha limpar o id velho, e o relatório tirava um `UNKNOWN` de
+   verdade do numerador. A atribuição passou a ser só do marco, a leitura virou volátil (o export lê
+   de outra thread) e o relatório exige `endReason = UNKNOWN` para tratar a linha como aberta. A fatia
+   por superfície passou a declarar `stillPlaying`.
+2. **A reseleção só vale para a fila que o índice descrevia** (commit 51). O aviso era um booleano: a
+   geração seguinte herdava o mapa, inclusive a de uma fila que o modelo nunca declarou (a instalada
+   pela notificação sem interface, a restaurada). A declaração passou a carregar a geração de origem; o
+   índice só a preserva quando estava em dia com ela, e fora disso adota a nova como desconhecida. O
+   comando sem efeito liquida com `null`, e `record` ganhou a guarda de geração que `originOf` já tinha.
+3. **A seleção que o motor recusou não reinicia nem troca a origem** (commit 52). `TransportPlaybackEngine`
+   chamava `restart()` mesmo quando o comando voltava sem tocar em nada: rebobinava a faixa para 0:00 e,
+   com uma fonte que já não resolve, falhava dentro da chamada — consumindo o carimbo antes de o
+   chamador poder desfazê-lo. A instalação passou a perguntar à geração se ela mudou, e
+   `installSelection` restaura a origem declarada quando nada foi instalado (a entrada seguinte lia a
+   superfície de uma seleção que nunca aconteceu).
+4. **O início pergunta ao player se há som** (commit 53). O sinal só chegava por transição, e um player
+   que nunca saiu do estado em que estava não emite nenhuma: depois de um estado que o motor reconstruiu
+   sozinho, o início herdava a resposta de uma carga que não existe mais. `AudioTransport.audible` é a
+   mesma resposta lida em vez de contada, e `restart()` pergunta. Ressalva ao revisor: a janela de
+   silêncio que ele descreve não é de 4 s, porque no caminho do vigia o `audible` já foi para `false`
+   pelo `pause` do transporte; o defeito real é o valor herdado, e é esse que a correção fecha.
+5. **O escopo lembrado segue a sessão publicada** (commit 54). O empurrão morava no
+   `onAccountScopeChanged`, e o `signIn` dispara esse aviso depois de revogar a concessão antiga e antes
+   de publicar a nova: depois de entrar numa conta, a escuta que começasse com a interface fora saía
+   anônima sob a conta conectada. O empurrão passou a seguir `cacheScopeFlow`, que a sessão define por
+   último.
+
+**O que a revisão pediu e ficou declarado como lacuna** — não inventei prova onde não há:
+
+- as duas chamadas de `onAudibleChanged` dentro do `Media3Transport` não são exercitadas por teste
+  nenhum: provar isso exige um stream real travando no aparelho, e o emulador não demonstra áudio. A
+  camada de cima (`TransportPlaybackEngine` + `Playback.isAudible`) está provada; a de baixo, lida.
+- o lambda de `restartAutoplay` que chama `onAutoplayAppended` também não é provado por teste: ele
+  precisa de recomendação de verdade, e no pacote isolado não há rede. O teste do anexo prova a gravação
+  e a leitura pela linha, não a fiação dessa linha.
+
+**Prova**: suíte JVM **1.302 testes / 0 falhas**; `:app:lintDebug` **0 erros (403 avisos, 3 dicas)**;
+`:app:assembleDebug` monta; `EventCollectorTest` **19/19** e, na mesma execução, `ProfileExportTest`,
+`LocalLibraryTest`, `PlayImpressionWiringTest`, `QueueProvenanceWiringTest` e `PlayingFromNavigationTest`
+— **23/23**. Ablações desta passagem, todas com a saída observada e a árvore restaurada ao mesmo md5:
+linha aberta pelo fechamento (`expected null, but was:<2>`); reseleção sem a geração de origem
+(`aQueueTheIndexDidNotDescribeIsNotLentTheProducerOfThePreviousOne` vermelho); reinício sem a guarda
+(`aQueueCommandThatSelectedNothingDoesNotRestartTheTrack` vermelho); origem não restaurada
+(`surface=unknown ... expected:<search>`); `audible` herdado (`aStartAsksTheTransportWhetherSoundIsComingOut`
+vermelho); empurrão fora do fluxo (`tempo esgotado esperando o escopo publicado chegar ao runtime`).

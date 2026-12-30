@@ -249,7 +249,11 @@ próxima leitura não precise deduzir do código:
 - **A entrada ainda tocando não é um fim desconhecido.** A linha nasce no marco de 85 % e o motivo
   final só existe no fechamento; lida como `UNKNOWN`, ela cobrava do teto de 5 % uma entrada que não
   terminou. Ela continua no denominador — foi iniciada — e sai de todos os numeradores de motivo; o
-  relatório declara `stillPlaying` para que as colunas fechem.
+  relatório declara `stillPlaying` para que as colunas fechem, no total e em cada superfície. Só o marco
+  abre a linha: uma linha que já recebeu motivo não é "aberta" por nada.
+- **A reseleção só herda a fila que o índice descrevia.** A geração de origem viaja com a declaração, e
+  um comando que não moveu nada liquida com `null`: presumir que os ids são os mesmos numa fila que o
+  modelo nunca declarou daria o produtor da fila anterior a uma fila que ninguém descreveu.
 - **O carimbo de motivo pertence à entrada que o motor mostra**, não à que o coletor tem aberta. O
   coletor é retomado dentro da instalação enquanto não está suspenso, e ele suspende em toda linha que
   escreve: um carimbo escrito nessa janela descrevia uma entrada que já tinha terminado.
