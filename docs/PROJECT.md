@@ -5989,9 +5989,10 @@ declarações, e uma delas caiu na passagem seguinte:
 
 - as duas chamadas de `onAudibleChanged` dentro do `Media3Transport` não eram exercitadas por teste
   nenhum, e eu justifiquei dizendo que provar isso exigiria "stream real travando no aparelho". **A
-  justificativa era preguiçosa** e foi derrubada no commit 60: o teste do transporte já toca um WAV
+  justificativa era preguiçosa** e foi derrubada no commit 59: o teste do transporte já toca um WAV
   local com o Media3 real, e as duas transições que respondem "está saindo som" chegam ali sem rede.
-  Hoje tem prova.
+  O primeiro teste que escrevi para isso não provava o que dizia — as duas chamadas continuavam
+  indistinguíveis — e foi refeito no commit 64.
 - o lambda de `restartAutoplay` que chama `onAutoplayAppended` continua declarado: a gravação em si
   (`provenance.record` com `AUTOPLAY` e o rank) é provada no JVM, mas a fiação depende de
   `keepAutoplayFilled` acordar por uma recomendação do resolvedor, e no pacote isolado não há rede.
@@ -6006,20 +6007,21 @@ linha aberta pelo fechamento (`expected null, but was:<2>`); reseleção sem a g
 (`surface=unknown ... expected:<search>`); `audible` herdado (`aStartAsksTheTransportWhetherSoundIsComingOut`
 vermelho); empurrão fora do fluxo (`tempo esgotado esperando o escopo publicado chegar ao runtime`).
 
-## A terceira revisão, rodada de fechamento: dois bloqueadores, dois menores (2026-12-30)
+## A terceira revisão, rodada de fechamento: um grave, um médio, dois menores (2026-12-30)
 
-Commits 55 a 59. O Neon revisou o delta dos cinco consertos e devolveu **bloqueado**: dois achados
-graves — um deles uma regressão que eu tinha acabado de introduzir —, um médio, dois menores e um
-defeito lateral de fora do delta. Verifiquei cada um no código antes de aceitar; todos procedem.
+Commits 55 a 59. O Neon revisou o delta dos cinco consertos e devolveu **bloqueado**: um achado grave
+— uma regressão que eu tinha acabado de introduzir —, um médio, dois menores e um defeito lateral de
+fora do delta. Verifiquei cada um no código antes de aceitar; todos procedem.
 
 1. **A fração era zerada depois de a fila publicar a seleção nova** (commit 55, `[grave]`, regressão do
    commit 52). Para saber se a seleção foi aceita eu passei a instalar primeiro e preparar depois. Mas
    `playback` e `progress` são dois estados que todo mundo lê em par, e o coletor é retomado *dentro*
    da instalação: a entrada nova era lida com a fração da faixa anterior. Podcast salvo como já ouvido,
    checkpoint de retomada escrito na posição errada, escuta contada para uma faixa que falhou sem tocar
-   um segundo. A reprodução no JVM é direta — `expected:<[]> but was:<[(f0, 0.5)]>`. Zerar a fração
-   voltou para antes da instalação, e o comando recusado devolve a fração que estava tocando: quem não
-   selecionou nada não muda nem o progresso.
+   um segundo. A reprodução no JVM é direta — `expected:<[]> but was:<[(f0, 0.5)]>`. **O primeiro
+   conserto foi recusado na rodada seguinte**: zerar a fração antes da instalação escrevia na fila
+   recusada e envenenava o checkpoint salvo a cada cinco segundos. A ordem certa está na seção
+   seguinte.
 2. **A reseleção herdava a declaração que ninguém liquidou** (commit 56, `[menor]`). `declaring` limpava
    a reseleção pendente; `reselecting` não limpava a declaração. Uma instalação que nunca retornou
    deixava a declaração parada, e a primeira leitura dentro da reseleção seguinte aplicava por cima uma
@@ -6035,7 +6037,8 @@ defeito lateral de fora do delta. Verifiquei cada um no código antes de aceitar
    entrada, a mesma faixa volta e o fim natural dela saía como `USER_SKIP`, contado como rejeição.
 5. **As duas transições de audível ganharam prova** (commit 59, `[menor]`/lacuna). A justificativa que
    eu tinha registrado — "exige stream real travando no aparelho" — não se sustentava: o teste do
-   transporte já toca um WAV local com o Media3 real. O teste novo corta qualquer uma das duas ligações.
+   transporte já toca um WAV local com o Media3 real. O teste novo, porém, passava verde com qualquer
+   uma das duas ligações cortada; a prova de verdade só veio no commit 64.
 
 **O que continua declarado**:
 
@@ -6053,3 +6056,46 @@ classes vizinhas **23/23**. Três ablações nesta rodada, todas com a saída ob
 restaurada ao mesmo md5: fração zerada depois da instalação (`expected:<[]> but was:<[(f0, 0.5)]>`);
 coletor do escopo removido do runtime (`tempo esgotado esperando o escopo chegar ao runtime sem a
 interface`); carimbo sem desfazer em `onSkipNext` (`reason=USER_SKIP ... expected:<COMPLETED>`).
+
+## A terceira revisão, o conserto que ainda faltava (2026-12-30)
+
+Commits 62 a 65. A rodada anterior fechou em cima de uma correção que o Neon recusou com razão: eu
+tinha trocado uma ordem errada por outra. Os dois achados dele sobre o próprio conserto procedem, e o
+resto é consequência.
+
+1. **A preparação da seleção não pode morar no comando** (commit 62, `[grave]`, terceira tentativa).
+   Dentro de `installAndStart` não existe ordem válida. Preparar antes da instalação escreve na fila
+   que a fila pode recusar: o coletor do checkpoint salva a cada cinco segundos, gravava 0:00 para a
+   faixa que continuava tocando, e a fração devolvida em seguida era ignorada pelo próprio intervalo.
+   Preparar depois deixa a seleção nova ser publicada devendo a posição da anterior — e como as duas
+   filas reusam `play:0`, o checkpoint de retomada da faixa nova nascia na posição da velha, porque
+   `unresolvedCheckpointPosition` casa por id de entrada. A preparação passou a rodar no único ponto
+   entre a decisão e a publicação: a fila ganhou `onSelectionAccepted`, e continua sendo ela que
+   decide sozinha se a seleção vale. O comando recusado voltou a não escrever nada — nem a fração.
+2. **A guarda morta saiu** (commit 63, `[menor]`). `adopt()` exigia `declaration == null` junto com a
+   origem da reseleção. Com cada declaração limpando o resto da outra, as duas nunca coexistem: a
+   condição nunca dependia do primeiro termo. Devolvida ao código, não muda teste nenhum — é isso que
+   a torna morta, e não uma dúvida.
+3. **Cada transição de audível ganhou a sua própria prova** (commit 64). O teste anterior não
+   distinguia as duas chamadas: início e pausa mexem em `isPlaying`, então a da mudança de estado
+   ficava coberta pela outra. O caso que só ela cobre é carregar com o player pausado, que vai a
+   BUFFERING e READY sem `isPlaying` mudar. A lista passou a ser concorrente e a faixa longa o
+   bastante para não terminar durante a leitura.
+4. **A ponte só é exercitada sem modelo depois de a atividade morrer** (commit 65). `finish()` pede a
+   destruição e ela chega depois: sem esperar, o teste podia chamar a ponte com o modelo ainda
+   anexado, provando o caminho errado.
+
+**O que continua declarado**: a fiação de `restartAutoplay` → `onAutoplayAppended` (a gravação é
+provada no JVM; a fiação depende de recomendação do resolvedor e no pacote isolado não há rede); a
+micro-janela entre limpar `openEventRow` e o `UPDATE` do Room; e a guarda de geração em
+`QueueProvenance.record`, defensiva do contrato.
+
+**Prova** (árvore de `d4a67424`): suíte JVM **1.306 testes / 0 falhas**; `:app:lintDebug` **0 erros
+(403 avisos, 3 dicas)**; `:app:assembleDebug` monta; no pacote isolado, **47/47** na mesma execução
+(`EventCollectorTest` 21, `Media3TransportTest` 3, e as cinco vizinhas 23). Cinco ablações nesta
+rodada, com a saída observada e a árvore restaurada ao mesmo md5: conserto anterior inteiro
+(`nada ficou devendo à faixa anterior expected:<null> but was:<7000>` e `a fração não foi escrita
+nenhuma vez expected:<[0.5]> but was:<[0.5, 0.0, 0.5, ...]>`); chamada da mudança de estado
+(`carregar pausado avisou que não há som expected:<false> but was:<null>`); chamada de `isPlaying`
+(`a pausa avisou que não há mais som expected:<false> but was:<null>`); e a guarda devolvida ao
+`adopt()` — verde, que é o resultado esperado de código morto.
