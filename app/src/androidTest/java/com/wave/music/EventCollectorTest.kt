@@ -395,6 +395,45 @@ class EventCollectorTest {
         assertTrue("a entrada pertence a uma sessão", row.sessionId.isNotBlank())
     }
 
+    /**
+     * The autoplay append is recorded by the runtime, because the runtime is the one that appends.
+     *
+     * It keeps the queue filled with the interface gone, and an interface that is not there has no
+     * model to hand the append to. With the record living in the model's hook, the entry appended in
+     * the background reached the event as `strategyId = unknown` with `sourceRank = -1` — the
+     * catalogue's advice filed as a choice nobody made, and the offer out of the pairing the report
+     * divides by. This is the append the network would have produced, through the same function the
+     * autoplay calls.
+     */
+    @Test
+    fun anAppendTheAutoplayMakesWithNoInterfaceIsRecordedByTheRuntime() {
+        val playing = track("wave-event-append-first-$run.wav", "Tocando", seconds = 8)
+        val added = track("wave-event-append-added-$run.wav", "Anexada", seconds = 3)
+        withModelAndActivity { model, activity ->
+            inst.runOnMainSync {
+                model.playFrom(PlayingFrom("Busca de teste", route = "search"), listOf(playing), playing)
+            }
+            waitForProgress(model, .20f)
+            inst.runOnMainSync { activity.finish() }
+            val id = requireNotNull(model.enqueue(added)) { "a entrada não foi anexada" }
+            // The same pair the autoplay performs: the append, then the rank the seed offered it at.
+            inst.runOnMainSync { requireNotNull(model.runtime).onAutoplayAppended(id, 4) }
+            assertEquals(
+                "o runtime grava a procedência do que ele mesmo anexou",
+                EntryOrigin(PlayStrategy.AUTOPLAY, 4),
+                model.entryOriginOf(id)
+            )
+            inst.runOnMainSync { model.playQueued(id) }
+            until(
+                "a linha da entrada anexada; linha=${row(added.id)?.describe()}",
+                180_000L
+            ) { row(added.id)?.endReason != null && row(added.id)?.endReason != PlayEndReason.UNKNOWN }
+        }
+        val row = requireNotNull(row(added.id))
+        assertEquals(row.describe(), PlayStrategy.AUTOPLAY, row.strategyId)
+        assertEquals("o rank do catálogo chega à linha", 4, row.sourceRank)
+    }
+
     @Test
     fun anEntryReplacedByANewSelectionKeepsTheSurfaceItOpenedWith() {
         val interrupted = track("wave-event-replaced-$run.wav", "Interrompida", seconds = 8)

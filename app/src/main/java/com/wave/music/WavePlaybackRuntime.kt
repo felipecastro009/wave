@@ -476,9 +476,28 @@ internal class WavePlaybackRuntime private constructor(
                 dislikedIds = { dislikedIds },
                 earlySkippedIds = { recorder.earlySkippedIds.value },
                 excludedArtistKeys = { excludedArtistKeys },
-                onAppended = { entryId, sourceRank -> ui?.onAutoplayAppended(entryId, sourceRank) }
+                onAppended = { entryId, sourceRank ->
+                    onAutoplayAppended(entryId, sourceRank)
+                    ui?.onAutoplayAppended(entryId, sourceRank)
+                }
             ) { trackId -> resolver.recommendations(trackId) }
         }
+    }
+
+    /**
+     * The autoplay appended an entry, with the position the seed's response offered it at.
+     *
+     * Written here, by the runtime, because the runtime is the one that appends: it keeps the queue
+     * filled with the interface detached, and the entry it added used to reach the event with no
+     * producer — the catalogue's advice filed as a choice nobody made. The model writes the same
+     * value through its own door when it is attached; the two agree because they describe the same
+     * append. Internal so the instrumented test can be the append the network is needed for.
+     */
+    internal fun onAutoplayAppended(entryId: String, sourceRank: Int) {
+        provenance.record(
+            engine.playback.value.queueGeneration, entryId,
+            EntryOrigin(PlayStrategy.AUTOPLAY, sourceRank)
+        )
     }
 
     fun detachUi(ui: WavePlaybackUiHooks) {

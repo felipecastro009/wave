@@ -860,7 +860,9 @@ class MusicModel @JvmOverloads constructor(
     internal val audioSourceRegistry get() = playbackResolver.audioSourceRegistry
     internal val audioSourceResolver get() = playbackResolver.audioSourceResolver
     // Real playback is owned by the process/service-scoped runtime so it survives the UI model.
-    private val runtime: WavePlaybackRuntime? =
+    // Internal so the instrumented test can ask the runtime what no interface is needed for: the
+    // appends the autoplay makes with the model gone.
+    internal val runtime: WavePlaybackRuntime? =
         if (!simulatedFixture && BuildConfig.REAL_PLAYBACK) WavePlaybackRuntime.getOrCreate(application, catalog) else null
     private val transport: Media3Transport? get() = runtime?.transport
     val realPlayback: Boolean = runtime != null
