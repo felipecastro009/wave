@@ -469,4 +469,54 @@ class TransportPlaybackEngineTest {
         // before it paired the ids of the new queue with the entry still visible.
         assertEquals(listOf("a", "b"), ordersDuringPreparation.last())
     }
+
+    @Test fun theTrackThatIsLeavingIsNotSeenAtItsOldPositionWhenAnotherIsSelected() = runBlocking {
+        engine.playEntries(listOf(TrackEntry("e0", tracks[0])))
+        engine.seek(.5f)
+        // The recovery notice is what publishes while the selection is being prepared. Without it
+        // the preparation writes nothing before the new entry, and the order would not be visible.
+        queue.setReconnecting(true)
+        val seen = mutableListOf<Pair<String?, Float>>()
+        val collector = CoroutineScope(Dispatchers.Unconfined).launch {
+            combine(engine.playback, engine.progress) { state, fraction -> state.entryId to fraction }
+                .collect { seen += it }
+        }
+        // What the collector reads on subscribing is the state that already is; only what the
+        // command publishes can carry the position of the track that is leaving.
+        seen.clear()
+        try {
+            engine.playEntries(listOf(TrackEntry("e1", tracks[1])))
+        } finally {
+            collector.cancel()
+        }
+        // A fraction zeroed after the store that publishes arrived with the store's throttle
+        // already spent, and the file kept the track that was leaving at its old position.
+        assertEquals(
+            "a faixa que sai não é vista na posição antiga",
+            emptyList<Pair<String?, Float>>(),
+            seen.filter { (entry, fraction) -> entry == "e0" && fraction > 0f }
+        )
+    }
+
+    @Test fun theTrackThatIsLeavingIsNotSeenAtItsOldPositionWhenTheNextIsAsked() = runBlocking {
+        engine.playEntries(listOf(TrackEntry("e0", tracks[0]), TrackEntry("e1", tracks[1])))
+        engine.seek(.5f)
+        queue.setReconnecting(true)
+        val seen = mutableListOf<Pair<String?, Float>>()
+        val collector = CoroutineScope(Dispatchers.Unconfined).launch {
+            combine(engine.playback, engine.progress) { state, fraction -> state.entryId to fraction }
+                .collect { seen += it }
+        }
+        seen.clear()
+        try {
+            engine.next()
+        } finally {
+            collector.cancel()
+        }
+        assertEquals(
+            "a faixa que sai não é vista na posição antiga",
+            emptyList<Pair<String?, Float>>(),
+            seen.filter { (entry, fraction) -> entry == "e0" && fraction > 0f }
+        )
+    }
 }

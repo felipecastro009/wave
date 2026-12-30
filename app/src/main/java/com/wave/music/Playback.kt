@@ -1213,10 +1213,14 @@ internal class TransportPlaybackEngine(
 
     /** Clears what belonged to the previous selection. Runs inside the install, before it publishes. */
     private fun prepareForSelection() {
+        // The fraction goes first because preparing publishes: clearing the recovery notice writes
+        // to the queue, and the collectors resume inside that write. Zeroed after it, the fraction
+        // arrived with the store's throttle already spent, and the entry was checkpointed at the
+        // position of the track that was leaving.
+        _progress.value = 0f
         beginIntentionalSelection()
         pendingRestore = null
         cancelFade()
-        _progress.value = 0f
     }
 
     override fun play(tracks: List<Track>, track: Track?) =
@@ -1228,10 +1232,12 @@ internal class TransportPlaybackEngine(
     override fun playQueued(entryId: String) = installAndStart { queue.playQueued(entryId) }
 
     override fun next() {
+        // Before the store that clears the notice, for the same reason as `prepareForSelection`:
+        // the store publishes, and a fraction written after it never reached the checkpoint.
+        _progress.value = 0f
         beginIntentionalSelection()
         pendingRestore = null
         cancelFade()
-        _progress.value = 0f
         queue.next()
         restart()
     }
@@ -1239,12 +1245,13 @@ internal class TransportPlaybackEngine(
     override fun previous() {
         // The old transport can still display its final position during the next resolution.
         val selectedPosition = if (transportOwnsSelection()) transport.positionMs else 0L
+        // Same order as `next()`: the fraction leaves before anything publishes.
+        _progress.value = 0f
         beginIntentionalSelection()
         pendingRestore = null
         cancelFade()
         // The queue's own 3 s rule reads its simulated position, so it gets the selected position.
         queue.seek(if (selectedPosition < 3000) 0f else 1f)
-        _progress.value = 0f
         queue.previous()
         restart()
     }
