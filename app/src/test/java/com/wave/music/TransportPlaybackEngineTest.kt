@@ -575,6 +575,51 @@ class TransportPlaybackEngineTest {
         assertEquals(1f, engine.progress.value, .001f)
     }
 
+    @Test fun theGaplessAdvanceLeavesNothingOwedToTheEntryThatEnded() = runBlocking {
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        val t = FakeTransport()
+        val e = TransportPlaybackEngine(scope, SimulatedPlaybackEngine(scope, Catalog, { 0L }, { false }, startEmpty = true), t) {
+            "file:/audio/${it.id}"
+        }.also { engine -> engine.prefetchUriFor = { "file:/audio/prefetched-${it.id}" } }
+        e.playEntries(listOf(TrackEntry("e0", tracks[0]), TrackEntry("e1", tracks[1])))
+        withTimeout(2_500) {
+            while (t.upcoming.isEmpty()) delay(20)
+        }
+        e.seek(.95f)
+        val observed = Observed().also { it.watch(e) }
+        try {
+            t.startUpcoming()
+        } finally {
+            observed.stop()
+        }
+        // The transport already had the next item: the entry that arrives comes from the player,
+        // not from a command, and it used to arrive carrying the seek of the entry that ended.
+        assertEquals(
+            "a entrada nova não herda a busca da que terminou",
+            emptyList<Triple<String?, Float, Long?>>(),
+            observed.seen.filter { (_, _, owed) -> owed != null }
+        )
+    }
+
+    @Test fun theEndOfTheTrackIsNotSavedWithThePositionItWasSeeking() = runBlocking {
+        engine.playEntries(listOf(TrackEntry("e0", tracks[0]), TrackEntry("e1", tracks[1])))
+        engine.seek(.5f)
+        // A recovery that gave up ends the entry through the same door as a track that finished,
+        // and the notice publishes on its way out.
+        queue.setReconnecting(true)
+        val observed = Observed().also { it.watch(engine) }
+        try {
+            transport.finish()
+        } finally {
+            observed.stop()
+        }
+        assertEquals(
+            "o fim da faixa não salva a posição que ela buscava",
+            emptyList<Triple<String?, Float, Long?>>(),
+            observed.seen.filter { (_, _, owed) -> owed != null }
+        )
+    }
+
     @Test fun aPausedRestoreWithNothingPlayableRefusesInsteadOfReadingTheQueue() {
         val scope = CoroutineScope(Dispatchers.Unconfined)
         val empty = TransportPlaybackEngine(scope, SimulatedPlaybackEngine(scope, Catalog, { 0L }, { false }, startEmpty = true), FakeTransport()) {

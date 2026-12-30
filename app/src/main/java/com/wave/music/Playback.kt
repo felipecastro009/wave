@@ -663,10 +663,15 @@ internal class TransportPlaybackEngine(
                 current.phase != PlaybackPhase.Failed && current.phase != PlaybackPhase.Ended
             ) {
                 pendingUpcoming = null
-                // Same pairing as any other advance: what belonged to the entry that ended is
-                // cleared before the next one becomes visible, not after.
+                // The same order as every other advance, and all of it before the next entry can
+                // be seen: the fraction, the position the ending entry was seeking — which the
+                // checkpoint reads without asking whose it is — and the notice, which publishes
+                // when it is cleared.
                 pendingRestore = null
+                pendingSeekTargetMs = null
+                pendingSeekFraction = null
                 _progress.value = 0f
+                clearRecoveryNotice()
                 queue.complete()
                 val nextState = queue.playback.value
                 val session = currentSessionKey()
@@ -674,15 +679,12 @@ internal class TransportPlaybackEngine(
                 transportSession = session
                 activeOperationId = operationId
                 loaded = upcoming.uri
-                pendingSeekTargetMs = null
-                pendingSeekFraction = null
                 lastKnownPositionMs = 0L
                 retryPositionMs = 0L
                 recoveryPendingStabilitySession = null
                 recoveryBudget.reset()
                 networkRetryAttempts = 0
                 decoderRetryAttempts = 0
-                clearRecoveryNotice()
                 recoveredVideo = null
                 fadeInPending = crossfadeSeconds > 0
                 onAudioSelectionChanged?.invoke()
@@ -860,7 +862,6 @@ internal class TransportPlaybackEngine(
         clearStartWatchdog()
         transportSession = null
         onAudioSelectionChanged?.invoke()
-        clearRecoveryNotice()
         recoveryPendingStabilitySession = null
         recoveryBudget.reset()
         networkRetryAttempts = 0
@@ -873,8 +874,11 @@ internal class TransportPlaybackEngine(
         fadeInPending = crossfadeSeconds > 0
         // The fraction and the restore belong to the entry that ended: cleared after `complete()`,
         // the one that replaces it was published carrying the fraction of the track that finished.
+        // The notice goes last because clearing it publishes: ahead of this, it saved the fraction
+        // of the entry that was still beating together with the position that entry was seeking.
         pendingRestore = null
         if (!queue.endsAfterCompletion) _progress.value = 0f
+        clearRecoveryNotice()
         queue.complete(failed = failed)
         restart()
     }
