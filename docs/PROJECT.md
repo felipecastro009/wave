@@ -6315,3 +6315,36 @@ Duas ablações novas, com a saída observada e a árvore restaurada ao mesmo md
 para `e6132bd6` e a segunda para `3cb326d2`. A árvore mudou de novo com as três dívidas. A regra
 continua sem cumprir: faltam duas rodadas finais aprovadas na mesma revisão e nos mesmos binários, e
 a recomendação ao CI segue sem base.
+
+## A oitava revisão: aprovada, e uma frase minha que era falsa (2026-12-30)
+
+Terceira aprovação seguida do Fable 5.2, sobre `3cb326d2..4bcc309d`. F1, F3 e F4 fechados; nenhum
+defeito novo. O que ele trouxe de mais útil não foi um defeito: foi a **prova que eu tinha declarado
+impossível**.
+
+**"Sem prova no JVM" era falso.** Eu escrevi, ao fechar o F4, que o ramo do `seek` sem alvo exigia
+"uma faixa sem duração e sem transporte". A revisão produziu o teste em vinte linhas: basta a faixa
+**sem duração** — o transporte continua existindo — e o transporte **aquém do alvo**. A armadilha que
+sustentava a minha conclusão é que, sem mover a posição, o próprio `publishPosition` zera o pendente e
+o teste passa **até com o conserto ablacionado**; ele caiu nela primeiro e percebeu. Uma afirmação de
+"sem prova" errada custa mais que um defeito: ela encerra a busca. Corrigido no registro junto com o
+teste (`4114dd26`), ablação `expected null, but was:<5000>`.
+
+**Duas escritas mortas que o meu F1 criou** (`92abf859`): `pendingRestore = null` em `restorePaused` e
+em `resetForAccountChange`, ambas depois de `beginIntentionalSelection()` e inalcançáveis como
+não-nulas. A de `restorePaused` ainda vinha anotada por um comentário que atribuía a ela a garantia,
+quando a garantia passou a ser do topo da função. Saíram as duas linhas; o comentário diz de onde ela
+vem.
+
+**Uma assimetria de leitura** (`881fdccc`): no fim da faixa, o gancho passou a rodar depois das
+limpezas, mas `pendingRestore = null` ficou depois **dele**. É a mesma metade que o commit da seleção
+tinha tratado. Não é alcançável com o transporte real — exige falha síncrona dentro da resolução — e
+fecha por consistência com o princípio que o próprio código enuncia.
+
+**Prova** (árvore de `881fdccc`): suíte JVM **1.322 testes / 0 falhas**; `:app:lintDebug` **0 erros
+(403 avisos, 3 dicas)**; `:app:assembleDebug` monta; no pacote isolado, **43/43** na mesma execução.
+
+**Estado do processo**: três aprovações, três árvores diferentes. A regra pede duas rodadas finais
+aprovadas na **mesma revisão e nos mesmos binários**, e esta árvore ainda não foi revisada nenhuma
+vez. A recomendação ao CI continua sem base — e é por isso que o próximo passo é a revisão desta
+árvore, não a preparação da release.
