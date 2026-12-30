@@ -1311,9 +1311,8 @@ internal class TransportPlaybackEngine(
         val clamped = fraction.coerceIn(0f, 0.99f)
         // The queue publishes inside the call, so the fraction has to be the one the restored entry
         // will show: written after it, the checkpoint read that entry carrying the fraction of the
-        // one before it. The restore target is cleared first for the same reason — it is the other
-        // thing `unresolvedCheckpointPosition` answers with, and it still belongs to the old entry.
-        pendingRestore = null
+        // one before it. What was owed by the entry being replaced is already gone —
+        // `beginIntentionalSelection` above clears both halves.
         _progress.value = clamped
         queue.restorePaused(tracks, index, clamped)
         pendingRestore = clamped.takeIf { it > 0.005f }?.let { PendingRestore(queue.playback.value.entryId, it) }
@@ -1342,7 +1341,6 @@ internal class TransportPlaybackEngine(
         beginIntentionalSelection()
         resolving?.cancel()
         invalidatePrefetch()
-        pendingRestore = null
         activeOperationId = 0L
         activeSession = null
         loaded = null
