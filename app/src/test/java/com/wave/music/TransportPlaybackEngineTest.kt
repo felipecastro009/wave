@@ -575,6 +575,24 @@ class TransportPlaybackEngineTest {
         assertEquals(1f, engine.progress.value, .001f)
     }
 
+    @Test fun aSecondSeekDoesNotPublishTheFractionWithThePositionOfTheFirst() = runBlocking {
+        engine.playEntries(listOf(TrackEntry("e0", tracks[0])))
+        engine.seek(.2f)
+        val observed = Observed().also { it.watch(engine) }
+        try {
+            engine.seek(.5f)
+        } finally {
+            observed.stop()
+        }
+        // The fraction and the target are published together; written in the other order, the file
+        // kept half the track with the position of the first seek, and the resume went there.
+        assertEquals(
+            "a fração publicada carrega o alvo dela",
+            emptyList<Triple<String?, Float, Long?>>(),
+            observed.seen.filter { (_, fraction, owed) -> fraction == .5f && owed != null && owed != 5_000L }
+        )
+    }
+
     @Test fun theHookThatAnnouncesASelectionRunsAfterTheStateItAnnouncesIsClean() {
         engine.playEntries(listOf(TrackEntry("e0", tracks[0])))
         engine.seek(.7f)

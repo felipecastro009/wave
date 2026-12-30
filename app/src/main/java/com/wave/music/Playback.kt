@@ -1383,8 +1383,6 @@ internal class TransportPlaybackEngine(
         pendingRestore = null
         cancelFade()
         val clamped = fraction.coerceIn(0f, 1f)
-        queue.seek(clamped)
-        _progress.value = clamped
         val duration = transport.durationMs.takeIf { transportOwnsSelection() } ?: 0L
         val trackDuration = queue.playback.value.track.seconds.takeIf { it > 0 }?.times(1_000L)
         val target = when {
@@ -1393,6 +1391,9 @@ internal class TransportPlaybackEngine(
             trackDuration != null -> (clamped * trackDuration).toLong()
             else -> null
         }
+        // The target belongs to the fraction that is about to be published, so it is written
+        // first. Published before it, the checkpoint paired the new fraction with the position the
+        // previous seek was still reaching — the resume landed there, not where the listener asked.
         if (target != null) {
             pendingSeekTargetMs = target
             pendingSeekFraction = null
@@ -1400,9 +1401,14 @@ internal class TransportPlaybackEngine(
             if (recoveryPendingStabilitySession != null) {
                 recoveryPendingStabilityTargetMs = target
             }
-            if (resolving?.isActive != true) transport.seekTo(target)
         } else {
             pendingSeekFraction = clamped
+        }
+        queue.seek(clamped)
+        _progress.value = clamped
+        if (target != null) {
+            if (resolving?.isActive != true) transport.seekTo(target)
+        } else {
             publishPosition()
         }
     }
