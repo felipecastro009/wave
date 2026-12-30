@@ -195,6 +195,17 @@ internal class SimulatedPlaybackEngine(
     private var elapsedMs = 0L
     private var lastTick = nowMs()
 
+    /**
+     * Runs once the queue has decided a selection is playable, and before it publishes it.
+     *
+     * It is the only moment at which the state the listener is about to see can be prepared without
+     * anything downstream observing half of it: the playback state and the fraction are collected
+     * together, and the collector resumes inside the publish. Preparing before the call prepared
+     * commands that selected nothing; preparing after it let the new entry be read with the position
+     * of the track before it. The queue still decides alone whether the selection is accepted.
+     */
+    internal var onSelectionAccepted: (() -> Unit)? = null
+
     override fun foreground(active: Boolean) {
         clock?.cancel()
         clock = null
@@ -269,6 +280,7 @@ internal class SimulatedPlaybackEngine(
         val current = _playback.value
         originalOrder = playable.map { it.id }
         val queue = if (current.shuffled) listOf(selected) + playable.filter { it.id != selected.id }.shuffled() else playable
+        onSelectionAccepted?.invoke()
         _playback.value = current.copy(
             queue = queue.map { it.track }, entryIds = queue.map { it.id },
             index = queue.indexOf(selected), phase = PlaybackPhase.Playing,
@@ -280,6 +292,7 @@ internal class SimulatedPlaybackEngine(
     override fun playQueued(entryId: String) {
         val index = _playback.value.entryIds.indexOf(entryId)
         if (index < 0) return
+        onSelectionAccepted?.invoke()
         _playback.update {
             it.copy(
                 index = index, phase = PlaybackPhase.Playing,
@@ -499,6 +512,12 @@ internal class TransportPlaybackEngine(
 ) : PlaybackController by queue {
     private val _progress = MutableStateFlow(0f)
     override val progress = _progress.asStateFlow()
+
+    init {
+        // The preparation belongs to the selection the queue accepted, and to the moment before it
+        // becomes visible — not to the command that asked for it.
+        queue.onSelectionAccepted = { prepareForSelection() }
+    }
     // Same value the fraction is computed from, so the two can never disagree.
     private val _durationMs = MutableStateFlow(0L)
     override val durationMs = _durationMs.asStateFlow()
@@ -1168,28 +1187,24 @@ internal class TransportPlaybackEngine(
      * was playing to 0:00, and — worse — a source that no longer resolves failed it inside the call,
      * consuming the reason the caller had just stamped and closing the entry as replaced by a command
      * that replaced nothing. The new generation is what tells the two apart.
+     *
+     * The preparation of the selection runs from [SimulatedPlaybackEngine.onSelectionAccepted], inside
+     * the install and before the new state becomes visible: it is not done here, because a command the
+     * queue refuses must not move the position or a restore target the track that is playing still
+     * owes.
      */
     private inline fun installAndStart(install: () -> Unit) {
         val before = queue.playback.value.queueGeneration
-        // The fraction belongs to the track that is playing, so it is cleared before the queue
-        // publishes the one that replaces it. The two states are read together, and the collector
-        // resumes inside the install, on the caller's thread: cleared afterwards, the new entry was
-        // read with the position of the track before it — a podcast saved as already heard, a
-        // resume checkpoint written at the old fraction, a listen counted for a track that never
-        // played.
-        val previousFraction = _progress.value
-        _progress.value = 0f
         install()
-        if (queue.playback.value.queueGeneration == before) {
-            // Nothing was installed: the selection did not happen, and the position it interrupted
-            // is still the one playing.
-            _progress.value = previousFraction
-            return
-        }
+        if (queue.playback.value.queueGeneration != before) restart()
+    }
+
+    /** Clears what belonged to the previous selection. Runs inside the install, before it publishes. */
+    private fun prepareForSelection() {
         beginIntentionalSelection()
         pendingRestore = null
         cancelFade()
-        restart()
+        _progress.value = 0f
     }
 
     override fun play(tracks: List<Track>, track: Track?) =

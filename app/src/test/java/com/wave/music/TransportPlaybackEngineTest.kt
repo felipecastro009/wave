@@ -137,6 +137,51 @@ class TransportPlaybackEngineTest {
         )
     }
 
+    @Test fun aRefusedCommandDoesNotTouchTheFractionAtAll() = runBlocking {
+        engine.playEntries(tracks.mapIndexed { index, track -> TrackEntry("e$index", track) })
+        engine.seek(.5f)
+        val seen = mutableListOf<Float>()
+        val collector = CoroutineScope(Dispatchers.Unconfined).launch {
+            engine.progress.collect { seen += it }
+        }
+        try {
+            engine.playQueued("nao-existe")
+            engine.play(emptyList())
+            engine.playEntries(emptyList())
+        } finally {
+            collector.cancel()
+        }
+        // Not even zero: the checkpoint collector saves on the five-second tick, and a fraction that
+        // is written and then put back is still a save made at the wrong position.
+        assertEquals("a fração não foi escrita nenhuma vez", listOf(.5f), seen)
+        assertEquals(.5f, engine.progress.value, .001f)
+    }
+
+    @Test fun aSelectionIsPublishedWithNothingLeftOwingToTheTrackBeforeIt() = runBlocking {
+        engine.play(listOf(tracks[0]))
+        // A seek leaves a target owed to the entry, and the next queue reuses the same id.
+        engine.seek(.7f)
+        assertEquals("play:0", engine.playback.value.entryId)
+        assertEquals(7_000L, engine.unresolvedCheckpointPosition("play:0"))
+
+        val observed = mutableListOf<Pair<String, Long?>>()
+        val collector = CoroutineScope(Dispatchers.Unconfined).launch {
+            engine.playback.collect { state -> observed += state.track.id to engine.unresolvedCheckpointPosition(state.entryId) }
+        }
+        try {
+            engine.play(listOf(tracks[1]))
+        } finally {
+            collector.cancel()
+        }
+        // Read while the new queue is being published — which is where the checkpoint collector
+        // resumes — nothing may still belong to the track that was replaced.
+        assertEquals(
+            "nada ficou devendo à faixa anterior",
+            null,
+            observed.first { it.first == tracks[1].id }.second
+        )
+    }
+
     @Test fun aStalledStreamKeepsTheIntentAndStopsBeingHeard() {
         engine.playEntries(tracks.mapIndexed { index, track -> TrackEntry("e$index", track) })
         assertTrue(engine.playback.value.isAudible)
