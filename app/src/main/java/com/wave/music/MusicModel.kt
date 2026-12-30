@@ -1393,10 +1393,13 @@ class MusicModel @JvmOverloads constructor(
     override fun playQueued(entryId: String): Unit {
         radioRequestId.incrementAndGet()
         stampEndReason(PlayEndReason.QUEUE_REPLACED)
-        engine.playQueued(entryId)
         // The same queue selected again. Choosing an entry does not make the radio that produced it
-        // — or the autoplay that appended it — any less its producer.
-        queueProvenance.selectionMoved(playback.value.queueGeneration)
+        // — or the autoplay that appended it — any less its producer, and the declaration has to be
+        // in place before the engine call: the collector reads the new generation inside the install
+        // and, unannounced, adopted it as a new queue and cleared every entry's origin.
+        queueProvenance.reselecting()
+        engine.playQueued(entryId)
+        queueProvenance.settleReselection(playback.value.queueGeneration)
     }
 
     /**

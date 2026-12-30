@@ -38,9 +38,39 @@ class QueueProvenanceTest {
         val strategy = PlayStrategy.radio(RadioGenerator.RadioMode.Favorites)
         provenance.installed(4L, strategy)
         provenance.record(4L, "radio:3", EntryOrigin(strategy, 2))
-        provenance.selectionMoved(5L)
+        provenance.reselecting()
+        provenance.settleReselection(5L)
         assertEquals(EntryOrigin(strategy, 2), provenance.originOf(5L, "radio:3"))
         assertEquals(EntryOrigin(strategy, -1), provenance.originOf(5L, "radio:9"))
+    }
+
+    @Test fun aReadInsideTheReselectionDoesNotEraseTheQueue() {
+        // The collector is resumed inside the install, so the new generation is read *before* the
+        // caller that issued the selection can say the queue stayed the same. Adopted as unknown,
+        // that read cleared the index — and every entry of the radio queue, not just the tapped one,
+        // lost its producer. The declaration goes first for the same reason `declaring` does.
+        val provenance = QueueProvenance()
+        val strategy = PlayStrategy.radio(RadioGenerator.RadioMode.TrackSeed)
+        provenance.installed(4L, strategy)
+        provenance.record(4L, "radio:1", EntryOrigin(strategy, 5))
+        provenance.reselecting()
+
+        assertEquals(EntryOrigin(strategy, 5), provenance.originOf(5L, "radio:1"))
+        provenance.settleReselection(5L)
+
+        assertEquals(EntryOrigin(strategy, 5), provenance.originOf(5L, "radio:1"))
+        assertEquals("a fila inteira continua da rádio", EntryOrigin(strategy, -1), provenance.originOf(5L, "radio:2"))
+    }
+
+    @Test fun aReselectionThatFoundNothingDoesNotLendTheNextInstallItsOldQueue() {
+        // The id is no longer in the queue: nothing moved. A pending re-selection left behind would
+        // make the next generation — a real install — inherit the map of the previous queue.
+        val provenance = QueueProvenance()
+        provenance.installed(4L, PlayStrategy.MANUAL)
+        provenance.record(4L, "play:0", EntryOrigin(PlayStrategy.MANUAL, -1))
+        provenance.reselecting()
+        provenance.settleReselection(4L)
+        assertEquals(EntryOrigin.Unknown, provenance.originOf(6L, "play:0"))
     }
 
     @Test fun aNewInstallationForgetsThePreviousQueue() {

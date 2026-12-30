@@ -24,10 +24,11 @@ internal data class EntryOrigin(val strategyId: String, val sourceRank: Int) {
  *
  * The index follows one queue generation at a time. Shuffling, moving an entry up, removing one and
  * dropping an unavailable track all keep the ids, so they keep their origin; a new selection reuses
- * `play:0` with a new generation and must not inherit it. [installed] and [selectionMoved] are how
- * the caller says which of the two happened: playing an entry that is already in the queue changes
- * the generation without changing the queue, and the playback state alone cannot tell that apart
- * from a new selection.
+ * `play:0` with a new generation and must not inherit it. [installed], [declaring] and [reselecting]
+ * are how the caller says which of the three happened: a queue installed with a policy, a queue
+ * replaced by a new selection, and the same queue selected again — playing an entry that is already
+ * in the queue changes the generation without changing the queue, and the playback state alone
+ * cannot tell that apart from a new selection.
  *
  * A generation nobody declared is adopted as unknown. A queue restored after the process died comes
  * back with the same entry ids and no origin, and calling it `manual` would file the restore under
@@ -41,6 +42,8 @@ internal class QueueProvenance(private val capacity: Int = CAPACITY) {
     private var generation = 0L
     private var defaultOrigin = EntryOrigin.Unknown
     private var declaration: Declaration? = null
+    /** Set by [reselecting]: the next generation change is the same queue, not a new one. */
+    private var reselectPending = false
     // Insertion-ordered so the ceiling drops the oldest entry, not an arbitrary one.
     private val origins = LinkedHashMap<String, EntryOrigin>()
 
@@ -71,15 +74,33 @@ internal class QueueProvenance(private val capacity: Int = CAPACITY) {
         apply(generation, pending)
     }
 
+    /**
+     * Declares that the caller is *about to* select another entry of the queue already installed.
+     *
+     * The mirror of [declaring], and it exists for the same ordering fact: the engine publishes the
+     * new generation while the call is still running, so the collector reads it inside the install,
+     * before the caller can say whether the queue moved or was replaced. Without the declaration
+     * first, that read adopted the new generation as unknown and cleared the index — one tap on an
+     * entry of a radio queue left every entry of it, not only the one tapped, with no producer.
+     */
+    fun reselecting() {
+        reselectPending = true
+    }
+
+    /**
+     * The engine call returned: [generation] when the selection moved, `null` when the command found
+     * nothing to select and the queue is still the one it was.
+     */
+    fun settleReselection(generation: Long?) {
+        reselectPending = false
+        if (generation != null) this.generation = generation
+    }
+
     /** A queue installed outside the model: nothing known about the previous one is still true. */
     fun installed(generation: Long, strategyId: String) {
         declaration = null
+        reselectPending = false
         apply(generation, Declaration(strategyId, emptyMap()))
-    }
-
-    /** The same queue selected again: the ids and their origins survive, the generation does not. */
-    fun selectionMoved(generation: Long) {
-        this.generation = generation
     }
 
     /** Declares one entry. A generation this object was not told about is adopted. */
@@ -103,11 +124,19 @@ internal class QueueProvenance(private val capacity: Int = CAPACITY) {
         if (generation == this.generation) return
         val pending = declaration
         declaration = null
+        if (pending == null && reselectPending) {
+            // The selection moved inside the same queue and the read arrived before the caller could
+            // say so. The ids did not change, so neither did who produced them.
+            reselectPending = false
+            this.generation = generation
+            return
+        }
         apply(generation, pending)
     }
 
     private fun apply(generation: Long, declaration: Declaration?) {
         this.generation = generation
+        reselectPending = false
         defaultOrigin = declaration?.let { EntryOrigin(it.strategyId, -1) } ?: EntryOrigin.Unknown
         origins.clear()
         declaration?.ranks?.forEach { (entryId, rank) ->
