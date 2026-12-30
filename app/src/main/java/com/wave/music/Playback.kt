@@ -419,6 +419,16 @@ interface AudioTransport {
     var onAudibleChanged: (Boolean) -> Unit
         get() = {}
         set(_) {}
+    /**
+     * The same answer, read instead of told: whether the output is producing sound right now.
+     *
+     * The callback reports transitions, and a player that never left the state it was in emits none.
+     * A start that follows a state the engine rebuilt on its own — a reset, a restored checkpoint, a
+     * watchdog takeover that cleared the "preparing" flag — has to ask, or it inherits an answer about
+     * a load that no longer exists. Transports that cannot tell answer `true`, which is what the
+     * engine assumed before it could ask.
+     */
+    val audible: Boolean get() = true
     val positionMs: Long
     val durationMs: Long
     /** Position to resume from after a failure: the pending seek target if a seek had not completed, else [positionMs]. */
@@ -1336,6 +1346,9 @@ internal class TransportPlaybackEngine(
         val preparing = current.phase == PlaybackPhase.Playing && !transportOwnsSelection()
         val preparingTokenForThisResolution = ++preparingToken
         if (preparing) queue.setPreparing(true)
+        // A start asks the player instead of inheriting the answer: the callback only reports
+        // transitions, and a load that begins on a player which never left its state emits none.
+        queue.setAudible(transport.audible)
         // A start that never produces a stream has no transport-level watchdog to catch it: that one
         // only arms once a URL is loaded, which is exactly what a hanging resolution never reaches.
         armStartWatchdog(session, current.phase == PlaybackPhase.Playing)

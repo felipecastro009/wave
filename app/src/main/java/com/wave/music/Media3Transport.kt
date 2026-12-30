@@ -90,6 +90,7 @@ internal class Media3Transport private constructor(
      * of the one it replaced.
      */
     override var onAudibleChanged: (Boolean) -> Unit = {}
+    override val audible get() = player.isPlaying
     override val positionMs get() = player.currentPosition
     // Seek target the user asked for until the player reaches READY at it; a failed seek keeps that position, not the stale one.
     @Volatile private var pendingSeekMs: Long? = null

@@ -18,6 +18,8 @@ class TransportPlaybackEngineTest {
         override var onFailed: () -> Unit = {}
         override var onPlayingChanged: (Boolean) -> Unit = {}
         override var onAudibleChanged: (Boolean) -> Unit = {}
+        var audibleNow = true
+        override val audible get() = audibleNow
         override var positionMs = 0L
         override var durationMs = 10_000L
         var playing = false
@@ -45,9 +47,10 @@ class TransportPlaybackEngineTest {
     }
 
     private val transport = FakeTransport()
+    private val queue = SimulatedPlaybackEngine(CoroutineScope(Dispatchers.Unconfined), Catalog, { 0L }, { false })
     private val tracks = Catalog.tracks.filter { it.available }.take(2)
     private val engine = CoroutineScope(Dispatchers.Unconfined).let { scope ->
-        TransportPlaybackEngine(scope, SimulatedPlaybackEngine(scope, Catalog, { 0L }, { false }), transport) { "file:/audio/${it.id}" }
+        TransportPlaybackEngine(scope, queue, transport) { "file:/audio/${it.id}" }
     }
 
     @Test fun playPauseSeekAndNextDriveTheTransport() {
@@ -70,6 +73,21 @@ class TransportPlaybackEngineTest {
         assertEquals("file:/audio/${tracks[1].id}", transport.loads.last())
         assertTrue(transport.playing)
         assertEquals(0f, engine.progress.value, .001f)
+    }
+
+    @Test fun aStartAsksTheTransportWhetherSoundIsComingOut() {
+        engine.playEntries(tracks.mapIndexed { index, track -> TrackEntry("e$index", track) })
+        // The output went silent without the engine being told: a reset rebuilt the state, or a
+        // watchdog takeover cleared the "preparing" flag. A new load must ask the player rather than
+        // inherit an answer about a load that no longer exists.
+        transport.audibleNow = false
+        engine.playEntries(tracks.mapIndexed { index, track -> TrackEntry("f$index", track) })
+        assertTrue("a intenção continua", engine.playback.value.playing)
+        assertEquals("o motor perguntou ao transporte", false, engine.playback.value.audible)
+
+        transport.audibleNow = true
+        engine.playEntries(tracks.mapIndexed { index, track -> TrackEntry("g$index", track) })
+        assertTrue("o áudio voltou", engine.playback.value.audible)
     }
 
     @Test fun aQueueCommandThatSelectedNothingDoesNotRestartTheTrack() {
