@@ -254,6 +254,9 @@ próxima leitura não precise deduzir do código:
 - **A reseleção só herda a fila que o índice descrevia.** A geração de origem viaja com a declaração, e
   um comando que não moveu nada liquida com `null`: presumir que os ids são os mesmos numa fila que o
   modelo nunca declarou daria o produtor da fila anterior a uma fila que ninguém descreveu.
+- **A fração pertence à faixa que está tocando, e some antes da seleção nova aparecer.** `playback` e
+  `progress` são lidos em par pelo mesmo coletor, que é retomado dentro da instalação: zerada depois, a
+  entrada nova era lida com a posição da anterior e abria a sessão já com metade ouvida.
 - **O carimbo de motivo pertence à entrada que o motor mostra**, não à que o coletor tem aberta. O
   coletor é retomado dentro da instalação enquanto não está suspenso, e ele suspende em toda linha que
   escreve: um carimbo escrito nessa janela descrevia uma entrada que já tinha terminado.
