@@ -169,54 +169,6 @@ internal fun LibraryHubSectionHeader(
 }
 
 @Composable
-internal fun LibraryQuickTile(
-    title: String,
-    subtitle: String,
-    icon: @Composable () -> Unit,
-    iconSolid: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val interaction = remember { MutableInteractionSource() }
-    val tone = LocalScreenTones.current
-    val shape = RoundedCornerShape(SpacingTokens.x16)
-    Column(
-        modifier
-            .heightIn(min = 84.dp)
-            .tactilePress(interaction, .97f)
-            .clip(shape)
-            .background(Neutral.surfaceLow)
-            .border(0.75.dp, Neutral.ink.copy(alpha = .06f), shape)
-            .clickable(interactionSource = interaction, indication = ripple(), role = Role.Button, onClick = onClick)
-            .padding(SpacingTokens.x12),
-        verticalArrangement = Arrangement.spacedBy(SpacingTokens.x8)
-    ) {
-        Box(
-            Modifier.size(32.dp)
-                .clip(RoundedCornerShape(RadiusTokens.iconTile))
-                .background(if (iconSolid) tone.accent else tone.accentSoft),
-            contentAlignment = Alignment.Center
-        ) { icon() }
-        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Text(
-                title,
-                color = Neutral.ink,
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                subtitle,
-                color = NeutralMuted,
-                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
-}
-
-@Composable
 internal fun LibraryHubArtistCard(
     name: String,
     art: ArtKey,

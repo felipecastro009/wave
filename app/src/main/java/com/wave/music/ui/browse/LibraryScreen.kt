@@ -667,69 +667,26 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
             }
         }
         item("library-shortcuts") {
-            // Compact 3-column grid above the fold so the Hub "Tudo" shelves appear immediately.
-            // At large font scales (>= 1.5x) or narrow widths it falls back to stacked bars.
+            // Three full-width bars so titles and subtitles always read in full without truncation.
             val likedCount = favorites.size
             val likedSubtitle = pluralStringResource(R.plurals.library_liked_count, if (likedCount == 0) 2 else likedCount, likedCount)
-            val downloadsSubtitle = if (downloaded.size > 0) {
-                pluralStringResource(R.plurals.library_downloads_summary, downloaded.size, downloaded.size, offlineSizeLabel)
-            } else {
-                stringResource(R.string.audio_sources_downloads_empty)
-            }
-            BoxWithConstraints(
+            Column(
                 Modifier.fillMaxWidth().padding(
                     start = LibraryLayoutTokens.gutter,
                     end = LibraryLayoutTokens.gutter,
                     top = LibraryLayoutTokens.sectionGap
-                )
+                ),
+                verticalArrangement = Arrangement.spacedBy(LibraryLayoutTokens.relatedGap)
             ) {
-                val useGrid = maxWidth >= 300.dp && LocalDensity.current.fontScale < 1.5f
-                if (useGrid) {
-                    val tone = LocalScreenTones.current
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(LibraryLayoutTokens.relatedGap)
-                    ) {
-                        if (showLikedRow) {
-                            LibraryQuickTile(
-                                title = stringResource(R.string.liked),
-                                subtitle = pluralStringResource(R.plurals.track_count, if (likedCount == 0) 2 else likedCount, likedCount),
-                                icon = { Icon(Icons.Default.Favorite, null, Modifier.size(18.dp), tone.onAccent) },
-                                iconSolid = true,
-                                onClick = { enterCollection("liked") },
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                        LibraryQuickTile(
-                            title = stringResource(R.string.downloads),
-                            subtitle = if (downloaded.size > 0) downloaded.size.toString() else "0",
-                            icon = { Icon(StrokeIcons.DownloadDone, null, Modifier.size(18.dp), tone.accentText) },
-                            iconSolid = false,
-                            onClick = { enterCollection("downloads") },
-                            modifier = Modifier.weight(1f)
-                        )
-                        LibraryQuickTile(
-                            title = stringResource(R.string.local_files_title),
-                            subtitle = stringResource(R.string.library_local_formats),
-                            icon = { Icon(Icons.Default.Folder, null, Modifier.size(18.dp), tone.accentText) },
-                            iconSolid = false,
-                            onClick = { open("local-files") },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(LibraryLayoutTokens.relatedGap)) {
-                        if (showLikedRow) {
-                            LibraryLikedShortcut(subtitle = likedSubtitle, onClick = { enterCollection("liked") })
-                        }
-                        LibraryDownloadsShortcut(
-                            onDownloads = { enterCollection("downloads") },
-                            count = downloaded.size,
-                            offlineSizeLabel = offlineSizeLabel
-                        )
-                        LibraryLocalFilesShortcut(onOpen = { open("local-files") })
-                    }
+                if (showLikedRow) {
+                    LibraryLikedShortcut(subtitle = likedSubtitle, onClick = { enterCollection("liked") })
                 }
+                LibraryDownloadsShortcut(
+                    onDownloads = { enterCollection("downloads") },
+                    count = downloaded.size,
+                    offlineSizeLabel = offlineSizeLabel
+                )
+                LibraryLocalFilesShortcut(onOpen = { open("local-files") })
             }
         }
         if (!signedIn && visiblePlaylists.isEmpty() && visibleYtmPlaylists.isEmpty() && normalizedQuery.isEmpty()) {
@@ -811,19 +768,15 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                 }
             }
         }
-        if (filter in listOf("Tudo", "Playlists") && normalizedQuery.isEmpty()) {
+        if (filter in listOf("Tudo", "Playlists") && normalizedQuery.isEmpty() && playlistFolders.isNotEmpty()) {
             item("library-folders-section") {
-                if (playlistFolders.isEmpty()) {
-                    LibraryFoldersEmptyStrip(onCreate = { showCreateFolderDialog = true })
-                } else {
-                    LibraryFoldersSection(
-                        folders = playlistFolders,
-                        localPlaylists = playlists,
-                        ytmPlaylists = ytmPlaylists,
-                        onCreate = { showCreateFolderDialog = true },
-                        onOpen = { selectedFolderId = it.id }
-                    )
-                }
+                LibraryFoldersSection(
+                    folders = playlistFolders,
+                    localPlaylists = playlists,
+                    ytmPlaylists = ytmPlaylists,
+                    onCreate = { showCreateFolderDialog = true },
+                    onOpen = { selectedFolderId = it.id }
+                )
             }
         }
         if (groupedAcervo) {
