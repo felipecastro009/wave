@@ -6462,18 +6462,30 @@ sem `lmkd`; com `-no-audio` e os daemons do Gradle parados, as duas execuções 
 sem crash. Os números das tabelas são das execuções que completaram — as que morreram estão
 declaradas aqui como `NOT_RUN`, não como resultado.
 
-**No aparelho físico a suíte é outra.** No OPPO, perfil padrão, instalação limpa: **210 testes, 11
-pulados, 65 falhas** em onze classes. Contra as 42 do emulador na mesma configuração de build — a
-medição do aparelho é anterior ao conserto do laboratório —, **23 falhas são de lá**: 17 em seis
-classes que no emulador passam (`OnboardingGateTest` 10, `LocalizedMiniPlayerGateTest` 3, e uma em cada
-uma de `PlayingFromNavigationTest`, `PlayerOpeningTest`, `PlaybackGeometryTest` e `LayoutCoverageTest`)
-e 6 a mais em `PrivateEditorialGateTest`, que cai 8 ali e 2 aqui. 42 + 17 + 6 = 65. Os 11
-pulados incluem os que o `TestHarnessRule` pula quando o ColorOS recusa `POST_NOTIFICATIONS`. O
-`appops set POST_NOTIFICATION` também é recusado ali (`uid 2000 does not have
-android.permission.MANAGE_APP_OPS_MODES`), enquanto `dumpsys package` mostra a instalação principal
-com a permissão concedida — ou seja, a concessão manual existe e só os caminhos automáticos estão
-fechados. **Não foi investigado** por que as classes de interface caem mais no aparelho do que no
-emulador; fica medido e declarado.
+**No aparelho físico a suíte é outra, e foi medida em dois perfis.** No OPPO (CPH2841, Android 17,
+APIs 37), pacote isolado `com.wave.music.synctest`, instalação limpa:
+
+| perfil no aparelho | resultado | quem cai |
+|---|---|---|
+| padrão | 210 testes, 11 pulados, **65 falhas** em onze classes | 23 a mais que no emulador da mesma configuração: 17 em seis classes que lá passam (`OnboardingGateTest` 10, `LocalizedMiniPlayerGateTest` 3, e uma em cada uma de `PlayingFromNavigationTest`, `PlayerOpeningTest`, `PlaybackGeometryTest` e `LayoutCoverageTest`) e 6 a mais em `PrivateEditorialGateTest` |
+| `WAVE_REAL_PLAYBACK=1 WAVE_YTM_PILOT=1` | 210 testes, 2 pulados, **18 falhas** em nove classes, sem crash, 6min11s | `PrototypeNavigationTest` 5, `PrivateEditorialGateTest` 4, `LocalMediaSessionGateTest` 2, `CatalogNavigationTest` 2, e uma em `SearchTrackV7Test`, `PlayingFromNavigationTest`, `PlayerOpeningTest`, `FloatingNavigationTest` e `CollapsingHeaderTest` |
+
+**A prova que importa para esta branch está verde no aparelho:** `EventCollectorTest` **21/21** e
+`QaSeekHttpsTest` **9/9** rodaram e passaram no físico, junto com `ActualWaveLocalQueueTest` 10/10. É o
+registro de escuta e o laboratório de áudio, os dois objetos deste trabalho, provados fora do emulador.
+
+**O que o físico mostrou e o emulador esconde:**
+
+- Duas classes caem com `SecurityException: Error granting runtime permission POST_NOTIFICATIONS`
+  (`PlayingFromNavigationTest`, `PlayerOpeningTest`): elas concedem a permissão por conta própria, sem
+  o guarda do `TestHarnessRule`, e o ColorOS recusa. As quatro alinhadas, que usam o guarda, não caem
+  por isso — nesse perfil o aparelho concedeu, e não houve pulo extra.
+- `PrototypeNavigationTest` cai 5 no aparelho e 4 no emulador, e as mensagens citam rótulos em
+  português (`'Pausar'`, `'Ver tudo'`, `'Recolher…'`) onde o emulador cita inglês. Uma delas é
+  `assertIsDisplayed` de `'Ver tudo'`, que numa tela de outro tamanho pode simplesmente estar abaixo da
+  dobra. **A causa não foi determinada**: o aparelho caiu do USB antes de eu poder despejar a
+  hierarquia, e o registro do projeto já avisa que ele cai sozinho.
+
 
 **O vermelho conhecido agora tem linha de base.** Sem ela, uma regressão nova entrava indistinguível
 das dezenas antigas. `python3 qa/instrumented-baseline.py --profile
