@@ -8,6 +8,20 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ## Estado atual
 
+### Recorte visual A aprovado: uma ação, uma barra na Biblioteca (2026-12-31, `t3/wave-visual-token-refactor`)
+
+- **Estado:** variante **A** aprovada por Felipe em 2026-12-31, depois de 13 frames desenhados no Sheet sobre **capturas reais do app** no emulador (411 × 914 dp, beta.24, catálogo real). Implementada localmente, sem push, sem tag e sem release.
+- **O que A significa, em uma linha:** cada ação secundária da Biblioteca é **uma barra** — `Músicas curtidas`, `Downloads` e `Arquivos locais` com a mesma altura (72 dp), o mesmo raio (22 dp), o mesmo bloco de ícone (44 dp) e o mesmo título (`titleMedium` 16 SemiBold).
+- **Por que a composição antiga tinha duas formas:** Curtidas já era barra, mas Downloads e Arquivos locais eram um par lado a lado de 116 dp que **só virava três cartões empilhados quando `fontScale >= 1.5f`** (`LibraryScreen`). A mesma tela mudava de forma conforme a escala de fonte; agora tem uma forma em 1,0× e em 1,5×.
+- **Tokens, os dois aprovados (o teto era dois):** `RadiusTokens.iconTile = 12.dp`, que nomeia o raio da caixa de ícone usado como literal em 9 lugares; e `RadiusTokens.cardRow = 22.dp`, que nomeia o raio usado à mão em 21 lugares e ausente da escala (10/14/18/20/24/28). Nenhum pixel muda onde o valor já era 22 ou 12.
+- **Superfície B, a linha de faixa:** `TrackLabel` largou os literais `17.sp` e `14.sp` e passou a ler `MaterialTheme.typography.titleMedium` (16/22) e `bodyMedium` (14/20); o padding lateral da linha foi de 9 dp para `SpacingTokens.x10`. Alcance: busca, biblioteca, curtidas, downloads, álbum, playlist, artista e fila.
+- **Custo assumido, medido no mockup:** três barras somam 232 dp contra 196 dp da barra mais o par. São **+36 dp** no bloco de atalhos, e em 1,0× o `PASTAS` passa a entrar embaixo do mini player. Foi aceito em troca de uma família só.
+- **Fora do recorte, de propósito:** o bloco "Traga seu acervo para o Wave", `PASTAS`, os chips, o dock e o mini player não foram tocados. O scrim do cabeçalho ao rolar — título e pílula `Nova` por baixo da barra de status, medido nas capturas — fica como item próprio.
+- **Rejeitado:** **B** (manter o par de duas colunas e só unificar os valores) e **C** (barra com contorno, raio 24 = `recap`, sem token novo). As 22 capturas do app e os 13 frames ficam fora do Git, em `evidence/captura-app-2026-12-31` e `evidence/refino-atalhos-v2-composicao-real`.
+- **Portões L1:** `:app:assembleDebug` verde; **1.228 testes em 208 suítes, 0 falhas, 0 erros, 0 ignorados**; `:app:lintDebug` com **0 erros, 403 avisos e 3 hints**. Nenhum aviso está nos quatro arquivos do recorte, mas o total é um acima dos 402 registrados na beta.24 — fica anotado como delta a localizar, não como aprovado. O registro anterior também dizia 1.136 testes em 200 suítes, enquanto a árvore tem 207 arquivos de teste: a contagem antiga estava velha em relação ao HEAD, e o número válido é o desta rodada.
+- **Sem prova de aparelho nesta rodada.** A validação no OPPO continua pendente; emulador não demonstra áudio físico nem o comportamento do ColorOS.
+- **Arquivos:** `ui/design/Design.kt`, `ui/browse/LibraryEditorial.kt`, `ui/browse/LibraryScreen.kt`, `MusicTracks.kt`.
+
 ### Histórico do YouTube Music volta a receber as reproduções (2026-12-27, `fix/historico-ytm`)
 
 - **O relato, de um usuário no Reddit:** curtidas e o resto sincronizam, o histórico de audição não.

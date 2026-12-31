@@ -37,6 +37,10 @@ internal object LibraryLayoutTokens {
     val sectionGap = 16.dp
     val relatedGap = 8.dp
     val actionHeight = 48.dp
+    /** One shortcut action is one bar; the family keeps a single height at every font scale. */
+    val shortcutHeight = 72.dp
+    /** Icon tile of the shortcut bars, shared by Curtidas, Downloads and Arquivos locais. */
+    val shortcutIcon = 44.dp
 }
 
 @Composable
@@ -117,53 +121,47 @@ internal fun LibraryEditorialHeader(
     }
 }
 
+/**
+ * One shortcut action is one bar: icon tile, title, subtitle and chevron on a single row.
+ *
+ * The three Library shortcuts share this shape at every font scale. Before, Curtidas was a
+ * bar and Downloads/Arquivos locais were a two-column pair that only became this same stacked
+ * shape at 1.5x, so the composition had two forms depending on the font scale.
+ */
 @Composable
-internal fun LibraryDownloadsShortcut(
-    onDownloads: () -> Unit,
-    count: Int = 0,
-    offlineSizeLabel: String = "",
-    modifier: Modifier = Modifier,
-    compact: Boolean = false
+private fun LibraryShortcutBar(
+    title: String,
+    subtitle: String,
+    icon: @Composable () -> Unit,
+    iconSolid: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val interaction = remember { MutableInteractionSource() }
-    val shape = RoundedCornerShape(22.dp)
     val tone = LocalScreenTones.current
-    val subtitle = if (count > 0) {
-        pluralStringResource(R.plurals.library_downloads_summary, count, count, offlineSizeLabel)
-    } else {
-        stringResource(R.string.audio_sources_downloads_empty)
-    }
-    Box(modifier.fillMaxWidth().then(
-        if (compact) Modifier else Modifier.padding(
-            horizontal = LibraryLayoutTokens.gutter, vertical = LibraryLayoutTokens.relatedGap
-        )
-    )) {
-        Column(
-            Modifier.fillMaxSize().heightIn(min = if (compact) 116.dp else 64.dp)
-                .tactilePress(interaction, .98f)
-                .clip(shape)
-                .background(Neutral.surfaceLow)
-                .border(1.dp, Neutral.borderSubtle, shape)
-                .clickable(interactionSource = interaction, indication = ripple(), role = Role.Button) {
-                    onDownloads()
-                }
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(tone.accentSoft),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(StrokeIcons.DownloadDone, null, Modifier.size(20.dp), tone.accentText)
-                }
-                Spacer(Modifier.weight(1f))
-                SettingsChevron(NeutralMuted)
-            }
+    val shape = RoundedCornerShape(RadiusTokens.cardRow)
+    Row(
+        modifier.fillMaxWidth()
+            .heightIn(min = LibraryLayoutTokens.shortcutHeight)
+            .tactilePress(interaction, .98f)
+            .clip(shape)
+            .background(Neutral.surfaceLow)
+            .clickable(interactionSource = interaction, indication = ripple(), role = Role.Button, onClick = onClick)
+            .padding(horizontal = SpacingTokens.x14, vertical = SpacingTokens.x12),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x12)
+    ) {
+        Box(
+            Modifier.size(LibraryLayoutTokens.shortcutIcon)
+                .clip(RoundedCornerShape(RadiusTokens.iconTile))
+                .background(if (iconSolid) tone.accent else tone.accentSoft),
+            contentAlignment = Alignment.Center
+        ) { icon() }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(SpacingTokens.x4)) {
             Text(
-                stringResource(R.string.downloads),
+                title,
                 color = Neutral.ink,
-                style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
@@ -175,7 +173,31 @@ internal fun LibraryDownloadsShortcut(
                 overflow = TextOverflow.Ellipsis
             )
         }
+        SettingsChevron(NeutralMuted)
     }
+}
+
+@Composable
+internal fun LibraryDownloadsShortcut(
+    onDownloads: () -> Unit,
+    count: Int = 0,
+    offlineSizeLabel: String = "",
+    modifier: Modifier = Modifier
+) {
+    val tone = LocalScreenTones.current
+    val subtitle = if (count > 0) {
+        pluralStringResource(R.plurals.library_downloads_summary, count, count, offlineSizeLabel)
+    } else {
+        stringResource(R.string.audio_sources_downloads_empty)
+    }
+    LibraryShortcutBar(
+        title = stringResource(R.string.downloads),
+        subtitle = subtitle,
+        icon = { Icon(StrokeIcons.DownloadDone, null, Modifier.size(20.dp), tone.accentText) },
+        iconSolid = false,
+        onClick = onDownloads,
+        modifier = modifier
+    )
 }
 
 @Composable
@@ -233,85 +255,27 @@ internal fun LibraryEditorialCollectionBar(
 }
 
 @Composable
-internal fun LibraryLikedShortcut(subtitle: String, onClick: () -> Unit) {
-    val interaction = remember { MutableInteractionSource() }
+internal fun LibraryLikedShortcut(subtitle: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val tone = LocalScreenTones.current
-    val shape = RoundedCornerShape(22.dp)
-    Row(
-        Modifier.fillMaxWidth().padding(
-            horizontal = LibraryLayoutTokens.gutter, vertical = LibraryLayoutTokens.relatedGap
-        ).heightIn(min = 72.dp)
-            .tactilePress(interaction, .98f)
-            .clip(shape)
-            .background(Neutral.surfaceLow)
-            .border(1.dp, Neutral.borderSubtle, shape)
-            .clickable(interactionSource = interaction, indication = ripple(), role = Role.Button, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Box(
-            Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).background(tone.accent),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(Icons.Default.Favorite, null, Modifier.size(24.dp), tone.onAccent)
-        }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                stringResource(R.string.liked),
-                color = Neutral.ink,
-                style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                subtitle,
-                color = NeutralMuted,
-                style = MaterialTheme.typography.bodySmall
-            )
-        }
-        SettingsChevron(NeutralMuted)
-    }
+    LibraryShortcutBar(
+        title = stringResource(R.string.liked),
+        subtitle = subtitle,
+        icon = { Icon(Icons.Default.Favorite, null, Modifier.size(22.dp), tone.onAccent) },
+        iconSolid = true,
+        onClick = onClick,
+        modifier = modifier
+    )
 }
 
 @Composable
 internal fun LibraryLocalFilesShortcut(onOpen: () -> Unit, modifier: Modifier = Modifier) {
-    val interaction = remember { MutableInteractionSource() }
-    val shape = RoundedCornerShape(22.dp)
     val tone = LocalScreenTones.current
-    Column(
-        modifier.fillMaxWidth().heightIn(min = 116.dp)
-            .tactilePress(interaction, .98f)
-            .clip(shape)
-            .background(Neutral.surfaceLow)
-            .border(1.dp, Neutral.borderSubtle, shape)
-            .clickable(interactionSource = interaction, indication = ripple(), role = Role.Button, onClick = onOpen)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(tone.accentSoft),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Default.Folder, null, Modifier.size(20.dp), tone.accentText)
-            }
-            Spacer(Modifier.weight(1f))
-            SettingsChevron(NeutralMuted)
-        }
-        Text(
-            stringResource(R.string.local_files_title),
-            color = Neutral.ink,
-            style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
-        Text(
-            stringResource(R.string.library_local_formats),
-            color = NeutralMuted,
-            style = MaterialTheme.typography.bodySmall,
-            maxLines = 3,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
+    LibraryShortcutBar(
+        title = stringResource(R.string.local_files_title),
+        subtitle = stringResource(R.string.library_local_formats),
+        icon = { Icon(Icons.Default.Folder, null, Modifier.size(20.dp), tone.accentText) },
+        iconSolid = false,
+        onClick = onOpen,
+        modifier = modifier
+    )
 }

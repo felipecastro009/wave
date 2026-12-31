@@ -658,7 +658,16 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
             }
         }
         item("library-shortcuts") {
-            Column(Modifier.padding(top = LibraryLayoutTokens.sectionGap)) {
+            // One action is one bar. The pair used to stack into this same shape at 1,5x, so the
+            // family had two forms depending on the font scale; now it has one.
+            Column(
+                Modifier.fillMaxWidth().padding(
+                    start = LibraryLayoutTokens.gutter,
+                    end = LibraryLayoutTokens.gutter,
+                    top = LibraryLayoutTokens.sectionGap
+                ),
+                verticalArrangement = Arrangement.spacedBy(LibraryLayoutTokens.relatedGap)
+            ) {
                 if (showLikedRow) {
                     val likedCount = favorites.size
                     LibraryLikedShortcut(
@@ -666,47 +675,12 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                         onClick = { enterCollection("liked") }
                     )
                 }
-                BoxWithConstraints(
-                    Modifier.fillMaxWidth().padding(
-                        horizontal = LibraryLayoutTokens.gutter,
-                        vertical = LibraryLayoutTokens.relatedGap
-                    )
-                ) {
-                    val stack = maxWidth < 300.dp || LocalDensity.current.fontScale >= 1.5f
-                    if (stack) {
-                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(SpacingTokens.x10)) {
-                            LibraryDownloadsShortcut(
-                                onDownloads = { enterCollection("downloads") },
-                                count = downloaded.size,
-                                offlineSizeLabel = offlineSizeLabel,
-                                modifier = Modifier.fillMaxWidth(),
-                                compact = true
-                            )
-                            LibraryLocalFilesShortcut(
-                                onOpen = { open("local-files") },
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                    } else {
-                        Row(
-                            Modifier.fillMaxWidth().height(IntrinsicSize.Max),
-                            horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x10),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            LibraryDownloadsShortcut(
-                                onDownloads = { enterCollection("downloads") },
-                                count = downloaded.size,
-                                offlineSizeLabel = offlineSizeLabel,
-                                modifier = Modifier.weight(1f).fillMaxHeight(),
-                                compact = true
-                            )
-                            LibraryLocalFilesShortcut(
-                                onOpen = { open("local-files") },
-                                modifier = Modifier.weight(1f).fillMaxHeight()
-                            )
-                        }
-                    }
-                }
+                LibraryDownloadsShortcut(
+                    onDownloads = { enterCollection("downloads") },
+                    count = downloaded.size,
+                    offlineSizeLabel = offlineSizeLabel
+                )
+                LibraryLocalFilesShortcut(onOpen = { open("local-files") })
             }
         }
         if (!signedIn && visiblePlaylists.isEmpty() && visibleYtmPlaylists.isEmpty() && normalizedQuery.isEmpty()) {

@@ -156,7 +156,8 @@ internal fun TrackLabel(
 ) {
     val effectiveLines = titleLinesForFontScale(LocalDensity.current.fontScale, titleLines)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        TrackText(track.title, MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp, fontWeight = FontWeight.Medium),
+        // Row titles read on the type scale: 17 sp was a literal that only this row used.
+        TrackText(track.title, MaterialTheme.typography.titleMedium,
             if (active) colors.accent else colors.ink, effectiveLines)
         val artist = displayArtist(track)
         val subtitle = when {
@@ -164,7 +165,7 @@ internal fun TrackLabel(
             showDuration && track.seconds > 0 -> "$artist · ${track.durationLabel}"
             else -> artist
         }
-        TrackText(subtitle, MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp), colors.trackSecondary)
+        TrackText(subtitle, MaterialTheme.typography.bodyMedium, colors.trackSecondary)
     }
 }
 
@@ -207,7 +208,7 @@ internal fun SearchTrackItem(
 ) {
     TrackSurface(track, colors, active, playing, 64.dp, onClick) {
         TrackArtwork(track, colors, description = stringResource(R.string.artwork_of, track.title))
-        TrackLabel(track, colors, Modifier.weight(1f).padding(horizontal = 9.dp), active, titleLines = 2)
+        TrackLabel(track, colors, Modifier.weight(1f).padding(horizontal = SpacingTokens.x10), active, titleLines = 2)
         if (active) Equalizer(playing, colors.accent)
         trackDurationBadgeRes(track)?.let { badgeRes ->
             Box(

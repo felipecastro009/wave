@@ -328,9 +328,13 @@ internal fun activeTrackTones(base: Tones, music: Tones): Tones {
 }
 internal object RadiusTokens {
     val thumb = 10.dp
+    /** Icon tile inside cards and shortcut bars; was a 12.dp literal in nine places. */
+    val iconTile = 12.dp
     val card = 14.dp
     val compactCard = 18.dp
     val mini = 20.dp
+    /** Card row: the Library shortcut family and the editorial cards; was a 22.dp literal in 21 places. */
+    val cardRow = 22.dp
     val recap = 24.dp
     val pill = 28.dp
     val sheet = 28.dp
