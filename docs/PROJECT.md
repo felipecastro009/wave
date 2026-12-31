@@ -6388,3 +6388,70 @@ rodadas:
 tag, release, troca da instalação principal e uso do OPPO continuam exigindo autorização explícita e
 específica do Felipe, e a prova física segue `NOT_RUN` — o que bloqueia publicação independentemente
 do que a revisão diga.
+
+## A suíte enxergava o app por três portas fechadas, e mede dois motores (2026-12-31)
+
+Quatro classes instrumentadas estavam vermelhas há dias e a causa registrada era idioma. **Estava
+errado**, e o erro escondia três defeitos distintos mais dois de conteúdo.
+
+**1. Instalação limpa esconde o app.** O `MainActivity` abre no onboarding e pede `POST_NOTIFICATIONS`
+em toda abertura em que ela falta. O diálogo do sistema é dono da janela, então o
+`createAndroidComposeRule` não acha hierarquia nenhuma e o erro sai como `No compose hierarchies
+found`. `TestHarnessRule` marca o onboarding e concede a permissão **antes** da activity subir; onde o
+aparelho recusa — o ColorOS recusa por `UiAutomation` e por `pm grant` — o teste é pulado com motivo.
+
+**2. A dock não expõe texto.** `MainActivity.kt:1936` publica o rótulo como `contentDescription`, e o
+`Text` só é composto na aba expandida (`:1945`). Todo `onNodeWithText("Buscar")` era impossível, em
+qualquer idioma.
+
+**3. O app renderiza no idioma do aparelho.** O AVD está com `system_locales = en-US` e as asserções
+eram literais em português. Passaram a ler de `R.string`, e valores formatados usam `play_item` e
+`artwork_of`.
+
+**4. O conteúdo mudou.** `"SUA TRILHA SONORA"` nunca existiu no app. A Library não lista mais os álbuns
+editoriais sem conta — o álbum se abre pela Home, e o detalhe dele mostra "Playlist editorial", então
+`CollapsingHeaderTest` foi reancorado ali. "Maré de Neon" é **álbum**, não faixa: o botão tocava o disco
+inteiro, cuja primeira faixa é "Cidade à Meia-Noite". O rótulo do player é maiúsculo. O player tem um
+botão "Queue"; "Up next" é o título da folha que ele abre.
+
+**5. Dois laços de quadro impediam o ócio.** `NowPlaying.kt` roda `while (true) { withFrameNanos { … } }`
+para suavizar a posição — **inclusive pausado**, relendo um valor que não muda — e repinta a cada vsync.
+Compose nunca chega a ocioso e nenhuma asserção roda. `MotionSystem.quietLoops`, falso por padrão e
+ligado só pela instrumentação, faz o suavizador ler a posição uma vez e parar. Nada do que o usuário vê
+depende do laço.
+
+**6. As escalas de animação do AVD estão em 0.** Com `areAnimatorsEnabled()` falso, todo spec vira
+`snap()` e o teste que mede a transição do painel media a ausência de uma animação que o aparelho foi
+instruído a nunca rodar. `Animators.enabled { }` liga a escala durante o bloco e devolve o valor
+anterior.
+
+**Uma asserção era falsa contra o código.** `touchDownHoldsTheMovingCoverWhileTheSpringIsInFlight`
+afirmava que um dedo apoiado congela a capa. O app nunca fez isso — o handler de ponteiro só guarda o
+`down` para a velocidade de soltura. O teste virou
+`theSharedCoverKeepsAdvancingWhileThePanelIsInFlight` e mede o que o código faz: uma capa única que
+avança entre quadros.
+
+**O que a suíte não pode provar, e agora está declarado: ela não fica inteira verde numa build só.**
+
+| perfil | verde | vermelho |
+|---|---|---|
+| build padrão (motor simulado) | as quatro classes alinhadas | `EventCollectorTest` (21) e `ActualWaveLocalQueueTest` (10), que exigem `realPlayback` |
+| `WAVE_REAL_PLAYBACK=1` | essas duas | as quatro, porque "Reprodução simulada" não existe no motor real |
+
+Medido, com instalação limpa, no perfil real: **212 testes, 23 falhas** — `QaSeekHttpsTest` 9 (sem
+laboratório HTTPS), `PrototypeNavigationTest` 4, `PrivateEditorialGateTest` 3,
+`LocalMediaSessionGateTest` 2, `CatalogNavigationTest` 2, `SearchTrackV7Test` 1,
+`CollapsingHeaderTest` 1. No perfil simulado: **212 testes, 45 falhas** — as 31 das duas classes que
+exigem motor real, mais `QaSeekHttpsTest` 9, `LocalMediaSessionGateTest` 3, `PrivateEditorialGateTest`
+2, e as quatro alinhadas **passam**. Em nenhum dos dois `EventCollectorTest` e `ActualWaveLocalQueueTest`
+regrediram por estas mudanças.
+
+**Prova.** As quatro classes no perfil simulado, instalação limpa: **10/10**. JVM: **1.322 testes, 0
+falhas, 0 pulados**. Lint: **0 erros, 402 avisos, 3 dicas**. Escala de animação do emulador restaurada a
+0 ao final.
+
+**Lição registrada.** `quietLoops` é bandeira de processo: ligada no `before` e não desligada no
+`after`, ela silenciou o suavizador para todo teste que rodou depois na mesma execução e derrubou 31
+testes que nada tinham a ver. Hoje ela é escopada com `finally`, como `Animators.enabled`.
+
+**Continua `NOT_RUN`**: prova física no OPPO. Nada aqui muda o bloqueio de publicação.

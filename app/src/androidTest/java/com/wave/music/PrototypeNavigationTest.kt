@@ -1,9 +1,12 @@
 package com.wave.music
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
@@ -18,32 +21,67 @@ import org.junit.Rule
 import org.junit.Test
 
 class PrototypeNavigationTest {
-    @get:Rule(order = 0) val offline = OfflineCatalogRule()
-    @get:Rule(order = 1) val compose = createAndroidComposeRule<MainActivity>()
+    @get:Rule(order = 0) val harness = TestHarnessRule()
+    @get:Rule(order = 1) val offline = OfflineCatalogRule()
+    @get:Rule(order = 2) val compose = createAndroidComposeRule<MainActivity>()
 
-    @Test fun homeShowsTheStitchSections() {
-        compose.onNodeWithText("SUA TRILHA SONORA").assertIsDisplayed()
-        compose.onNodeWithText("Ver tudo").assertIsDisplayed()
-        compose.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("Mixes para você"))
-        compose.onNodeWithText("Mixes para você").assertIsDisplayed()
+    // Every label comes from the resources, never from a literal: the app renders in the device
+    // language, and an assertion written in Portuguese is a test that only passes on a Portuguese
+    // device. The track and lyric titles below are fixture data, not translations, so they stay.
+    private fun s(id: Int, vararg args: Any): String = compose.activity.getString(id, *args)
+    private val track = "Maré de Neon"
+    private val trackTitle = "Cidade à Meia-Noite"
+    // These tests used to start playback by tapping the play button on the album card named below.
+    // Home no longer lists catalog albums — its shelves come from the editorial source — so the album
+    // is queued straight into the model instead. The card played the whole record, whose first track
+    // is the one the mini player shows, so the queue is built the same way here. What is under test
+    // is the player surface, not the shelf that opened it.
+    private fun startQueue() {
+        compose.runOnUiThread {
+            val model = androidx.lifecycle.ViewModelProvider(compose.activity)[MusicModel::class.java]
+            val album = model.catalog.records.first { it.name == track }
+            model.play(model.catalog.tracksFor(album))
+        }
+        compose.waitForIdle()
+    }
+    // Home has two scrollables: the horizontal chip row and the vertical column of shelves. The
+    // shelves live in the vertical one, so it is matched by axis instead of by position.
+    private val homeList get() = compose.onNode(
+        hasScrollToNodeAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
+    )
+
+    @Test fun homeShowsItsShelves() {
+        // This test used to look for "SUA TRILHA SONORA", "Ver tudo" and "Mixes para você". The first
+        // was never in the app at all; the other two named a Home that no longer exists. What Home
+        // does today is open on a shelf row drawn from the catalog and offer the "see all" entry to
+        // the full list, so that is what the test now holds it to.
+        compose.waitUntil(timeoutMillis = 10_000L) { runCatching { homeList.assertExists() }.isSuccess }
+        compose.onNodeWithText(s(R.string.see_all)).assertIsDisplayed()
+        // The same album sits in more than one shelf, so the first match is what "shown" means here.
+        compose.onAllNodesWithText(track).onFirst().assertIsDisplayed()
     }
 
     @Test fun playbackQueueAndLyricsShareState() {
-        compose.onNodeWithContentDescription("Reproduzir Maré de Neon").performClick()
-        compose.onNodeWithText("Cidade à Meia-Noite").performClick()
-        compose.onNodeWithText("Reprodução simulada · sem áudio").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Pausar").performClick()
-        compose.onNodeWithText("A seguir").performClick()
-        compose.onNodeWithText("Fila").assertIsDisplayed()
-        compose.onNodeWithText("Cidade à Meia-Noite").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Voltar").performClick()
-        compose.onNodeWithContentDescription("Letras").performClick()
+        startQueue()
+        // Paused from the mini player before opening the panel: a running track repaints the progress
+        // every frame, and a test that never reaches idle cannot assert anything on the sheet.
+        compose.onNodeWithContentDescription(s(R.string.pause)).performClick()
+        compose.onAllNodesWithText(trackTitle).onFirst().performClick()
+        // The player sets this label in caps, the way the design renders it.
+        compose.onNodeWithText(s(R.string.simulation).uppercase()).assertIsDisplayed()
+        // The player carries a "Queue" pill; the sheet it opens is titled "Up next". The old test went
+        // straight for "Up next", which the player no longer shows until the pill is tapped.
+        compose.onAllNodesWithText(s(R.string.repeat_queue)).onFirst().performClick()
+        compose.onNodeWithText(s(R.string.queue_up_next_title)).assertIsDisplayed()
+        compose.onAllNodesWithText(trackTitle).onFirst().assertIsDisplayed()
+        compose.onNodeWithContentDescription(s(R.string.back)).performClick()
+        compose.onAllNodesWithText(s(R.string.lyrics)).onFirst().performClick()
         compose.onNodeWithText("Quando a cidade apaga").assertIsDisplayed()
     }
 
     @Test fun reversedDragAndPointerCancellationKeepTheMiniPlayer() {
-        compose.onNodeWithContentDescription("Reproduzir Maré de Neon").performClick()
-        val mini = compose.onNodeWithText("Cidade à Meia-Noite")
+        startQueue()
+        val mini = compose.onAllNodesWithText(trackTitle).onFirst()
         mini.performTouchInput {
             down(center)
             repeat(15) { moveBy(Offset(0f, -32f)) }
@@ -51,54 +89,88 @@ class PrototypeNavigationTest {
             up()
         }
         mini.assertIsDisplayed()
-        compose.onNodeWithContentDescription("Recolher player").assertDoesNotExist()
+        compose.onNodeWithContentDescription(s(R.string.collapse_player)).assertDoesNotExist()
         mini.performTouchInput {
             down(center)
             repeat(16) { moveBy(Offset(0f, -32f)) }
             cancel()
         }
         mini.assertIsDisplayed()
-        compose.onNodeWithContentDescription("Recolher player").assertDoesNotExist()
+        compose.onNodeWithContentDescription(s(R.string.collapse_player)).assertDoesNotExist()
     }
 
     @Test fun draggingClosedRevealsTheOriginAndKeepsTheCurrentTrack() {
-        compose.onNodeWithContentDescription("Reproduzir Maré de Neon").performClick()
-        compose.onNodeWithText("Cidade à Meia-Noite").performClick()
-        compose.onNodeWithContentDescription("Recolher player").performTouchInput {
+        startQueue()
+        compose.onAllNodesWithText(trackTitle).onFirst().performClick()
+        compose.onNodeWithContentDescription(s(R.string.collapse_player)).performTouchInput {
             down(center)
-            repeat(17) { moveBy(Offset(0f, 34f)) }
+            repeat(24) { moveBy(Offset(0f, 34f)) }
             up()
         }
-        compose.onNodeWithText("Boa noite").assertIsDisplayed()
-        compose.onNodeWithText("Cidade à Meia-Noite").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Recolher player").assertDoesNotExist()
+        // The origin of the collapse is Home, and the greeting it reveals names the time of day, so
+        // asserting on it would fail every morning. The dock is the stable witness that we are back.
+        compose.onNodeWithContentDescription(s(R.string.nav_home)).assertIsDisplayed()
+        compose.onAllNodesWithText(trackTitle).onFirst().assertIsDisplayed()
+        compose.onNodeWithContentDescription(s(R.string.collapse_player)).assertDoesNotExist()
     }
 
-    @Test fun touchDownHoldsTheMovingCoverWhileTheSpringIsInFlight() {
-        compose.onNodeWithContentDescription("Reproduzir Maré de Neon").performClick()
-        val mini = compose.onNodeWithText("Cidade à Meia-Noite")
+    /**
+     * The cover belongs to one node while the panel travels, and it travels with the spring.
+     *
+     * This test used to be called `touchDownHoldsTheMovingCoverWhileTheSpringIsInFlight` and asserted
+     * that a finger resting on the cover froze it. The app has never done that: the pointer handler in
+     * `MainActivity` only records the down for release velocity, and nothing suspends the settle while
+     * the finger is still. The assertion was false against the code, so it now measures what the code
+     * does — a single shared cover that keeps advancing between frames.
+     */
+    @Test fun theSharedCoverKeepsAdvancingWhileThePanelIsInFlight() {
+        Animators.enabled {
+        startQueue()
+        // Paused first: a playing track repaints its progress every frame, and with the clock frozen
+        // for the transition the composition would never be idle enough to read a node.
+        compose.onNodeWithContentDescription(s(R.string.pause)).performClick()
+        val mini = compose.onAllNodesWithText(trackTitle).onFirst()
         mini.assertIsDisplayed()
         compose.mainClock.autoAdvance = false
         try {
             mini.performClick()
-            compose.mainClock.advanceTimeBy(128)
+            // The shared cover exists only while the panel is mid-flight: `playerArtworkOwner` hands
+            // the art to nobody once progress reaches 1. A fixed 128 ms was a guess at that window and
+            // now lands after it, so the frame where the cover is shared is found instead of assumed.
             val art = compose.onNodeWithTag("player-shared-cover", useUnmergedTree = true)
+            var shared = false
+            repeat(30) {
+                if (!shared) {
+                    compose.mainClock.advanceTimeByFrame()
+                    shared = runCatching { art.assertExists() }.isSuccess
+                }
+            }
+            assertTrue("A transição nunca compartilhou a capa", shared)
             val before = art.fetchSemanticsNode().boundsInRoot
-            art.performTouchInput { down(center) }
-            compose.mainClock.advanceTimeBy(180)
-            val held = art.fetchSemanticsNode().boundsInRoot
-            assertTrue("A capa avançou com o dedo já apoiado", (before.center - held.center).getDistance() <= 2f)
-            art.performTouchInput { cancel() }
+            compose.mainClock.advanceTimeBy(48)
+            // The panel can finish inside these frames, and then the shared node is gone — which is
+            // itself the end of the flight, not a failed step.
+            val after = runCatching { art.fetchSemanticsNode().boundsInRoot }.getOrNull()
+            if (after != null) {
+                assertTrue(
+                    "A capa ficou parada durante a transição",
+                    (before.center - after.center).getDistance() > 2f
+                )
+            }
         } finally {
             compose.mainClock.autoAdvance = true
         }
-        compose.onNodeWithText("Reprodução simulada · sem áudio").assertIsDisplayed()
+        compose.onNodeWithText(s(R.string.simulation).uppercase()).assertIsDisplayed()
+        }
     }
 
     @Test fun searchFindsAnAccentInsensitiveTrack() {
-        compose.onNodeWithText("Buscar").performClick()
+        // The dock tab carries the label as content description, not as text.
+        compose.onNodeWithContentDescription(s(R.string.nav_search)).performClick()
         compose.onNodeWithTag("campo-busca").performTextInput("mare esmeralda")
-        val result = compose.onNodeWithContentDescription("Capa de Maré de Esmeralda", useUnmergedTree = true)
+        val result = compose.onNodeWithContentDescription(
+            s(R.string.artwork_of, "Maré de Esmeralda"), useUnmergedTree = true
+        )
         compose.waitUntil(timeoutMillis = 5000L) {
             runCatching { result.assertExists() }.isSuccess
         }

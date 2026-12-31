@@ -6,6 +6,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -18,15 +19,21 @@ import org.junit.Rule
 import org.junit.Test
 
 class CollapsingHeaderTest {
-    @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+    @get:Rule(order = 0) val harness = TestHarnessRule()
+    @get:Rule(order = 1) val compose = createAndroidComposeRule<MainActivity>()
+
+    // Labels come from the resources: the app renders in the device language.
+    private fun s(id: Int): String = compose.activity.getString(id)
 
     @Test fun playlistHandsOffOneTitleAndReturnsToHero() {
         val playlist = "Mostarda & Vinil"
-        compose.onNodeWithText("Biblioteca").performClick()
-        compose.onNodeWithText(playlist).performClick()
+        // The Library no longer lists the catalog's editorial albums — signed out it offers only local
+        // playlists, downloads and files — so the album is opened from the Home shelf that carries it.
+        compose.onAllNodesWithText(playlist).onFirst().performClick()
         assertSingleTitle(playlist)
-        compose.onNodeWithText("Reproduzir").performClick()
-        val back = compose.onNodeWithContentDescription("Voltar")
+        // The play control carries its label in the unmerged tree only.
+        compose.onAllNodesWithText(s(R.string.play), useUnmergedTree = true).onFirst().performClick()
+        val back = compose.onNodeWithContentDescription(s(R.string.back))
         val hero = compose.onNodeWithText(playlist).fetchSemanticsNode().boundsInRoot
         val initialBack = back.fetchSemanticsNode().boundsInRoot
 
@@ -43,7 +50,7 @@ class CollapsingHeaderTest {
 
         list.performTouchInput { swipeDown(startY = height * .24f, endY = height * .78f) }
         assertSingleTitle(playlist)
-        compose.onNodeWithText("Playlist editorial").assertIsDisplayed()
+        compose.onNodeWithText(s(R.string.editorial_playlist)).assertIsDisplayed()
     }
 
     private fun assertSingleTitle(title: String) {

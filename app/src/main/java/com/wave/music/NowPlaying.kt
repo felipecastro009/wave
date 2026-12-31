@@ -3175,6 +3175,10 @@ internal fun rememberInterpolatedLyricsMs(
     val latestSpeed by rememberUpdatedState(playbackSpeed)
     LaunchedEffect(trackId, playing, durationMs) {
         state.longValue = latestReported().coerceIn(0L, durationMs)
+        // Both branches below run a `withFrameNanos` loop that requests a frame every vsync and keeps
+        // the composition permanently busy — the reason an instrumented test never sees the screen
+        // idle. The suite turns the whole smoother off; the position it drives is read once above.
+        if (MotionSystem.quietLoops) return@LaunchedEffect
         if (!playing) {
             while (true) {
                 withFrameNanos {
