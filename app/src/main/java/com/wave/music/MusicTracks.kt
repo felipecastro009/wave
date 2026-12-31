@@ -48,7 +48,19 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val TrackShape = RoundedCornerShape(16.dp)
+/**
+ * Shared geometry of the track-row family.
+ *
+ * The five rows (search, album, playlist, artist, queue) used to carry three different heights
+ * (64/68/70) and four different label gaps (6/9/9/10). One height and one gap now, so the same
+ * list reads the same everywhere and one more track fits on screen.
+ */
+internal object TrackRowTokens {
+    val height = 64.dp
+    val labelGap = SpacingTokens.x10
+}
+
+private val TrackShape = RoundedCornerShape(RadiusTokens.row)
 
 /** True when the running build uses the real Media3 player and real offline downloads. */
 internal val LocalRealPlayback = staticCompositionLocalOf { false }
@@ -206,9 +218,9 @@ internal fun SearchTrackItem(
     track: Track, active: Boolean, playing: Boolean, downloaded: Boolean, colors: Tones,
     onClick: () -> Unit, menu: @Composable () -> Unit
 ) {
-    TrackSurface(track, colors, active, playing, 64.dp, onClick) {
+    TrackSurface(track, colors, active, playing, TrackRowTokens.height, onClick) {
         TrackArtwork(track, colors, description = stringResource(R.string.artwork_of, track.title))
-        TrackLabel(track, colors, Modifier.weight(1f).padding(horizontal = SpacingTokens.x10), active, titleLines = 2)
+        TrackLabel(track, colors, Modifier.weight(1f).padding(horizontal = TrackRowTokens.labelGap), active, titleLines = 2)
         if (active) Equalizer(playing, colors.accent)
         trackDurationBadgeRes(track)?.let { badgeRes ->
             Box(
@@ -352,9 +364,9 @@ internal fun AlbumTrackItem(
     onFavorite: () -> Unit, onDownload: () -> Unit, downloadProgress: Float? = null,
     menu: @Composable () -> Unit
 ) {
-    TrackSurface(track, colors, active, playing, 64.dp, onClick, selection) {
+    TrackSurface(track, colors, active, playing, TrackRowTokens.height, onClick, selection) {
         TrackIndex(position, false, active, playing, colors, selection)
-        TrackLabel(track, colors, Modifier.weight(1f).padding(start = 6.dp), active, showDuration = true)
+        TrackLabel(track, colors, Modifier.weight(1f).padding(start = TrackRowTokens.labelGap), active, showDuration = true)
         if (selection == null) {
             if (track.available) TrackDownloadBadge(downloaded, colors, downloadProgress)
             TrackFavorite(track, saved, colors, onFavorite)
@@ -370,10 +382,10 @@ internal fun PlaylistTrackItem(
     handle: (@Composable () -> Unit)? = null,
     menu: @Composable () -> Unit
 ) {
-    TrackSurface(track, colors, active, playing, 70.dp, onClick, selection) {
+    TrackSurface(track, colors, active, playing, TrackRowTokens.height, onClick, selection) {
         TrackIndex(position, false, active, playing, colors, selection)
         TrackArtwork(track, colors)
-        TrackLabel(track, colors, Modifier.weight(1f).padding(horizontal = 9.dp), active)
+        TrackLabel(track, colors, Modifier.weight(1f).padding(horizontal = TrackRowTokens.labelGap), active)
         TrackDownloadBadge(downloaded, colors, downloadProgress)
         TrackDuration(track.durationLabel.takeIf { track.seconds > 0 }.orEmpty(), colors)
         if (selection == null) {
@@ -388,10 +400,10 @@ internal fun ArtistPopularTrackItem(
     track: Track, position: Int, active: Boolean, playing: Boolean, saved: Boolean,
     colors: Tones, onClick: () -> Unit, onFavorite: () -> Unit, menu: @Composable () -> Unit
 ) {
-    TrackSurface(track, colors, active, playing, 68.dp, onClick) {
+    TrackSurface(track, colors, active, playing, TrackRowTokens.height, onClick) {
         TrackIndex(position, false, active, playing, colors)
         TrackArtwork(track, colors)
-        TrackLabel(track, colors, Modifier.weight(1f).padding(start = 9.dp), active, showDuration = true)
+        TrackLabel(track, colors, Modifier.weight(1f).padding(start = TrackRowTokens.labelGap), active, showDuration = true)
         TrackFavorite(track, saved, colors, onFavorite)
         menu()
     }
@@ -402,10 +414,10 @@ internal fun QueueTrackItem(
     track: Track, colors: Tones, active: Boolean = false, playing: Boolean = false,
     onClick: () -> Unit, leading: @Composable () -> Unit = {}, trailing: @Composable () -> Unit
 ) {
-    TrackSurface(track, colors, active, playing, 64.dp, onClick, divide = !active) {
+    TrackSurface(track, colors, active, playing, TrackRowTokens.height, onClick, divide = !active) {
         leading()
         TrackArtwork(track, colors, if (active) 48.dp else 44.dp)
-        TrackLabel(track, colors, Modifier.weight(1f).padding(start = 10.dp), active, showDuration = true)
+        TrackLabel(track, colors, Modifier.weight(1f).padding(start = TrackRowTokens.labelGap), active, showDuration = true)
         trailing()
     }
 }

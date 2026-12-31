@@ -8,6 +8,19 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ## Estado atual
 
+### Recorte visual A aprovado: uma altura só para as linhas de faixa (2026-12-31, `t3/wave-visual-token-refactor`)
+
+- **Estado:** variante **A** aprovada por Felipe em 2026-12-31 com a frase "A, e vira token", depois de 8 frames desenhados no Sheet sobre uma captura real de playlist com **14 faixas** (emulador, 411 × 914 dp, beta.24), quantidade escolhida para que a dobra discriminasse as variantes. Implementada localmente, sem push, sem tag e sem release.
+- **O que A significa, em uma linha:** as **cinco linhas de faixa** — busca, álbum, playlist, artista e fila — passam a ter **uma altura só, 64 dp**, e **um vão de rótulo só, 10 dp**.
+- **O que havia antes:** três alturas (64 na busca, no álbum e na fila, 68 em artista, 70 em playlist) e quatro valores de vão do rótulo (6, 9, 9 e 10 dp). A mesma lista de faixas lia diferente conforme a tela de onde vinha, e a linha mais alta cabia **9 faixas** na dobra contra **10** da mais baixa. A família agora cabe 10 em toda parte; busca e fila não mudam de pixel.
+- **Token de design aprovado, um:** `RadiusTokens.row = 16.dp`. `TrackShape` era `RoundedCornerShape(16.dp)` literal, e o 16 dp aparecia à mão em 14 lugares sem estar na escala (10/14/18/20/24/28). Nenhum pixel muda onde o valor já era 16; o ganho é o nome. Fica abaixo do teto de dois do recorte da Biblioteca.
+- **Geometria da família, sem virar token de design:** `TrackRowTokens { height = 64.dp; labelGap = SpacingTokens.x10 }`, em `MusicTracks.kt`. Altura e vão só existem dentro desta família, então moram ao lado dela; o raio é compartilhado com outras superfícies, então mora em `RadiusTokens`. As cinco `TrackSurface` passam a ler os dois campos e não sobrou literal de altura nas chamadas.
+- **O que não mudou, de propósito:** capa 44 dp com raio 10 e 48 dp na fila quando a faixa está ativa; índice com 30 dp de largura; divisor hairline recuado 8 dp com alfa 0,11; a linha de álbum sem capa; título em 1 linha em 1,0× e 2 linhas a partir de 1,3×. A altura é `heightIn(min = ...)`, então em 1,5× a linha cresce com o conteúdo em vez de cortar.
+- **Rejeitado:** **B** (68 dp em toda a família, meio-termo que não resolve a dobra e ainda mexe em duas telas que já estavam certas) e **C** (manter as três alturas e só nomear o raio).
+- **Portões L1:** `:app:assembleDebug` verde; **1.228 testes em 208 suítes, 0 falhas, 0 erros, 0 ignorados**, com `testDebugUnitTest` e `compileDebugKotlin` executados nesta rodada, não `UP-TO-DATE`; `:app:lintDebug` com **0 erros, 403 avisos e 3 hints**, o mesmo total da rodada da Biblioteca. Dois avisos caem em `MusicTracks.kt:251` e `Design.kt:1258` (`ModifierParameter`), e os dois já existiam no HEAD nas mesmas linhas.
+- **Prova no emulador:** as linhas foram medidas por `uiautomator` em **64,0 dp** na fila, e as telas de 1,0× e 1,5× estão em `evidence/L1-linhas-A-20261231-1821`. Emulador não demonstra áudio físico nem o comportamento do ColorOS: **sem prova de aparelho nesta rodada**.
+- **Arquivos:** `MusicTracks.kt`, `ui/design/Design.kt`.
+
 ### Recorte visual A aprovado: uma ação, uma barra na Biblioteca (2026-12-31, `t3/wave-visual-token-refactor`)
 
 - **Estado:** variante **A** aprovada por Felipe em 2026-12-31, depois de 13 frames desenhados no Sheet sobre **capturas reais do app** no emulador (411 × 914 dp, beta.24, catálogo real). Implementada localmente, sem push, sem tag e sem release.
