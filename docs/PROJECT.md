@@ -18,7 +18,7 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
   - **Filtros limpos:** com filtro ativo (`Playlists`, `Álbuns`, `Artistas`, `Podcasts`) ou busca, `LibraryEditorialCollectionBar` e a lista completa continuam funcionando; álbuns e artistas não repetem mais o prefixo do tipo quando o filtro já o indica.
 - **Strings:** zero string nova (reuso de `R.string.see_all`, `R.string.playlist_folder_new`, `R.string.liked`, `R.string.downloads`, `R.string.local_files_title`, `R.string.library_local_formats`).
 - **Portões L1:** `:app:assembleDebug` verde; `:app:testDebugUnitTest` com **1.228 testes em 208 suítes, 0 falhas, 0 erros, 0 ignorados**; `:app:lintDebug` com **0 erros, 405 avisos e 3 hints** (2 avisos a mais que os 403 anteriores: ambos `ModifierParameter` em `LibraryEditorial.kt`, linhas 121 e 426, não bloqueantes).
-- **Prova no aparelho:** pendente (novo `RC1 Privado` ainda não construído nem instalado nesta rodada).
+- **Prova no aparelho:** `RC1 Privado` (`com.wave.music.rcintegrated`, `1.0.0-beta.24-rc.1`, versionCode 27) construído (`assembleRcIntegrated` verde em 2m11s) e instalado com `install -r` no OPPO autorizado por Felipe em 2026-12-31: `Success`, `firstInstallTime` preservado (dados e sessão mantidos), abertura a frio em 270 ms e **0 `FATAL EXCEPTION`** em `logcat -b crash`. Captura visual da aba Biblioteca ficou `NOT_RUN` nesta sessão porque a tela do aparelho estava bloqueada (leitor biométrico ativo). Evidência em `evidence/L4-rc1-hub-tudo-20261231`.
 - **Arquivos:** `ui/browse/LibraryEditorial.kt`, `ui/browse/LibraryFoldersUi.kt`, `ui/browse/LibraryScreen.kt`.
 
 ### Recorte visual A aprovado: pastas em linha e acervo por tipo (2026-12-31, `t3/wave-visual-token-refactor`)
