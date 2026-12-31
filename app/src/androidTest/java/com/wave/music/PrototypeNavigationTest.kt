@@ -6,6 +6,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performScrollToNode
@@ -103,7 +104,17 @@ class PrototypeNavigationTest {
     @Test fun draggingClosedRevealsTheOriginAndKeepsTheCurrentTrack() {
         startQueue()
         compose.onAllNodesWithText(trackTitle).onFirst().performClick()
-        compose.onNodeWithContentDescription(s(R.string.collapse_player)).performTouchInput {
+        // The collapse handle belongs to the panel the click opens. On the physical device the lookup
+        // has failed once with the node simply not composed yet, and the run that inserted an extra
+        // semantics query right before the interaction passed — two samples pointing at a wait, not at
+        // geometry, since 360 dp width and animations at 1 both pass on the emulator. The wait is
+        // bounded and still fails if the panel never opens, so it cannot hide a broken transition.
+        val collapse = compose.onNodeWithContentDescription(s(R.string.collapse_player))
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithContentDescription(s(R.string.collapse_player))
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        collapse.performTouchInput {
             down(center)
             repeat(24) { moveBy(Offset(0f, 34f)) }
             up()

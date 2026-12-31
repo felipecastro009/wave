@@ -6485,12 +6485,24 @@ registro de escuta e o laboratório de áudio, os dois objetos deste trabalho, p
   pelo aparelho —, e os rótulos em português nas mensagens são só a string esperada no idioma do
   aparelho, não uma divergência de idioma. Correção de uma frase minha da rodada anterior, que
   sugeria causa física onde havia causa de perfil.
-- O quinto é **só do aparelho**: `draggingClosedRevealsTheOriginAndKeepsTheCurrentTrack` falha na
-  pré-condição, não no arrasto — o nó `Recolher player` não existe logo depois de abrir o painel.
-  Tentei reproduzir no emulador e **não consegui**: em 360 dp de largura (a mais estreita comum) a
-  classe passa 6/6, e com as três escalas de animação em 1 — como no aparelho — também 6/6. Sobram
-  como candidatas a ordem da suíte no processo e a diferença de Android (17 no aparelho, 34 no AVD), e
-  **as duas exigem o aparelho ligado** para despejar a hierarquia no instante da falha.
+- O quinto, `draggingClosedRevealsTheOriginAndKeepsTheCurrentTrack`, é do aparelho **e é
+  intermitente**. Ele falha na pré-condição, não no arrasto: o nó `Recolher player` não existe logo
+  depois de abrir o painel. No emulador não se reproduz de jeito nenhum — 360 dp de largura passa
+  6/6, e as três escalas de animação em 1 também 6/6. No aparelho, em duas rodadas completas em que a
+  classe de fato rodou, ele falhou numa e passou na outra, e a que passou tinha uma consulta extra de
+  semântica antes da interação. Duas amostras apontam para espera, não para geometria, então a classe
+  passou a esperar o nó de forma **limitada** (`waitUntil(5_000)`) antes de arrastá-lo: continua
+  falhando se o painel nunca abrir, e por isso não esconde transição quebrada. Verificado no emulador
+  (6/6); **não verificado no aparelho**, porque nas tentativas seguintes a classe foi pulada.
+
+**O aparelho esconde a classe inteira, e a rodada ainda diz sucesso.** O ColorOS concedeu a
+`POST_NOTIFICATIONS` nas duas primeiras rodadas físicas do dia e passou a recusá-la nas seguintes. Como
+o `TestHarnessRule` pula em vez de falhar quando a permissão é negada, a rodada termina com
+`BUILD SUCCESSFUL` e **dez testes das quatro classes alinhadas nunca rodam** — a contagem de pulados
+foi de 2 para 12, e o resumo do Gradle não distingue "passou" de "não rodou". Conceder por comando não
+resolve: `pm grant` e `appops set` são recusados para o uid 2000. O caminho é a concessão manual em
+Ajustes depois de instalar o pacote de teste, e a rodada física só vale quando o contador de pulados
+volta a 2.
 
 
 **O vermelho conhecido agora tem linha de base.** Sem ela, uma regressão nova entrava indistinguível
