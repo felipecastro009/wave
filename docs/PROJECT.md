@@ -6441,20 +6441,20 @@ avança entre quadros.
 **O que a suíte não pode provar, e agora está declarado: ela não fica inteira verde numa build só.**
 
 São **quatro combinações de build**, e em nenhuma delas a suíte inteira fica verde. A mais verde é
-`WAVE_REAL_PLAYBACK=1 WAVE_YTM_PILOT=1`, com 19 falhas: é a única em que `EventCollectorTest` fica
+`WAVE_REAL_PLAYBACK=1 WAVE_YTM_PILOT=1`, com 13 falhas: é a única em que `EventCollectorTest` fica
 inteiro verde. O piloto sozinho não basta para as duas dele — elas pedem motor real **e** sessão, e
-no perfil piloto puro continuam caindo 21. Medido nesta árvore em 2026-12-31 — sobre `b4a0fa12` mais o conserto do laboratório deste commit —,
-instalação limpa antes de cada execução, no emulador `wave_api34_qa` (API 34, `-no-window -no-audio
--no-boot-anim -no-snapshot-save`, escala de animação em 0):
+no perfil piloto puro continuam caindo 21.
+
+As quatro foram medidas na mesma árvore, em 2026-12-31, com instalação limpa antes de cada execução, no
+emulador `wave_api34_qa` (API 34, `-no-window -no-audio -no-boot-anim -no-snapshot-save`, escala de
+animação em 0), e nenhuma delas apresentou crash:
 
 | perfil | resultado | quem cai |
 |---|---|---|
 | padrão, `-PwaveSyncTest=true` | 210 testes, 2 pulados, **36 falhas** | `EventCollectorTest` 21, `ActualWaveLocalQueueTest` 10, `LocalMediaSessionGateTest` 3, `PrivateEditorialGateTest` 2 |
 | `WAVE_REAL_PLAYBACK=1` | 210 testes, 2 pulados, **15 falhas** | `PrototypeNavigationTest` 4, `PrivateEditorialGateTest` 3, `EventCollectorTest` 2, `LocalMediaSessionGateTest` 2, `CatalogNavigationTest` 2, `SearchTrackV7Test` 1, `CollapsingHeaderTest` 1 |
-| `WAVE_YTM_PILOT=1` * | 210 testes, 2 pulados, **44 falhas** | as cinco do perfil padrão, mais `SearchTrackV7Test` 1 e `CatalogNavigationTest` 1, que o catálogo real derruba |
-| `WAVE_REAL_PLAYBACK=1 WAVE_YTM_PILOT=1` * | 210 testes, 2 pulados, **19 falhas** | `QaSeekHttpsTest` 6, `PrototypeNavigationTest` 4, `PrivateEditorialGateTest` 3, `LocalMediaSessionGateTest` 2, `CatalogNavigationTest` 2, `SearchTrackV7Test` 1, `CollapsingHeaderTest` 1 |
-
-* Medidos antes do conserto do laboratório, e não re-medidos nesta árvore.
+| `WAVE_YTM_PILOT=1` | 210 testes, 2 pulados, **38 falhas** | `EventCollectorTest` 21, `ActualWaveLocalQueueTest` 10, `LocalMediaSessionGateTest` 3, `PrivateEditorialGateTest` 2, `SearchTrackV7Test` 1 e `CatalogNavigationTest` 1 — o catálogo real derruba as duas de interface |
+| `WAVE_REAL_PLAYBACK=1 WAVE_YTM_PILOT=1` | 210 testes, 2 pulados, **13 falhas** | `PrototypeNavigationTest` 4, `PrivateEditorialGateTest` 3, `LocalMediaSessionGateTest` 2, `CatalogNavigationTest` 2, `SearchTrackV7Test` 1, `CollapsingHeaderTest` 1 |
 
 **O emulador derrubou três execuções antes de eu ver o motivo.** Com o áudio do host ligado e o
 host com ~105 MB livres, o processo de instrumentação morria em `GaplessPcmTest` sem tombstone e
