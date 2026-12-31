@@ -5,6 +5,17 @@ This project adheres to [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+## [v1.0.0-beta.25] - 2026-12-31
+
+### Library
+- **New Hub "All" layout with shelves.** Instead of dumping hundreds of playlists and albums in one vertical list before showing artists, the "All" tab now displays **Artists** (circular carousel), **Albums** (cover carousel with artist name only) and up to 4 **Playlists**, each with a **See all** button that jumps straight to the corresponding filter chip.
+- **Unified shortcut bars and consistent filter headers.** Liked songs, Downloads and Local files use three matching full-width bars on "All" so titles and subtitles stay readable. Switching to **Playlists**, **Albums**, **Artists** or **Podcasts** keeps the same header typography and spacing and scrolls cleanly back to the top without transition glitches.
+- **Compact 2-column Folders.** When folders exist, they appear in a 2-column grid (with a dashed "+ New folder" slot when the count is odd). When no folders exist, the section stays hidden and folder creation remains available from **+ New → New folder**.
+- **Consistent track row height.** Search, album, playlist, artist and queue track rows now share a single 64 dp minimum height, 10 dp label gap and the named `RadiusTokens.row` (16 dp) radius.
+
+### Under the hood
+- **Listening event engine (Phase 1).** Database schema 7 adds provenance fields (`endReason`, `playOrigin`, `surface`, `sessionId`, `accountScope`, `recordingKey`, `queuePosition`, `sourceRank`, `strategyId`) and short-lived queue impressions to evaluate listening quality and recommendations locally.
+
 ## [v1.0.0-beta.24] - 2026-12-27
 
 ### Account

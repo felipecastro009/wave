@@ -35,8 +35,8 @@ android {
         manifestPlaceholders["waveLabel"] = "Wave"
         minSdk = 26
         targetSdk = 36
-        versionCode = 41
-        versionName = "1.0.0-beta.24"
+        versionCode = 42
+        versionName = "1.0.0-beta.25"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("boolean", "MB_PILOT", "false")
         buildConfigField("String", "MB_USER_AGENT", "\"\"")
