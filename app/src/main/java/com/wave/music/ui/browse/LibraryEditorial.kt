@@ -168,6 +168,55 @@ internal fun LibraryHubSectionHeader(
     }
 }
 
+/**
+ * Filter-chip header matching the Hub "Tudo" typography and spacing.
+ */
+@Composable
+internal fun LibraryHubFilterHeader(
+    title: String,
+    count: Int?,
+    alphabetical: Boolean,
+    onSort: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val sorting = stringResource(if (alphabetical) R.string.sort_alphabetical else R.string.sort_catalog)
+    Row(
+        modifier
+            .fillMaxWidth()
+            .padding(start = LibraryLayoutTokens.gutter, end = LibraryLayoutTokens.gutter, top = LibraryLayoutTokens.hubSectionGap)
+            .heightIn(min = 36.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x8)
+    ) {
+        Row(
+            Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x8)
+        ) {
+            Text(
+                title,
+                color = Neutral.ink,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-.2).sp
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.semantics { heading() }
+            )
+            if (count != null && count > 0) {
+                Text(
+                    count.toString(),
+                    color = NeutralMuted,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
+                )
+            }
+        }
+        LibrarySectionAction(label = sorting, onClick = onSort, icon = Icons.AutoMirrored.Filled.Sort)
+    }
+}
+
 @Composable
 internal fun LibraryHubArtistCard(
     name: String,

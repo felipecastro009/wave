@@ -667,26 +667,30 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
             }
         }
         item("library-shortcuts") {
-            // Three full-width bars so titles and subtitles always read in full without truncation.
-            val likedCount = favorites.size
-            val likedSubtitle = pluralStringResource(R.plurals.library_liked_count, if (likedCount == 0) 2 else likedCount, likedCount)
-            Column(
-                Modifier.fillMaxWidth().padding(
-                    start = LibraryLayoutTokens.gutter,
-                    end = LibraryLayoutTokens.gutter,
-                    top = LibraryLayoutTokens.sectionGap
-                ),
-                verticalArrangement = Arrangement.spacedBy(LibraryLayoutTokens.relatedGap)
-            ) {
-                if (showLikedRow) {
-                    LibraryLikedShortcut(subtitle = likedSubtitle, onClick = { enterCollection("liked") })
+            // Keep all three bars together on "Tudo" so Curtidas never vanishes leaving two orphans.
+            if (filter == "Tudo" || (normalizedQuery.isNotEmpty() && showLikedRow)) {
+                val likedCount = favorites.size
+                val likedSubtitle = pluralStringResource(R.plurals.library_liked_count, if (likedCount == 0) 2 else likedCount, likedCount)
+                Column(
+                    Modifier.fillMaxWidth().padding(
+                        start = LibraryLayoutTokens.gutter,
+                        end = LibraryLayoutTokens.gutter,
+                        top = LibraryLayoutTokens.sectionGap
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(LibraryLayoutTokens.relatedGap)
+                ) {
+                    if (showLikedRow) {
+                        LibraryLikedShortcut(subtitle = likedSubtitle, onClick = { enterCollection("liked") })
+                    }
+                    if (filter == "Tudo") {
+                        LibraryDownloadsShortcut(
+                            onDownloads = { enterCollection("downloads") },
+                            count = downloaded.size,
+                            offlineSizeLabel = offlineSizeLabel
+                        )
+                        LibraryLocalFilesShortcut(onOpen = { open("local-files") })
+                    }
                 }
-                LibraryDownloadsShortcut(
-                    onDownloads = { enterCollection("downloads") },
-                    count = downloaded.size,
-                    offlineSizeLabel = offlineSizeLabel
-                )
-                LibraryLocalFilesShortcut(onOpen = { open("local-files") })
             }
         }
         if (!signedIn && visiblePlaylists.isEmpty() && visibleYtmPlaylists.isEmpty() && normalizedQuery.isEmpty()) {
@@ -918,10 +922,17 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
             }
         } else {
         item("library-meta-row") {
-            LibraryEditorialCollectionBar(
-                count = totalCount,
-                loading = countPending,
-                searching = normalizedQuery.isNotEmpty(),
+            val sectionTitle = when {
+                normalizedQuery.isNotEmpty() -> stringResource(R.string.saved_items)
+                filter == "Playlists" -> stringResource(R.string.playlists)
+                filter == "Álbuns" -> stringResource(R.string.albums)
+                filter == "Artistas" -> stringResource(R.string.artists)
+                filter == "Podcasts" -> stringResource(R.string.nav_podcasts)
+                else -> stringResource(R.string.studio_eyebrow_library)
+            }
+            LibraryHubFilterHeader(
+                title = sectionTitle,
+                count = if (countPending) null else totalCount,
                 alphabetical = alphabetical,
                 onSort = {
                     haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
