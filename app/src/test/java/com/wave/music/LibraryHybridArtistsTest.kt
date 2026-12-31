@@ -86,4 +86,29 @@ class LibraryHybridArtistsTest {
         assertEquals(listOf("B"), filterHybridLibraryArtists(all, ArtistLibraryScope.Listened).map { it.displayName })
         assertEquals(listOf("A"), filterHybridLibraryArtists(all, ArtistLibraryScope.Saved).map { it.displayName })
     }
+
+    @Test
+    fun mergesRecentHistoryAlbumsAheadOfSaved() {
+        val savedOnly = record("MPREb_1", "Saved Album", "Artist A", "https://img/a")
+        val both = record("MPREb_2", "Played & Saved", "Artist B", "https://img/b")
+        val recentOnly = record("MPREb_3", "Recent Only", "Artist C", "https://img/c")
+        val history = listOf(
+            Track("t1", "Song 1", recentOnly, 180),
+            Track("t2", "Song 2", both, 200),
+            Track("p1", "Episode", record("POD1", "Podcast", "Host"), 600, isPodcast = true)
+        )
+
+        val merged = buildHybridLibraryAlbums(
+            historyTracks = history,
+            savedYtmAlbums = listOf(savedOnly, both),
+            savedRecordAlbums = emptyList()
+        )
+
+        assertEquals(listOf("Recent Only", "Played & Saved", "Saved Album"), merged.map { it.title })
+        assertEquals(HybridArtistSource.Listened, merged[0].source)
+        assertEquals(HybridArtistSource.SavedAndListened, merged[1].source)
+        assertEquals(HybridArtistSource.Saved, merged[2].source)
+        assertEquals(2, filterHybridLibraryAlbums(merged, ArtistLibraryScope.Listened).size)
+        assertEquals(2, filterHybridLibraryAlbums(merged, ArtistLibraryScope.Saved).size)
+    }
 }

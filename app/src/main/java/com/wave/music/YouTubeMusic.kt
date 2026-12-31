@@ -1110,8 +1110,9 @@ internal object NativeInnerTubeBackend : YouTubeMusicBackend {
                 .filter { it.first == "artist" }.map { it.second }
             return (rows + cards).distinctBy(Record::id)
         }
-        return innerTube.accountPages("FEmusic_library_corpus_artists", cookie).flatMap(::parseArtists)
-            .ifEmpty { innerTube.accountPages("FEmusic_library_subscriptions", cookie).flatMap(::parseArtists) }
+        val corpus = innerTube.accountPages("FEmusic_library_corpus_artists", cookie).flatMap(::parseArtists)
+        val subscriptions = innerTube.accountPages("FEmusic_library_subscriptions", cookie).flatMap(::parseArtists)
+        return (corpus + subscriptions).distinctBy(Record::id)
     }
 
     override suspend fun accountLikedSongs(cookie: String?): List<YtmSong> {

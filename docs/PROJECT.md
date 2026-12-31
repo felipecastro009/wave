@@ -18,7 +18,12 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
   - **Aba `Artistas`:** seletor compacto de 3 chips (`Todos · Mais ouvidos · Salvos`) e contagem de reproduções no subtítulo.
   - **Ao tocar num artista só ouvido (sem ID salvo):** abre o álbum salvo dele se existir; senão, filtra a Biblioteca pelo nome dele.
 - **Traduções:** 5 chaves novas (`library_artists_scope_all`, `library_artists_scope_listened`, `library_artists_scope_saved`, `library_artist_listened_badge`, plural `library_artist_play_count`) adicionadas em todos os 31 `strings.xml` (com todas as quantidades de plural exigidas pelo Lint).
-- **Portões L1:** `:app:testDebugUnitTest` com **1.324 testes em 217 suítes, 0 falhas, 0 erros, 0 ignorados** (inclui `LibraryHybridArtistsTest` e `TranslationCoverageTest`); `:app:lintDebug` com **0 erros, 418 avisos e 3 hints**.
+- **Artistas inscritos + Álbuns híbridos (2026-12-31):**
+  - `YouTubeMusic.accountArtists` passou a **somar** `FEmusic_library_corpus_artists` e `FEmusic_library_subscriptions` (deduplicadas por `Record::id`), em vez de descartar `subscriptions` com `.ifEmpty` quando `corpus_artists` retornava apenas 1 artista.
+  - `LibraryHybridArtists.kt` ganhou `HybridLibraryAlbum`, `buildHybridLibraryAlbums` e `filterHybridLibraryAlbums`: cruza `listeningHistory` (últimas 50 faixas, sem podcasts, mais recente primeiro) com `accountAlbums` e álbuns locais, **sem migração de banco**.
+  - Hub `Tudo` e aba `Álbuns` agora mostram álbuns ouvidos recentemente à frente dos salvos (com rótulo `Ouvido` quando não salvo) e o mesmo seletor `Todos · Mais ouvidos · Salvos`.
+- **Portões L1:** `:app:testDebugUnitTest` com **1.325 testes em 217 suítes, 0 falhas, 0 erros, 0 ignorados**; `:app:lintDebug` com **0 erros, 418 avisos e 3 hints**.
+- **Prova no aparelho:** `RC1 Privado` (`1.0.0-beta.25-rc.1`) construído com sucesso, mas a instalação ficou `NOT_RUN` porque o OPPO desconectou do USB (`waiting for device`).
 - **Arquivos:** `LibraryHybridArtists.kt`, `ui/browse/LibraryEditorial.kt`, `ui/browse/LibraryScreen.kt`, `res/values*/strings.xml`, `LibraryHybridArtistsTest.kt`.
 
 ### Hub "Tudo" por prateleiras na Biblioteca (2026-12-31, `t3/wave-visual-token-refactor`)
