@@ -1,7 +1,14 @@
 {
   "default": {
     "tests": 210,
-    "skipped": 2,
+    "skipped": {
+      "LayoutSweepTest": [
+        "null"
+      ],
+      "PlaybackPerformanceTest": [
+        "isolatePlaybackSignals"
+      ]
+    },
     "red": {
       "ActualWaveLocalQueueTest": [
         "enablingNormalizationDisarmsTheTimelineAndStillAdvances",
@@ -51,7 +58,14 @@
   },
   "real": {
     "tests": 210,
-    "skipped": 2,
+    "skipped": {
+      "LayoutSweepTest": [
+        "null"
+      ],
+      "PlaybackPerformanceTest": [
+        "isolatePlaybackSignals"
+      ]
+    },
     "red": {
       "CatalogNavigationTest": [
         "detailKeepsItsOwningTabAndBothStacksRestore",

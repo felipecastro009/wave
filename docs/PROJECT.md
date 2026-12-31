@@ -6463,9 +6463,11 @@ sem crash. Os números das tabelas são das execuções que completaram — as q
 declaradas aqui como `NOT_RUN`, não como resultado.
 
 **No aparelho físico a suíte é outra.** No OPPO, perfil padrão, instalação limpa: **210 testes, 11
-pulados, 65 falhas** em onze classes. Vinte delas não existem no emulador — `OnboardingGateTest` 10,
-`LocalizedMiniPlayerGateTest` 3, e uma em cada uma de `PlayingFromNavigationTest`, `PlayerOpeningTest`,
-`PlaybackGeometryTest` e `LayoutCoverageTest` —, e `PrivateEditorialGateTest` cai 8 em vez de 2. Os 11
+pulados, 65 falhas** em onze classes. Contra as 42 do emulador na mesma configuração de build — a
+medição do aparelho é anterior ao conserto do laboratório —, **23 falhas são de lá**: 17 em seis
+classes que no emulador passam (`OnboardingGateTest` 10, `LocalizedMiniPlayerGateTest` 3, e uma em cada
+uma de `PlayingFromNavigationTest`, `PlayerOpeningTest`, `PlaybackGeometryTest` e `LayoutCoverageTest`)
+e 6 a mais em `PrivateEditorialGateTest`, que cai 8 ali e 2 aqui. 42 + 17 + 6 = 65. Os 11
 pulados incluem os que o `TestHarnessRule` pula quando o ColorOS recusa `POST_NOTIFICATIONS`. O
 `appops set POST_NOTIFICATION` também é recusado ali (`uid 2000 does not have
 android.permission.MANAGE_APP_OPS_MODES`), enquanto `dumpsys package` mostra a instalação principal
@@ -6475,8 +6477,18 @@ emulador; fica medido e declarado.
 
 **O vermelho conhecido agora tem linha de base.** `python3 qa/instrumented-baseline.py --profile
 default|real` compara a execução com `qa/instrumented-baseline.json` e sai com código 1 quando uma
-classe falha um teste que a linha não nomeia; `--update` reescreve a entrada daquele perfil. Sem isso
-uma regressão nova entrava indistinguível das dezenas antigas. A linha de hoje: **36 vermelhos em 4
+classe falha um teste que a linha não nomeia; `--update` reescreve a entrada daquele perfil, e também
+recusa recorte. Os pulados entram **por nome**, não por contagem: uma classe inteira marcada `@Ignore`
+e uma sonda que deixou de ser fornecida mexem no número do mesmo jeito, e só os nomes dizem qual prova
+sumiu. E o diretório é conferido: `classname` fora de `com.wave.music.` e o mesmo teste em dois arquivos
+são recusados, porque dois XML lado a lado somariam meia suíte como se fosse inteira.
+
+**O que a linha de base não sabe:** o XML não carrega qual combinação de build o gerou, então
+`--profile` é afirmação de quem roda. Uma rodada de `real+piloto` comparada como `real` parece melhoria
+— as 13 vermelhas dela são subconjunto das 15 da outra — e responde `no new red`. Fica declarado como
+limite conhecido, não contornado.
+
+Sem a linha de base, uma regressão nova entrava indistinguível das dezenas antigas. A linha de hoje: **36 vermelhos em 4
 classes** no perfil padrão e **15 em 7** no real, e a conferência responde `no new red`.
 
 As quatro classes alinhadas são **10/10 no perfil padrão** e caem 8/10 no perfil real. A causa, agora
@@ -6502,16 +6514,38 @@ Com isso a classe caiu de 9 para 6, e as seis eram **duas** famílias, não uma:
   `Content-Length` de 4,8 MB e escrevia **512 bytes**; a resposta se contradizia, quem reclamava era o
   cliente HTTP, e o erro chegava ao listener como `HttpDataSourceException` sem causa — a
   classificação `media_range` nunca podia casar. O laboratório passou a escrever o corpo inteiro, como
-  um servidor que ignora `Range` faz, e as quatro ficaram verdes: `badRange…`, `exhaustedFallback…`,
-  `rapidReseek…` e os dois `stockMedia3…`.
+  um servidor que ignora `Range` faz, e as quatro ficaram verdes — são exatamente as de `Mode.Ignored`
+  e `Mode.Rapid`: `badRangeCallsWaveOnce…`, `exhaustedFallback…`, `rapidReseek…` e
+  `stockMedia3ReopensOldPcm…RangeFailure`. O outro `stockMedia3…` é de `Mode.Timeout` e pertence à
+  família da retentativa, não a esta (`QaSeekHttpsTest.kt:402-412`).
 - **Duas eram contagem de retentativa.** Um timeout é o caso transitório que o motor re-tenta em
   linha **três vezes, na mesma URL**, antes de girar a URL:
   `NETWORK_RETRY_BACKOFF_MS = 500/2000/5000 ms` (`Playback.kt:1555`). A auditoria do próprio app
   registra `Recovery(attempt=1, …, operation=4)` e quatro `NativeSeekOpenFailure`, e o laboratório vê
   a mesma URL reaberta em +0,7 s, +2,15 s e +5,15 s. As asserções agora afirmam isso — uma abertura,
   três retentativas na URL que falhou, uma substituição — e a recuperação pertence à carga que falhou
-  (a última daquela URL), não à primeira. Nada foi afrouxado: a retentativa passou a ser afirmada em
-  vez de contornada.
+  (a última daquela URL), não à primeira. Uma guarda **estreitou**, e fica dito: o braço corrigido
+  proibia qualquer abertura antes do alvo e passou a proibir só as de offset não-zero
+  (`it.start in 1 until lab.distantMinimum`, `QaSeekHttpsTest.kt:619`), porque a retentativa reinicia
+  legitimamente a mesma URL em zero. A testemunha estrita não se perdeu: o braço *stock*, que é onde o
+  defeito de base é provado, continua com `it.start < lab.distantMinimum` e pega tanto o zero quanto o
+  2.097.152 (`QaSeekHttpsTest.kt:494`).
+
+**Dívidas que a revisão nomeou e que ficam abertas:**
+
+- O teste fixa `IN_PLACE_RETRIES = 3` como literal, porque a escada de backoff é `private` no motor.
+  Mexer nela — mudança de robustez, sem relação com o defeito de seek — deixa quatro braços vermelhos,
+  e o conserto óbvio é subir o literal. Ou o teste deriva o número da fonte, ou o registro declara que
+  três retentativas passaram a ser contratuais, e essa decisão não foi tomada.
+- No braço corrigido, a abertura em `start == 0` depois da falha passou a ser permitida (é a
+  retentativa reiniciando a URL); quem ainda a pega é a asserção de PCM com 250 ms de folga
+  (`QaSeekHttpsTest.kt:623-625`) e o braço *stock*, que mantém a guarda estrita. Fechar sem reabrir o
+  vermelho seria `it.start != 0 || it.behavior != "206"`.
+- `ChunkedYouTubeDataSource.open` resolve a identidade virtual **antes** do `NativeSeekOpenGuardedDataSource`,
+  então um `unresolved virtual stream` não vira `NativeSeekOpenFailure` nem consome o portão. Hoje é
+  inalcançável no app (`ProviderAudioDataSource.open` resolve primeiro), mas o KDoc não diz que aquele
+  ramo não é o caminho do app, e a mensagem `unresolved virtual stream` está duplicada entre os dois
+  arquivos: um helper ou uma exceção tipada manteria as duas atribuíveis à mesma causa.
 
 **E ficou claro o que já estava certo:** falha de faixa **não** gasta retentativa em linha — por isso
 `badRange` fecha com duas operações e o timeout com cinco. O motor já separa o defeito determinístico
@@ -6609,8 +6643,8 @@ comportamento intacto.
 commits de uma branch por uma frase de mensagem custa mais do que a frase.
 
 **`e1ace660` não é comparável com `3a9e3de`**: são raízes diferentes, e o teste e o data source foram
-**criados** naquele commit, não reescritos. A frase saiu do texto novo; a nota histórica de 2026-12-19
-fica como está, porque registra o que se mediu então.
+**criados** naquele commit, não reescritos. A comparação saiu do texto novo; a nota histórica de
+2026-12-19 manteve o que se mediu então e recebeu, nesta rodada, a correção da aritmética dela.
 
 **Prova física, medida e não aprovada.** A suíte inteira rodou no aparelho — 210 testes, 11 pulados,
 65 falhas —, o que é medição, não prova de qualidade: o ColorOS recusa os caminhos automáticos de
