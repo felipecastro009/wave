@@ -6475,7 +6475,8 @@ com a permissão concedida — ou seja, a concessão manual existe e só os cami
 fechados. **Não foi investigado** por que as classes de interface caem mais no aparelho do que no
 emulador; fica medido e declarado.
 
-**O vermelho conhecido agora tem linha de base.** `python3 qa/instrumented-baseline.py --profile
+**O vermelho conhecido agora tem linha de base.** Sem ela, uma regressão nova entrava indistinguível
+das dezenas antigas. `python3 qa/instrumented-baseline.py --profile
 default|real` compara a execução com `qa/instrumented-baseline.json` e sai com código 1 quando uma
 classe falha um teste que a linha não nomeia; `--update` reescreve a entrada daquele perfil, e também
 recusa recorte. Os pulados entram **por nome**, não por contagem: uma classe inteira marcada `@Ignore`
@@ -6488,8 +6489,8 @@ são recusados, porque dois XML lado a lado somariam meia suíte como se fosse i
 — as 13 vermelhas dela são subconjunto das 15 da outra — e responde `no new red`. Fica declarado como
 limite conhecido, não contornado.
 
-Sem a linha de base, uma regressão nova entrava indistinguível das dezenas antigas. A linha de hoje: **36 vermelhos em 4
-classes** no perfil padrão e **15 em 7** no real, e a conferência responde `no new red`.
+A linha de hoje: **36 vermelhos em 4 classes** no perfil padrão e **15 em 7** no real, e a
+conferência responde `no new red`.
 
 As quatro classes alinhadas são **10/10 no perfil padrão** e caem 8/10 no perfil real. A causa, agora
 medida teste por teste em vez de suposta, é a mesma em todas: com o motor real o catálogo não é o de
