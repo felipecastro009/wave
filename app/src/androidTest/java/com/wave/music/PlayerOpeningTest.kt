@@ -17,16 +17,12 @@ import org.junit.Rule
 import org.junit.Test
 
 class PlayerOpeningTest {
-    @get:Rule val compose = createEmptyComposeRule()
+    @get:Rule(order = 0) val harness = TestHarnessRule()
+    @get:Rule(order = 1) val compose = createEmptyComposeRule()
 
     @Test fun partialDragGrowsTheSameCoverAndCancelRestoresTheMini() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         check(context.packageName == "com.wave.music.synctest")
-        if (android.os.Build.VERSION.SDK_INT >= 33) {
-            InstrumentationRegistry.getInstrumentation().uiAutomation.grantRuntimePermission(
-                context.packageName, android.Manifest.permission.POST_NOTIFICATIONS
-            )
-        }
         val intent = Intent(context, MainActivity::class.java).putExtra("wave.fixture", "adversarial")
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         ActivityScenario.launch<MainActivity>(intent).use {

@@ -1,8 +1,6 @@
 package com.wave.music
 
-import android.Manifest
 import android.content.Intent
-import android.os.Build
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
@@ -32,18 +30,13 @@ import org.junit.Test
  * result rows have their own coverage, and what this test is about is the tap on the label.
  */
 class PlayingFromNavigationTest {
-    @get:Rule val compose = createEmptyComposeRule()
+    @get:Rule(order = 0) val harness = TestHarnessRule()
+    @get:Rule(order = 1) val compose = createEmptyComposeRule()
     private val inst = InstrumentationRegistry.getInstrumentation()
     private val app get() = inst.targetContext
 
     @Test
     fun theOriginLabelOfAQueueStartedInSearchOpensTheBuscarTab() {
-        // Without the grant, the notification dialog opens over the app and swallows the taps.
-        if (Build.VERSION.SDK_INT >= 33) {
-            inst.uiAutomation.grantRuntimePermission(app.packageName, Manifest.permission.POST_NOTIFICATIONS)
-        }
-        // A fresh install starts on onboarding, and the fixture Home is only behind it.
-        OnboardingPrefs.markCompleted(app)
         ActivityScenario.launch<MainActivity>(
             Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         ).use { scenario ->

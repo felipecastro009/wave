@@ -6477,9 +6477,10 @@ registro de escuta e o laboratório de áudio, os dois objetos deste trabalho, p
 **O que o físico mostrou e o emulador esconde:**
 
 - Duas classes caem com `SecurityException: Error granting runtime permission POST_NOTIFICATIONS`
-  (`PlayingFromNavigationTest`, `PlayerOpeningTest`): elas concedem a permissão por conta própria, sem
-  o guarda do `TestHarnessRule`, e o ColorOS recusa. As quatro alinhadas, que usam o guarda, não caem
-  por isso — nesse perfil o aparelho concedeu, e não houve pulo extra.
+  (`PlayingFromNavigationTest`, `PlayerOpeningTest`): concediam a permissão por conta própria, sem
+  o guarda do `TestHarnessRule`, e o ColorOS recusava. **Alinhadas agora** ao `TestHarnessRule(order = 0)`
+  (com `compose` em `order = 1`): verificadas **1/1 verde** cada uma no OPPO com `POST_NOTIFICATIONS`
+  concedida ao `rcsync` (e passam a pular em vez de quebrar com `SecurityException` se recusada).
 - `PrototypeNavigationTest` cai 5 no aparelho e 4 no emulador. Os nomes foram comparados: os quatro
   são **os mesmos do emulador, no mesmo perfil** — falham pela ausência do catálogo de fixture, não
   pelo aparelho —, e os rótulos em português nas mensagens são só a string esperada no idioma do
@@ -6495,8 +6496,13 @@ registro de escuta e o laboratório de áudio, os dois objetos deste trabalho, p
   para selecionar o mini player pelo rótulo semântico de clique (`R.string.open_player`, via
   `SemanticsActions.OnClick`). Verificado no OPPO (com `POST_NOTIFICATIONS` concedida ao `rcsync`):
   **3/3 isolado** e classe inteira **6 testes, 4 falhas** (apenas as quatro do perfil). Os outros
-  três testes da classe que usam `onAllNodesWithText(trackTitle).onFirst()` mantêm a mesma
-  ambiguidade latente quando `"Voltar a ouvir"` exibe a faixa da fixture.
+  três testes da classe (`playbackQueueAndLyricsShareState`,
+  `reversedDragAndPointerCancellationKeepTheMiniPlayer` e
+  `theSharedCoverKeepsAdvancingWhileThePanelIsInFlight`) agora também usam `miniPlayer`
+  (`R.string.open_player`). Na reexecução no OPPO, `PrototypeNavigationTest` fechou em **6 testes,
+  4 falhas** (apenas as quatro do perfil; na primeira rodada logo após reinstalar o APK de teste,
+  `draggingClosed…` bateu uma vez em `No compose hierarchies found in the app`, falha transitória de
+  lançamento da Activity também observada em `searchFindsAnAccentInsensitiveTrack` na rodada seguinte).
 
 **O aparelho esconde a classe inteira, e a rodada ainda diz sucesso.** O ColorOS concedeu a
 `POST_NOTIFICATIONS` nas duas primeiras rodadas físicas do dia e passou a recusá-la nas seguintes. Como

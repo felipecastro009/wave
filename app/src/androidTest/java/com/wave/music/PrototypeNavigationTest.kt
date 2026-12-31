@@ -70,7 +70,7 @@ class PrototypeNavigationTest {
         // Paused from the mini player before opening the panel: a running track repaints the progress
         // every frame, and a test that never reaches idle cannot assert anything on the sheet.
         compose.onNodeWithContentDescription(s(R.string.pause)).performClick()
-        compose.onAllNodesWithText(trackTitle).onFirst().performClick()
+        miniPlayer.performClick()
         // The player sets this label in caps, the way the design renders it.
         compose.onNodeWithText(s(R.string.simulation).uppercase()).assertIsDisplayed()
         // The player carries a "Queue" pill; the sheet it opens is titled "Up next". The old test went
@@ -85,7 +85,7 @@ class PrototypeNavigationTest {
 
     @Test fun reversedDragAndPointerCancellationKeepTheMiniPlayer() {
         startQueue()
-        val mini = compose.onAllNodesWithText(trackTitle).onFirst()
+        val mini = miniPlayer
         mini.performTouchInput {
             down(center)
             repeat(15) { moveBy(Offset(0f, -32f)) }
@@ -148,7 +148,7 @@ class PrototypeNavigationTest {
         // Paused before anything else: a playing track repaints its progress every frame, and the
         // decorative loops the next block arms would then keep the composition from ever idling.
         compose.onNodeWithContentDescription(s(R.string.pause)).performClick()
-        val mini = compose.onAllNodesWithText(trackTitle).onFirst()
+        val mini = miniPlayer
         mini.assertIsDisplayed()
         Animators.enabled {
         compose.mainClock.autoAdvance = false
