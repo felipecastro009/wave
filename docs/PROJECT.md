@@ -8,6 +8,19 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ## Estado atual
 
+### Hub "Tudo" por prateleiras na Biblioteca (2026-12-31, `t3/wave-visual-token-refactor`)
+
+- **Estado:** aprovado por Felipe em 2026-12-31 ("pode fazer a versao A Hub \"Tudo\" por prateleiras") após ele rejeitar o recorte anterior (`26868504`) na prova do aparelho: na biblioteca real (60 playlists, 151 álbuns), empilhar tudo em série obrigava a rolar mais de 211 itens para alcançar o primeiro artista, `SEU ACERVO` colava em `PLAYLISTS 60`, e os álbuns repetiam `"Álbum · "` em todas as 151 linhas. Implementado localmente, sem push, sem tag e sem release.
+- **O que mudou:**
+  - **Atalhos compactos acima da dobra (`LibraryQuickTile`):** `Curtidas`, `Downloads` e `Arquivos locais` viraram uma grade horizontal de 3 colunas em `fontScale < 1.5f` e largura `>= 300.dp`, devolvendo altura útil para o acervo. Em `fontScale >= 1.5f` ou tela estreita, voltam às barras empilhadas para evitar corte.
+  - **Pastas em grade 2-up (`LibraryFoldersSection`):** cada pasta é um card compacto com mosaico 40 dp, nome e contagem (`folderRow = 68.dp`). Quando há número ímpar de pastas, o slot livre vira `+ Nova pasta` pontilhado (`NewFolderDashedCard`) e o cabeçalho não repete `+ Nova`. Com número par (> 0), o cabeçalho mantém `+ Nova`.
+  - **Hub "Tudo" por prateleiras (`LibraryHubSectionHeader`, `LibraryHubArtistCard`, `LibraryHubAlbumCard`):** com a chip `"Tudo"` e busca vazia, o cabeçalho duplo `SEU ACERVO` sai e entram três seções com `hubSectionGap = 24.dp` de respiro: **Artistas** primeiro (`LazyRow` de avatares circulares 72 dp, `Ver todos ›` → `Artistas`), **Álbuns** (`LazyRow` de capas 136 dp mostrando só o artista, `Ver todos ›` → `Álbuns`) e **Playlists** (até 4 linhas, `Ver todas ›` → `Playlists`).
+  - **Filtros limpos:** com filtro ativo (`Playlists`, `Álbuns`, `Artistas`, `Podcasts`) ou busca, `LibraryEditorialCollectionBar` e a lista completa continuam funcionando; álbuns e artistas não repetem mais o prefixo do tipo quando o filtro já o indica.
+- **Strings:** zero string nova (reuso de `R.string.see_all`, `R.string.playlist_folder_new`, `R.string.liked`, `R.string.downloads`, `R.string.local_files_title`, `R.string.library_local_formats`).
+- **Portões L1:** `:app:assembleDebug` verde; `:app:testDebugUnitTest` com **1.228 testes em 208 suítes, 0 falhas, 0 erros, 0 ignorados**; `:app:lintDebug` com **0 erros, 405 avisos e 3 hints** (2 avisos a mais que os 403 anteriores: ambos `ModifierParameter` em `LibraryEditorial.kt`, linhas 121 e 426, não bloqueantes).
+- **Prova no aparelho:** pendente (novo `RC1 Privado` ainda não construído nem instalado nesta rodada).
+- **Arquivos:** `ui/browse/LibraryEditorial.kt`, `ui/browse/LibraryFoldersUi.kt`, `ui/browse/LibraryScreen.kt`.
+
 ### Recorte visual A aprovado: pastas em linha e acervo por tipo (2026-12-31, `t3/wave-visual-token-refactor`)
 
 - **Estado:** variante **A** aprovada por Felipe em 2026-12-31 com a frase "A, e vira token", depois de 8 frames desenhados no Sheet (A claro/escuro/1,5×/vazio, B e C) sobre capturas reais do `RC1 Privado` no OPPO e no emulador (411 × 905 dp, beta.24). Implementada localmente, sem push, sem tag e sem release.

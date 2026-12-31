@@ -667,29 +667,69 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
             }
         }
         item("library-shortcuts") {
-            // One action is one bar. The pair used to stack into this same shape at 1,5x, so the
-            // family had two forms depending on the font scale; now it has one.
-            Column(
+            // Compact 3-column grid above the fold so the Hub "Tudo" shelves appear immediately.
+            // At large font scales (>= 1.5x) or narrow widths it falls back to stacked bars.
+            val likedCount = favorites.size
+            val likedSubtitle = pluralStringResource(R.plurals.library_liked_count, if (likedCount == 0) 2 else likedCount, likedCount)
+            val downloadsSubtitle = if (downloaded.size > 0) {
+                pluralStringResource(R.plurals.library_downloads_summary, downloaded.size, downloaded.size, offlineSizeLabel)
+            } else {
+                stringResource(R.string.audio_sources_downloads_empty)
+            }
+            BoxWithConstraints(
                 Modifier.fillMaxWidth().padding(
                     start = LibraryLayoutTokens.gutter,
                     end = LibraryLayoutTokens.gutter,
                     top = LibraryLayoutTokens.sectionGap
-                ),
-                verticalArrangement = Arrangement.spacedBy(LibraryLayoutTokens.relatedGap)
-            ) {
-                if (showLikedRow) {
-                    val likedCount = favorites.size
-                    LibraryLikedShortcut(
-                        subtitle = pluralStringResource(R.plurals.library_liked_count, if (likedCount == 0) 2 else likedCount, likedCount),
-                        onClick = { enterCollection("liked") }
-                    )
-                }
-                LibraryDownloadsShortcut(
-                    onDownloads = { enterCollection("downloads") },
-                    count = downloaded.size,
-                    offlineSizeLabel = offlineSizeLabel
                 )
-                LibraryLocalFilesShortcut(onOpen = { open("local-files") })
+            ) {
+                val useGrid = maxWidth >= 300.dp && LocalDensity.current.fontScale < 1.5f
+                if (useGrid) {
+                    val tone = LocalScreenTones.current
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(LibraryLayoutTokens.relatedGap)
+                    ) {
+                        if (showLikedRow) {
+                            LibraryQuickTile(
+                                title = stringResource(R.string.liked),
+                                subtitle = pluralStringResource(R.plurals.track_count, if (likedCount == 0) 2 else likedCount, likedCount),
+                                icon = { Icon(Icons.Default.Favorite, null, Modifier.size(18.dp), tone.onAccent) },
+                                iconSolid = true,
+                                onClick = { enterCollection("liked") },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        LibraryQuickTile(
+                            title = stringResource(R.string.downloads),
+                            subtitle = if (downloaded.size > 0) downloaded.size.toString() else "0",
+                            icon = { Icon(StrokeIcons.DownloadDone, null, Modifier.size(18.dp), tone.accentText) },
+                            iconSolid = false,
+                            onClick = { enterCollection("downloads") },
+                            modifier = Modifier.weight(1f)
+                        )
+                        LibraryQuickTile(
+                            title = stringResource(R.string.local_files_title),
+                            subtitle = stringResource(R.string.library_local_formats),
+                            icon = { Icon(Icons.Default.Folder, null, Modifier.size(18.dp), tone.accentText) },
+                            iconSolid = false,
+                            onClick = { open("local-files") },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(LibraryLayoutTokens.relatedGap)) {
+                        if (showLikedRow) {
+                            LibraryLikedShortcut(subtitle = likedSubtitle, onClick = { enterCollection("liked") })
+                        }
+                        LibraryDownloadsShortcut(
+                            onDownloads = { enterCollection("downloads") },
+                            count = downloaded.size,
+                            offlineSizeLabel = offlineSizeLabel
+                        )
+                        LibraryLocalFilesShortcut(onOpen = { open("local-files") })
+                    }
+                }
             }
         }
         if (!signedIn && visiblePlaylists.isEmpty() && visibleYtmPlaylists.isEmpty() && normalizedQuery.isEmpty()) {
@@ -786,6 +826,144 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                 }
             }
         }
+        if (groupedAcervo) {
+            // Hub "Tudo": artists first, then albums carousel, then up to 4 playlists.
+            // Eliminates scrolling through 200+ rows to reach an artist and removes the double header.
+            if (artistGroupCount > 0) {
+                item("hub-artists-header") {
+                    LibraryHubSectionHeader(
+                        title = stringResource(R.string.artists),
+                        count = artistGroupCount,
+                        onSeeAll = { filter = "Artistas" }
+                    )
+                }
+                item("hub-artists-carousel") {
+                    LazyRow(
+                        Modifier.fillMaxWidth().padding(top = SpacingTokens.x10).horizontalEdgeFade(),
+                        contentPadding = PaddingValues(horizontal = LibraryLayoutTokens.gutter),
+                        horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x12)
+                    ) {
+                        items(visibleYtmArtists.take(16), key = { "hub-ytm-artist-${it.id}" }) { artist ->
+                            LibraryHubArtistCard(
+                                name = artist.artist,
+                                art = ArtKey.Night,
+                                artworkUrl = artist.artworkUrl,
+                                onClick = {
+                                    model.remoteRecords[artist.id] = artist
+                                    open("ytm-artist/${artist.id}")
+                                }
+                            )
+                        }
+                        items(localArtists.take(16), key = { "hub-local-artist-${it.id}" }) { artist ->
+                            LibraryHubArtistCard(
+                                name = artist.artist,
+                                art = artist.art,
+                                artworkUrl = artist.artworkUrl,
+                                onClick = { open("artist/${artist.id}") }
+                            )
+                        }
+                    }
+                }
+            }
+            if (albumGroupCount > 0) {
+                item("hub-albums-header") {
+                    LibraryHubSectionHeader(
+                        title = stringResource(R.string.albums),
+                        count = albumGroupCount,
+                        onSeeAll = { filter = "Álbuns" }
+                    )
+                }
+                item("hub-albums-carousel") {
+                    LazyRow(
+                        Modifier.fillMaxWidth().padding(top = SpacingTokens.x10).horizontalEdgeFade(),
+                        contentPadding = PaddingValues(horizontal = LibraryLayoutTokens.gutter),
+                        horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x12)
+                    ) {
+                        items(recordAlbums.take(16), key = { "hub-rec-album-${it.id}" }) { record ->
+                            LibraryHubAlbumCard(
+                                title = record.name,
+                                artist = record.artist,
+                                art = record.art,
+                                artworkUrl = record.artworkUrl,
+                                onClick = { open("record/${record.id}") }
+                            )
+                        }
+                        items(visibleYtmAlbums.take(16), key = { "hub-ytm-album-${it.id}" }) { album ->
+                            LibraryHubAlbumCard(
+                                title = album.name,
+                                artist = album.artist,
+                                art = ArtKey.Night,
+                                artworkUrl = album.artworkUrl,
+                                onClick = {
+                                    model.remoteRecords[album.id] = album
+                                    open("ytm-album/${album.id}")
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+            if (playlistGroupCount > 0) {
+                item("hub-playlists-header") {
+                    LibraryHubSectionHeader(
+                        title = stringResource(R.string.playlists),
+                        count = playlistGroupCount,
+                        onSeeAll = if (playlistGroupCount > 4) ({ filter = "Playlists" }) else null
+                    )
+                }
+                val hubLocal = visiblePlaylists.take(4)
+                val remainingAfterLocal = (4 - hubLocal.size).coerceAtLeast(0)
+                val hubRecord = recordPlaylists.take(remainingAfterLocal)
+                val remainingAfterRecord = (remainingAfterLocal - hubRecord.size).coerceAtLeast(0)
+                val hubYtm = visibleYtmPlaylists.take(remainingAfterRecord)
+                items(hubLocal, key = { "hub-local-pl-${it.id}" }) { playlist ->
+                    val entries by remember(playlist.id) { model.playlistEntries(playlist.id) }
+                        .collectAsStateWithLifecycle(initialValue = emptyList())
+                    val firstTrack = remember(entries) { entries.firstOrNull()?.let { libraryTrack(it.snapshot) } }
+                    MisturaLibraryRow(
+                        title = playlist.name,
+                        subtitle = "${stringResource(R.string.sync_playlist_local)} · " +
+                            pluralStringResource(R.plurals.track_count, if (entries.size == 0) 2 else entries.size, entries.size),
+                        onClick = { open("local-playlist/${playlist.id}") },
+                        artwork = {
+                            if (firstTrack != null) {
+                                PlaybackArtwork(firstTrack.artwork, Modifier.size(56.dp), SpacingTokens.x14, Neutral, firstTrack.record.artworkUrl)
+                            } else {
+                                Box(
+                                    Modifier.size(56.dp).clip(RoundedCornerShape(SpacingTokens.x14)).background(Neutral.container),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.Default.LibraryMusic, null, Modifier.size(26.dp), NeutralMuted)
+                                }
+                            }
+                        }
+                    )
+                }
+                items(hubRecord, key = { "hub-rec-pl-${it.id}" }) { record ->
+                    MisturaLibraryRow(
+                        title = record.name,
+                        subtitle = record.artist.ifBlank { null },
+                        onClick = { open("record/${record.id}") },
+                        artwork = {
+                            PlaybackArtwork(record.art, Modifier.size(56.dp), SpacingTokens.x14, Neutral, record.artworkUrl)
+                        }
+                    )
+                }
+                items(hubYtm, key = { "hub-ytm-pl-${it.id}" }) { playlist ->
+                    MisturaLibraryRow(
+                        title = playlist.name,
+                        subtitle = null,
+                        onClick = {
+                            model.remoteRecords[playlist.id] = playlist
+                            open("ytm-playlist/${playlist.id}")
+                        },
+                        artwork = {
+                            PlaybackArtwork(ArtKey.Night, Modifier.size(56.dp), SpacingTokens.x14, FloatingTokens.missingArtwork, playlist.artworkUrl)
+                        }
+                    )
+                }
+            }
+        } else {
         item("library-meta-row") {
             LibraryEditorialCollectionBar(
                 count = totalCount,
@@ -797,11 +975,6 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                     alphabetical = !alphabetical
                 }
             )
-        }
-        if (groupedAcervo && playlistGroupCount > 0) {
-            item("lib-group-playlists") {
-                LibraryGroupHeader(stringResource(R.string.playlists), playlistGroupCount)
-            }
         }
         // Local playlists
         items(visiblePlaylists, key = { "local-pl-${it.id}" }) { playlist ->
@@ -831,7 +1004,7 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
         items(recordPlaylists, key = { "local-rec-${it.id}" }) { record ->
             MisturaLibraryRow(
                 title = record.name,
-                subtitle = collectionSubtitle(record.artist, R.string.playlist_with, R.string.playlists),
+                subtitle = if (filter == "Playlists") record.artist.ifBlank { null } else collectionSubtitle(record.artist, R.string.playlist_with, R.string.playlists),
                 onClick = { open("record/${record.id}") },
                 artwork = {
                     PlaybackArtwork(record.art, Modifier.size(56.dp), SpacingTokens.x14, Neutral, record.artworkUrl)
@@ -844,7 +1017,7 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
             Box(Modifier.animateItem()) {
                 MisturaLibraryRow(
                     title = playlist.name,
-                    subtitle = if (groupedAcervo || filter == "Playlists") null else stringResource(R.string.playlists),
+                    subtitle = if (filter == "Playlists") null else stringResource(R.string.playlists),
                     onClick = {
                         model.remoteRecords[playlist.id] = playlist
                         open("ytm-playlist/${playlist.id}")
@@ -855,16 +1028,11 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                 )
             }
         }
-        if (groupedAcervo && albumGroupCount > 0) {
-            item("lib-group-albums") {
-                LibraryGroupHeader(stringResource(R.string.albums), albumGroupCount)
-            }
-        }
         // Local saved catalog albums (simulation mode)
         items(recordAlbums, key = { "local-rec-${it.id}" }) { record ->
             MisturaLibraryRow(
                 title = record.name,
-                subtitle = collectionSubtitle(record.artist, R.string.album_with, R.string.albums),
+                subtitle = if (filter == "Álbuns") record.artist.ifBlank { null } else collectionSubtitle(record.artist, R.string.album_with, R.string.albums),
                 onClick = { open("record/${record.id}") },
                 artwork = {
                     PlaybackArtwork(record.art, Modifier.size(56.dp), SpacingTokens.x14, Neutral, record.artworkUrl)
@@ -877,7 +1045,7 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
             Box(Modifier.animateItem()) {
                 MisturaLibraryRow(
                     title = album.name,
-                    subtitle = collectionSubtitle(album.artist, R.string.album_with, R.string.albums),
+                    subtitle = if (filter == "Álbuns") album.artist.ifBlank { null } else collectionSubtitle(album.artist, R.string.album_with, R.string.albums),
                     onClick = {
                         model.remoteRecords[album.id] = album
                         open("ytm-album/${album.id}")
@@ -888,17 +1056,12 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                 )
             }
         }
-        if (groupedAcervo && artistGroupCount > 0) {
-            item("lib-group-artists") {
-                LibraryGroupHeader(stringResource(R.string.artists), artistGroupCount)
-            }
-        }
         // Cloud artists (circular 56dp cover)
         items(visibleYtmArtists, key = { "lib-ytm-artist-${it.id}" }) { artist ->
             Box(Modifier.animateItem()) {
                 MisturaLibraryRow(
                     title = artist.artist,
-                    subtitle = collectionSubtitle(artist.genre, R.string.artist_with, R.string.artist),
+                    subtitle = if (filter == "Artistas") artist.genre.ifBlank { null } else collectionSubtitle(artist.genre, R.string.artist_with, R.string.artist),
                     onClick = {
                         model.remoteRecords[artist.id] = artist
                         open("ytm-artist/${artist.id}")
@@ -913,12 +1076,13 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
         items(localArtists, key = { "artist-${it.id}" }) { artist ->
             MisturaLibraryRow(
                 title = artist.artist,
-                subtitle = if (groupedAcervo) null else stringResource(R.string.artist),
+                subtitle = if (filter == "Artistas") null else stringResource(R.string.artist),
                 onClick = { open("artist/${artist.id}") },
                 artwork = {
                     PlaybackArtwork(artist.art, Modifier.size(56.dp), SpacingTokens.x28, Neutral, artist.artworkUrl)
                 }
             )
+        }
         }
         // Podcasts (when Podcasts filter is active)
         if (filter == "Podcasts") {

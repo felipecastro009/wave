@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Favorite
@@ -29,6 +30,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -36,14 +38,16 @@ import androidx.compose.ui.unit.sp
 internal object LibraryLayoutTokens {
     val gutter = 24.dp
     val sectionGap = 16.dp
+    /** Breathing room between distinct sections in the Biblioteca "Tudo" hub. */
+    val hubSectionGap = 24.dp
     val relatedGap = 8.dp
     val actionHeight = 48.dp
     /** One shortcut action is one bar; the family keeps a single height at every font scale. */
     val shortcutHeight = 72.dp
     /** Icon tile of the shortcut bars, shared by Curtidas, Downloads and Arquivos locais. */
     val shortcutIcon = 44.dp
-    /** One folder is one line, at the same height as a track row so both lists read as one family. */
-    val folderRow = 64.dp
+    /** One folder card minimum height in the 2-column grid. */
+    val folderRow = 68.dp
     /** Sub-header of a collection group inside Seu acervo; 28 dp at every font scale. */
     val groupHeader = 28.dp
 }
@@ -103,6 +107,180 @@ internal fun LibraryGroupHeader(title: String, count: Int, modifier: Modifier = 
             modifier = Modifier.semantics { heading() }
         )
         Text(count.toString(), color = NeutralMuted, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+/**
+ * Single header of a Biblioteca hub shelf: section title, optional count and optional "See all".
+ */
+@Composable
+internal fun LibraryHubSectionHeader(
+    title: String,
+    count: Int? = null,
+    onSeeAll: (() -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
+    val accent = LocalScreenAccent.current
+    Row(
+        modifier
+            .fillMaxWidth()
+            .padding(start = LibraryLayoutTokens.gutter, end = LibraryLayoutTokens.gutter, top = LibraryLayoutTokens.hubSectionGap)
+            .heightIn(min = 36.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x8)
+    ) {
+        Row(
+            Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x8)
+        ) {
+            Text(
+                title,
+                color = Neutral.ink,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-.2).sp
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.semantics { heading() }
+            )
+            if (count != null && count > 0) {
+                Text(
+                    count.toString(),
+                    color = NeutralMuted,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
+                )
+            }
+        }
+        if (onSeeAll != null) {
+            TextButton(
+                onClick = onSeeAll,
+                modifier = Modifier.heightIn(min = LibraryLayoutTokens.actionHeight),
+                contentPadding = PaddingValues(horizontal = SpacingTokens.x6, vertical = SpacingTokens.x4),
+                colors = ButtonDefaults.textButtonColors(contentColor = accentText(accent, Neutral.surface, Neutral.ink))
+            ) {
+                Text(stringResource(R.string.see_all), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, Modifier.size(18.dp))
+            }
+        }
+    }
+}
+
+@Composable
+internal fun LibraryQuickTile(
+    title: String,
+    subtitle: String,
+    icon: @Composable () -> Unit,
+    iconSolid: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val tone = LocalScreenTones.current
+    val shape = RoundedCornerShape(SpacingTokens.x16)
+    Column(
+        modifier
+            .heightIn(min = 84.dp)
+            .tactilePress(interaction, .97f)
+            .clip(shape)
+            .background(Neutral.surfaceLow)
+            .border(0.75.dp, Neutral.ink.copy(alpha = .06f), shape)
+            .clickable(interactionSource = interaction, indication = ripple(), role = Role.Button, onClick = onClick)
+            .padding(SpacingTokens.x12),
+        verticalArrangement = Arrangement.spacedBy(SpacingTokens.x8)
+    ) {
+        Box(
+            Modifier.size(32.dp)
+                .clip(RoundedCornerShape(RadiusTokens.iconTile))
+                .background(if (iconSolid) tone.accent else tone.accentSoft),
+            contentAlignment = Alignment.Center
+        ) { icon() }
+        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Text(
+                title,
+                color = Neutral.ink,
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                subtitle,
+                color = NeutralMuted,
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+internal fun LibraryHubArtistCard(
+    name: String,
+    art: ArtKey,
+    artworkUrl: String?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val interaction = remember { MutableInteractionSource() }
+    Column(
+        modifier
+            .width(80.dp)
+            .tactilePress(interaction, .96f)
+            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(SpacingTokens.x6)
+    ) {
+        PlaybackArtwork(art, Modifier.size(72.dp), 36.dp, FloatingTokens.missingArtwork, artworkUrl)
+        Text(
+            name,
+            color = Neutral.ink,
+            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+internal fun LibraryHubAlbumCard(
+    title: String,
+    artist: String,
+    art: ArtKey,
+    artworkUrl: String?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val interaction = remember { MutableInteractionSource() }
+    Column(
+        modifier
+            .width(136.dp)
+            .tactilePress(interaction, .97f)
+            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick),
+        verticalArrangement = Arrangement.spacedBy(SpacingTokens.x6)
+    ) {
+        PlaybackArtwork(art, Modifier.size(136.dp), SpacingTokens.x14, FloatingTokens.missingArtwork, artworkUrl)
+        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Text(
+                title,
+                color = Neutral.ink,
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (artist.isNotBlank()) {
+                Text(
+                    artist,
+                    color = NeutralMuted,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
     }
 }
 

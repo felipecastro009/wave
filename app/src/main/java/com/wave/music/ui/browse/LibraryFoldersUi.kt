@@ -177,11 +177,10 @@ internal fun LibraryFoldersEmptyStrip(
 }
 
 /**
- * Pastas: uma pasta é uma linha.
+ * Pastas em grade compacta de 2 colunas.
  *
- * O card pagava ~200 dp por uma pasta só e punha um play de 30 dp sobre um card que já era clicável
- * — abaixo dos 48 dp mínimos de toque. A linha agora tem a mesma altura de uma faixa, e tocar a
- * pasta continua tocando no sheet dela, que já oferece reproduzir e aleatório.
+ * Com número ímpar de pastas, o slot livre vira "+ Nova pasta" pontilhado — evita a metade vazia
+ * sem duplicar o botão no cabeçalho. Com número par (> 0), o cabeçalho mantém "+ Nova".
  */
 @Composable
 internal fun LibraryFoldersSection(
@@ -192,53 +191,78 @@ internal fun LibraryFoldersSection(
     onOpen: (PlaylistFolderView) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val hasOddSlot = folders.size % 2 == 1
     Column(
         modifier
             .fillMaxWidth()
             .padding(
                 start = LibraryLayoutTokens.gutter,
                 end = LibraryLayoutTokens.gutter,
-                top = LibraryLayoutTokens.sectionGap
+                top = LibraryLayoutTokens.hubSectionGap
             ),
-        verticalArrangement = Arrangement.spacedBy(LibraryLayoutTokens.relatedGap)
+        verticalArrangement = Arrangement.spacedBy(SpacingTokens.x10)
     ) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = LibraryLayoutTokens.actionHeight),
+            Modifier.fillMaxWidth().heightIn(min = 36.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Row(
+                Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x8)
+            ) {
                 Text(
-                    stringResource(R.string.playlist_folders_title).uppercase(),
+                    stringResource(R.string.playlist_folders_title),
                     color = Neutral.ink,
-                    style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 1.sp),
-                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-.2).sp
+                    ),
                     modifier = Modifier.semantics { heading() }
                 )
                 Text(
-                    pluralStringResource(R.plurals.playlist_folder_section_count, folders.size, folders.size),
+                    folders.size.toString(),
                     color = NeutralMuted,
-                    style = MaterialTheme.typography.bodySmall
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
                 )
             }
-            LibrarySectionAction(
-                label = stringResource(R.string.playlist_folder_short_new),
-                onClick = onCreate,
-                icon = Icons.Default.Add
-            )
+            if (!hasOddSlot) {
+                LibrarySectionAction(
+                    label = stringResource(R.string.playlist_folder_short_new),
+                    onClick = onCreate,
+                    icon = Icons.Default.Add
+                )
+            }
         }
-        folders.forEach { folder ->
-            FolderRow(
-                folder = folder,
-                localPlaylists = localPlaylists,
-                ytmPlaylists = ytmPlaylists,
-                onOpen = { onOpen(folder) }
-            )
+        val rows = folders.chunked(2)
+        rows.forEachIndexed { rowIndex, pair ->
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x10)
+            ) {
+                pair.forEach { folder ->
+                    FolderHubCard(
+                        folder = folder,
+                        localPlaylists = localPlaylists,
+                        ytmPlaylists = ytmPlaylists,
+                        onOpen = { onOpen(folder) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                if (pair.size == 1 && rowIndex == rows.lastIndex) {
+                    NewFolderDashedCard(
+                        onClick = onCreate,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun FolderRow(
+private fun FolderHubCard(
     folder: PlaylistFolderView,
     localPlaylists: List<LocalPlaylist>,
     ytmPlaylists: List<Record>,
@@ -248,20 +272,24 @@ private fun FolderRow(
     val members = remember(folder.memberKeys, localPlaylists, ytmPlaylists) {
         resolveFolderMembers(folder.memberKeys, localPlaylists, ytmPlaylists)
     }
+    val shape = RoundedCornerShape(SpacingTokens.x16)
     Row(
         modifier
-            .fillMaxWidth()
             .heightIn(min = LibraryLayoutTokens.folderRow)
-            .clickable(role = Role.Button, onClick = onOpen),
+            .clip(shape)
+            .background(Neutral.surfaceLow)
+            .border(0.75.dp, Neutral.ink.copy(alpha = .06f), shape)
+            .clickable(role = Role.Button, onClick = onOpen)
+            .padding(horizontal = SpacingTokens.x12, vertical = SpacingTokens.x10),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x12)
+        horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x10)
     ) {
-        FolderMosaic(members = members, modifier = Modifier.size(LibraryLayoutTokens.shortcutIcon))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(SpacingTokens.x2)) {
+        FolderMosaic(members = members, modifier = Modifier.size(40.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Text(
                 folder.name,
                 color = Neutral.ink,
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -269,10 +297,49 @@ private fun FolderRow(
                 pluralStringResource(R.plurals.playlist_folder_count, members.size, members.size),
                 color = NeutralMuted,
                 style = MaterialTheme.typography.bodySmall,
-                maxLines = 1
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
-        SettingsChevron(NeutralMuted)
+    }
+}
+
+@Composable
+private fun NewFolderDashedCard(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val shape = RoundedCornerShape(SpacingTokens.x16)
+    val dashColor = NeutralMuted.copy(alpha = .45f)
+    Row(
+        modifier
+            .heightIn(min = LibraryLayoutTokens.folderRow)
+            .clip(shape)
+            .drawBehind {
+                val radius = 16.dp.toPx()
+                drawRoundRect(
+                    color = dashColor,
+                    cornerRadius = CornerRadius(radius, radius),
+                    style = Stroke(
+                        width = 1.dp.toPx(),
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f)
+                    )
+                )
+            }
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = SpacingTokens.x12, vertical = SpacingTokens.x10),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center
+    ) {
+        Icon(Icons.Default.Add, null, Modifier.size(18.dp), NeutralMuted)
+        Spacer(Modifier.width(SpacingTokens.x6))
+        Text(
+            stringResource(R.string.playlist_folder_new),
+            color = NeutralMuted,
+            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
