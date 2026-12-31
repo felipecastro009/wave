@@ -6480,11 +6480,17 @@ registro de escuta e o laboratório de áudio, os dois objetos deste trabalho, p
   (`PlayingFromNavigationTest`, `PlayerOpeningTest`): elas concedem a permissão por conta própria, sem
   o guarda do `TestHarnessRule`, e o ColorOS recusa. As quatro alinhadas, que usam o guarda, não caem
   por isso — nesse perfil o aparelho concedeu, e não houve pulo extra.
-- `PrototypeNavigationTest` cai 5 no aparelho e 4 no emulador, e as mensagens citam rótulos em
-  português (`'Pausar'`, `'Ver tudo'`, `'Recolher…'`) onde o emulador cita inglês. Uma delas é
-  `assertIsDisplayed` de `'Ver tudo'`, que numa tela de outro tamanho pode simplesmente estar abaixo da
-  dobra. **A causa não foi determinada**: o aparelho caiu do USB antes de eu poder despejar a
-  hierarquia, e o registro do projeto já avisa que ele cai sozinho.
+- `PrototypeNavigationTest` cai 5 no aparelho e 4 no emulador. Os nomes foram comparados: os quatro
+  são **os mesmos do emulador, no mesmo perfil** — falham pela ausência do catálogo de fixture, não
+  pelo aparelho —, e os rótulos em português nas mensagens são só a string esperada no idioma do
+  aparelho, não uma divergência de idioma. Correção de uma frase minha da rodada anterior, que
+  sugeria causa física onde havia causa de perfil.
+- O quinto é **só do aparelho**: `draggingClosedRevealsTheOriginAndKeepsTheCurrentTrack` falha na
+  pré-condição, não no arrasto — o nó `Recolher player` não existe logo depois de abrir o painel.
+  Tentei reproduzir no emulador e **não consegui**: em 360 dp de largura (a mais estreita comum) a
+  classe passa 6/6, e com as três escalas de animação em 1 — como no aparelho — também 6/6. Sobram
+  como candidatas a ordem da suíte no processo e a diferença de Android (17 no aparelho, 34 no AVD), e
+  **as duas exigem o aparelho ligado** para despejar a hierarquia no instante da falha.
 
 
 **O vermelho conhecido agora tem linha de base.** Sem ela, uma regressão nova entrava indistinguível
