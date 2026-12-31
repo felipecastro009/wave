@@ -250,6 +250,15 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                 .let { entries -> if (alphabetical) entries.sortedBy { it.artist } else entries }
         } else emptyList()
     }
+    // Seu acervo: com a chip "Tudo" o acervo mostra um grupo por tipo. Com uma chip de tipo ativa, a
+    // chip já diz o tipo e um cabeçalho só repetiria a informação.
+    val groupedAcervo = filter == "Tudo" && normalizedQuery.isEmpty()
+    val recordPlaylists = remember(visibleRecords) { visibleRecords.filter { it.id == "mostarda" } }
+    val recordAlbums = remember(visibleRecords) { visibleRecords.filter { it.id != "mostarda" } }
+    val playlistGroupCount = visiblePlaylists.size + visibleYtmPlaylists.size + recordPlaylists.size
+    val albumGroupCount = recordAlbums.size + visibleYtmAlbums.size
+    val artistGroupCount = visibleYtmArtists.size + localArtists.size
+
     val followedPodcasts by model.podcastStore.followedShows.collectAsStateWithLifecycle()
     val accountPodcasts by model.accountPodcasts.collectAsStateWithLifecycle()
     val podcastInProgress by model.podcastStore.inProgress.collectAsStateWithLifecycle()
@@ -767,24 +776,12 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                 if (playlistFolders.isEmpty()) {
                     LibraryFoldersEmptyStrip(onCreate = { showCreateFolderDialog = true })
                 } else {
-                    LibraryFoldersGridSection(
+                    LibraryFoldersSection(
                         folders = playlistFolders,
                         localPlaylists = playlists,
                         ytmPlaylists = ytmPlaylists,
-                        busyFolderId = busyFolderId,
                         onCreate = { showCreateFolderDialog = true },
-                        onOpen = { selectedFolderId = it.id },
-                        onPlay = { folder ->
-                            if (busyFolderId != null) return@LibraryFoldersGridSection
-                            busyFolderId = folder.id
-                            folderScope.launch {
-                                try {
-                                    model.playPlaylistFolder(folder, shuffle = false)
-                                } finally {
-                                    busyFolderId = null
-                                }
-                            }
-                        }
+                        onOpen = { selectedFolderId = it.id }
                     )
                 }
             }
@@ -800,6 +797,11 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                     alphabetical = !alphabetical
                 }
             )
+        }
+        if (groupedAcervo && playlistGroupCount > 0) {
+            item("lib-group-playlists") {
+                LibraryGroupHeader(stringResource(R.string.playlists), playlistGroupCount)
+            }
         }
         // Local playlists
         items(visiblePlaylists, key = { "local-pl-${it.id}" }) { playlist ->
@@ -825,45 +827,70 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                 }
             )
         }
-        // Local saved catalog records (simulation mode)
-        items(visibleRecords, key = { "local-rec-${it.id}" }) { record ->
-            val subtitle = collectionSubtitle(
-                record.artist,
-                if (record.id == "mostarda") R.string.playlist_with else R.string.album_with,
-                if (record.id == "mostarda") R.string.playlists else R.string.albums
-            )
+        // Local saved catalog playlists (simulation mode)
+        items(recordPlaylists, key = { "local-rec-${it.id}" }) { record ->
             MisturaLibraryRow(
                 title = record.name,
-                subtitle = subtitle,
+                subtitle = collectionSubtitle(record.artist, R.string.playlist_with, R.string.playlists),
                 onClick = { open("record/${record.id}") },
                 artwork = {
                     PlaybackArtwork(record.art, Modifier.size(56.dp), SpacingTokens.x14, Neutral, record.artworkUrl)
                 }
             )
         }
-        // Cloud playlists & albums (YouTube Music account)
-        val cloudItems = visibleYtmPlaylists.map { "ytm-playlist" to it } +
-            visibleYtmAlbums.map { "ytm-album" to it }
-        items(cloudItems, key = { (prefix, item) -> "cloud-$prefix-${item.id}" }) { (prefix, item) ->
-            val route = "$prefix/${item.id}"
-            // The remote owner often repeats across every user playlist. A real artist still
-            // disambiguates albums; don't infer or invent an episode/track count for playlists.
-            val subtitle = if (prefix == "ytm-album")
-                collectionSubtitle(item.artist, R.string.album_with, R.string.albums)
-            else if (filter == "Playlists") null
-            else stringResource(R.string.playlists)
+        // Cloud playlists (YouTube Music account)
+        items(visibleYtmPlaylists, key = { "cloud-ytm-playlist-${it.id}" }) { playlist ->
+            // The remote owner often repeats across every user playlist; don't invent a count.
             Box(Modifier.animateItem()) {
                 MisturaLibraryRow(
-                    title = item.name,
-                    subtitle = subtitle,
+                    title = playlist.name,
+                    subtitle = if (groupedAcervo || filter == "Playlists") null else stringResource(R.string.playlists),
                     onClick = {
-                        model.remoteRecords[item.id] = item
-                        open(route)
+                        model.remoteRecords[playlist.id] = playlist
+                        open("ytm-playlist/${playlist.id}")
                     },
                     artwork = {
-                        PlaybackArtwork(ArtKey.Night, Modifier.size(56.dp), SpacingTokens.x14, FloatingTokens.missingArtwork, item.artworkUrl)
+                        PlaybackArtwork(ArtKey.Night, Modifier.size(56.dp), SpacingTokens.x14, FloatingTokens.missingArtwork, playlist.artworkUrl)
                     }
                 )
+            }
+        }
+        if (groupedAcervo && albumGroupCount > 0) {
+            item("lib-group-albums") {
+                LibraryGroupHeader(stringResource(R.string.albums), albumGroupCount)
+            }
+        }
+        // Local saved catalog albums (simulation mode)
+        items(recordAlbums, key = { "local-rec-${it.id}" }) { record ->
+            MisturaLibraryRow(
+                title = record.name,
+                subtitle = collectionSubtitle(record.artist, R.string.album_with, R.string.albums),
+                onClick = { open("record/${record.id}") },
+                artwork = {
+                    PlaybackArtwork(record.art, Modifier.size(56.dp), SpacingTokens.x14, Neutral, record.artworkUrl)
+                }
+            )
+        }
+        // Cloud albums (YouTube Music account)
+        items(visibleYtmAlbums, key = { "cloud-ytm-album-${it.id}" }) { album ->
+            // A real artist disambiguates albums; don't infer or invent an episode/track count.
+            Box(Modifier.animateItem()) {
+                MisturaLibraryRow(
+                    title = album.name,
+                    subtitle = collectionSubtitle(album.artist, R.string.album_with, R.string.albums),
+                    onClick = {
+                        model.remoteRecords[album.id] = album
+                        open("ytm-album/${album.id}")
+                    },
+                    artwork = {
+                        PlaybackArtwork(ArtKey.Night, Modifier.size(56.dp), SpacingTokens.x14, FloatingTokens.missingArtwork, album.artworkUrl)
+                    }
+                )
+            }
+        }
+        if (groupedAcervo && artistGroupCount > 0) {
+            item("lib-group-artists") {
+                LibraryGroupHeader(stringResource(R.string.artists), artistGroupCount)
             }
         }
         // Cloud artists (circular 56dp cover)
@@ -886,7 +913,7 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
         items(localArtists, key = { "artist-${it.id}" }) { artist ->
             MisturaLibraryRow(
                 title = artist.artist,
-                subtitle = stringResource(R.string.artist),
+                subtitle = if (groupedAcervo) null else stringResource(R.string.artist),
                 onClick = { open("artist/${artist.id}") },
                 artwork = {
                     PlaybackArtwork(artist.art, Modifier.size(56.dp), SpacingTokens.x28, Neutral, artist.artworkUrl)
@@ -1027,6 +1054,11 @@ private fun MisturaLibraryRow(
                 )
             }
         }
-        HorizontalDivider(Modifier.padding(horizontal = SpacingTokens.x24), color = Neutral.ink.copy(alpha = .08f))
+        // The divider starts after the artwork instead of cutting underneath it: gutter 24 +
+        // artwork 56 + the row's 11 dp gap. It keeps the list reading as content, not as a table.
+        HorizontalDivider(
+            Modifier.padding(start = SpacingTokens.x24 + 56.dp + 11.dp, end = SpacingTokens.x24),
+            color = Neutral.ink.copy(alpha = .08f)
+        )
     }
 }

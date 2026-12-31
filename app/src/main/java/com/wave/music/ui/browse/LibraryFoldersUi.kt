@@ -75,6 +75,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -176,32 +177,42 @@ internal fun LibraryFoldersEmptyStrip(
 }
 
 /**
- * Approved Option A editorial header + Type 1 compact horizontal 2-column folder cards
- * with smart 1 / 2 / 3 / 4+ mosaic covers (never showing empty placeholder rectangles).
+ * Pastas: uma pasta é uma linha.
+ *
+ * O card pagava ~200 dp por uma pasta só e punha um play de 30 dp sobre um card que já era clicável
+ * — abaixo dos 48 dp mínimos de toque. A linha agora tem a mesma altura de uma faixa, e tocar a
+ * pasta continua tocando no sheet dela, que já oferece reproduzir e aleatório.
  */
 @Composable
-internal fun LibraryFoldersGridSection(
+internal fun LibraryFoldersSection(
     folders: List<PlaylistFolderView>,
     localPlaylists: List<LocalPlaylist>,
     ytmPlaylists: List<Record>,
-    busyFolderId: Long?,
     onCreate: () -> Unit,
     onOpen: (PlaylistFolderView) -> Unit,
-    onPlay: (PlaylistFolderView) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val tone = LocalScreenTones.current
     Column(
-        modifier.fillMaxWidth().padding(horizontal = LibraryLayoutTokens.gutter, vertical = SpacingTokens.x8),
-        verticalArrangement = Arrangement.spacedBy(SpacingTokens.x10)
+        modifier
+            .fillMaxWidth()
+            .padding(
+                start = LibraryLayoutTokens.gutter,
+                end = LibraryLayoutTokens.gutter,
+                top = LibraryLayoutTokens.sectionGap
+            ),
+        verticalArrangement = Arrangement.spacedBy(LibraryLayoutTokens.relatedGap)
     ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = LibraryLayoutTokens.actionHeight),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text(
                     stringResource(R.string.playlist_folders_title).uppercase(),
                     color = Neutral.ink,
                     style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 1.sp),
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.semantics { heading() }
                 )
                 Text(
                     pluralStringResource(R.plurals.playlist_folder_section_count, folders.size, folders.size),
@@ -209,102 +220,48 @@ internal fun LibraryFoldersGridSection(
                     style = MaterialTheme.typography.bodySmall
                 )
             }
-            Row(
-                Modifier.heightIn(min = 34.dp)
-                    .clip(CircleShape)
-                    .background(tone.accentSoft)
-                    .clickable(role = Role.Button, onClick = onCreate)
-                    .padding(horizontal = SpacingTokens.x12, vertical = SpacingTokens.x6),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Icon(Icons.Default.Add, null, Modifier.size(15.dp), tone.accentText)
-                Text(
-                    stringResource(R.string.playlist_folder_short_new),
-                    color = tone.accentText,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1
-                )
-            }
+            LibrarySectionAction(
+                label = stringResource(R.string.playlist_folder_short_new),
+                onClick = onCreate,
+                icon = Icons.Default.Add
+            )
         }
-        folders.chunked(2).forEach { pair ->
-            Row(
-                Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Max),
-                horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x10)
-            ) {
-                pair.forEach { folder ->
-                    FolderCard(
-                        folder = folder,
-                        localPlaylists = localPlaylists,
-                        ytmPlaylists = ytmPlaylists,
-                        busy = busyFolderId == folder.id,
-                        onOpen = { onOpen(folder) },
-                        onPlay = { onPlay(folder) },
-                        modifier = Modifier.weight(1f).fillMaxHeight()
-                    )
-                }
-                if (pair.size == 1) Spacer(Modifier.weight(1f))
-            }
+        folders.forEach { folder ->
+            FolderRow(
+                folder = folder,
+                localPlaylists = localPlaylists,
+                ytmPlaylists = ytmPlaylists,
+                onOpen = { onOpen(folder) }
+            )
         }
     }
 }
 
 @Composable
-private fun FolderCard(
+private fun FolderRow(
     folder: PlaylistFolderView,
     localPlaylists: List<LocalPlaylist>,
     ytmPlaylists: List<Record>,
-    busy: Boolean,
     onOpen: () -> Unit,
-    onPlay: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val shape = RoundedCornerShape(22.dp)
     val members = remember(folder.memberKeys, localPlaylists, ytmPlaylists) {
         resolveFolderMembers(folder.memberKeys, localPlaylists, ytmPlaylists)
     }
-    Column(
+    Row(
         modifier
-            .heightIn(min = 116.dp)
-            .clip(shape)
-            .background(Neutral.surfaceLow)
-            .border(1.dp, Neutral.borderSubtle, shape)
-            .clickable(role = Role.Button, onClick = onOpen)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(SpacingTokens.x8)
+            .fillMaxWidth()
+            .heightIn(min = LibraryLayoutTokens.folderRow)
+            .clickable(role = Role.Button, onClick = onOpen),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x12)
     ) {
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x8)
-        ) {
-            FolderMosaic(members = members, modifier = Modifier.size(44.dp))
-            Spacer(Modifier.weight(1f))
-            Box(
-                Modifier.size(30.dp)
-                    .clip(CircleShape)
-                    .background(Neutral.surfaceHigh)
-                    .clickable(enabled = !busy && members.isNotEmpty(), role = Role.Button, onClick = onPlay),
-                contentAlignment = Alignment.Center
-            ) {
-                if (busy) {
-                    CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp, color = Neutral.ink)
-                } else {
-                    Icon(
-                        Icons.Default.PlayArrow,
-                        stringResource(R.string.playlist_folder_play_all),
-                        Modifier.size(16.dp),
-                        tint = if (members.isNotEmpty()) Neutral.ink else NeutralMuted
-                    )
-                }
-            }
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        FolderMosaic(members = members, modifier = Modifier.size(LibraryLayoutTokens.shortcutIcon))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(SpacingTokens.x2)) {
             Text(
                 folder.name,
                 color = Neutral.ink,
-                style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -315,6 +272,7 @@ private fun FolderCard(
                 maxLines = 1
             )
         }
+        SettingsChevron(NeutralMuted)
     }
 }
 

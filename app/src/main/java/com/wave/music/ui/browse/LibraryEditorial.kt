@@ -22,6 +22,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -41,6 +42,68 @@ internal object LibraryLayoutTokens {
     val shortcutHeight = 72.dp
     /** Icon tile of the shortcut bars, shared by Curtidas, Downloads and Arquivos locais. */
     val shortcutIcon = 44.dp
+    /** One folder is one line, at the same height as a track row so both lists read as one family. */
+    val folderRow = 64.dp
+    /** Sub-header of a collection group inside Seu acervo; 28 dp at every font scale. */
+    val groupHeader = 28.dp
+}
+
+/**
+ * The single action of a section header, shared by Pastas and Seu acervo.
+ *
+ * Pastas used a 34 dp pill and Seu acervo a 48 dp text button, so the same kind of secondary action
+ * read as two different weights — and the pill was under the 48 dp touch minimum. One height, one
+ * colour, one optional icon slot.
+ */
+@Composable
+internal fun LibrarySectionAction(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null
+) {
+    val accent = LocalScreenAccent.current
+    TextButton(
+        onClick = onClick,
+        modifier = modifier
+            .heightIn(min = LibraryLayoutTokens.actionHeight)
+            .widthIn(min = LibraryLayoutTokens.actionHeight),
+        contentPadding = PaddingValues(horizontal = SpacingTokens.x6, vertical = SpacingTokens.x4),
+        colors = ButtonDefaults.textButtonColors(contentColor = accentText(accent, Neutral.surface, Neutral.ink))
+    ) {
+        if (icon != null) {
+            Icon(icon, null, Modifier.size(17.dp))
+            Spacer(Modifier.width(SpacingTokens.x6))
+        }
+        Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 2)
+    }
+}
+
+/**
+ * Type sub-header of Seu acervo.
+ *
+ * Shown only while the "Tudo" chip is active. With a type chip selected the chip already says the
+ * type, and repeating it in the list would be a second control for the same information.
+ */
+@Composable
+internal fun LibraryGroupHeader(title: String, count: Int, modifier: Modifier = Modifier) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .height(LibraryLayoutTokens.groupHeader)
+            .padding(horizontal = LibraryLayoutTokens.gutter),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x8)
+    ) {
+        Text(
+            title.uppercase(),
+            color = Neutral.ink.copy(alpha = .72f),
+            style = MaterialTheme.typography.labelLarge.copy(letterSpacing = .9.sp),
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.semantics { heading() }
+        )
+        Text(count.toString(), color = NeutralMuted, style = MaterialTheme.typography.bodySmall)
+    }
 }
 
 @Composable
@@ -204,7 +267,6 @@ internal fun LibraryDownloadsShortcut(
 internal fun LibraryEditorialCollectionBar(
     count: Int, loading: Boolean, searching: Boolean, alphabetical: Boolean, onSort: () -> Unit
 ) {
-    val accent = LocalScreenAccent.current
     val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
     BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = LibraryLayoutTokens.gutter)) {
         val title = stringResource(if (searching) R.string.saved_items else R.string.studio_eyebrow_library)
@@ -226,16 +288,7 @@ internal fun LibraryEditorialCollectionBar(
         }
         val sortButton: @Composable () -> Unit = {
             // Preserve the actual provider/local group order; do not label it as a merged chronological sort.
-            TextButton(
-                onClick = onSort,
-                modifier = Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp),
-                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
-                colors = ButtonDefaults.textButtonColors(contentColor = accentText(accent, Neutral.surface, Neutral.ink))
-            ) {
-                Icon(Icons.AutoMirrored.Filled.Sort, null, Modifier.size(17.dp))
-                Spacer(Modifier.width(5.dp))
-                Text(sorting, style = MaterialTheme.typography.labelMedium, maxLines = 2)
-            }
+            LibrarySectionAction(label = sorting, onClick = onSort, icon = Icons.AutoMirrored.Filled.Sort)
         }
         Column {
             if (stack) {
