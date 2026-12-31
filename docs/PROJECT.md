@@ -6485,15 +6485,18 @@ registro de escuta e o laboratório de áudio, os dois objetos deste trabalho, p
   pelo aparelho —, e os rótulos em português nas mensagens são só a string esperada no idioma do
   aparelho, não uma divergência de idioma. Correção de uma frase minha da rodada anterior, que
   sugeria causa física onde havia causa de perfil.
-- O quinto, `draggingClosedRevealsTheOriginAndKeepsTheCurrentTrack`, é do aparelho **e é
-  intermitente**. Ele falha na pré-condição, não no arrasto: o nó `Recolher player` não existe logo
-  depois de abrir o painel. No emulador não se reproduz de jeito nenhum — 360 dp de largura passa
-  6/6, e as três escalas de animação em 1 também 6/6. No aparelho, em duas rodadas completas em que a
-  classe de fato rodou, ele falhou numa e passou na outra, e a que passou tinha uma consulta extra de
-  semântica antes da interação. Duas amostras apontam para espera, não para geometria, então a classe
-  passou a esperar o nó de forma **limitada** (`waitUntil(5_000)`) antes de arrastá-lo: continua
-  falhando se o painel nunca abrir, e por isso não esconde transição quebrada. Verificado no emulador
-  (6/6); **não verificado no aparelho**, porque nas tentativas seguintes a classe foi pulada.
+- O quinto, `draggingClosedRevealsTheOriginAndKeepsTheCurrentTrack`, **não era espera nem geometria**.
+  Depois de conceder `POST_NOTIFICATIONS` manualmente ao `rcsync`, a espera limitada `waitUntil(5_000)`
+  ainda falhou: passou 1 vez, falhou 2 vezes seguidas e reproduziu isolado em 8,2 s. A sonda no
+  instante do timeout mostrou a causa real: havia **dois** nós com `"Cidade à Meia-Noite"` na tela —
+  o cartão de **"Voltar a ouvir"** na Home (`y: 1285..1548`) acima do mini player (`y: 1881..2007`).
+  `onAllNodesWithText(trackTitle).onFirst().performClick()` clicava no cartão da Home, que disparava
+  `play()` de novo e falhava offline (`phase=Failed`, `queue=1`), em vez de abrir o painel. Corrigido
+  para selecionar o mini player pelo rótulo semântico de clique (`R.string.open_player`, via
+  `SemanticsActions.OnClick`). Verificado no OPPO (com `POST_NOTIFICATIONS` concedida ao `rcsync`):
+  **3/3 isolado** e classe inteira **6 testes, 4 falhas** (apenas as quatro do perfil). Os outros
+  três testes da classe que usam `onAllNodesWithText(trackTitle).onFirst()` mantêm a mesma
+  ambiguidade latente quando `"Voltar a ouvir"` exibe a faixa da fixture.
 
 **O aparelho esconde a classe inteira, e a rodada ainda diz sucesso.** O ColorOS concedeu a
 `POST_NOTIFICATIONS` nas duas primeiras rodadas físicas do dia e passou a recusá-la nas seguintes. Como

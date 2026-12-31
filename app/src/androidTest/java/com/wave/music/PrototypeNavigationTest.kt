@@ -1,7 +1,9 @@
 package com.wave.music
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollToNodeAction
@@ -101,14 +103,20 @@ class PrototypeNavigationTest {
         compose.onNodeWithContentDescription(s(R.string.collapse_player)).assertDoesNotExist()
     }
 
+    // "Voltar a ouvir" on Home can render the same track title above the mini player once the
+    // fixture has been played on the device, so matching by text alone clicks the shelf card
+    // instead of opening the player. The mini player row carries R.string.open_player as its
+    // click label, which uniquely targets it regardless of what Home shows.
+    private val miniPlayer get() = compose.onNode(
+        hasText(trackTitle) and SemanticsMatcher("click label is open_player") {
+            it.config.getOrNull(SemanticsActions.OnClick)?.label == s(R.string.open_player)
+        }
+    )
+
     @Test fun draggingClosedRevealsTheOriginAndKeepsTheCurrentTrack() {
         startQueue()
-        compose.onAllNodesWithText(trackTitle).onFirst().performClick()
-        // The collapse handle belongs to the panel the click opens. On the physical device the lookup
-        // has failed once with the node simply not composed yet, and the run that inserted an extra
-        // semantics query right before the interaction passed — two samples pointing at a wait, not at
-        // geometry, since 360 dp width and animations at 1 both pass on the emulator. The wait is
-        // bounded and still fails if the panel never opens, so it cannot hide a broken transition.
+        miniPlayer.performClick()
+        // Wait for the panel semantics to become exposed (NowPlaying hides them while progress < 0.90f).
         val collapse = compose.onNodeWithContentDescription(s(R.string.collapse_player))
         compose.waitUntil(5_000) {
             compose.onAllNodesWithContentDescription(s(R.string.collapse_player))
@@ -122,7 +130,7 @@ class PrototypeNavigationTest {
         // The origin of the collapse is Home, and the greeting it reveals names the time of day, so
         // asserting on it would fail every morning. The dock is the stable witness that we are back.
         compose.onNodeWithContentDescription(s(R.string.nav_home)).assertIsDisplayed()
-        compose.onAllNodesWithText(trackTitle).onFirst().assertIsDisplayed()
+        miniPlayer.assertIsDisplayed()
         compose.onNodeWithContentDescription(s(R.string.collapse_player)).assertDoesNotExist()
     }
 
