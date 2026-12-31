@@ -16,6 +16,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -124,13 +125,13 @@ class PrototypeNavigationTest {
      * does — a single shared cover that keeps advancing between frames.
      */
     @Test fun theSharedCoverKeepsAdvancingWhileThePanelIsInFlight() {
-        Animators.enabled {
         startQueue()
-        // Paused first: a playing track repaints its progress every frame, and with the clock frozen
-        // for the transition the composition would never be idle enough to read a node.
+        // Paused before anything else: a playing track repaints its progress every frame, and the
+        // decorative loops the next block arms would then keep the composition from ever idling.
         compose.onNodeWithContentDescription(s(R.string.pause)).performClick()
         val mini = compose.onAllNodesWithText(trackTitle).onFirst()
         mini.assertIsDisplayed()
+        Animators.enabled {
         compose.mainClock.autoAdvance = false
         try {
             mini.performClick()
@@ -151,12 +152,14 @@ class PrototypeNavigationTest {
             // The panel can finish inside these frames, and then the shared node is gone — which is
             // itself the end of the flight, not a failed step.
             val after = runCatching { art.fetchSemanticsNode().boundsInRoot }.getOrNull()
-            if (after != null) {
-                assertTrue(
-                    "A capa ficou parada durante a transição",
-                    (before.center - after.center).getDistance() > 2f
-                )
-            }
+            // A panel that finishes inside these frames ends the flight before anything is measured,
+            // and then "it advanced" was never checked. Requiring the second frame keeps the assertion
+            // from turning green on the one path where it measures nothing.
+            assertNotNull("A transição terminou antes de qualquer medição de avanço", after)
+            assertTrue(
+                "A capa ficou parada durante a transição",
+                (before.center - after!!.center).getDistance() > 2f
+            )
         } finally {
             compose.mainClock.autoAdvance = true
         }

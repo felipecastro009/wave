@@ -22,48 +22,18 @@ import org.junit.runners.model.Statement
  *
  * This is a rule, ordered before the compose rule, because both happen in `onCreate`.
  *
+ * It also silences the endless frame loops while it runs: they keep the composition busy forever, and
+ * a Compose test that can never reach idle cannot assert on the screen it is looking at. The flag is
+ * process-wide, so it is restored in `finally` — leaving it on silenced the position smoother for
+ * every test that ran afterwards in the same process.
+ *
  * Where the platform refuses the grant the test is **skipped**, not failed: the device forbidding a
  * grant says nothing about the app, and a red there would be read as a defect. ColorOS is such a
  * device — it rejects both this call and `adb shell pm grant`.
  */
-/**
- * Runs a block with the device's animator scale at 1, then puts back whatever it was.
- *
- * A test that measures motion needs the device to move: with the scale at zero — which is how this
- * emulator is configured for stability — every animation spec collapses to `snap()` and the
- * transition under test never happens. It is scoped to the block instead of the whole suite on
- * purpose: with animations on, a playing track repaints every frame and unrelated tests stop idling.
- */
-internal object Animators {
-    fun <T> enabled(block: () -> T): T {
-        val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val previous = runCatching { scale(instrumentation) }.getOrNull()
-        runCatching { put(instrumentation, "1") }
-        return try {
-            block()
-        } finally {
-            if (previous != null) runCatching { put(instrumentation, previous) }
-        }
-    }
-
-    private fun scale(instrumentation: Instrumentation): String =
-        instrumentation.uiAutomation
-            .executeShellCommand("settings get global animator_duration_scale")
-            .use { java.io.FileInputStream(it.fileDescriptor).bufferedReader().readText().trim() }
-
-    private fun put(instrumentation: Instrumentation, scale: String) {
-        instrumentation.uiAutomation
-            .executeShellCommand("settings put global animator_duration_scale $scale").close()
-    }
-}
-
 class TestHarnessRule : TestRule {
     override fun apply(base: Statement, description: Description): Statement = object : Statement() {
         override fun evaluate() {
-            // Endless frame loops keep the composition busy forever, and a Compose test that can
-            // never reach idle cannot assert on the screen it is looking at. Scoped and restored:
-            // it is a process-wide flag, and leaving it on silently silenced the smoother for every
-            // test that ran afterwards in the same process.
             val previousQuiet = MotionSystem.quietLoops
             MotionSystem.quietLoops = true
             val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -77,19 +47,64 @@ class TestHarnessRule : TestRule {
         }
     }
 
-    private fun grantNotifications(instrumentation: android.app.Instrumentation) {
+    private fun grantNotifications(instrumentation: Instrumentation) {
         val context = instrumentation.targetContext
-        if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
-            PackageManager.PERMISSION_GRANTED
-        ) return
-        val granted = runCatching {
+        if (granted(context)) return
+        runCatching {
             instrumentation.uiAutomation.grantRuntimePermission(
                 context.packageName, Manifest.permission.POST_NOTIFICATIONS
             )
-        }.isSuccess
+        }
+        // The call returning is not the permission being given: a refusal can come back quietly, and
+        // then the dialog opens, owns the window, and the test dies with "is not displayed" — which
+        // reads as a defect of the app. The result is what decides.
         assumeTrue(
             "o aparelho recusa conceder POST_NOTIFICATIONS, e sem ela o diálogo do sistema esconde o app",
-            granted
+            granted(context)
         )
+    }
+
+    private fun granted(context: android.content.Context) =
+        context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+}
+
+/**
+ * Runs a block with the device's animator scale at 1, then puts back whatever it was.
+ *
+ * A test that measures motion needs the device to move: with the scale at zero — which is how this
+ * emulator is configured for stability — every animation spec collapses to `snap()` and the
+ * transition under test never happens. It is scoped to the block instead of the whole suite on
+ * purpose: with animations on, a playing track repaints every frame and unrelated tests stop idling.
+ *
+ * When the current value cannot be read the scale is left alone. Enabling it without knowing what to
+ * put back would leave the device animating for every test that runs afterwards, which is the same
+ * leak this file already had once.
+ */
+internal object Animators {
+    fun <T> enabled(block: () -> T): T {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val previous = runCatching { scale(instrumentation) }.getOrNull()
+        if (previous == null) return block()
+        runCatching { put(instrumentation, "1") }
+        return try {
+            block()
+        } finally {
+            runCatching { put(instrumentation, previous) }
+        }
+    }
+
+    private fun scale(instrumentation: Instrumentation): String? =
+        instrumentation.uiAutomation
+            .executeShellCommand("settings get global animator_duration_scale")
+            .use { descriptor ->
+                java.io.FileInputStream(descriptor.fileDescriptor).use { stream ->
+                    stream.bufferedReader().readText().trim().takeIf { it.isNotEmpty() }
+                }
+            }
+
+    private fun put(instrumentation: Instrumentation, scale: String) {
+        instrumentation.uiAutomation
+            .executeShellCommand("settings put global animator_duration_scale $scale").close()
     }
 }

@@ -67,11 +67,7 @@ class CatalogNavigationTest {
     }
 
     @Test fun onlyLoadedMediaReservesMiniPlayerAndImmersiveDestinationsHideTabs() {
-        // The queue belongs to the application, not to the activity, and there is no call that empties
-        // it — `play(emptyList())` leaves the previous one installed. So "no media, no mini player" is
-        // not a state this suite can create: whatever the test before played is still up. What this
-        // test does hold the app to is the half that can be observed — the capsule appears once media
-        // is loaded, and an immersive destination hides both it and the dock.
+        compose.onNodeWithTag("orbital-capsule", useUnmergedTree = true).assertDoesNotExist()
         compose.onNodeWithContentDescription(s(R.string.nav_home)).assertIsDisplayed()
         compose.onNodeWithContentDescription(s(R.string.play_item, track)).performClick()
         compose.onNodeWithContentDescription(s(R.string.pause)).performClick()

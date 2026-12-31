@@ -1392,7 +1392,9 @@ internal fun Equalizer(playing: Boolean, color: Color) {
     val active = MotionSystem.decorative(playing)
     val phase = remember { mutableFloatStateOf(0f) }
     LaunchedEffect(active) {
-        if (!active) return@LaunchedEffect
+        // Third frame loop in the app, and the one that wakes when a test turns animations on to
+        // measure a transition. Under test it stays off: it redraws a decoration nobody is reading.
+        if (!active || MotionSystem.quietLoops) return@LaunchedEffect
         var lastNanos = withFrameNanos { it }
         while (true) {
             val now = withFrameNanos { it }

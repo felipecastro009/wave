@@ -6414,11 +6414,12 @@ editoriais sem conta — o álbum se abre pela Home, e o detalhe dele mostra "Pl
 inteiro, cuja primeira faixa é "Cidade à Meia-Noite". O rótulo do player é maiúsculo. O player tem um
 botão "Queue"; "Up next" é o título da folha que ele abre.
 
-**5. Dois laços de quadro impediam o ócio.** `NowPlaying.kt` roda `while (true) { withFrameNanos { … } }`
+**5. Três laços de quadro impediam o ócio.** `NowPlaying.kt` roda `while (true) { withFrameNanos { … } }`
 para suavizar a posição — **inclusive pausado**, relendo um valor que não muda — e repinta a cada vsync.
-Compose nunca chega a ocioso e nenhuma asserção roda. `MotionSystem.quietLoops`, falso por padrão e
-ligado só pela instrumentação, faz o suavizador ler a posição uma vez e parar. Nada do que o usuário vê
-depende do laço.
+Há um terceiro, `Equalizer` em `Design.kt`, que só dorme porque a escala de animação do AVD é 0 e volta
+a viver no instante em que um teste a liga. Compose nunca chega a ocioso e nenhuma asserção roda.
+`MotionSystem.quietLoops`, falso por padrão e ligado só pela instrumentação, desliga os três; o
+suavizador lê a posição uma vez e para. Nada do que o usuário vê depende deles.
 
 **6. As escalas de animação do AVD estão em 0.** Com `areAnimatorsEnabled()` falso, todo spec vira
 `snap()` e o teste que mede a transição do painel media a ausência de uma animação que o aparelho foi
@@ -6438,10 +6439,12 @@ avança entre quadros.
 | build padrão (motor simulado) | as quatro classes alinhadas | `EventCollectorTest` (21) e `ActualWaveLocalQueueTest` (10), que exigem `realPlayback` |
 | `WAVE_REAL_PLAYBACK=1` | essas duas | as quatro, porque "Reprodução simulada" não existe no motor real |
 
-Medido, com instalação limpa, no perfil real: **212 testes, 23 falhas** — `QaSeekHttpsTest` 9 (sem
+Medido, com instalação limpa, no perfil real: **212 testes, 22 falhas** — `QaSeekHttpsTest` 9 (sem
 laboratório HTTPS), `PrototypeNavigationTest` 4, `PrivateEditorialGateTest` 3,
 `LocalMediaSessionGateTest` 2, `CatalogNavigationTest` 2, `SearchTrackV7Test` 1,
-`CollapsingHeaderTest` 1. No perfil simulado: **212 testes, 45 falhas** — as 31 das duas classes que
+`CollapsingHeaderTest` 1. Nesse perfil caem 8 dos 10 testes alinhados, e **a causa de cada um não foi
+medida individualmente**: atribuí-la ao rótulo de reprodução simulada explicaria no máximo as
+asserções que citam esse rótulo, não as demais. No perfil simulado: **212 testes, 45 falhas** — as 31 das duas classes que
 exigem motor real, mais `QaSeekHttpsTest` 9, `LocalMediaSessionGateTest` 3, `PrivateEditorialGateTest`
 2, e as quatro alinhadas **passam**. Em nenhum dos dois `EventCollectorTest` e `ActualWaveLocalQueueTest`
 regrediram por estas mudanças.
@@ -6453,5 +6456,36 @@ falhas, 0 pulados**. Lint: **0 erros, 402 avisos, 3 dicas**. Escala de animaçã
 **Lição registrada.** `quietLoops` é bandeira de processo: ligada no `before` e não desligada no
 `after`, ela silenciou o suavizador para todo teste que rodou depois na mesma execução e derrubou 31
 testes que nada tinham a ver. Hoje ela é escopada com `finally`, como `Animators.enabled`.
+
+### A revisão do Fable: um bloqueador, e o número que eu errei
+
+A revisão independente derrubou uma das minhas decisões. Eu tinha **removido** a asserção
+`orbital-capsule assertDoesNotExist` do início de `onlyLoadedMediaReservesMiniPlayer…`, justificando que
+"a fila pertence à aplicação e não há chamada que a esvazie". As duas metades são falsas no perfil em
+que a classe roda: o motor é por ViewModel (`MusicModel.kt:1082`), e a fila inicial nasce com
+`phase = Idle`, então `hasStarted` é falso e o mini player não é composto. Restaurei a linha e rodei a
+classe com instalação limpa: **passa**. O vermelho que eu vi antes veio de outro lugar, e essa causa
+continua **sem explicação registrada** — é a informação que faltava.
+
+O que mais a revisão pegou, e o que mudou:
+
+- **Janela de vacuidade** no teste renomeado: a asserção de avanço vivia dentro de `if (after != null)`,
+  então um painel que terminasse dentro dos quadros medidos deixava o teste verde sem medir nada. Agora
+  o segundo quadro é exigido com `assertNotNull`.
+- **Vazamento no caminho de erro** de `Animators`: se a leitura da escala falhasse, a escrita já tinha
+  acontecido e nada era restaurado. Agora, sem valor anterior conhecido, a escala não é tocada.
+- **A concessão era verificada pela chamada, não pelo resultado**: uma recusa silenciosa passava pelo
+  `assumeTrue`, o diálogo abria e o teste morria como se fosse defeito do app. Agora reconfere
+  `checkSelfPermission` depois.
+- **O terceiro laço** (`Equalizer`) ficou nomeado no código e no registro, e obedece a `quietLoops`.
+- **A ordem do bloco de animação**: pausar a faixa antes de ligar a escala, senão os laços decorativos
+  acordam e o `waitForIdle` de `startQueue` não converge.
+- **A contagem errada**: o registro dizia 23 falhas no perfil real; o runner disse **22**. Corrigido,
+  junto com a causa que não cobria 8 delas.
+
+**Não aceitei a sugestão de partir em dois commits** (produção e testes). A bandeira e o seu único
+consumidor são um par: revertido sozinho, o commit dos testes não compila e o da produção deixa código
+morto. Atomicidade aqui é o par inteiro, e é assim que um `git revert` devolve a árvore ao estado
+anterior.
 
 **Continua `NOT_RUN`**: prova física no OPPO. Nada aqui muda o bloqueio de publicação.
