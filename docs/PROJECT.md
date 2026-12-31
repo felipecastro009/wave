@@ -6460,6 +6460,12 @@ com a permissão concedida — ou seja, a concessão manual existe e só os cami
 fechados. **Não foi investigado** por que as classes de interface caem mais no aparelho do que no
 emulador; fica medido e declarado.
 
+**O vermelho conhecido agora tem linha de base.** `python3 qa/instrumented-baseline.py --profile
+default|real` compara a execução com `qa/instrumented-baseline.json` e sai com código 1 quando uma
+classe falha um teste que a linha não nomeia; `--update` reescreve a entrada daquele perfil. Sem isso
+uma regressão nova entrava indistinguível das quarenta e duas antigas. A linha de hoje: **42 vermelhos
+em 5 classes** no perfil padrão e **21 em 8** no real, e a conferência responde `no new red`.
+
 As quatro classes alinhadas são **10/10 no perfil padrão** e caem 8/10 no perfil real. A causa, agora
 medida teste por teste em vez de suposta, é a mesma em todas: com o motor real o catálogo não é o de
 fixture. As asserções pedem `ContentDescription = 'Play Maré de Neon'`, o par `'Lucas Veloso'` ·
