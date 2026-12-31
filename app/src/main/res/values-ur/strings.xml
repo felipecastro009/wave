@@ -929,4 +929,12 @@
     <string name="likes_offline_progress">%2$d میں سے %1$d</string>
     <string name="likes_offline_waiting_wifi">Wi-Fi کا انتظار</string>
     <string name="likes_offline_waiting_list">پسندیدہ فہرست کا انتظار</string>
+    <string name="library_artists_scope_all">سب</string>
+    <string name="library_artists_scope_listened">سب سے زیادہ سنے گئے</string>
+    <string name="library_artists_scope_saved">محفوظ</string>
+    <string name="library_artist_listened_badge">سنا گیا</string>
+    <plurals name="library_artist_play_count">
+        <item quantity="one">%1$d بار سنا</item>
+        <item quantity="other">%1$d بار سنا</item>
+    </plurals>
 </resources>

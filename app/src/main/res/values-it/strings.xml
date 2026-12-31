@@ -935,4 +935,12 @@
     <string name="likes_offline_progress">%1$d di %2$d</string>
     <string name="likes_offline_waiting_wifi">In attesa del Wi-Fi</string>
     <string name="likes_offline_waiting_list">In attesa dell\'elenco dei preferiti</string>
+    <string name="library_artists_scope_all">Tutti</string>
+    <string name="library_artists_scope_listened">Più ascoltati</string>
+    <string name="library_artists_scope_saved">Salvati</string>
+    <string name="library_artist_listened_badge">Ascoltato</string>
+    <plurals name="library_artist_play_count">
+        <item quantity="one">%1$d riproduzione</item>
+        <item quantity="other">%1$d riproduzioni</item>
+    </plurals>
 </resources>

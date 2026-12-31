@@ -929,4 +929,12 @@
     <string name="likes_offline_progress">%1$d / %2$d</string>
     <string name="likes_offline_waiting_wifi">Várakozás Wi-Fi-re</string>
     <string name="likes_offline_waiting_list">Várakozás a kedvencek listájára</string>
+    <string name="library_artists_scope_all">Összes</string>
+    <string name="library_artists_scope_listened">Legtöbbet hallgatott</string>
+    <string name="library_artists_scope_saved">Mentett</string>
+    <string name="library_artist_listened_badge">Hallgatva</string>
+    <plurals name="library_artist_play_count">
+        <item quantity="one">%1$d lejátszás</item>
+        <item quantity="other">%1$d lejátszás</item>
+    </plurals>
 </resources>

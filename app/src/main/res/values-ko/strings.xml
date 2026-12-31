@@ -922,4 +922,12 @@
     <string name="likes_offline_progress">%2$d개 중 %1$d개</string>
     <string name="likes_offline_waiting_wifi">Wi-Fi 대기 중</string>
     <string name="likes_offline_waiting_list">좋아하는 곡 목록을 기다리는 중</string>
+    <string name="library_artists_scope_all">전체</string>
+    <string name="library_artists_scope_listened">자주 들음</string>
+    <string name="library_artists_scope_saved">저장됨</string>
+    <string name="library_artist_listened_badge">감상함</string>
+    <plurals name="library_artist_play_count">
+        <item quantity="one">%1$d회 재생</item>
+        <item quantity="other">%1$d회 재생</item>
+    </plurals>
 </resources>

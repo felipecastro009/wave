@@ -929,4 +929,12 @@
     <string name="likes_offline_progress">%2$dটির মধ্যে %1$dটি</string>
     <string name="likes_offline_waiting_wifi">Wi-Fi-এর অপেক্ষায়</string>
     <string name="likes_offline_waiting_list">পছন্দের তালিকার অপেক্ষায়</string>
+    <string name="library_artists_scope_all">সব</string>
+    <string name="library_artists_scope_listened">সবচেয়ে শোনা</string>
+    <string name="library_artists_scope_saved">সংরক্ষিত</string>
+    <string name="library_artist_listened_badge">শোনা হয়েছে</string>
+    <plurals name="library_artist_play_count">
+        <item quantity="one">%1$d বার শোনা</item>
+        <item quantity="other">%1$d বার শোনা</item>
+    </plurals>
 </resources>

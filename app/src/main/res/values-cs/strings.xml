@@ -955,4 +955,14 @@
     <string name="likes_offline_progress">%1$d z %2$d</string>
     <string name="likes_offline_waiting_wifi">Čeká na Wi-Fi</string>
     <string name="likes_offline_waiting_list">Čeká se na seznam oblíbených</string>
+    <string name="library_artists_scope_all">Vše</string>
+    <string name="library_artists_scope_listened">Nejhranější</string>
+    <string name="library_artists_scope_saved">Uložené</string>
+    <string name="library_artist_listened_badge">Posloucháno</string>
+    <plurals name="library_artist_play_count">
+        <item quantity="few">%1$d přehrání</item>
+        <item quantity="many">%1$d přehrání</item>
+        <item quantity="one">%1$d přehrání</item>
+        <item quantity="other">%1$d přehrání</item>
+    </plurals>
 </resources>

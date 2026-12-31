@@ -922,4 +922,12 @@
     <string name="likes_offline_progress">%1$d daripada %2$d</string>
     <string name="likes_offline_waiting_wifi">Menunggu Wi-Fi</string>
     <string name="likes_offline_waiting_list">Menunggu senarai suka</string>
+    <string name="library_artists_scope_all">Semua</string>
+    <string name="library_artists_scope_listened">Paling kerap dimain</string>
+    <string name="library_artists_scope_saved">Disimpan</string>
+    <string name="library_artist_listened_badge">Didengar</string>
+    <plurals name="library_artist_play_count">
+        <item quantity="one">%1$d main</item>
+        <item quantity="other">%1$d main</item>
+    </plurals>
 </resources>

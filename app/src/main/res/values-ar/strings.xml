@@ -983,4 +983,16 @@
     <string name="likes_offline_progress">%1$d من %2$d</string>
     <string name="likes_offline_waiting_wifi">في انتظار Wi-Fi</string>
     <string name="likes_offline_waiting_list">في انتظار قائمة الإعجابات</string>
+    <string name="library_artists_scope_all">الكل</string>
+    <string name="library_artists_scope_listened">الأكثر استماعًا</string>
+    <string name="library_artists_scope_saved">المحفوظة</string>
+    <string name="library_artist_listened_badge">تم الاستماع</string>
+    <plurals name="library_artist_play_count">
+        <item quantity="zero">%1$d تشغيل</item>
+        <item quantity="two">%1$d تشغيلان</item>
+        <item quantity="few">%1$d تشغيلات</item>
+        <item quantity="many">%1$d تشغيلًا</item>
+        <item quantity="one">%1$d تشغيل</item>
+        <item quantity="other">%1$d تشغيلات</item>
+    </plurals>
 </resources>

@@ -929,4 +929,12 @@
     <string name="likes_offline_progress">%1$d ng %2$d</string>
     <string name="likes_offline_waiting_wifi">Naghihintay ng Wi-Fi</string>
     <string name="likes_offline_waiting_list">Naghihintay ng listahan ng gusto</string>
+    <string name="library_artists_scope_all">Lahat</string>
+    <string name="library_artists_scope_listened">Pinakapinakinggan</string>
+    <string name="library_artists_scope_saved">Na-save</string>
+    <string name="library_artist_listened_badge">Pinakinggan</string>
+    <plurals name="library_artist_play_count">
+        <item quantity="one">%1$d play</item>
+        <item quantity="other">%1$d na play</item>
+    </plurals>
 </resources>

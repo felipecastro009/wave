@@ -943,4 +943,13 @@
     <string name="likes_offline_progress">%1$d מתוך %2$d</string>
     <string name="likes_offline_waiting_wifi">ממתין ל-Wi-Fi</string>
     <string name="likes_offline_waiting_list">ממתין לרשימת המועדפים</string>
+    <string name="library_artists_scope_all">הכל</string>
+    <string name="library_artists_scope_listened">הכי מושמעים</string>
+    <string name="library_artists_scope_saved">שמורים</string>
+    <string name="library_artist_listened_badge">הושמע</string>
+    <plurals name="library_artist_play_count">
+        <item quantity="two">%1$d השמעות</item>
+        <item quantity="one">השמעה %1$d</item>
+        <item quantity="other">%1$d השמעות</item>
+    </plurals>
 </resources>

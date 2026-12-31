@@ -929,4 +929,12 @@
     <string name="likes_offline_progress">%1$d von %2$d</string>
     <string name="likes_offline_waiting_wifi">Warte auf WLAN</string>
     <string name="likes_offline_waiting_list">Wartet auf die Liste der Favoriten</string>
+    <string name="library_artists_scope_all">Alle</string>
+    <string name="library_artists_scope_listened">Meistgehört</string>
+    <string name="library_artists_scope_saved">Gespeichert</string>
+    <string name="library_artist_listened_badge">Gehört</string>
+    <plurals name="library_artist_play_count">
+        <item quantity="one">%1$d Wiedergabe</item>
+        <item quantity="other">%1$d Wiedergaben</item>
+    </plurals>
 </resources>

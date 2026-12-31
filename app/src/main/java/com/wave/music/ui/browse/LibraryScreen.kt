@@ -142,6 +142,12 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
     val ytmPlaylists by model.accountPlaylists.collectAsStateWithLifecycle()
     val ytmAlbums by model.accountAlbums.collectAsStateWithLifecycle()
     val ytmArtists by model.accountArtists.collectAsStateWithLifecycle()
+    val listeningInsights by model.listeningInsights.collectAsStateWithLifecycle()
+    val historyTracks by model.listeningHistory.collectAsStateWithLifecycle(initialValue = emptyList())
+    var artistScope by rememberSaveable { mutableStateOf(ArtistLibraryScope.All.name) }
+    val selectedArtistScope = remember(artistScope) {
+        runCatching { ArtistLibraryScope.valueOf(artistScope) }.getOrDefault(ArtistLibraryScope.All)
+    }
     val loadingLibrary by model.accountLibraryLoading.collectAsStateWithLifecycle()
     val savedTracks by model.savedTracks.collectAsStateWithLifecycle()
     val accountLikedSongs by model.accountLikedSongs.collectAsStateWithLifecycle()
@@ -262,7 +268,50 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
     val recordAlbums = remember(visibleRecords) { visibleRecords.filter { it.id != "mostarda" } }
     val playlistGroupCount = visiblePlaylists.size + visibleYtmPlaylists.size + recordPlaylists.size
     val albumGroupCount = recordAlbums.size + visibleYtmAlbums.size
-    val artistGroupCount = visibleYtmArtists.size + localArtists.size
+    val hybridArtistsAll = remember(
+        listeningInsights.topArtists,
+        historyTracks,
+        ytmArtists,
+        model.realPlayback,
+        model.catalog.records,
+        saved,
+        ytmAlbums
+    ) {
+        val savedLocal = model.catalog.records
+            .filter { !model.realPlayback && libraryKey(LibraryKind.Artist, it.artist) in saved }
+            .distinctBy { it.artist }
+        buildHybridLibraryArtists(
+            topArtists = listeningInsights.topArtists,
+            historyTracks = historyTracks,
+            savedYtmArtists = ytmArtists,
+            savedLocalArtists = savedLocal,
+            savedYtmAlbums = ytmAlbums
+        )
+    }
+    val visibleHybridArtists = remember(filter, selectedArtistScope, alphabetical, normalizedQuery, hybridArtistsAll) {
+        when (filter) {
+            "Tudo" -> hybridArtistsAll.filter { matches(it.displayName) }
+            "Artistas" -> filterHybridLibraryArtists(hybridArtistsAll, selectedArtistScope)
+                .filter { matches(it.displayName) }
+                .let { list -> if (alphabetical) list.sortedBy { it.displayName.lowercase() } else list }
+            else -> emptyList()
+        }
+    }
+    val artistGroupCount = if (filter == "Artistas") visibleHybridArtists.size else hybridArtistsAll.size
+    fun openHybridArtist(artist: HybridLibraryArtist) {
+        when {
+            artist.record != null && artist.isLocalRecord -> open("artist/${artist.record.id}")
+            artist.record != null -> {
+                model.remoteRecords[artist.record.id] = artist.record
+                open("ytm-artist/${artist.record.id}")
+            }
+            artist.fallbackAlbumId != null -> open("ytm-album/${artist.fallbackAlbumId}")
+            else -> {
+                searchQuery = artist.displayName
+                filter = "Tudo"
+            }
+        }
+    }
 
     val followedPodcasts by model.podcastStore.followedShows.collectAsStateWithLifecycle()
     val accountPodcasts by model.accountPodcasts.collectAsStateWithLifecycle()
@@ -630,10 +679,10 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
     }
 
     val showLikedRow = filter == "Tudo" && matches(stringResource(R.string.liked))
-    val totalCount = (if (showLikedRow) 1 else 0) +
+        val totalCount = (if (showLikedRow) 1 else 0) +
         visibleRecords.size + visiblePlaylists.size +
         visibleYtmPlaylists.size + visibleYtmAlbums.size +
-        visibleYtmArtists.size + localArtists.size +
+        visibleHybridArtists.size +
         visiblePodcastShows.size + visiblePodcastEpisodes.size
     val countPending = loadingLibrary && visibleYtmPlaylists.isEmpty() &&
         visibleYtmAlbums.isEmpty() && visibleYtmArtists.isEmpty()
@@ -791,11 +840,11 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
         if (groupedAcervo) {
             // Hub "Tudo": artists first, then albums carousel, then up to 4 playlists.
             // Eliminates scrolling through 200+ rows to reach an artist and removes the double header.
-            if (artistGroupCount > 0) {
+            if (visibleHybridArtists.isNotEmpty()) {
                 item("hub-artists-header") {
                     LibraryHubSectionHeader(
                         title = stringResource(R.string.artists),
-                        count = artistGroupCount,
+                        count = hybridArtistsAll.size,
                         onSeeAll = { filter = "Artistas" }
                     )
                 }
@@ -805,23 +854,13 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                         contentPadding = PaddingValues(horizontal = LibraryLayoutTokens.gutter),
                         horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x12)
                     ) {
-                        items(visibleYtmArtists.take(16), key = { "hub-ytm-artist-${it.id}" }) { artist ->
+                        items(visibleHybridArtists.take(16), key = { "hub-hybrid-artist-${it.key}" }) { artist ->
                             LibraryHubArtistCard(
-                                name = artist.artist,
-                                art = ArtKey.Night,
-                                artworkUrl = artist.artworkUrl,
-                                onClick = {
-                                    model.remoteRecords[artist.id] = artist
-                                    open("ytm-artist/${artist.id}")
-                                }
-                            )
-                        }
-                        items(localArtists.take(16), key = { "hub-local-artist-${it.id}" }) { artist ->
-                            LibraryHubArtistCard(
-                                name = artist.artist,
+                                name = artist.displayName,
                                 art = artist.art,
                                 artworkUrl = artist.artworkUrl,
-                                onClick = { open("artist/${artist.id}") }
+                                subtitle = if (!artist.isSaved && artist.isListened) stringResource(R.string.library_artist_listened_badge) else null,
+                                onClick = { openHybridArtist(artist) }
                             )
                         }
                     }
@@ -1021,28 +1060,69 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                 }
             )
         }
-        // Cloud artists (circular 56dp cover)
-        items(visibleYtmArtists, key = { "lib-ytm-artist-${it.id}" }) { artist ->
-            MisturaLibraryRow(
-                title = artist.artist,
-                subtitle = if (filter == "Artistas") artist.genre.ifBlank { null } else collectionSubtitle(artist.genre, R.string.artist_with, R.string.artist),
-                onClick = {
-                    model.remoteRecords[artist.id] = artist
-                    open("ytm-artist/${artist.id}")
-                },
-                artwork = {
-                    PlaybackArtwork(ArtKey.Night, Modifier.size(56.dp), SpacingTokens.x28, FloatingTokens.missingArtwork, artist.artworkUrl)
+        if (filter == "Artistas" && normalizedQuery.isEmpty()) {
+            item("library-artist-scope") {
+                val scopes = listOf(
+                    ArtistLibraryScope.All to R.string.library_artists_scope_all,
+                    ArtistLibraryScope.Listened to R.string.library_artists_scope_listened,
+                    ArtistLibraryScope.Saved to R.string.library_artists_scope_saved
+                )
+                LazyRow(
+                    Modifier.fillMaxWidth().padding(top = SpacingTokens.x8, bottom = SpacingTokens.x6).selectableGroup().horizontalEdgeFade(),
+                    contentPadding = PaddingValues(horizontal = LibraryLayoutTokens.gutter),
+                    horizontalArrangement = Arrangement.spacedBy(LibraryLayoutTokens.relatedGap)
+                ) {
+                    items(scopes.size) { index ->
+                        val (scope, labelRes) = scopes[index]
+                        val active = selectedArtistScope == scope
+                        WaveChip(
+                            label = stringResource(labelRes),
+                            selected = active,
+                            onClick = { artistScope = scope.name },
+                            modifier = Modifier.heightIn(min = 40.dp).semantics { selected = active }
+                        )
+                    }
                 }
-            )
+            }
         }
-        // Local catalog artists (circular 56dp cover)
-        items(localArtists, key = { "artist-${it.id}" }) { artist ->
+        // Hybrid artists: listened (play_events / UserTasteProfile) + saved
+        items(visibleHybridArtists, key = { "lib-hybrid-artist-${it.key}" }) { artist ->
+            val playLabel = if (artist.isListened) {
+                pluralStringResource(R.plurals.library_artist_play_count, artist.playCount, artist.playCount)
+            } else null
+            val subtitle = when {
+                filter == "Artistas" && artist.isListened && !artist.isSaved ->
+                    "${stringResource(R.string.library_artist_listened_badge)} · $playLabel"
+                filter == "Artistas" && artist.isListened -> playLabel
+                filter == "Artistas" -> null
+                artist.isListened && !artist.isSaved ->
+                    "${stringResource(R.string.library_artist_listened_badge)} · $playLabel"
+                else -> stringResource(R.string.artist)
+            }
             MisturaLibraryRow(
-                title = artist.artist,
-                subtitle = if (filter == "Artistas") null else stringResource(R.string.artist),
-                onClick = { open("artist/${artist.id}") },
+                title = artist.displayName,
+                subtitle = subtitle,
+                onClick = { openHybridArtist(artist) },
                 artwork = {
-                    PlaybackArtwork(artist.art, Modifier.size(56.dp), SpacingTokens.x28, Neutral, artist.artworkUrl)
+                    if (!artist.artworkUrl.isNullOrBlank()) {
+                        PlaybackArtwork(artist.art, Modifier.size(56.dp), SpacingTokens.x28, FloatingTokens.missingArtwork, artist.artworkUrl)
+                    } else {
+                        val tone = LocalScreenTones.current
+                        val initials = remember(artist.displayName) {
+                            artist.displayName.trim().split(Regex("\\s+")).filter { it.isNotBlank() }.take(2)
+                                .joinToString("") { it.first().uppercase() }.ifBlank { "?" }
+                        }
+                        Box(
+                            Modifier.size(56.dp).clip(CircleShape).background(tone.accentSoft),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                initials,
+                                color = tone.accentText,
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                            )
+                        }
+                    }
                 }
             )
         }

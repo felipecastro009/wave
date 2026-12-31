@@ -8,6 +8,19 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ## Estado atual
 
+### Biblioteca híbrida — Opção A: artistas ouvidos + salvos (2026-12-31, `t3/wave-visual-token-refactor`)
+
+- **Estado:** aprovada por Felipe em 2026-12-31 ("Faça a A") após confirmar que nenhuma fase futura de `docs/research/recommendation-engine/20-implementation-roadmap.md` (Fases 2–4) sobrepõe a Biblioteca. Implementada localmente, sem push e sem tag.
+- **Zero migração de banco:** reutiliza `model.listeningInsights` (`UserTasteProfile.topArtists`, já hidratado no startup com decaimento duplo 7d/180d) e `model.listeningHistory` (últimas 50 faixas com `artworkUrl`).
+- **O que mudou:**
+  - `LibraryHybridArtists.kt` mescla artistas ouvidos com `accountArtists` e artistas locais usando `DiversityEngine.artistIdentity` (evita duplicatas de acento/duo). Busca `artworkUrl` primeiro nos salvos, depois no histórico e por fim em `accountAlbums`; expõe os escopos `All`, `Listened` e `Saved`.
+  - **Hub `Tudo`:** a prateleira `Artistas` mostra os **mais ouvidos primeiro**, completando com salvos; artistas não salvos exibem o rótulo discreto `Ouvido`, e sem foto exibem avatar circular com iniciais.
+  - **Aba `Artistas`:** seletor compacto de 3 chips (`Todos · Mais ouvidos · Salvos`) e contagem de reproduções no subtítulo.
+  - **Ao tocar num artista só ouvido (sem ID salvo):** abre o álbum salvo dele se existir; senão, filtra a Biblioteca pelo nome dele.
+- **Traduções:** 5 chaves novas (`library_artists_scope_all`, `library_artists_scope_listened`, `library_artists_scope_saved`, `library_artist_listened_badge`, plural `library_artist_play_count`) adicionadas em todos os 31 `strings.xml` (com todas as quantidades de plural exigidas pelo Lint).
+- **Portões L1:** `:app:testDebugUnitTest` com **1.324 testes em 217 suítes, 0 falhas, 0 erros, 0 ignorados** (inclui `LibraryHybridArtistsTest` e `TranslationCoverageTest`); `:app:lintDebug` com **0 erros, 418 avisos e 3 hints**.
+- **Arquivos:** `LibraryHybridArtists.kt`, `ui/browse/LibraryEditorial.kt`, `ui/browse/LibraryScreen.kt`, `res/values*/strings.xml`, `LibraryHybridArtistsTest.kt`.
+
 ### Hub "Tudo" por prateleiras na Biblioteca (2026-12-31, `t3/wave-visual-token-refactor`)
 
 - **Estado:** aprovado por Felipe em 2026-12-31 ("pode fazer a versao A Hub \"Tudo\" por prateleiras") após ele rejeitar o recorte anterior (`26868504`) na prova do aparelho: na biblioteca real (60 playlists, 151 álbuns), empilhar tudo em série obrigava a rolar mais de 211 itens para alcançar o primeiro artista, `SEU ACERVO` colava em `PLAYLISTS 60`, e os álbuns repetiam `"Álbum · "` em todas as 151 linhas. Implementado localmente, sem push, sem tag e sem release.

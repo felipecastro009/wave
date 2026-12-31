@@ -955,4 +955,14 @@
     <string name="likes_offline_progress">%1$d из %2$d</string>
     <string name="likes_offline_waiting_wifi">Ожидание Wi-Fi</string>
     <string name="likes_offline_waiting_list">Ожидание списка отметок «Нравится»</string>
+    <string name="library_artists_scope_all">Все</string>
+    <string name="library_artists_scope_listened">Часто слушаемые</string>
+    <string name="library_artists_scope_saved">Сохранённые</string>
+    <string name="library_artist_listened_badge">Прослушано</string>
+    <plurals name="library_artist_play_count">
+        <item quantity="few">%1$d прослушивания</item>
+        <item quantity="many">%1$d прослушиваний</item>
+        <item quantity="one">%1$d прослушивание</item>
+        <item quantity="other">%1$d прослушивания</item>
+    </plurals>
 </resources>

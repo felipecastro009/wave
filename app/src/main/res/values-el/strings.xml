@@ -929,4 +929,12 @@
     <string name="likes_offline_progress">%1$d από %2$d</string>
     <string name="likes_offline_waiting_wifi">Αναμονή για Wi-Fi</string>
     <string name="likes_offline_waiting_list">Αναμονή για τη λίστα με τις αρέσκειες</string>
+    <string name="library_artists_scope_all">Όλα</string>
+    <string name="library_artists_scope_listened">Πιο ακουσμένα</string>
+    <string name="library_artists_scope_saved">Αποθηκευμένα</string>
+    <string name="library_artist_listened_badge">Ακούστηκε</string>
+    <plurals name="library_artist_play_count">
+        <item quantity="one">%1$d αναπαραγωγή</item>
+        <item quantity="other">%1$d αναπαραγωγές</item>
+    </plurals>
 </resources>

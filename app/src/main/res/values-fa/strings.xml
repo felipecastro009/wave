@@ -929,4 +929,12 @@
     <string name="likes_offline_progress">%1$d از %2$d</string>
     <string name="likes_offline_waiting_wifi">در انتظار Wi-Fi</string>
     <string name="likes_offline_waiting_list">در انتظار فهرست پسندها</string>
+    <string name="library_artists_scope_all">همه</string>
+    <string name="library_artists_scope_listened">بیشترین شنیده</string>
+    <string name="library_artists_scope_saved">ذخیره‌شده</string>
+    <string name="library_artist_listened_badge">شنیده‌شده</string>
+    <plurals name="library_artist_play_count">
+        <item quantity="one">%1$d پخش</item>
+        <item quantity="other">%1$d پخش</item>
+    </plurals>
 </resources>

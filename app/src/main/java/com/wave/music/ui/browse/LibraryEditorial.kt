@@ -223,26 +223,57 @@ internal fun LibraryHubArtistCard(
     art: ArtKey,
     artworkUrl: String?,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    subtitle: String? = null
 ) {
     val interaction = remember { MutableInteractionSource() }
+    val tone = LocalScreenTones.current
     Column(
         modifier
-            .width(80.dp)
+            .width(84.dp)
             .tactilePress(interaction, .96f)
             .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(SpacingTokens.x6)
     ) {
-        PlaybackArtwork(art, Modifier.size(72.dp), 36.dp, FloatingTokens.missingArtwork, artworkUrl)
-        Text(
-            name,
-            color = Neutral.ink,
-            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
+        if (!artworkUrl.isNullOrBlank()) {
+            PlaybackArtwork(art, Modifier.size(72.dp), 36.dp, FloatingTokens.missingArtwork, artworkUrl)
+        } else {
+            val initials = remember(name) {
+                name.trim().split(Regex("\\s+")).filter { it.isNotBlank() }.take(2)
+                    .joinToString("") { it.first().uppercase() }.ifBlank { "?" }
+            }
+            Box(
+                Modifier.size(72.dp).clip(CircleShape).background(tone.accentSoft),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    initials,
+                    color = tone.accentText,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                )
+            }
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Text(
+                name,
+                color = Neutral.ink,
+                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                textAlign = TextAlign.Center,
+                maxLines = if (subtitle != null) 1 else 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    subtitle,
+                    color = NeutralMuted,
+                    style = MaterialTheme.typography.labelSmall,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
     }
 }
 
