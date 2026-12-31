@@ -46,14 +46,6 @@
       "PrivateEditorialGateTest": [
         "episodeLeadUsesActualRemainingTimeAndFiresOnce",
         "playbackFeedbackReplacesTheQualityBadgeAndClearsOnPause"
-      ],
-      "QaSeekHttpsTest": [
-        "badRangeCallsWaveOnceAndRecoversAtOriginalTarget",
-        "exhaustedFallbackDoesNotClaimFalseProgressOrDecodeOldBytes",
-        "rapidReseekLetsOnlyTheNewestTargetConsumeWaveRecovery",
-        "realWebmOpusTimeoutRecoversToTheCorrectDecodedTone",
-        "socketTimeoutCallsWaveOnceAndRecoversAtOriginalTarget",
-        "stockMedia3ReopensOldPcmAndAnnouncesWrongProgressAfterRangeFailure"
       ]
     }
   },
@@ -86,14 +78,6 @@
         "playbackQueueAndLyricsShareState",
         "searchFindsAnAccentInsensitiveTrack",
         "theSharedCoverKeepsAdvancingWhileThePanelIsInFlight"
-      ],
-      "QaSeekHttpsTest": [
-        "badRangeCallsWaveOnceAndRecoversAtOriginalTarget",
-        "exhaustedFallbackDoesNotClaimFalseProgressOrDecodeOldBytes",
-        "rapidReseekLetsOnlyTheNewestTargetConsumeWaveRecovery",
-        "realWebmOpusTimeoutRecoversToTheCorrectDecodedTone",
-        "socketTimeoutCallsWaveOnceAndRecoversAtOriginalTarget",
-        "stockMedia3ReopensOldPcmAndAnnouncesWrongProgressAfterRangeFailure"
       ],
       "SearchTrackV7Test": [
         "searchKeepsArtworkAndDurationDuringPlaybackAndPause"

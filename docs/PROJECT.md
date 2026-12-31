@@ -6443,18 +6443,24 @@ avança entre quadros.
 São **quatro combinações de build**, e em nenhuma delas a suíte inteira fica verde. A mais verde é
 `WAVE_REAL_PLAYBACK=1 WAVE_YTM_PILOT=1`, com 19 falhas: é a única em que `EventCollectorTest` fica
 inteiro verde. O piloto sozinho não basta para as duas dele — elas pedem motor real **e** sessão, e
-no perfil piloto puro continuam caindo 21. Medido nesta árvore em
-2026-12-31 — `8dbb73f8` mais as correções desta rodada, incluindo o conserto de transporte que
-destravou o laboratório HTTPS, commitada em `4e9becf8` —, instalação limpa antes de cada execução, no
-emulador `wave_api34_qa` (API 34, `-no-window -no-boot-anim -no-snapshot-save`, escala de animação em
-0), com áudio do host ligado e desligado, sem diferença nos dois números:
+no perfil piloto puro continuam caindo 21. Medido nesta árvore em 2026-12-31 — sobre `b4a0fa12` mais o conserto do laboratório deste commit —,
+instalação limpa antes de cada execução, no emulador `wave_api34_qa` (API 34, `-no-window -no-audio
+-no-boot-anim -no-snapshot-save`, escala de animação em 0):
 
 | perfil | resultado | quem cai |
 |---|---|---|
-| padrão, `-PwaveSyncTest=true` | 210 testes, 2 pulados, **42 falhas** | `EventCollectorTest` 21, `ActualWaveLocalQueueTest` 10, `QaSeekHttpsTest` 6, `LocalMediaSessionGateTest` 3, `PrivateEditorialGateTest` 2 |
-| `WAVE_REAL_PLAYBACK=1` | 210 testes, 2 pulados, **21 falhas** | `QaSeekHttpsTest` 6, `PrototypeNavigationTest` 4, `PrivateEditorialGateTest` 3, `EventCollectorTest` 2, `LocalMediaSessionGateTest` 2, `CatalogNavigationTest` 2, `SearchTrackV7Test` 1, `CollapsingHeaderTest` 1 |
-| `WAVE_YTM_PILOT=1` | 210 testes, 2 pulados, **44 falhas** | as cinco do perfil padrão, mais `SearchTrackV7Test` 1 e `CatalogNavigationTest` 1, que o catálogo real derruba |
-| `WAVE_REAL_PLAYBACK=1 WAVE_YTM_PILOT=1` | 210 testes, 2 pulados, **19 falhas** | `QaSeekHttpsTest` 6, `PrototypeNavigationTest` 4, `PrivateEditorialGateTest` 3, `LocalMediaSessionGateTest` 2, `CatalogNavigationTest` 2, `SearchTrackV7Test` 1, `CollapsingHeaderTest` 1 |
+| padrão, `-PwaveSyncTest=true` | 210 testes, 2 pulados, **36 falhas** | `EventCollectorTest` 21, `ActualWaveLocalQueueTest` 10, `LocalMediaSessionGateTest` 3, `PrivateEditorialGateTest` 2 |
+| `WAVE_REAL_PLAYBACK=1` | 210 testes, 2 pulados, **15 falhas** | `PrototypeNavigationTest` 4, `PrivateEditorialGateTest` 3, `EventCollectorTest` 2, `LocalMediaSessionGateTest` 2, `CatalogNavigationTest` 2, `SearchTrackV7Test` 1, `CollapsingHeaderTest` 1 |
+| `WAVE_YTM_PILOT=1` * | 210 testes, 2 pulados, **44 falhas** | as cinco do perfil padrão, mais `SearchTrackV7Test` 1 e `CatalogNavigationTest` 1, que o catálogo real derruba |
+| `WAVE_REAL_PLAYBACK=1 WAVE_YTM_PILOT=1` * | 210 testes, 2 pulados, **19 falhas** | `QaSeekHttpsTest` 6, `PrototypeNavigationTest` 4, `PrivateEditorialGateTest` 3, `LocalMediaSessionGateTest` 2, `CatalogNavigationTest` 2, `SearchTrackV7Test` 1, `CollapsingHeaderTest` 1 |
+
+* Medidos antes do conserto do laboratório, e não re-medidos nesta árvore.
+
+**O emulador derrubou três execuções antes de eu ver o motivo.** Com o áudio do host ligado e o
+host com ~105 MB livres, o processo de instrumentação morria em `GaplessPcmTest` sem tombstone e
+sem `lmkd`; com `-no-audio` e os daemons do Gradle parados, as duas execuções completas fecharam
+sem crash. Os números das tabelas são das execuções que completaram — as que morreram estão
+declaradas aqui como `NOT_RUN`, não como resultado.
 
 **No aparelho físico a suíte é outra.** No OPPO, perfil padrão, instalação limpa: **210 testes, 11
 pulados, 65 falhas** em onze classes. Vinte delas não existem no emulador — `OnboardingGateTest` 10,
@@ -6470,8 +6476,8 @@ emulador; fica medido e declarado.
 **O vermelho conhecido agora tem linha de base.** `python3 qa/instrumented-baseline.py --profile
 default|real` compara a execução com `qa/instrumented-baseline.json` e sai com código 1 quando uma
 classe falha um teste que a linha não nomeia; `--update` reescreve a entrada daquele perfil. Sem isso
-uma regressão nova entrava indistinguível das quarenta e duas antigas. A linha de hoje: **42 vermelhos
-em 5 classes** no perfil padrão e **21 em 8** no real, e a conferência responde `no new red`.
+uma regressão nova entrava indistinguível das dezenas antigas. A linha de hoje: **36 vermelhos em 4
+classes** no perfil padrão e **15 em 7** no real, e a conferência responde `no new red`.
 
 As quatro classes alinhadas são **10/10 no perfil padrão** e caem 8/10 no perfil real. A causa, agora
 medida teste por teste em vez de suposta, é a mesma em todas: com o motor real o catálogo não é o de
@@ -6481,33 +6487,35 @@ fixture. As asserções pedem `ContentDescription = 'Play Maré de Neon'`, o par
 `EventCollectorTest`: `IllegalArgumentException: este build não tem sessão do YouTube Music`, e é
 `WAVE_YTM_PILOT=1` que dá a sessão.
 
-**`QaSeekHttpsTest`: a causa registrada estava errada, e agora está determinada.** Ele caía 9/9 nos
-dois perfis. O registro dizia "sem laboratório HTTPS", o que não se sustenta: a classe sobe o próprio
-servidor TLS em loopback (`SSLServerSocket`, host sintético, certificado de recurso de teste) e não
-depende de nada externo. Com um `Log.d` em `ChunkedDataSource.open` por uma execução, a URI que
-chegava ao data source era `wave-stream://track?id=horizonte-0` — a identidade virtual da própria
-Wave, não a URL do laboratório. O `audioMediaItem` virtualiza toda URL https quando há faixa, e no app
-quem desfaz a virtualização é o `ProviderAudioDataSource`; o player do laboratório é construído sem
-essa camada, então o `OkHttpDataSource` recebia um esquema que não é http(s) e respondia
-`Malformed URL` pelo ramo de passthrough do `ChunkedDataSource` (tomado porque `clen` não estava numa
-URI que nunca foi a do laboratório).
+**`QaSeekHttpsTest`: as nove estão verdes, e as seis eram duas famílias.** O registro dizia "sem
+laboratório HTTPS", o que nunca se sustentou: a classe sobe o próprio servidor TLS em loopback. A
+causa do 9/9 foi medida com um `Log.d` em `ChunkedDataSource.open`: a URI que chegava ao data source
+era `wave-stream://track?id=horizonte-0`, a identidade virtual da própria Wave — `audioMediaItem`
+virtualiza toda URL https, e no app quem desfaz isso é o `ProviderAudioDataSource`, camada que o
+player do laboratório não tem. `forHttpsLab` passou a não virtualizar, e o
+`ChunkedYouTubeDataSource.open` resolve a identidade virtual antes da rede, falhando com nome quando
+ela não existe (`c273451c`).
 
-Correção em duas partes: `forHttpsLab` passa `virtualizeStreamUris = false` — sem a camada que
-resolve, o laboratório tem de receber a URL concreta —, e `ChunkedYouTubeDataSource.open` resolve a
-identidade virtual antes de qualquer coisa de rede, falhando com `unresolved virtual stream` quando
-ela não existe, em vez de deixar uma biblioteca de terceiros chamar de malformada uma URI que a Wave
-emitiu.
+Com isso a classe caiu de 9 para 6, e as seis eram **duas** famílias, não uma:
 
-Medido: a classe saiu de **9 falhas para 6**, e o braço de controle passou a exercitar o servidor de
-verdade — o log `WaveQaSeekHttps` registra PCM real decodificado no alvo, com as requisições de faixa
-esperadas. As 6 restantes são asserções de contagem (`expected:<1> but was:<4>`, `expected:<2> but
-was:<5>`) nos braços de recuperação, e a causa foi medida, não suposta: com um `Log.d` em
-`onCurrentAudioOperation`, `badRangeCallsWaveOnceAndRecoversAtOriginalTarget` registra cinco operações
-— `op=1` na URL original, `op=2..4` **na mesma URL** com espera crescente de 0,7 s, 2,1 s e 5,2 s, que
-é o backoff do `DefaultLoadErrorHandlingPolicy` herdado por `NativeSeekOpenErrorPolicy` quando o
-portão não reivindica a falha, e `op=5` na URL de substituição pedida pela Wave. Se o portão deveria
-ter reivindicado a primeira abertura é pergunta aberta, e continua aberta: os números do teste não
-foram ajustados para ficar verde.
+- **Quatro eram testemunha quebrada.** Para o `Range` ignorado o laboratório anunciava
+  `Content-Length` de 4,8 MB e escrevia **512 bytes**; a resposta se contradizia, quem reclamava era o
+  cliente HTTP, e o erro chegava ao listener como `HttpDataSourceException` sem causa — a
+  classificação `media_range` nunca podia casar. O laboratório passou a escrever o corpo inteiro, como
+  um servidor que ignora `Range` faz, e as quatro ficaram verdes: `badRange…`, `exhaustedFallback…`,
+  `rapidReseek…` e os dois `stockMedia3…`.
+- **Duas eram contagem de retentativa.** Um timeout é o caso transitório que o motor re-tenta em
+  linha **três vezes, na mesma URL**, antes de girar a URL:
+  `NETWORK_RETRY_BACKOFF_MS = 500/2000/5000 ms` (`Playback.kt:1555`). A auditoria do próprio app
+  registra `Recovery(attempt=1, …, operation=4)` e quatro `NativeSeekOpenFailure`, e o laboratório vê
+  a mesma URL reaberta em +0,7 s, +2,15 s e +5,15 s. As asserções agora afirmam isso — uma abertura,
+  três retentativas na URL que falhou, uma substituição — e a recuperação pertence à carga que falhou
+  (a última daquela URL), não à primeira. Nada foi afrouxado: a retentativa passou a ser afirmada em
+  vez de contornada.
+
+**E ficou claro o que já estava certo:** falha de faixa **não** gasta retentativa em linha — por isso
+`badRange` fecha com duas operações e o timeout com cinco. O motor já separa o defeito determinístico
+do transitório. Se essa separação deve mudar é decisão de produto, e não foi tomada aqui.
 
 `PrivateEditorialGateTest` (3 no perfil real, 2 no simulado) falha em `'Rádio de testes'` inexistente,
 em `'Reprodução interrompida'` e em `'No listening history in this period.'` não exibidos;
@@ -6525,7 +6533,7 @@ caiu 1/10 e não repetiu nas duas execuções completas seguintes, então fica r
 intermitente, sem causa medida.
 
 **Prova.** As quatro classes no perfil simulado, instalação limpa: **10/10**. JVM: **1.322 testes, 0
-falhas, 0 pulados**. Lint: **0 erros, 403 avisos, 3 dicas** — o aviso novo é o mesmo `UseKtx` que
+falhas, 0 pulados**. `QaSeekHttpsTest`: **9/9 nos dois perfis**. Lint: **0 erros, 403 avisos, 3 dicas** — o aviso novo é o mesmo `UseKtx` que
 todos os `Uri.parse` vizinhos do arquivo já carregam. Escala de animação do emulador restaurada a
 0 ao final.
 

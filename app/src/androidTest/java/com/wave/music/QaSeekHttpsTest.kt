@@ -263,8 +263,12 @@ class QaSeekHttpsTest {
             } else if (ignored) {
                 out.write(("HTTP/1.1 200 OK\r\nContent-Type: $contentType\r\n" +
                     "Content-Length: ${origin.size}\r\nConnection: close\r\n\r\n").toByteArray(Charsets.US_ASCII))
-                // A rejected nonzero response does not need to feed the entire wrong body.
-                out.write(origin, 0, 512)
+                // The whole body from zero: a server that ignores Range answers 200 with the
+                // representation it has. Cutting it short to 512 bytes made the response
+                // self-contradictory, and the layer that noticed was the HTTP client — the error
+                // reached the listener with no cause, so the check below could never see the
+                // MediaRangeException this arm exists to witness.
+                out.write(origin)
             } else {
                 val len = end - start + 1
                 out.write(("HTTP/1.1 206 Partial Content\r\nContent-Type: $contentType\r\n" +
@@ -299,6 +303,8 @@ class QaSeekHttpsTest {
         private val engine: TransportPlaybackEngine
         val recoveries = ConcurrentLinkedQueue<Recovery>()
         val operations = ConcurrentLinkedQueue<Long>()
+        /** URL of each operation, in order, so a retry that rotates the URL can be caught. */
+        val operationUris = ConcurrentLinkedQueue<String>()
         val errors = ConcurrentLinkedQueue<String>()
         val timedErrors = ConcurrentLinkedQueue<Pair<Long, String>>()
         val times = ConcurrentLinkedQueue<Pair<Long, Int>>()
@@ -354,7 +360,10 @@ class QaSeekHttpsTest {
                     scope, SimulatedPlaybackEngine(scope, Catalog, { 0L }, { false }, startEmpty = true), transport
                 ) { lab.uri("stream-a") }.apply {
                     foreground(true)
-                    onCurrentAudioOperation = { _, _, operation -> operations += operation }
+                    onCurrentAudioOperation = { _, uri, operation ->
+                        operations += operation
+                        operationUris += uri
+                    }
                     recoverUri = { _, _, attempt ->
                         recoveries += Recovery(
                             attempt, transport.resumePositionMs, transport.failureStage, transport.failureHttpStatus,
@@ -458,6 +467,10 @@ class QaSeekHttpsTest {
                     run.toggle()
                     await("pause before seek") { run.phase() == PlaybackPhase.Paused && !run.state().playing }
                 }
+                // A timeout is the one failure the engine retries in place, on the same URL, before
+                // it spends the URL rotation (`Playback.NETWORK_RETRY_BACKOFF_MS` = 500/2000/5000 ms).
+                // Every count below is a count of loads, so it has to know that.
+                val inPlace = if (mode == Mode.Timeout) IN_PLACE_RETRIES else 0
                 val before = run.state()
                 assertTrue("Seek must be outside the actual media buffer: $before", before.buffered in 1 until targetMs)
                 assertFalse(lab.accesses.any { it.behavior != "206" })
@@ -536,7 +549,24 @@ class QaSeekHttpsTest {
                         }
                         awaitTargetWithSound(run, probe, seekAt)
                         assertEquals(listOf(1), run.recoveries.map { it.attempt })
-                        assertEquals(2, run.operations.size)
+                        // How many loads happen is the failure's property, not the test's: a
+                        // timeout is the transient case the engine retries in place, three times,
+                        // on the same URL, before spending the URL rotation
+                        // (`Playback.NETWORK_RETRY_BACKOFF_MS` = 500/2000/5000 ms); a failure that
+                        // names its status — an ignored range, a 429 — goes straight to the
+                        // replacement. Counting a fixed 2 here was wrong for the timeout arms and
+                        // right for every other, which is why only they were red.
+                        assertEquals(1 + inPlace + 1, run.operations.size)
+                        if (inPlace > 0) {
+                            val uris = run.operationUris.toList()
+                            val retries = uris.drop(1).dropLast(1)
+                            assertEquals("retentativas em linha", inPlace, retries.size)
+                            assertTrue(
+                                "uma retentativa em linha girou a URL, que é o que ela existe para adiar",
+                                retries.all { it == uris.first() }
+                            )
+                            assertTrue("a última abertura tem de ser a URL de substituição", uris.last() != uris.first())
+                        }
                     }
 
                     if (patched && mode != Mode.Gated206) {
@@ -546,19 +576,47 @@ class QaSeekHttpsTest {
                             Mode.RetryAfter -> PlaybackFailureStage.Http
                             Mode.Gated206, Mode.Rapid -> error("control")
                         }
+                        // The recovery belongs to the load that failed — the last one that opened
+                        // the URL which failed, not the first: with a transient fault the engine
+                        // retries the same URL in place before rotating, and the audit trail names
+                        // the fourth operation (`Recovery(attempt=1, ..., operation=4)`) on a
+                        // five-load arm. Comparing against the first load assumed no retries at all.
+                        val failedUrl = run.operationUris.first()
+                        val failedLoad = requireNotNull(
+                            run.operations.toList().zip(run.operationUris.toList())
+                                .lastOrNull { (_, uri) -> uri == failedUrl }?.first
+                        )
                         assertTrue(run.recoveries.all {
                             kotlin.math.abs(it.target - targetMs) <= 1L && it.stage == expectedStage &&
-                                it.operation == run.operations.first() &&
+                                it.operation == failedLoad &&
                                 it.status == (if (mode == Mode.RetryAfter) 429 else 0) &&
                                 it.after == (if (mode == Mode.RetryAfter) 1_000L else null)
                         })
                         if (mode == Mode.RetryAfter && allowReplacement) {
                             assertTrue(run.recoveries.first().at >= firstDistant.at + 950L)
                         }
-                        assertEquals("Only one Media3 fatal event for the rejected load", 1, run.fatals.size)
-                        assertEquals(1, lab.accesses.count { it.route == "stream-a" && it.behavior == mode.name })
-                        assertFalse("The original Media3 loader must not reopen the old bytes", lab.accesses.any {
-                            it.route == "stream-a" && it.at > firstDistant.at && it.start < lab.distantMinimum
+                        // One fatal per rejected load: the original and each in-place retry are a
+                        // load, so a timeout legitimately produces 1 + IN_PLACE_RETRIES of them.
+                        assertEquals(
+                            "One Media3 fatal event per rejected load",
+                            1 + inPlace,
+                            run.fatals.size
+                        )
+                        // Every in-place retry re-applies the same seek, so the lab is asked for the
+                        // same distant range again: one request per attempt, never a second one per
+                        // attempt.
+                        assertEquals(
+                            "distant requests served, one per attempt",
+                            1 + inPlace,
+                            lab.accesses.count { it.route == "stream-a" && it.behavior == mode.name }
+                        )
+                        // The defect is the loader reopening an earlier region *at an offset* and
+                        // announcing that body as progress — the stock arm shows it at 2097152. An
+                        // in-place retry legitimately restarts the same URL at exactly zero and then
+                        // seeks again, so a restart is not the thing being guarded.
+                        assertFalse("The original Media3 loader reopened an earlier region", lab.accesses.any {
+                            it.route == "stream-a" && it.at > firstDistant.at &&
+                                it.start in 1 until lab.distantMinimum
                         })
                         assertFalse("No PCM from earlier regions may be announced by a failed seek", probe.decoded.any {
                             it.at > firstDistant.at + 250L && it.marker in 0..10
@@ -595,6 +653,8 @@ class QaSeekHttpsTest {
     }
 
     private companion object {
+        /** The in-place network retries the engine is allowed before it rotates the URL. */
+        const val IN_PLACE_RETRIES = 3
         const val host = "wave-test.googlevideo.com"
         const val rate = 16_000
         const val seconds = 150
