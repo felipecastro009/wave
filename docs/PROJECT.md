@@ -6438,15 +6438,27 @@ avança entre quadros.
 **O que a suíte não pode provar, e agora está declarado: ela não fica inteira verde numa build só.**
 
 São **três perfis de build**, e em nenhum deles a suíte inteira fica verde. Medido nesta árvore em
-2026-12-31 — `8dbb73f8` mais as correções desta rodada —, instalação limpa antes de cada execução, no
+2026-12-31 — `8dbb73f8` mais as correções desta rodada, incluindo o conserto de transporte que
+destravou o laboratório HTTPS —, instalação limpa antes de cada execução, no
 emulador `wave_api34_qa` (API 34, `-no-window -no-boot-anim -no-snapshot-save`, escala de animação em
 0), com áudio do host ligado e desligado, sem diferença nos dois números:
 
 | perfil | resultado | quem cai |
 |---|---|---|
-| padrão, `-PwaveSyncTest=true` | 212 testes, 2 pulados, **45 falhas** | `EventCollectorTest` 21, `ActualWaveLocalQueueTest` 10, `QaSeekHttpsTest` 9, `LocalMediaSessionGateTest` 3, `PrivateEditorialGateTest` 2 |
-| `WAVE_REAL_PLAYBACK=1` | 212 testes, 2 pulados, **24 falhas** | `QaSeekHttpsTest` 9, `PrototypeNavigationTest` 4, `PrivateEditorialGateTest` 3, `EventCollectorTest` 2, `LocalMediaSessionGateTest` 2, `CatalogNavigationTest` 2, `SearchTrackV7Test` 1, `CollapsingHeaderTest` 1 |
+| padrão, `-PwaveSyncTest=true` | 212 testes, 2 pulados, **42 falhas** | `EventCollectorTest` 21, `ActualWaveLocalQueueTest` 10, `QaSeekHttpsTest` 6, `LocalMediaSessionGateTest` 3, `PrivateEditorialGateTest` 2 |
+| `WAVE_REAL_PLAYBACK=1` | 212 testes, 2 pulados, **21 falhas** | `QaSeekHttpsTest` 6, `PrototypeNavigationTest` 4, `PrivateEditorialGateTest` 3, `EventCollectorTest` 2, `LocalMediaSessionGateTest` 2, `CatalogNavigationTest` 2, `SearchTrackV7Test` 1, `CollapsingHeaderTest` 1 |
 | `WAVE_YTM_PILOT=1` | **NOT_RUN** nesta rodada | — |
+
+**No aparelho físico a suíte é outra.** No OPPO, perfil padrão, instalação limpa: **221 testes, 11
+pulados, 65 falhas** em onze classes. Vinte delas não existem no emulador — `OnboardingGateTest` 10,
+`LocalizedMiniPlayerGateTest` 3, e uma em cada uma de `PlayingFromNavigationTest`, `PlayerOpeningTest`,
+`PlaybackGeometryTest` e `LayoutCoverageTest` —, e `PrivateEditorialGateTest` cai 8 em vez de 2. Os 11
+pulados incluem os que o `TestHarnessRule` pula quando o ColorOS recusa `POST_NOTIFICATIONS`. O
+`appops set POST_NOTIFICATION` também é recusado ali (`uid 2000 does not have
+android.permission.MANAGE_APP_OPS_MODES`), enquanto `dumpsys package` mostra a instalação principal
+com a permissão concedida — ou seja, a concessão manual existe e só os caminhos automáticos estão
+fechados. **Não foi investigado** por que as classes de interface caem mais no aparelho do que no
+emulador; fica medido e declarado.
 
 As quatro classes alinhadas são **10/10 no perfil padrão** e caem 8/10 no perfil real. A causa, agora
 medida teste por teste em vez de suposta, é a mesma em todas: com o motor real o catálogo não é o de
@@ -6456,15 +6468,33 @@ fixture. As asserções pedem `ContentDescription = 'Play Maré de Neon'`, o par
 `EventCollectorTest`: `IllegalArgumentException: este build não tem sessão do YouTube Music`, e é
 `WAVE_YTM_PILOT=1` que dá a sessão.
 
-**`QaSeekHttpsTest`: a causa que o registro dava estava errada.** Ele cai 9/9 nos dois perfis. O
-registro antigo dizia "sem laboratório HTTPS", e isso não se sustenta: a classe sobe o próprio servidor
-TLS em loopback (`SSLServerSocket`, host sintético, certificado de recurso de teste) e não depende de
-nada externo. A falha medida no braço de controle — aquele em que nada deveria quebrar — é
-`HttpDataSource$HttpDataSourceException: Malformed URL`, vinda de `OkHttpDataSource` através do ramo
-de passthrough de `ChunkedDataSource.open` (`ChunkedDataSource.kt:62`), que só é tomado quando o `clen`
-não está na URI que chegou ao data source. A última medição verde é `3a9e3de` (9/9 em 16,9 s); o teste
-e o data source foram reescritos em `e1ace660` (beta.10), e esta branch não toca em nenhum dos dois.
-**A causa não foi determinada aqui** — fica como débito aberto, não como laboratório ausente.
+**`QaSeekHttpsTest`: a causa registrada estava errada, e agora está determinada.** Ele caía 9/9 nos
+dois perfis. O registro dizia "sem laboratório HTTPS", o que não se sustenta: a classe sobe o próprio
+servidor TLS em loopback (`SSLServerSocket`, host sintético, certificado de recurso de teste) e não
+depende de nada externo. Com um `Log.d` em `ChunkedDataSource.open` por uma execução, a URI que
+chegava ao data source era `wave-stream://track?id=horizonte-0` — a identidade virtual da própria
+Wave, não a URL do laboratório. O `audioMediaItem` virtualiza toda URL https quando há faixa, e no app
+quem desfaz a virtualização é o `ProviderAudioDataSource`; o player do laboratório é construído sem
+essa camada, então o `OkHttpDataSource` recebia um esquema que não é http(s) e respondia
+`Malformed URL` pelo ramo de passthrough do `ChunkedDataSource` (tomado porque `clen` não estava numa
+URI que nunca foi a do laboratório).
+
+Correção em duas partes: `forHttpsLab` passa `virtualizeStreamUris = false` — sem a camada que
+resolve, o laboratório tem de receber a URL concreta —, e `ChunkedYouTubeDataSource.open` resolve a
+identidade virtual antes de qualquer coisa de rede, falhando com `unresolved virtual stream` quando
+ela não existe, em vez de deixar uma biblioteca de terceiros chamar de malformada uma URI que a Wave
+emitiu.
+
+Medido: a classe saiu de **9 falhas para 6**, e o braço de controle passou a exercitar o servidor de
+verdade — o log `WaveQaSeekHttps` registra PCM real decodificado no alvo, com as requisições de faixa
+esperadas. As 6 restantes são asserções de contagem (`expected:<1> but was:<4>`, `expected:<2> but
+was:<5>`) nos braços de recuperação, e a causa foi medida, não suposta: com um `Log.d` em
+`onCurrentAudioOperation`, `badRangeCallsWaveOnceAndRecoversAtOriginalTarget` registra cinco operações
+— `op=1` na URL original, `op=2..4` **na mesma URL** com espera crescente de 0,7 s, 2,1 s e 5,2 s, que
+é o backoff do `DefaultLoadErrorHandlingPolicy` herdado por `NativeSeekOpenErrorPolicy` quando o
+portão não reivindica a falha, e `op=5` na URL de substituição pedida pela Wave. Se o portão deveria
+ter reivindicado a primeira abertura é pergunta aberta, e continua aberta: os números do teste não
+foram ajustados para ficar verde.
 
 `PrivateEditorialGateTest` (3 no perfil real, 2 no simulado) falha em `'Rádio de testes'` inexistente,
 em `'Reprodução interrompida'` e em `'No listening history in this period.'` não exibidos;
@@ -6482,7 +6512,8 @@ caiu 1/10 e não repetiu nas duas execuções completas seguintes, então fica r
 intermitente, sem causa medida.
 
 **Prova.** As quatro classes no perfil simulado, instalação limpa: **10/10**. JVM: **1.322 testes, 0
-falhas, 0 pulados**. Lint: **0 erros, 402 avisos, 3 dicas**. Escala de animação do emulador restaurada a
+falhas, 0 pulados**. Lint: **0 erros, 403 avisos, 3 dicas** — o aviso novo é o mesmo `UseKtx` que
+todos os `Uri.parse` vizinhos do arquivo já carregam. Escala de animação do emulador restaurada a
 0 ao final.
 
 **Lição registrada.** `quietLoops` é bandeira de processo: ligada no `before` e não desligada no

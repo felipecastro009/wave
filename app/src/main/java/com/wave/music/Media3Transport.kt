@@ -71,7 +71,16 @@ internal class Media3Transport private constructor(
     context: Context,
     private val player: ExoPlayer,
     private val seekOpenGate: NativeSeekOpenGate,
-    private val bindPlatform: Boolean
+    private val bindPlatform: Boolean,
+    /**
+     * Whether a network URL becomes a [WaveStreamUriRegistry] virtual identity on the player.
+     *
+     * True for the app's player, whose data source factory is [ProviderAudioDataSource] and resolves
+     * the identity on every open. It has to be false when the player was built without that layer:
+     * a virtual URI reaching a plain HTTP source is an unsupported scheme, and the only answer it
+     * gets is `Malformed URL` from OkHttp — which is what kept the HTTPS lab nine tests red.
+     */
+    private val virtualizeStreamUris: Boolean = true
 ) : AudioTransport, QaLocalTimelineTransport {
     constructor(context: Context) : this(
         context, PlaybackServiceBridge.player(context), PlaybackServiceBridge.nativeSeekOpenGate, true
@@ -550,7 +559,7 @@ internal class Media3Transport private constructor(
     }
 
     private fun audioMediaItem(uri: String, track: Track?, operation: Long, mediaKey: String? = null): MediaItem {
-        val itemUri = if (track != null && uri.startsWith("https://", ignoreCase = true)) {
+        val itemUri = if (virtualizeStreamUris && track != null && uri.startsWith("https://", ignoreCase = true)) {
             WaveStreamUriRegistry.rememberIfAbsent(track.id, uri)
             WaveStreamUriRegistry.virtualForTrack(track.id)
         } else uri
@@ -623,7 +632,7 @@ internal class Media3Transport private constructor(
         internal fun forHttpsLab(context: Context, player: ExoPlayer, gate: NativeSeekOpenGate): Media3Transport {
             check(BuildConfig.DEBUG && BuildConfig.QA_AUDIT && BuildConfig.QA_BLOCK_MUZO &&
                 BuildConfig.QA_BLOCK_GEMINI && context.packageName == "com.wave.music.synctest")
-            return Media3Transport(context, player, gate, bindPlatform = false)
+            return Media3Transport(context, player, gate, bindPlatform = false, virtualizeStreamUris = false)
         }
     }
 }
@@ -655,7 +664,26 @@ internal class ChunkedYouTubeDataSource(
     )
 
     override fun addTransferListener(transferListener: TransferListener) = source.addTransferListener(transferListener)
-    override fun open(dataSpec: DataSpec): Long = source.open(dataSpec)
+
+    /**
+     * Resolves the virtual stream identity before anything network-facing sees it.
+     *
+     * [Media3Transport] stores `wave-stream://track?id=…` on the player whenever the URL is https
+     * (`audioMediaItem`), and in the app the resolver sits one layer out, in
+     * [ProviderAudioDataSource]. A player built without that layer — the HTTPS lab in
+     * `QaSeekHttpsTest` — handed the virtual URI straight to OkHttp, which answered
+     * `Malformed URL` because the scheme is not http(s); the nine tests of that class had been
+     * failing on exactly that. Resolving here is idempotent: a concrete URL passes through
+     * unchanged, so the app's path keeps its single owner, and a virtual identity that was never
+     * resolved fails by name instead of as a scheme complaint from a third-party library.
+     */
+    override fun open(dataSpec: DataSpec): Long {
+        val raw = dataSpec.uri.toString()
+        val resolved = WaveStreamUriRegistry.resolve(raw) ?: throw IOException("unresolved virtual stream")
+        val spec = if (resolved == raw) dataSpec else dataSpec.buildUpon().setUri(Uri.parse(resolved)).build()
+        return source.open(spec)
+    }
+
     override fun read(buffer: ByteArray, offset: Int, length: Int): Int = source.read(buffer, offset, length)
     override fun getUri(): Uri? = source.uri
     override fun getResponseHeaders(): Map<String, List<String>> = source.responseHeaders
