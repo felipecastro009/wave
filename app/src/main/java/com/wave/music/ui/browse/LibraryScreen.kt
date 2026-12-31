@@ -253,6 +253,11 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
     // Seu acervo: com a chip "Tudo" o acervo mostra um grupo por tipo. Com uma chip de tipo ativa, a
     // chip já diz o tipo e um cabeçalho só repetiria a informação.
     val groupedAcervo = filter == "Tudo" && normalizedQuery.isEmpty()
+    LaunchedEffect(filter) {
+        if (list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > 0) {
+            list.scrollToItem(0)
+        }
+    }
     val recordPlaylists = remember(visibleRecords) { visibleRecords.filter { it.id == "mostarda" } }
     val recordAlbums = remember(visibleRecords) { visibleRecords.filter { it.id != "mostarda" } }
     val playlistGroupCount = visiblePlaylists.size + visibleYtmPlaylists.size + recordPlaylists.size
@@ -978,19 +983,17 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
         // Cloud playlists (YouTube Music account)
         items(visibleYtmPlaylists, key = { "cloud-ytm-playlist-${it.id}" }) { playlist ->
             // The remote owner often repeats across every user playlist; don't invent a count.
-            Box(Modifier.animateItem()) {
-                MisturaLibraryRow(
-                    title = playlist.name,
-                    subtitle = if (filter == "Playlists") null else stringResource(R.string.playlists),
-                    onClick = {
-                        model.remoteRecords[playlist.id] = playlist
-                        open("ytm-playlist/${playlist.id}")
-                    },
-                    artwork = {
-                        PlaybackArtwork(ArtKey.Night, Modifier.size(56.dp), SpacingTokens.x14, FloatingTokens.missingArtwork, playlist.artworkUrl)
-                    }
-                )
-            }
+            MisturaLibraryRow(
+                title = playlist.name,
+                subtitle = if (filter == "Playlists") null else stringResource(R.string.playlists),
+                onClick = {
+                    model.remoteRecords[playlist.id] = playlist
+                    open("ytm-playlist/${playlist.id}")
+                },
+                artwork = {
+                    PlaybackArtwork(ArtKey.Night, Modifier.size(56.dp), SpacingTokens.x14, FloatingTokens.missingArtwork, playlist.artworkUrl)
+                }
+            )
         }
         // Local saved catalog albums (simulation mode)
         items(recordAlbums, key = { "local-rec-${it.id}" }) { record ->
@@ -1006,35 +1009,31 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
         // Cloud albums (YouTube Music account)
         items(visibleYtmAlbums, key = { "cloud-ytm-album-${it.id}" }) { album ->
             // A real artist disambiguates albums; don't infer or invent an episode/track count.
-            Box(Modifier.animateItem()) {
-                MisturaLibraryRow(
-                    title = album.name,
-                    subtitle = if (filter == "Álbuns") album.artist.ifBlank { null } else collectionSubtitle(album.artist, R.string.album_with, R.string.albums),
-                    onClick = {
-                        model.remoteRecords[album.id] = album
-                        open("ytm-album/${album.id}")
-                    },
-                    artwork = {
-                        PlaybackArtwork(ArtKey.Night, Modifier.size(56.dp), SpacingTokens.x14, FloatingTokens.missingArtwork, album.artworkUrl)
-                    }
-                )
-            }
+            MisturaLibraryRow(
+                title = album.name,
+                subtitle = if (filter == "Álbuns") album.artist.ifBlank { null } else collectionSubtitle(album.artist, R.string.album_with, R.string.albums),
+                onClick = {
+                    model.remoteRecords[album.id] = album
+                    open("ytm-album/${album.id}")
+                },
+                artwork = {
+                    PlaybackArtwork(ArtKey.Night, Modifier.size(56.dp), SpacingTokens.x14, FloatingTokens.missingArtwork, album.artworkUrl)
+                }
+            )
         }
         // Cloud artists (circular 56dp cover)
         items(visibleYtmArtists, key = { "lib-ytm-artist-${it.id}" }) { artist ->
-            Box(Modifier.animateItem()) {
-                MisturaLibraryRow(
-                    title = artist.artist,
-                    subtitle = if (filter == "Artistas") artist.genre.ifBlank { null } else collectionSubtitle(artist.genre, R.string.artist_with, R.string.artist),
-                    onClick = {
-                        model.remoteRecords[artist.id] = artist
-                        open("ytm-artist/${artist.id}")
-                    },
-                    artwork = {
-                        PlaybackArtwork(ArtKey.Night, Modifier.size(56.dp), SpacingTokens.x28, FloatingTokens.missingArtwork, artist.artworkUrl)
-                    }
-                )
-            }
+            MisturaLibraryRow(
+                title = artist.artist,
+                subtitle = if (filter == "Artistas") artist.genre.ifBlank { null } else collectionSubtitle(artist.genre, R.string.artist_with, R.string.artist),
+                onClick = {
+                    model.remoteRecords[artist.id] = artist
+                    open("ytm-artist/${artist.id}")
+                },
+                artwork = {
+                    PlaybackArtwork(ArtKey.Night, Modifier.size(56.dp), SpacingTokens.x28, FloatingTokens.missingArtwork, artist.artworkUrl)
+                }
+            )
         }
         // Local catalog artists (circular 56dp cover)
         items(localArtists, key = { "artist-${it.id}" }) { artist ->
