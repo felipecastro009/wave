@@ -6502,7 +6502,11 @@ o `TestHarnessRule` pula em vez de falhar quando a permissão é negada, a rodad
 foi de 2 para 12, e o resumo do Gradle não distingue "passou" de "não rodou". Conceder por comando não
 resolve: `pm grant` e `appops set` são recusados para o uid 2000. O caminho é a concessão manual em
 Ajustes depois de instalar o pacote de teste, e a rodada física só vale quando o contador de pulados
-volta a 2.
+volta a 2. Para isso o pacote de QA passou a se chamar **`rcsync`** na lista de aplicativos — o id
+continua `com.wave.music.synctest`, porque o código de QA o verifica em 13 pontos, incluindo o guarda
+que mantém o laboratório HTTPS fora de qualquer outra build. Com os dois APKs instalados por
+`adb install`, a classe roda por `am instrument` e o pacote sobrevive entre tentativas, que é o que
+permite conceder a permissão uma vez e repetir a medição.
 
 
 **O vermelho conhecido agora tem linha de base.** Sem ela, uma regressão nova entrava indistinguível

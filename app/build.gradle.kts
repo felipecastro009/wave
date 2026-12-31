@@ -195,7 +195,10 @@ android {
             buildConfigField("boolean", "QA_FAULTS", "true")
             if (syncTestBuild) {
                 applicationIdSuffix = ".synctest"
-                manifestPlaceholders["waveLabel"] = "Wave Sync"
+                // The id stays `com.wave.music.synctest`: the QA code asserts it, including the
+                // guard that keeps the HTTPS lab out of any other build. Only the visible name
+                // changes, so the package is findable in Settings next to the daily install.
+                manifestPlaceholders["waveLabel"] = "rcsync"
             }
             val agent = providers.environmentVariable("WAVE_MB_USER_AGENT").orElse("").get()
             buildConfigField("boolean", "MB_PILOT", "true")
