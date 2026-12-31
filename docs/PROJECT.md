@@ -6437,7 +6437,10 @@ avança entre quadros.
 
 **O que a suíte não pode provar, e agora está declarado: ela não fica inteira verde numa build só.**
 
-São **três perfis de build**, e em nenhum deles a suíte inteira fica verde. Medido nesta árvore em
+São **quatro combinações de build**, e em nenhuma delas a suíte inteira fica verde. A mais verde é
+`WAVE_REAL_PLAYBACK=1 WAVE_YTM_PILOT=1`, com 19 falhas: é a única em que `EventCollectorTest` fica
+inteiro verde. O piloto sozinho não basta para as duas dele — elas pedem motor real **e** sessão, e
+no perfil piloto puro continuam caindo 21. Medido nesta árvore em
 2026-12-31 — `8dbb73f8` mais as correções desta rodada, incluindo o conserto de transporte que
 destravou o laboratório HTTPS —, instalação limpa antes de cada execução, no
 emulador `wave_api34_qa` (API 34, `-no-window -no-boot-anim -no-snapshot-save`, escala de animação em
@@ -6447,7 +6450,8 @@ emulador `wave_api34_qa` (API 34, `-no-window -no-boot-anim -no-snapshot-save`, 
 |---|---|---|
 | padrão, `-PwaveSyncTest=true` | 212 testes, 2 pulados, **42 falhas** | `EventCollectorTest` 21, `ActualWaveLocalQueueTest` 10, `QaSeekHttpsTest` 6, `LocalMediaSessionGateTest` 3, `PrivateEditorialGateTest` 2 |
 | `WAVE_REAL_PLAYBACK=1` | 212 testes, 2 pulados, **21 falhas** | `QaSeekHttpsTest` 6, `PrototypeNavigationTest` 4, `PrivateEditorialGateTest` 3, `EventCollectorTest` 2, `LocalMediaSessionGateTest` 2, `CatalogNavigationTest` 2, `SearchTrackV7Test` 1, `CollapsingHeaderTest` 1 |
-| `WAVE_YTM_PILOT=1` | **NOT_RUN** nesta rodada | — |
+| `WAVE_YTM_PILOT=1` | 212 testes, 2 pulados, **44 falhas** | as cinco do perfil padrão, mais `SearchTrackV7Test` 1 e `CatalogNavigationTest` 1, que o catálogo real derruba |
+| `WAVE_REAL_PLAYBACK=1 WAVE_YTM_PILOT=1` | 212 testes, 2 pulados, **19 falhas** | `QaSeekHttpsTest` 6, `PrototypeNavigationTest` 4, `PrivateEditorialGateTest` 3, `LocalMediaSessionGateTest` 2, `CatalogNavigationTest` 2, `SearchTrackV7Test` 1, `CollapsingHeaderTest` 1 |
 
 **No aparelho físico a suíte é outra.** No OPPO, perfil padrão, instalação limpa: **221 testes, 11
 pulados, 65 falhas** em onze classes. Vinte delas não existem no emulador — `OnboardingGateTest` 10,
