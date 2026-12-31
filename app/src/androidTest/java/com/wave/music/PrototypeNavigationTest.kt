@@ -148,9 +148,9 @@ class PrototypeNavigationTest {
             }
             assertTrue("A transição nunca compartilhou a capa", shared)
             val before = art.fetchSemanticsNode().boundsInRoot
-            compose.mainClock.advanceTimeBy(48)
-            // The panel can finish inside these frames, and then the shared node is gone — which is
-            // itself the end of the flight, not a failed step.
+            // One frame, not 48 ms: the window is as wide as the flight, and a fixed span wide enough
+            // to see movement is also wide enough for a faster device to finish inside it.
+            compose.mainClock.advanceTimeByFrame()
             val after = runCatching { art.fetchSemanticsNode().boundsInRoot }.getOrNull()
             // A panel that finishes inside these frames ends the flight before anything is measured,
             // and then "it advanced" was never checked. Requiring the second frame keeps the assertion

@@ -4095,7 +4095,9 @@ de negar; `std::move` voltou a sobreviver.
 **Prova.** L1: **1181 testes, 0 falhas**. Lint: **0 erros**. L2, suíte instrumentada inteira na
 variante `waveSyncTest`, no `wave_api34_qa`: **158 testes, 135 verdes, 23 falhas, 2 pulados**. As 23
 falhas estão em sete classes que estes commits não tocam — `QaSeekHttpsTest` (9, exige o laboratório
-HTTPS isolado, que não estava no ar), `PrototypeNavigationTest` (6), `CatalogNavigationTest` (2),
+HTTPS isolado, que não estava no ar — **corrigido em 2026-12-31: a classe sobe o próprio servidor TLS
+em loopback, e a causa real segue sem determinação; ver "A suíte enxergava o app por três portas
+fechadas"**), `PrototypeNavigationTest` (6), `CatalogNavigationTest` (2),
 `LocalMediaSessionGateTest` (2), `PrivateEditorialGateTest` (2), `CollapsingHeaderTest` (1),
 `SearchTrackV7Test` (1). **A causa foi medida, não suposta**: essas classes afirmam rótulos em
 português (`Buscar`, `Biblioteca`) e o app neste emulador renderiza em inglês mesmo depois de o
@@ -6419,7 +6421,8 @@ para suavizar a posição — **inclusive pausado**, relendo um valor que não m
 Há um terceiro, `Equalizer` em `Design.kt`, que só dorme porque a escala de animação do AVD é 0 e volta
 a viver no instante em que um teste a liga. Compose nunca chega a ocioso e nenhuma asserção roda.
 `MotionSystem.quietLoops`, falso por padrão e ligado só pela instrumentação, desliga os três; o
-suavizador lê a posição uma vez e para. Nada do que o usuário vê depende deles.
+suavizador lê a posição uma vez e para. A bandeira nunca sai do processo de teste, e o que ela desliga
+é repintura de algo que já está na tela: o equalizador, numa faixa pausada, desenha o mesmo quadro.
 
 **6. As escalas de animação do AVD estão em 0.** Com `areAnimatorsEnabled()` falso, todo spec vira
 `snap()` e o teste que mede a transição do painel media a ausência de uma animação que o aparelho foi
@@ -6434,20 +6437,49 @@ avança entre quadros.
 
 **O que a suíte não pode provar, e agora está declarado: ela não fica inteira verde numa build só.**
 
-| perfil | verde | vermelho |
-|---|---|---|
-| build padrão (motor simulado) | as quatro classes alinhadas | `EventCollectorTest` (21) e `ActualWaveLocalQueueTest` (10), que exigem `realPlayback` |
-| `WAVE_REAL_PLAYBACK=1` | essas duas | as quatro, porque "Reprodução simulada" não existe no motor real |
+São **três perfis de build**, e em nenhum deles a suíte inteira fica verde. Medido nesta árvore em
+2026-12-31 — `8dbb73f8` mais as correções desta rodada —, instalação limpa antes de cada execução, no
+emulador `wave_api34_qa` (API 34, `-no-window -no-boot-anim -no-snapshot-save`, escala de animação em
+0), com áudio do host ligado e desligado, sem diferença nos dois números:
 
-Medido, com instalação limpa, no perfil real: **212 testes, 22 falhas** — `QaSeekHttpsTest` 9 (sem
-laboratório HTTPS), `PrototypeNavigationTest` 4, `PrivateEditorialGateTest` 3,
-`LocalMediaSessionGateTest` 2, `CatalogNavigationTest` 2, `SearchTrackV7Test` 1,
-`CollapsingHeaderTest` 1. Nesse perfil caem 8 dos 10 testes alinhados, e **a causa de cada um não foi
-medida individualmente**: atribuí-la ao rótulo de reprodução simulada explicaria no máximo as
-asserções que citam esse rótulo, não as demais. No perfil simulado: **212 testes, 45 falhas** — as 31 das duas classes que
-exigem motor real, mais `QaSeekHttpsTest` 9, `LocalMediaSessionGateTest` 3, `PrivateEditorialGateTest`
-2, e as quatro alinhadas **passam**. Em nenhum dos dois `EventCollectorTest` e `ActualWaveLocalQueueTest`
-regrediram por estas mudanças.
+| perfil | resultado | quem cai |
+|---|---|---|
+| padrão, `-PwaveSyncTest=true` | 212 testes, 2 pulados, **45 falhas** | `EventCollectorTest` 21, `ActualWaveLocalQueueTest` 10, `QaSeekHttpsTest` 9, `LocalMediaSessionGateTest` 3, `PrivateEditorialGateTest` 2 |
+| `WAVE_REAL_PLAYBACK=1` | 212 testes, 2 pulados, **24 falhas** | `QaSeekHttpsTest` 9, `PrototypeNavigationTest` 4, `PrivateEditorialGateTest` 3, `EventCollectorTest` 2, `LocalMediaSessionGateTest` 2, `CatalogNavigationTest` 2, `SearchTrackV7Test` 1, `CollapsingHeaderTest` 1 |
+| `WAVE_YTM_PILOT=1` | **NOT_RUN** nesta rodada | — |
+
+As quatro classes alinhadas são **10/10 no perfil padrão** e caem 8/10 no perfil real. A causa, agora
+medida teste por teste em vez de suposta, é a mesma em todas: com o motor real o catálogo não é o de
+fixture. As asserções pedem `ContentDescription = 'Play Maré de Neon'`, o par `'Lucas Veloso'` ·
+`'Artist · Folk'`, `'Frequência Urbana'`, `'See all'` — nós que só o catálogo simulado tem — ou um
+`'Pause'` que nunca aparece porque nada tocou. O terceiro perfil se explica por duas de
+`EventCollectorTest`: `IllegalArgumentException: este build não tem sessão do YouTube Music`, e é
+`WAVE_YTM_PILOT=1` que dá a sessão.
+
+**`QaSeekHttpsTest`: a causa que o registro dava estava errada.** Ele cai 9/9 nos dois perfis. O
+registro antigo dizia "sem laboratório HTTPS", e isso não se sustenta: a classe sobe o próprio servidor
+TLS em loopback (`SSLServerSocket`, host sintético, certificado de recurso de teste) e não depende de
+nada externo. A falha medida no braço de controle — aquele em que nada deveria quebrar — é
+`HttpDataSource$HttpDataSourceException: Malformed URL`, vinda de `OkHttpDataSource` através do ramo
+de passthrough de `ChunkedDataSource.open` (`ChunkedDataSource.kt:62`), que só é tomado quando o `clen`
+não está na URI que chegou ao data source. A última medição verde é `3a9e3de` (9/9 em 16,9 s); o teste
+e o data source foram reescritos em `e1ace660` (beta.10), e esta branch não toca em nenhum dos dois.
+**A causa não foi determinada aqui** — fica como débito aberto, não como laboratório ausente.
+
+`PrivateEditorialGateTest` (3 no perfil real, 2 no simulado) falha em `'Rádio de testes'` inexistente,
+em `'Reprodução interrompida'` e em `'No listening history in this period.'` não exibidos;
+`LocalMediaSessionGateTest` (2 no real, 3 no simulado — no simulado um deles é
+`assertTrue(model.realPlayback)`) falha em `AVD condition not observed: media-key next` e
+`paused next and podcast metadata`. Nenhuma das cinco classes fora das quatro alinhadas foi tocada por
+esta branch ou por esta rodada, e a causa de nenhuma delas foi determinada aqui.
+
+No perfil real a primeira asserção de `onlyLoadedMedia…` depende
+da ordem: ali o motor é o runtime de processo e não o do ViewModel, então um teste anterior que tenha
+iniciado reprodução deixa `hasStarted` verdadeiro e a cápsula composta. Hoje o custo é zero — a classe
+já cai 2/2 naquele perfil por outro motivo —, mas fica declarado. Em nenhum dos dois `EventCollectorTest` e `ActualWaveLocalQueueTest`
+regrediram por estas mudanças; numa execução avulsa das cinco classes de áudio `ActualWaveLocalQueueTest`
+caiu 1/10 e não repetiu nas duas execuções completas seguintes, então fica registrado como
+intermitente, sem causa medida.
 
 **Prova.** As quatro classes no perfil simulado, instalação limpa: **10/10**. JVM: **1.322 testes, 0
 falhas, 0 pulados**. Lint: **0 erros, 402 avisos, 3 dicas**. Escala de animação do emulador restaurada a
@@ -6483,9 +6515,11 @@ O que mais a revisão pegou, e o que mudou:
 - **A contagem errada**: o registro dizia 23 falhas no perfil real; o runner disse **22**. Corrigido,
   junto com a causa que não cobria 8 delas.
 
-**Não aceitei a sugestão de partir em dois commits** (produção e testes). A bandeira e o seu único
-consumidor são um par: revertido sozinho, o commit dos testes não compila e o da produção deixa código
-morto. Atomicidade aqui é o par inteiro, e é assim que um `git revert` devolve a árvore ao estado
-anterior.
+**Não aceitei a sugestão de partir em dois commits** (produção e testes), mas o argumento que eu
+escrevi aqui primeiro estava errado e a revisão derrubou: revertido sozinho, o commit dos testes
+**compila** — a bandeira só perde o único escritor, e as leituras seguem válidas. O que sustenta a
+escolha é outra coisa, e mais fraca: o commit dos testes, sozinho, não tem efeito observável nenhum,
+porque só liga uma bandeira que ninguém consome. A mudança real — "a suíte enxerga o player" — não se
+parte em duas metades que signifiquem algo, e o commit único reverte limpo.
 
 **Continua `NOT_RUN`**: prova física no OPPO. Nada aqui muda o bloqueio de publicação.

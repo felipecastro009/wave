@@ -98,8 +98,12 @@ internal object MotionSystem {
      *
      * Set by the instrumented suite, never by the app. A `withFrameNanos` loop requests a frame every
      * vsync for as long as it runs, which keeps the composition permanently busy: Compose tests then
-     * time out waiting for idle and cannot assert anything on the screen. The loop this silences only
-     * re-reads a position that cannot change while paused, so nothing a user sees depends on it.
+     * time out waiting for idle and cannot assert anything on the screen.
+     *
+     * It silences what no measurement is reading — the position smoother re-reading a value that
+     * cannot change while paused, and the equalizer, which on a paused track draws nothing anyway.
+     * What the flag must never do is change what the app shows to a user: it is never set outside a
+     * test process, and every loop it reaches is a redraw of something already on screen.
      */
     @Volatile
     var quietLoops = false

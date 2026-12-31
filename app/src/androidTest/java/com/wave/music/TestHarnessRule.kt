@@ -30,6 +30,11 @@ import org.junit.runners.model.Statement
  * Where the platform refuses the grant the test is **skipped**, not failed: the device forbidding a
  * grant says nothing about the app, and a red there would be read as a defect. ColorOS is such a
  * device — it rejects both this call and `adb shell pm grant`.
+ *
+ * Unlike the loop flag, the onboarding mark and the permission are **not** put back: they go to the
+ * app's SharedPreferences and to the platform, so they outlive the rule, the process and a reinstall
+ * with `-r` — on that APK the onboarding screen is gone until a `pm clear`. That is intended, and it
+ * is why the flag is treated differently: it only had to live as long as the composition.
  */
 class TestHarnessRule : TestRule {
     override fun apply(base: Statement, description: Description): Statement = object : Statement() {
@@ -85,12 +90,19 @@ internal object Animators {
     fun <T> enabled(block: () -> T): T {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val previous = runCatching { scale(instrumentation) }.getOrNull()
-        if (previous == null) return block()
+        // Without the current value there is nothing to put back, and forcing the scale to 1 would
+        // leave the device animating for the rest of the suite. The test cannot know whether the
+        // device moves, so it says so instead of failing as if the app had not animated.
+        assumeTrue(
+            "não foi possível ler a escala de animação do aparelho, então a transição não é mensurável",
+            previous != null
+        )
+        val restore = previous ?: return block()
         runCatching { put(instrumentation, "1") }
         return try {
             block()
         } finally {
-            runCatching { put(instrumentation, previous) }
+            runCatching { put(instrumentation, restore) }
         }
     }
 
