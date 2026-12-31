@@ -6348,3 +6348,43 @@ fecha por consistência com o princípio que o próprio código enuncia.
 aprovadas na **mesma revisão e nos mesmos binários**, e esta árvore ainda não foi revisada nenhuma
 vez. A recomendação ao CI continua sem base — e é por isso que o próximo passo é a revisão desta
 árvore, não a preparação da release.
+
+## As duas rodadas finais, aprovadas nos mesmos binários (2026-12-30)
+
+A nona e a décima leituras, ambas do Fable 5.2, leram **o mesmo commit `fad180b1`** e as duas
+aprovaram, cada uma declarando a árvore congelável. É a primeira vez na fase em que a regra do projeto
+se cumpre: duas rodadas finais aprovadas na mesma revisão e nos mesmos binários.
+
+A décima não conseguia confirmar a nona — ela não estava neste registro —, e escreveu isso. Corrigido
+aqui: as duas viram `fad180b1`, e nenhuma mudança de código aconteceu entre elas.
+
+**O que a décima trouxe, e que valeu a rodada**: o portão instrumentado de 43 testes **não incluía a
+migração**, que é a prova da invariante "`UNKNOWN_LEGACY` só antes da migração". Um invariante da Fase
+1 cuja prova ficava de fora do portão. Rodei as duas classes de migração e refiz o lote inteiro:
+**48/48** na mesma execução (`EventCollectorTest` 21, `Media3TransportTest` 3,
+`QueueProvenanceWiringTest` 5, `PlayImpressionWiringTest` 5, `PlayingFromNavigationTest` 1,
+`GaplessPcmTest` 8, `MigrationSixToSevenTest` 3, `MigrationFiveToSixFileTest` 2). Daqui em diante a
+migração entra no portão.
+
+**A ablação de ponta que ela fez** é a que mais vale para quem ler isto depois: o `Playback.kt` de
+`353bbeb9` rodando a suíte atual deixa vermelho **exatamente 11 testes, todos de ordenação** — os nove
+novos e os dois anteriores — e nenhum outro dos 1.322. É a medida de que os testes novos não passam por
+vacuidade e não passariam no código antigo.
+
+**Nits registrados, não corrigidos**, porque a árvore estava congelada e trocá-los custaria mais duas
+rodadas:
+
+- o assunto de `92abf859` diz "as duas escritas que o gancho já cobria"; quem cobria era
+  `beginIntentionalSelection`. O corpo do commit está certo.
+- `Playback.kt:670-673` enumera "a fração, a posição, o aviso" enquanto o código limpa a posição antes
+  da fração — descrição, não defeito.
+- `Playback.kt:882-886` diz "cleared before `complete()`" sem repetir a exceção do fim de fila, que
+  está documentada em `endsAfterCompletion`.
+- `TransportPlaybackEngineTest.kt:604` tem um comentário em inglês que termina torto.
+- a colocação de `pendingRestore = null` em `handleEndOfStream` (`881fdccc`) **não tem prova**: a
+  ablação dela fica verde. É consistência com o princípio, declarada como tal.
+
+**Estado**: a candidata está pronta para ser **recomendada** ao CI. Recomendar não é publicar. Push,
+tag, release, troca da instalação principal e uso do OPPO continuam exigindo autorização explícita e
+específica do Felipe, e a prova física segue `NOT_RUN` — o que bloqueia publicação independentemente
+do que a revisão diga.
