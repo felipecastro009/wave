@@ -1,95 +1,103 @@
 {
   "default": {
-    "ActualWaveLocalQueueTest": [
-      "enablingNormalizationDisarmsTheTimelineAndStillAdvances",
-      "enablingSkipSilenceDisarmsTheTimelineAndStillAdvances",
-      "localQueueRetainsPcmAndSourceSilenceButStillPreparesEachItemSeparately",
-      "qaTimelineKeepsSameLocalPcmAndAvoidsASecondPrepare",
-      "qaTimelineRejectsANonlocalExpectedUriAndKeepsOrdinaryPlayback",
-      "qaTimelineRejectsAnOutsideWavAndKeepsOrdinaryPlayback",
-      "qaTimelineRejectsAnUnexpectedAllowedWavAndKeepsOrdinaryPlayback",
-      "qaTimelineRejectsMixedRateAndRetainsTheOrdinaryQueue",
-      "removingUpcomingDisarmsTheTimelineAndCannotPlayTheRemovedItem",
-      "seekingTheFirstItemDisarmsTheQaTimelineAndStillAdvances"
-    ],
-    "EventCollectorTest": [
-      "aNextFromOutsideThatOnlyRestartsTheQueueDoesNotStampTheTrack",
-      "aPreviousFromOutsideThatOnlyRewindsDoesNotStampTheTrack",
-      "aPrivateEntryThatReachesTheMilestoneLeavesTheRowBeforeItAlone",
-      "aQueueCommandThatSelectedNothingDoesNotRelabelTheEndingTrack",
-      "aQueueInstalledOverAClosedEntryDoesNotStampTheNextOne",
-      "aReopenedEntryDoesNotRewriteTheRowOfItsFirstOccurrence",
-      "aSelectionThatInstalledNothingKeepsTheSourceOfTheQueueThatIsPlaying",
-      "aSignedOutEntryDoesNotInheritTheAccountThatLeft",
-      "aSkipFromOutsideTheAppIsRecordedAsASkip",
-      "anAppendTheAutoplayMakesWithNoInterfaceIsRecordedByTheRuntime",
-      "anEntryHeardToTheEndIsRecordedAsACompletion",
-      "anEntryReplacedByANewSelectionKeepsTheSurfaceItOpenedWith",
-      "anEntrySelectedInTheSameQueueKeepsTheProducerOfTheQueue",
-      "anEntrySkippedEarlyIsRecordedAsASkipAndCountsAsARejection",
-      "anEntryThatStartsWithNoInterfaceKeepsItsProvenance",
-      "eachPassOfARepeatedTrackIsItsOwnOccurrence",
-      "signingInHandsTheRuntimeTheAccountItGained",
-      "theListenAfterARetryIsRecordedAsItsOwnEntry",
-      "theListeningOutlivesTheModelThatStartedIt",
-      "theOpenRowIsTheOneTheMilestoneWroteAndOnlyWhileItHasNoReason",
-      "theRememberedScopeDoesNotDieWithTheInterfaceThatUsedToCarryIt"
-    ],
-    "LocalMediaSessionGateTest": [
-      "controllerMetadataAndPodcastCommandsKeepPausedOwnership",
-      "simulatedFocusLossSuppressesAndPermanentLossStaysPaused",
-      "syntheticAndroidMediaKeysReachTheAlreadyActiveWaveSession"
-    ],
-    "PrivateEditorialGateTest": [
-      "episodeLeadUsesActualRemainingTimeAndFiresOnce",
-      "playbackFeedbackReplacesTheQualityBadgeAndClearsOnPause"
-    ],
-    "QaSeekHttpsTest": [
-      "badRangeCallsWaveOnceAndRecoversAtOriginalTarget",
-      "exhaustedFallbackDoesNotClaimFalseProgressOrDecodeOldBytes",
-      "rapidReseekLetsOnlyTheNewestTargetConsumeWaveRecovery",
-      "realWebmOpusTimeoutRecoversToTheCorrectDecodedTone",
-      "socketTimeoutCallsWaveOnceAndRecoversAtOriginalTarget",
-      "stockMedia3ReopensOldPcmAndAnnouncesWrongProgressAfterRangeFailure"
-    ]
+    "tests": 210,
+    "skipped": 2,
+    "red": {
+      "ActualWaveLocalQueueTest": [
+        "enablingNormalizationDisarmsTheTimelineAndStillAdvances",
+        "enablingSkipSilenceDisarmsTheTimelineAndStillAdvances",
+        "localQueueRetainsPcmAndSourceSilenceButStillPreparesEachItemSeparately",
+        "qaTimelineKeepsSameLocalPcmAndAvoidsASecondPrepare",
+        "qaTimelineRejectsANonlocalExpectedUriAndKeepsOrdinaryPlayback",
+        "qaTimelineRejectsAnOutsideWavAndKeepsOrdinaryPlayback",
+        "qaTimelineRejectsAnUnexpectedAllowedWavAndKeepsOrdinaryPlayback",
+        "qaTimelineRejectsMixedRateAndRetainsTheOrdinaryQueue",
+        "removingUpcomingDisarmsTheTimelineAndCannotPlayTheRemovedItem",
+        "seekingTheFirstItemDisarmsTheQaTimelineAndStillAdvances"
+      ],
+      "EventCollectorTest": [
+        "aNextFromOutsideThatOnlyRestartsTheQueueDoesNotStampTheTrack",
+        "aPreviousFromOutsideThatOnlyRewindsDoesNotStampTheTrack",
+        "aPrivateEntryThatReachesTheMilestoneLeavesTheRowBeforeItAlone",
+        "aQueueCommandThatSelectedNothingDoesNotRelabelTheEndingTrack",
+        "aQueueInstalledOverAClosedEntryDoesNotStampTheNextOne",
+        "aReopenedEntryDoesNotRewriteTheRowOfItsFirstOccurrence",
+        "aSelectionThatInstalledNothingKeepsTheSourceOfTheQueueThatIsPlaying",
+        "aSignedOutEntryDoesNotInheritTheAccountThatLeft",
+        "aSkipFromOutsideTheAppIsRecordedAsASkip",
+        "anAppendTheAutoplayMakesWithNoInterfaceIsRecordedByTheRuntime",
+        "anEntryHeardToTheEndIsRecordedAsACompletion",
+        "anEntryReplacedByANewSelectionKeepsTheSurfaceItOpenedWith",
+        "anEntrySelectedInTheSameQueueKeepsTheProducerOfTheQueue",
+        "anEntrySkippedEarlyIsRecordedAsASkipAndCountsAsARejection",
+        "anEntryThatStartsWithNoInterfaceKeepsItsProvenance",
+        "eachPassOfARepeatedTrackIsItsOwnOccurrence",
+        "signingInHandsTheRuntimeTheAccountItGained",
+        "theListenAfterARetryIsRecordedAsItsOwnEntry",
+        "theListeningOutlivesTheModelThatStartedIt",
+        "theOpenRowIsTheOneTheMilestoneWroteAndOnlyWhileItHasNoReason",
+        "theRememberedScopeDoesNotDieWithTheInterfaceThatUsedToCarryIt"
+      ],
+      "LocalMediaSessionGateTest": [
+        "controllerMetadataAndPodcastCommandsKeepPausedOwnership",
+        "simulatedFocusLossSuppressesAndPermanentLossStaysPaused",
+        "syntheticAndroidMediaKeysReachTheAlreadyActiveWaveSession"
+      ],
+      "PrivateEditorialGateTest": [
+        "episodeLeadUsesActualRemainingTimeAndFiresOnce",
+        "playbackFeedbackReplacesTheQualityBadgeAndClearsOnPause"
+      ],
+      "QaSeekHttpsTest": [
+        "badRangeCallsWaveOnceAndRecoversAtOriginalTarget",
+        "exhaustedFallbackDoesNotClaimFalseProgressOrDecodeOldBytes",
+        "rapidReseekLetsOnlyTheNewestTargetConsumeWaveRecovery",
+        "realWebmOpusTimeoutRecoversToTheCorrectDecodedTone",
+        "socketTimeoutCallsWaveOnceAndRecoversAtOriginalTarget",
+        "stockMedia3ReopensOldPcmAndAnnouncesWrongProgressAfterRangeFailure"
+      ]
+    }
   },
   "real": {
-    "CatalogNavigationTest": [
-      "detailKeepsItsOwningTabAndBothStacksRestore",
-      "onlyLoadedMediaReservesMiniPlayerAndImmersiveDestinationsHideTabs"
-    ],
-    "CollapsingHeaderTest": [
-      "playlistHandsOffOneTitleAndReturnsToHero"
-    ],
-    "EventCollectorTest": [
-      "signingInHandsTheRuntimeTheAccountItGained",
-      "theRememberedScopeDoesNotDieWithTheInterfaceThatUsedToCarryIt"
-    ],
-    "LocalMediaSessionGateTest": [
-      "controllerMetadataAndPodcastCommandsKeepPausedOwnership",
-      "syntheticAndroidMediaKeysReachTheAlreadyActiveWaveSession"
-    ],
-    "PrivateEditorialGateTest": [
-      "emptyInsightsDoesNotInventMidnightPeak",
-      "episodeLeadUsesActualRemainingTimeAndFiresOnce",
-      "playbackFeedbackReplacesTheQualityBadgeAndClearsOnPause"
-    ],
-    "PrototypeNavigationTest": [
-      "homeShowsItsShelves",
-      "playbackQueueAndLyricsShareState",
-      "searchFindsAnAccentInsensitiveTrack",
-      "theSharedCoverKeepsAdvancingWhileThePanelIsInFlight"
-    ],
-    "QaSeekHttpsTest": [
-      "badRangeCallsWaveOnceAndRecoversAtOriginalTarget",
-      "exhaustedFallbackDoesNotClaimFalseProgressOrDecodeOldBytes",
-      "rapidReseekLetsOnlyTheNewestTargetConsumeWaveRecovery",
-      "realWebmOpusTimeoutRecoversToTheCorrectDecodedTone",
-      "socketTimeoutCallsWaveOnceAndRecoversAtOriginalTarget",
-      "stockMedia3ReopensOldPcmAndAnnouncesWrongProgressAfterRangeFailure"
-    ],
-    "SearchTrackV7Test": [
-      "searchKeepsArtworkAndDurationDuringPlaybackAndPause"
-    ]
+    "tests": 210,
+    "skipped": 2,
+    "red": {
+      "CatalogNavigationTest": [
+        "detailKeepsItsOwningTabAndBothStacksRestore",
+        "onlyLoadedMediaReservesMiniPlayerAndImmersiveDestinationsHideTabs"
+      ],
+      "CollapsingHeaderTest": [
+        "playlistHandsOffOneTitleAndReturnsToHero"
+      ],
+      "EventCollectorTest": [
+        "signingInHandsTheRuntimeTheAccountItGained",
+        "theRememberedScopeDoesNotDieWithTheInterfaceThatUsedToCarryIt"
+      ],
+      "LocalMediaSessionGateTest": [
+        "controllerMetadataAndPodcastCommandsKeepPausedOwnership",
+        "syntheticAndroidMediaKeysReachTheAlreadyActiveWaveSession"
+      ],
+      "PrivateEditorialGateTest": [
+        "emptyInsightsDoesNotInventMidnightPeak",
+        "episodeLeadUsesActualRemainingTimeAndFiresOnce",
+        "playbackFeedbackReplacesTheQualityBadgeAndClearsOnPause"
+      ],
+      "PrototypeNavigationTest": [
+        "homeShowsItsShelves",
+        "playbackQueueAndLyricsShareState",
+        "searchFindsAnAccentInsensitiveTrack",
+        "theSharedCoverKeepsAdvancingWhileThePanelIsInFlight"
+      ],
+      "QaSeekHttpsTest": [
+        "badRangeCallsWaveOnceAndRecoversAtOriginalTarget",
+        "exhaustedFallbackDoesNotClaimFalseProgressOrDecodeOldBytes",
+        "rapidReseekLetsOnlyTheNewestTargetConsumeWaveRecovery",
+        "realWebmOpusTimeoutRecoversToTheCorrectDecodedTone",
+        "socketTimeoutCallsWaveOnceAndRecoversAtOriginalTarget",
+        "stockMedia3ReopensOldPcmAndAnnouncesWrongProgressAfterRangeFailure"
+      ],
+      "SearchTrackV7Test": [
+        "searchKeepsArtworkAndDurationDuringPlaybackAndPause"
+      ]
+    }
   }
 }

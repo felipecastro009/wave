@@ -148,13 +148,15 @@ class PrototypeNavigationTest {
             }
             assertTrue("A transição nunca compartilhou a capa", shared)
             val before = art.fetchSemanticsNode().boundsInRoot
-            // One frame, not 48 ms: the window is as wide as the flight, and a fixed span wide enough
-            // to see movement is also wide enough for a faster device to finish inside it.
-            compose.mainClock.advanceTimeByFrame()
+            // Two frames, not 48 ms. A spring leaving rest covers only a few percent of its path in
+            // the first frame, so a single frame can miss the 2 px threshold on a shorter travel —
+            // and a fixed span wide enough to see movement is also wide enough for a faster device
+            // to finish the flight inside it.
+            repeat(2) { compose.mainClock.advanceTimeByFrame() }
             val after = runCatching { art.fetchSemanticsNode().boundsInRoot }.getOrNull()
             // A panel that finishes inside these frames ends the flight before anything is measured,
-            // and then "it advanced" was never checked. Requiring the second frame keeps the assertion
-            // from turning green on the one path where it measures nothing.
+            // and then "it advanced" was never checked. Requiring a node on the far side of them keeps
+            // the assertion from turning green on the one path where it measures nothing.
             assertNotNull("A transição terminou antes de qualquer medição de avanço", after)
             assertTrue(
                 "A capa ficou parada durante a transição",

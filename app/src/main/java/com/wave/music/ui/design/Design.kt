@@ -101,7 +101,8 @@ internal object MotionSystem {
      * time out waiting for idle and cannot assert anything on the screen.
      *
      * It silences what no measurement is reading — the position smoother re-reading a value that
-     * cannot change while paused, and the equalizer, which on a paused track draws nothing anyway.
+     * cannot change while paused, and the equalizer's phase loop, which runs only while the track
+     * plays and only moves the height of three bars that the canvas draws either way.
      * What the flag must never do is change what the app shows to a user: it is never set outside a
      * test process, and every loop it reaches is a redraw of something already on screen.
      */

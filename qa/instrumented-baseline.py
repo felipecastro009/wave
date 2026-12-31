@@ -14,8 +14,12 @@ Usage, after a connected run of one profile:
     WAVE_REAL_PLAYBACK=1 ./gradlew :app:connectedDebugAndroidTest -PwaveSyncTest=true
     python3 qa/instrumented-baseline.py --profile real
 
-Exit code 0 means no class failed a test that the baseline does not already name. It does not mean
-the profile is green — read the summary it prints.
+Exit code 0 means no class failed a test that the baseline does not already name, and no test was
+skipped beyond the structural ones. It does not mean the profile is green — read the summary.
+
+The skipped count matters here: the suite's only motion measurement turns into a skip when the
+device refuses to report its animator scale (`Animators.enabled`), and a missing proof that reads as
+green is worse than a red one.
 """
 import argparse
 import json
@@ -50,6 +54,7 @@ if not files:
 
 red = {}
 total = 0
+skipped = 0
 for path in files:
     try:
         tree = ET.parse(path)
@@ -57,6 +62,9 @@ for path in files:
         continue
     for case in tree.iter("testcase"):
         total += 1
+        if case.find("skipped") is not None:
+            skipped += 1
+            continue
         if case.find("failure") is None and case.find("error") is None:
             continue
         cls = case.get("classname", "").split(".")[-1]
@@ -64,13 +72,13 @@ for path in files:
 
 red = {cls: sorted(names) for cls, names in sorted(red.items())}
 failures = sum(len(names) for names in red.values())
-print(f"{args.profile}: {total} tests, {failures} red in {len(red)} classes")
+print(f"{args.profile}: {total} tests, {skipped} skipped, {failures} red in {len(red)} classes")
 
 if args.update:
     baseline = {}
     if baseline_path.is_file():
         baseline = json.loads(baseline_path.read_text(encoding="utf-8"))
-    baseline[args.profile] = red
+    baseline[args.profile] = {"tests": total, "skipped": skipped, "red": red}
     baseline_path.write_text(json.dumps(baseline, indent=2, ensure_ascii=False) + "\n",
                              encoding="utf-8")
     print(f"baseline rewritten: {baseline_path}")
@@ -79,9 +87,20 @@ if args.update:
 if not baseline_path.is_file():
     sys.exit(f"no baseline at {baseline_path}; create one with --update")
 
-known = json.loads(baseline_path.read_text(encoding="utf-8")).get(args.profile)
-if known is None:
+entry = json.loads(baseline_path.read_text(encoding="utf-8")).get(args.profile)
+if entry is None:
     sys.exit(f"the baseline has no entry for profile {args.profile}; add one with --update")
+
+known = entry["red"]
+baseline_skipped = entry["skipped"]
+# A class filter or a single-module run produces a subset, and a subset can never fail this check:
+# every class the baseline names is simply absent. Comparing it would answer "no new red" about a
+# run that measured almost nothing.
+if total < entry["tests"]:
+    sys.exit(f"{total} tests is a subset of the {entry['tests']} the baseline covers; "
+             f"run the whole profile instead of a class filter")
+if skipped > baseline_skipped:
+    print(f"SKIPPED {skipped} tests, the baseline allows {baseline_skipped}: a proof went missing")
 
 new = {}
 for cls, names in red.items():
@@ -97,6 +116,6 @@ for cls, names in new.items():
 for cls, names in fixed.items():
     print(f"no longer red, tighten the baseline: {cls}: {', '.join(names)}")
 
-if new:
+if new or skipped > baseline_skipped:
     sys.exit(1)
 print("no new red")

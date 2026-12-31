@@ -4093,7 +4093,9 @@ hexadecimal (`std::bad_alloc` → `st<ip>_alloc`) continua sendo comido, e o tes
 de negar; `std::move` voltou a sobreviver.
 
 **Prova.** L1: **1181 testes, 0 falhas**. Lint: **0 erros**. L2, suíte instrumentada inteira na
-variante `waveSyncTest`, no `wave_api34_qa`: **158 testes, 135 verdes, 23 falhas, 2 pulados**. As 23
+variante `waveSyncTest`, no `wave_api34_qa`: **158 testes, 135 verdes, 23 falhas, 2 pulados**. A aritmética dessa linha não fecha
+— 135 + 23 já dá 158, e os 2 pulados não cabem —, e o registro não guarda qual dos três números estava
+errado: com 158 no total e 2 pulados, os verdes seriam 133. As 23
 falhas estão em sete classes que estes commits não tocam — `QaSeekHttpsTest` (9, exige o laboratório
 HTTPS isolado, que não estava no ar — **corrigido em 2026-12-31: a classe sobe o próprio servidor TLS
 em loopback, e a causa real segue sem determinação; ver "A suíte enxergava o app por três portas
@@ -6422,7 +6424,8 @@ Há um terceiro, `Equalizer` em `Design.kt`, que só dorme porque a escala de an
 a viver no instante em que um teste a liga. Compose nunca chega a ocioso e nenhuma asserção roda.
 `MotionSystem.quietLoops`, falso por padrão e ligado só pela instrumentação, desliga os três; o
 suavizador lê a posição uma vez e para. A bandeira nunca sai do processo de teste, e o que ela desliga
-é repintura de algo que já está na tela: o equalizador, numa faixa pausada, desenha o mesmo quadro.
+é repintura de algo que já está na tela: o laço de fase do equalizador só roda com a faixa tocando e só
+move a altura de três barras que o canvas desenha de qualquer forma.
 
 **6. As escalas de animação do AVD estão em 0.** Com `areAnimatorsEnabled()` falso, todo spec vira
 `snap()` e o teste que mede a transição do painel media a ausência de uma animação que o aparelho foi
@@ -6442,18 +6445,18 @@ São **quatro combinações de build**, e em nenhuma delas a suíte inteira fica
 inteiro verde. O piloto sozinho não basta para as duas dele — elas pedem motor real **e** sessão, e
 no perfil piloto puro continuam caindo 21. Medido nesta árvore em
 2026-12-31 — `8dbb73f8` mais as correções desta rodada, incluindo o conserto de transporte que
-destravou o laboratório HTTPS —, instalação limpa antes de cada execução, no
+destravou o laboratório HTTPS, commitada em `4e9becf8` —, instalação limpa antes de cada execução, no
 emulador `wave_api34_qa` (API 34, `-no-window -no-boot-anim -no-snapshot-save`, escala de animação em
 0), com áudio do host ligado e desligado, sem diferença nos dois números:
 
 | perfil | resultado | quem cai |
 |---|---|---|
-| padrão, `-PwaveSyncTest=true` | 212 testes, 2 pulados, **42 falhas** | `EventCollectorTest` 21, `ActualWaveLocalQueueTest` 10, `QaSeekHttpsTest` 6, `LocalMediaSessionGateTest` 3, `PrivateEditorialGateTest` 2 |
-| `WAVE_REAL_PLAYBACK=1` | 212 testes, 2 pulados, **21 falhas** | `QaSeekHttpsTest` 6, `PrototypeNavigationTest` 4, `PrivateEditorialGateTest` 3, `EventCollectorTest` 2, `LocalMediaSessionGateTest` 2, `CatalogNavigationTest` 2, `SearchTrackV7Test` 1, `CollapsingHeaderTest` 1 |
-| `WAVE_YTM_PILOT=1` | 212 testes, 2 pulados, **44 falhas** | as cinco do perfil padrão, mais `SearchTrackV7Test` 1 e `CatalogNavigationTest` 1, que o catálogo real derruba |
-| `WAVE_REAL_PLAYBACK=1 WAVE_YTM_PILOT=1` | 212 testes, 2 pulados, **19 falhas** | `QaSeekHttpsTest` 6, `PrototypeNavigationTest` 4, `PrivateEditorialGateTest` 3, `LocalMediaSessionGateTest` 2, `CatalogNavigationTest` 2, `SearchTrackV7Test` 1, `CollapsingHeaderTest` 1 |
+| padrão, `-PwaveSyncTest=true` | 210 testes, 2 pulados, **42 falhas** | `EventCollectorTest` 21, `ActualWaveLocalQueueTest` 10, `QaSeekHttpsTest` 6, `LocalMediaSessionGateTest` 3, `PrivateEditorialGateTest` 2 |
+| `WAVE_REAL_PLAYBACK=1` | 210 testes, 2 pulados, **21 falhas** | `QaSeekHttpsTest` 6, `PrototypeNavigationTest` 4, `PrivateEditorialGateTest` 3, `EventCollectorTest` 2, `LocalMediaSessionGateTest` 2, `CatalogNavigationTest` 2, `SearchTrackV7Test` 1, `CollapsingHeaderTest` 1 |
+| `WAVE_YTM_PILOT=1` | 210 testes, 2 pulados, **44 falhas** | as cinco do perfil padrão, mais `SearchTrackV7Test` 1 e `CatalogNavigationTest` 1, que o catálogo real derruba |
+| `WAVE_REAL_PLAYBACK=1 WAVE_YTM_PILOT=1` | 210 testes, 2 pulados, **19 falhas** | `QaSeekHttpsTest` 6, `PrototypeNavigationTest` 4, `PrivateEditorialGateTest` 3, `LocalMediaSessionGateTest` 2, `CatalogNavigationTest` 2, `SearchTrackV7Test` 1, `CollapsingHeaderTest` 1 |
 
-**No aparelho físico a suíte é outra.** No OPPO, perfil padrão, instalação limpa: **221 testes, 11
+**No aparelho físico a suíte é outra.** No OPPO, perfil padrão, instalação limpa: **210 testes, 11
 pulados, 65 falhas** em onze classes. Vinte delas não existem no emulador — `OnboardingGateTest` 10,
 `LocalizedMiniPlayerGateTest` 3, e uma em cada uma de `PlayingFromNavigationTest`, `PlayerOpeningTest`,
 `PlaybackGeometryTest` e `LayoutCoverageTest` —, e `PrivateEditorialGateTest` cai 8 em vez de 2. Os 11
@@ -6563,4 +6566,45 @@ escolha é outra coisa, e mais fraca: o commit dos testes, sozinho, não tem efe
 porque só liga uma bandeira que ninguém consome. A mudança real — "a suíte enxerga o player" — não se
 parte em duas metades que signifiquem algo, e o commit único reverte limpo.
 
-**Continua `NOT_RUN`**: prova física no OPPO. Nada aqui muda o bloqueio de publicação.
+### A terceira revisão: o bloqueador estava no registro, e o número que eu repeti
+
+Veredito: aprovado com ressalvas, **sem bloqueador nos binários**; o bloqueador era de registro — e caiu
+no commit seguinte, com a evidência que o próprio revisor pediu ("se houver logcat com `clen=null`,
+registre isso"). O `Log.d` em `ChunkedDataSource.open` mostrou `scheme=wave-stream clen=null`, e é isso
+que `c273451c` registra. Na versão que ele revisou, a frase atribuía o `Malformed URL` ao ramo de
+passthrough por falta de `clen` sem dizer **por que** o `clen` faltava, e sem a razão a cadeia não
+fechava: todo URI do laboratório carrega `clen`. Faltava a primeira metade — a URI que chegava ali não
+era a do laboratório.
+
+**O total de testes estava inflado.** O runner imprime `Finished 212 tests` no emulador e `221` no
+aparelho, mas a própria linha de progresso diz `x/210 completed`, e o fonte tem exatamente **210**
+`@Test` em `androidTest`: os pulados entram duas vezes na conta do "Finished". As tabelas passam a
+dizer 210 (208 executados) e 210 no aparelho, com os pulados à parte. `qa/instrumented-baseline.py`
+agora lê o total e os pulados do XML, e **um pulado a mais que a linha de base falha a conferência** —
+é onde o único teste de movimento da suíte desapareceria em verde se `Animators.enabled` não
+conseguisse ler a escala.
+
+**O KDoc do equalizador dizia uma coisa falsa** ("numa faixa pausada desenha o mesmo quadro"): com a
+faixa pausada o laço nem roda, e o canvas desenha três barras de qualquer jeito. Corrigido no código e
+aqui.
+
+**Código morto no `Animators.enabled`**: depois do `assumeTrue`, `previous ?: return block()` nunca era
+alcançado. Virou `requireNotNull(previous)`, e o KDoc passou a dizer que o caso é *pulado*, não
+"escala intocada".
+
+**A janela do movimento passa a dois quadros.** Um quadro só media o instante mais fraco do voo — uns
+5 % do percurso de uma mola saindo do repouso — e podia reprovar um percurso mais curto com o
+comportamento intacto.
+
+**A mensagem de `45305b93` está errada em um item**: anuncia que fecha o m5, e o m5 já estava em
+`8dbb73f8`; e diz "as cinco" listando sete. Fica corrigido aqui, não no histórico: reescrever três
+commits de uma branch por uma frase de mensagem custa mais do que a frase.
+
+**`e1ace660` não é comparável com `3a9e3de`**: são raízes diferentes, e o teste e o data source foram
+**criados** naquele commit, não reescritos. A frase saiu do texto novo; a nota histórica de 2026-12-19
+fica como está, porque registra o que se mediu então.
+
+**Prova física, medida e não aprovada.** A suíte inteira rodou no aparelho — 210 testes, 11 pulados,
+65 falhas —, o que é medição, não prova de qualidade: o ColorOS recusa os caminhos automáticos de
+`POST_NOTIFICATIONS`, e as classes de interface caem mais ali do que no emulador sem causa
+determinada. **A publicação continua bloqueada**, e nada aqui muda isso.

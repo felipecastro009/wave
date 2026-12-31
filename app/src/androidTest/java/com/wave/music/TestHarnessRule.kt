@@ -82,9 +82,11 @@ class TestHarnessRule : TestRule {
  * transition under test never happens. It is scoped to the block instead of the whole suite on
  * purpose: with animations on, a playing track repaints every frame and unrelated tests stop idling.
  *
- * When the current value cannot be read the scale is left alone. Enabling it without knowing what to
- * put back would leave the device animating for every test that runs afterwards, which is the same
- * leak this file already had once.
+ * When the current value cannot be read the block never runs and the test is **skipped**: enabling
+ * the scale without knowing what to put back would leave the device animating for every test that
+ * runs afterwards, which is the same leak this file already had once. A skip is a real cost here —
+ * this is the suite's only motion measurement — so the skipped count belongs in the record: more
+ * than the two structural skips means a proof went missing, not that it passed.
  */
 internal object Animators {
     fun <T> enabled(block: () -> T): T {
@@ -97,7 +99,7 @@ internal object Animators {
             "não foi possível ler a escala de animação do aparelho, então a transição não é mensurável",
             previous != null
         )
-        val restore = previous ?: return block()
+        val restore = requireNotNull(previous)
         runCatching { put(instrumentation, "1") }
         return try {
             block()
