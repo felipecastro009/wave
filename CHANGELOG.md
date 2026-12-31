@@ -5,6 +5,14 @@ This project adheres to [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+## [v1.0.0-beta.26] - 2026-12-31
+
+### Library
+- **Hybrid artists (most played + saved).** The Library now merges artists you actually listen to (`UserTasteProfile`, 7d/180d dual decay) with your saved and subscribed artists from YouTube Music, without requiring a database migration. Artists you have not saved show a subtle **Listened** label and initials avatar when artwork is unavailable.
+- **Subscribed artists are no longer dropped.** `accountArtists` now combines `FEmusic_library_corpus_artists` and `FEmusic_library_subscriptions` (deduplicated by ID), instead of ignoring subscriptions whenever the corpus returned even a single artist.
+- **Hybrid albums (recent listens + saved).** Recent albums from your local listening history (excluding podcasts) now appear ahead of saved albums in the **All** hub and the **Albums** tab.
+- **Scope chips on Artists and Albums.** Both tabs now offer **All · Most played · Saved** chips with play counts for listened artists.
+
 ## [v1.0.0-beta.25] - 2026-12-31
 
 ### Library
