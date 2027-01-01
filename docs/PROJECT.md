@@ -23,6 +23,9 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
   - `LibraryHybridArtists.kt` ganhou `HybridLibraryAlbum`, `buildHybridLibraryAlbums` e `filterHybridLibraryAlbums`: cruza `listeningHistory` (últimas 50 faixas, sem podcasts, mais recente primeiro) com `accountAlbums` e álbuns locais, **sem migração de banco**.
   - Hub `Tudo` e aba `Álbuns` agora mostram álbuns ouvidos recentemente à frente dos salvos (com rótulo `Ouvido` quando não salvo) e o mesmo seletor `Todos · Mais ouvidos · Salvos`.
 - **Portões L1:** `:app:testDebugUnitTest` com **1.325 testes em 217 suítes, 0 falhas, 0 erros, 0 ignorados**; `:app:lintDebug` com **0 erros, 418 avisos e 3 hints**.
+- **Ajuste após feedback de Felipe (2026-12-31):**
+  - Removido o rótulo `Ouvido` de baixo do nome do artista no Hub `Tudo` e das linhas de `Artistas` e `Álbuns`.
+  - Adicionada a seção **`Histórico`** (`R.string.queue_history`, zero string nova) no Hub `Tudo` como lista compacta de até **3 linhas** (logo abaixo de `Playlists`), lendo `listeningHistory` sem podcasts para exibir faixas tocadas de playlists sem álbum; oculta (`0 dp`) quando não há histórico local.
 - **Prova no aparelho:** `RC1 Privado` (`com.wave.music.rcintegrated`, `1.0.0-beta.25-rc.1`, versionCode 27) instalado com `install -r` no OPPO em 2026-12-31: `Success`, `firstInstallTime` preservado (dados e sessão mantidos), abertura a frio em **309 ms** e **0 linhas** em `logcat -b crash`.
 - **Arquivos:** `LibraryHybridArtists.kt`, `ui/browse/LibraryEditorial.kt`, `ui/browse/LibraryScreen.kt`, `res/values*/strings.xml`, `LibraryHybridArtistsTest.kt`.
 

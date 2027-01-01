@@ -892,7 +892,6 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                                 name = artist.displayName,
                                 art = artist.art,
                                 artworkUrl = artist.artworkUrl,
-                                subtitle = if (!artist.isSaved && artist.isListened) stringResource(R.string.library_artist_listened_badge) else null,
                                 onClick = { openHybridArtist(artist) }
                             )
                         }
@@ -914,12 +913,9 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                         horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x12)
                     ) {
                         items(visibleHybridAlbums.take(16), key = { "hub-hybrid-album-${it.key}" }) { album ->
-                            val subtitle = if (!album.isSaved && album.isListened) {
-                                listOfNotNull(album.artist.ifBlank { null }, stringResource(R.string.library_artist_listened_badge)).joinToString(" · ")
-                            } else album.artist
                             LibraryHubAlbumCard(
                                 title = album.title,
-                                artist = subtitle,
+                                artist = album.artist,
                                 art = album.art,
                                 artworkUrl = album.artworkUrl,
                                 onClick = { openHybridAlbum(album) }
@@ -984,6 +980,28 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                         },
                         artwork = {
                             PlaybackArtwork(ArtKey.Night, Modifier.size(56.dp), SpacingTokens.x14, FloatingTokens.missingArtwork, playlist.artworkUrl)
+                        }
+                    )
+                }
+            }
+            val recentMusic = historyTracks.filterNot { it.isPodcast }.distinctBy { it.id }.take(3)
+            if (recentMusic.isNotEmpty()) {
+                item("hub-recent-header") {
+                    LibraryHubSectionHeader(title = stringResource(R.string.queue_history))
+                }
+                items(recentMusic, key = { "hub-recent-${it.id}" }) { track ->
+                    MisturaLibraryRow(
+                        title = track.title,
+                        subtitle = track.artistLabel.ifBlank { null },
+                        onClick = { model.play(listOf(track)) },
+                        artwork = {
+                            PlaybackArtwork(
+                                track.artwork ?: ArtKey.Night,
+                                Modifier.size(56.dp),
+                                SpacingTokens.x14,
+                                FloatingTokens.missingArtwork,
+                                track.record.artworkUrl
+                            )
                         }
                     )
                 }
@@ -1086,9 +1104,8 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
         // Hybrid albums: recent listening_history + saved albums
         items(visibleHybridAlbums, key = { "lib-hybrid-album-${it.key}" }) { album ->
             val subtitle = when {
-                !album.isSaved && album.isListened ->
-                    listOfNotNull(stringResource(R.string.library_artist_listened_badge), album.artist.ifBlank { null }).joinToString(" · ")
                 filter == "Álbuns" -> album.artist.ifBlank { null }
+                !album.isSaved && album.isListened -> album.artist.ifBlank { null }
                 else -> collectionSubtitle(album.artist, R.string.album_with, R.string.albums)
             }
             MisturaLibraryRow(
@@ -1131,12 +1148,9 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                 pluralStringResource(R.plurals.library_artist_play_count, artist.playCount, artist.playCount)
             } else null
             val subtitle = when {
-                filter == "Artistas" && artist.isListened && !artist.isSaved ->
-                    "${stringResource(R.string.library_artist_listened_badge)} · $playLabel"
                 filter == "Artistas" && artist.isListened -> playLabel
                 filter == "Artistas" -> null
-                artist.isListened && !artist.isSaved ->
-                    "${stringResource(R.string.library_artist_listened_badge)} · $playLabel"
+                artist.isListened -> playLabel
                 else -> stringResource(R.string.artist)
             }
             MisturaLibraryRow(
