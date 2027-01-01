@@ -871,8 +871,30 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
             }
         }
         if (groupedAcervo) {
-            // Hub "Tudo": artists first, then albums carousel, then up to 4 playlists.
-            // Eliminates scrolling through 200+ rows to reach an artist and removes the double header.
+            // Hub "Tudo": recent history first (circular row matching Artists), then artists,
+            // albums carousel, and up to 4 playlists.
+            val recentMusic = historyTracks.filterNot { it.isPodcast }.distinctBy { it.id }.take(16)
+            if (recentMusic.isNotEmpty()) {
+                item("hub-recent-header") {
+                    LibraryHubSectionHeader(title = stringResource(R.string.queue_history))
+                }
+                item("hub-recent-carousel") {
+                    LazyRow(
+                        Modifier.fillMaxWidth().padding(top = SpacingTokens.x10).horizontalEdgeFade(),
+                        contentPadding = PaddingValues(horizontal = LibraryLayoutTokens.gutter),
+                        horizontalArrangement = Arrangement.spacedBy(SpacingTokens.x12)
+                    ) {
+                        items(recentMusic, key = { "hub-recent-${it.id}" }) { track ->
+                            LibraryHubArtistCard(
+                                name = track.title,
+                                art = track.artwork ?: ArtKey.Night,
+                                artworkUrl = track.record.artworkUrl,
+                                onClick = { model.play(listOf(track)) }
+                            )
+                        }
+                    }
+                }
+            }
             if (visibleHybridArtists.isNotEmpty()) {
                 item("hub-artists-header") {
                     LibraryHubSectionHeader(
@@ -980,28 +1002,6 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                         },
                         artwork = {
                             PlaybackArtwork(ArtKey.Night, Modifier.size(56.dp), SpacingTokens.x14, FloatingTokens.missingArtwork, playlist.artworkUrl)
-                        }
-                    )
-                }
-            }
-            val recentMusic = historyTracks.filterNot { it.isPodcast }.distinctBy { it.id }.take(3)
-            if (recentMusic.isNotEmpty()) {
-                item("hub-recent-header") {
-                    LibraryHubSectionHeader(title = stringResource(R.string.queue_history))
-                }
-                items(recentMusic, key = { "hub-recent-${it.id}" }) { track ->
-                    MisturaLibraryRow(
-                        title = track.title,
-                        subtitle = track.artistLabel.ifBlank { null },
-                        onClick = { model.play(listOf(track)) },
-                        artwork = {
-                            PlaybackArtwork(
-                                track.artwork ?: ArtKey.Night,
-                                Modifier.size(56.dp),
-                                SpacingTokens.x14,
-                                FloatingTokens.missingArtwork,
-                                track.record.artworkUrl
-                            )
                         }
                     )
                 }
